@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Juegos · Agregar apps y elegir imágenes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#07090D}*{box-sizing:border-box}
+.r{font-family:Inter,system-ui,sans-serif;color:#F2F4F8;background:#0B0D12;position:relative;overflow:hidden;font-size:14px}
+.h{font-family:'Space Grotesk',Inter,sans-serif;margin:0}
+.btn{font:inherit;font-size:14px;border:0;border-radius:12px;padding:10px 16px;background:#1C2130;color:#F2F4F8;cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.ib{font:inherit;border:0;background:transparent;color:#C9D0DD;cursor:pointer;width:40px;height:40px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.mut{color:#9AA3B5}.sm{font-size:12px}
+.chip{font:inherit;font-size:13px;border:0;border-radius:999px;padding:7px 13px;background:#1C2130;color:#C9D0DD;cursor:pointer;white-space:nowrap}
+.on{background:#F2F4F8;color:#0B0D12;font-weight:700}
+.card{background:#141821;border:1px solid #232A39;border-radius:16px}
+.row{display:flex;align-items:center}.col{display:flex;flex-direction:column}
+.kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;border:1.5px solid #C9D0DD;font-size:11px;font-weight:700;color:#F2F4F8}
+.field{height:40px;border-radius:10px;background:#0F131A;border:1px solid #2A3142;padding:0 12px;display:flex;align-items:center;font-size:13px}
+.lbl{font-size:12px;color:#C9D0DD;font-weight:600}
+.thumb{border-radius:10px;position:relative;overflow:hidden;flex:none}
+.bdg{position:absolute;top:6px;right:6px;height:20px;min-width:22px;padding:0 5px;border-radius:6px;background:rgba(0,0,0,.72);font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;color:#fff}
+.tog{width:40px;height:22px;border-radius:999px;background:#2A3142;position:relative;flex:none}
+.tog::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#C9D0DD}
+.tog.on2{background:{{accent}}}
+.tog.on2::after{left:21px;background:#fff}
+.sel{outline:3px solid {{accent}};outline-offset:2px}
+.chk{width:18px;height:18px;border-radius:5px;border:1.5px solid #5B6478;flex:none;display:flex;align-items:center;justify-content:center}
+.chk.on{background:{{accent}};border-color:{{accent}}}
+</style>
+</helmet>
+<div class="r" style="width:100%;height:810px;display:flex;flex-direction:column">
+<div class="row" style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:12px 32px;gap:18px">
+<div class="row" style="gap:8px"><div style="width:30px;height:30px;border-radius:9px;background:{{accent}};display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px">AIO</div></div>
+<div class="row" style="gap:6px;justify-content:center;flex-wrap:wrap"><span class="kbd" style="margin-right:4px">LB</span><button class="ib" aria-label="Inicio" title="Inicio"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:21px;height:21px;"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></button><button class="btn" style="background:{{accent}};color:#fff;border-radius:999px;padding:9px 16px"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px;"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v4M5 13h4"/><circle cx="16" cy="12" r="1"/><circle cx="18" cy="14" r="1"/></svg><span>Juegos</span></button><button class="ib" aria-label="Música" title="Música"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:21px;height:21px;"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button><button class="ib" aria-label="Cine" title="Cine"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:21px;height:21px;"><rect x="2" y="3" width="20" height="18" rx="2"/><path d="M7 3v18M17 3v18M2 8h5M2 16h5M17 8h5M17 16h5"/></svg></button><span class="kbd" style="margin-left:4px">RB</span></div>
+<div class="row" style="gap:4px;color:#C9D0DD;justify-self:end"><button class="ib" aria-label="Buscar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px;"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></button><button class="ib" aria-label="Configuración" title="Configuración"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px;"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button><span class="row" style="gap:5px;padding:4px 9px;border-radius:999px;background:rgba(63,207,142,.16);color:#3FCF8E" title="Batería del control"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px;"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v4M5 13h4"/><circle cx="16" cy="12" r="1"/><circle cx="18" cy="14" r="1"/></svg></span><span style="font-weight:600;margin-left:8px">7:24 p. m.</span></div>
+</div>
+<div class="row" style="gap:8px;padding:0 32px 10px"><button class="chip">Biblioteca</button><button class="chip">Descubrir</button><button class="chip">Descargas</button><button class="chip on">Agregar</button></div>
+<div class="row" style="gap:10px;padding:8px 14px;margin:0 32px 10px;border-radius:12px;background:rgba(245,165,36,.14);color:#F5C27A"><span class="sm" style="color:#F5E3C2">Edición en curso: se mantiene abierta al cambiar de pestaña, hasta que elijas Guardar o Cancelar.</span><span style="flex:1"></span><button class="chip" style="background:#3A1F24;color:#F2F4F8">Cancelar</button><button class="chip on">Guardar</button></div>
+
+<div class="row" style="gap:18px;padding:0 32px;flex:1;min-height:0;align-items:stretch">
+
+<!-- COLUMNA IZQUIERDA: agregar -->
+<div class="card col" style="width:380px;flex:none;padding:18px;gap:12px">
+<div class="row" style="justify-content:space-between"><h2 class="h" style="font-size:20px">Agregar apps</h2><span class="sm mut">Paso 1 de 3</span></div>
+<div class="row" style="gap:8px"><button class="btn" style="flex:1;justify-content:center;background:{{accent}};font-weight:700">Escanear carpeta…</button><button class="btn" style="flex:1;justify-content:center">Elegir ejecutable</button></div>
+<span class="sm mut">Encontramos 3 programas en <span style="color:#F2F4F8">D:\Juegos\Emuladores</span></span>
+<div class="col" style="gap:6px">
+<div class="row" style="gap:10px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.06)"><span class="chk on"><svg viewBox="0 0 24 24" style="width:12px;height:12px;stroke:#fff;stroke-width:3;fill:none"><path d="M20 6L9 17l-5-5"/></svg></span><span class="col" style="flex:1;min-width:0"><span style="font-weight:600">Mi emulador</span><span class="sm mut">emu.exe</span></span><span class="sm" style="color:#3FCF8E">Lista</span></div>
+<div class="row" style="gap:10px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.06)"><span class="chk on"><svg viewBox="0 0 24 24" style="width:12px;height:12px;stroke:#fff;stroke-width:3;fill:none"><path d="M20 6L9 17l-5-5"/></svg></span><span class="col" style="flex:1;min-width:0"><span style="font-weight:600">RetroArch</span><span class="sm mut">retroarch.exe</span></span><span class="sm mut">Pendiente</span></div>
+<div class="row" style="gap:10px;padding:8px 10px;border-radius:12px"><span class="chk"></span><span class="col" style="flex:1;min-width:0"><span style="font-weight:600">Setup</span><span class="sm mut">setup.exe · no es un juego</span></span></div>
+</div>
+<div class="col" style="gap:8px;padding-top:8px;border-top:1px solid #232A39">
+<span class="lbl">Nombre</span><div class="field">Mi emulador</div>
+<span class="lbl">Argumentos (opcional)</span><div class="field">--fullscreen</div>
+</div>
+<div style="flex:1"></div>
+<button class="btn" style="justify-content:center;background:{{accent}};font-weight:700;padding:12px">Buscar portadas automáticamente</button>
+</div>
+
+<!-- COLUMNA DERECHA: elegir imágenes -->
+<div class="card col" style="flex:1;min-width:0;padding:18px;gap:14px">
+<div class="row" style="justify-content:space-between">
+<div class="col" style="gap:2px"><h2 class="h" style="font-size:20px">Elegir imágenes</h2><span class="sm mut">Mi emulador · 1 de 2 en cola</span></div>
+<div class="row" style="gap:6px"><button class="chip on">Portada</button><button class="chip">Fondo</button><button class="chip">Logo</button></div>
+</div>
+
+<div class="row" style="justify-content:space-between;gap:10px;flex-wrap:wrap">
+<div class="row" style="gap:4px;padding:4px;border-radius:12px;background:#0F131A"><button class="chip" style="background:transparent">Lista</button><button class="chip on">Cuadrícula</button><button class="chip" style="background:transparent">Mosaico</button></div>
+<div class="row" style="gap:10px"><span class="row" style="gap:8px"><span class="sm mut">Calidad</span><span class="chip on">Buena</span><span class="chip">Alta</span></span><button class="chip" style="background:{{accent}};color:#fff;font-weight:700">+ Subir GIF</button></div>
+</div>
+
+<div class="row" style="justify-content:space-between;gap:10px"><span class="sm mut">Mostrando 4 de 12 · Lote 1 de 3</span><div class="row" style="gap:6px"><button class="chip">‹ Anterior</button><button class="btn" style="padding:7px 12px;font-size:13px;background:{{accent}};font-weight:700">Ver otras 4 ↻</button></div></div>
+<div class="row" style="gap:8px;padding:8px 12px;border-radius:10px;background:rgba(63,207,142,.12);color:#3FCF8E"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;"><path d="M20 6L9 17l-5-5"/></svg><span class="sm" style="color:#E6E9F0">Adaptamos cada imagen a la pantalla donde se usa: recorte inteligente, sin configurar nada.</span></div>
+<div class="row" style="gap:12px;flex-wrap:wrap">
+<div class="col" style="gap:6px"><div class="thumb sel" style="width:150px;height:210px;background:#2E4A7A"><span class="bdg" style="background:#475569">Auto</span></div><span class="sm" style="font-weight:600">Opción 1</span><span class="sm mut">600×900 · Se adapta bien</span></div>
+<div class="col" style="gap:6px"><div class="thumb" style="width:150px;height:210px;background:#3D2E7A"><span class="bdg" style="background:#1B2838">SGDB</span></div><span class="sm" style="font-weight:600">Opción 2</span><span class="sm mut">600×900 · Se adapta bien</span></div>
+<div class="col" style="gap:6px"><div class="thumb" style="width:150px;height:210px;background:#7A2E2E"><span class="bdg" style="background:#2A2A2A">GIF</span></div><span class="sm" style="font-weight:600">Opción 3</span><span class="sm mut">GIF · Recortado a 2:3 automáticamente</span></div>
+<div class="col" style="gap:6px"><div class="thumb" style="width:150px;height:210px;background:#2E6B5A"><span class="bdg" style="background:#2E6B5A">HD</span></div><span class="sm" style="font-weight:600">Opción 4</span><span class="sm mut">1200×1800 · Se adapta bien</span></div>
+</div>
+
+<div class="row" style="gap:10px;padding:10px 12px;border-radius:12px;background:#0F131A;justify-content:space-between">
+<div class="row" style="gap:10px"><span class="tog on2"></span><span class="col"><span style="font-weight:600;font-size:13px">Portada animada (GIF)</span><span class="sm mut">GIF en bucle · se comprime para ahorrar espacio</span></span></div>
+<div class="row" style="gap:10px"><span class="sm mut">Fondo animado (GIF)</span><span class="tog"></span></div>
+</div>
+
+<div style="flex:1"></div>
+<div class="row" style="justify-content:space-between;padding-top:10px;border-top:1px solid #232A39">
+<span class="sm mut">Caché de portadas: 48 MB de 200 MB · <span style="color:#C9D0DD;text-decoration:underline">Liberar espacio en Configuración</span></span>
+<div class="row" style="gap:8px"><button class="btn" style="background:#3A1F24">Cancelar edición</button><a class="btn" href="JuegosLossless.dc.html" style="text-decoration:none;color:#F2F4F8">Lossless Scaling para este juego →</a><button class="btn">Omitir</button><button class="btn" style="background:{{accent}};font-weight:700">Guardar y siguiente →</button></div>
+</div>
+</div>
+</div>
+<div class="row" style="gap:10px;padding:10px 32px;font-size:12px;color:#C9D0DD;flex-wrap:wrap"><span class="row" style="gap:6px"><span class="kbd">A</span>Elegir</span><span class="row" style="gap:6px"><span class="kbd">X</span>Omitir</span><span class="row" style="gap:6px"><span class="kbd">Y</span>Ver modo</span><span class="row" style="gap:6px"><span class="kbd">B</span>Atrás</span></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#7C5CFF","options":["#7C5CFF","#2F7BFF","#E5484D","#F5A524"]},"$preview":{"width":1440,"height":810}}'>
+class Component extends DCLogic {
+
+renderVals() {
+
+return { accent: this.props.accent ?? '#7C5CFF' };
+}
+}
+</script>
+</body>
+</html>

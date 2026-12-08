@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Primer inicio · Bienvenida</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#07090D}*{box-sizing:border-box}
+.r{font-family:Inter,system-ui,sans-serif;color:#F2F4F8;background:#0B0D12;position:relative;overflow:hidden;font-size:14px}
+.h{font-family:'Space Grotesk',Inter,sans-serif;margin:0}
+.btn{font:inherit;font-size:14px;border:0;border-radius:12px;padding:10px 16px;background:#1C2130;color:#F2F4F8;cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.ib{font:inherit;border:0;background:transparent;color:#C9D0DD;cursor:pointer;width:40px;height:40px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.cov{position:relative;border-radius:12px;overflow:hidden;display:flex;align-items:flex-end;padding:10px;color:#fff;font-weight:700;font-size:13px;line-height:1.2;flex:none;text-shadow:0 1px 3px rgba(0,0,0,.6);transition:transform .28s cubic-bezier(.2,.8,.2,1),box-shadow .28s ease}
+.bdg{position:absolute;top:6px;right:6px;height:20px;min-width:22px;padding:0 5px;border-radius:6px;background:rgba(0,0,0,.72);font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;letter-spacing:.3px;color:#fff;text-shadow:none}
+.foc{box-shadow:0 0 0 3px #fff,0 18px 34px rgba(0,0,0,.55);transform:translateY(-6px) scale(1.1);z-index:2}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.mut{color:#9AA3B5}.sm{font-size:12px}
+.chip{font:inherit;font-size:13px;border:0;border-radius:999px;padding:7px 13px;background:#1C2130;color:#C9D0DD;cursor:pointer;white-space:nowrap}
+.card{background:#141821;border:1px solid #232A39;border-radius:16px}
+.row{display:flex;align-items:center}.col{display:flex;flex-direction:column}
+.kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;border:1.5px solid #C9D0DD;font-size:11px;font-weight:700;color:#F2F4F8}
+.glass{position:relative;isolation:isolate;text-shadow:0 1px 2px rgba(0,0,0,.3);background:linear-gradient(135deg,rgba(255,255,255,.22),rgba(255,255,255,.07) 42%,rgba(255,255,255,.05));-webkit-backdrop-filter:blur(24px) saturate(190%) brightness(1.06);backdrop-filter:blur(24px) saturate(190%) brightness(1.06);border:1px solid rgba(255,255,255,.32);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -1px 1px rgba(255,255,255,.2),inset 1px 0 0 rgba(255,255,255,.14),inset -1px 0 0 rgba(255,255,255,.1),0 22px 50px rgba(0,0,0,.42)}
+.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;background:radial-gradient(140% 70% at 12% -12%,rgba(255,255,255,.42),rgba(255,255,255,0) 46%),radial-gradient(90% 60% at 100% 125%,rgba(255,255,255,.16),rgba(255,255,255,0) 52%)}
+.glass::after{content:"";position:absolute;inset:1px;border-radius:inherit;pointer-events:none;z-index:-1;box-shadow:inset 0 10px 18px -10px rgba(255,255,255,.35),inset 0 -12px 20px -12px rgba(0,0,0,.3)}
+.av{width:20px;height:20px;border-radius:50%;border:2px solid #0B0D12;margin-left:-7px;flex:none;display:inline-flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:#fff}
+.anim-cov{background-size:220% 220% !important;animation:covmove 7s ease-in-out infinite alternate}
+@keyframes covmove{from{background-position:0% 30%}to{background-position:100% 70%}}
+@keyframes logoPop{from{opacity:0;transform:scale(.6) rotate(-8deg)}to{opacity:1;transform:none}}
+</style>
+</helmet>
+<div class="r" style="width:100%;height:810px;display:flex">
+<aside class="col" style="flex:0 0 300px;padding:34px 22px;gap:6px;background:#0E1118;border-right:1px solid #1A1F2B">
+<div class="row" style="gap:10px;padding:0 12px 22px"><div style="width:38px;height:38px;border-radius:11px;background:{{accent}};display:flex;align-items:center;justify-content:center;font-weight:800">AIO</div><span class="col"><span style="font-weight:800">Configuración inicial</span><span class="sm mut">Paso 1 de 8</span></span></div><div class="row" style="gap:12px;padding:10px 12px;border-radius:12px;background:#1C2130;"><span style="width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;background:{{accent}};color:#fff">1</span><span style="font-weight:700;color:#fff">Bienvenida</span></div><div class="row" style="gap:12px;padding:10px 12px;border-radius:12px;"><span style="width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;background:#232A39;color:#fff">2</span><span style="font-weight:500;color:#9AA3B5">Carpeta principal</span></div><div class="row" style="gap:12px;padding:10px 12px;border-radius:12px;"><span style="width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;background:#232A39;color:#fff">3</span><span style="font-weight:500;color:#9AA3B5">Elige tu inicio</span></div><div class="row" style="gap:12px;padding:10px 12px;border-radius:12px;"><span style="width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;background:#232A39;color:#fff">4</span><span style="font-weight:500;color:#9AA3B5">Color y tema</span></div><div class="row" style="gap:12px;padding:10px 12px;border-radius:12px;"><span style="width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;background:#232A39;color:#fff">5</span><span style="font-weight:500;color:#9AA3B5">Tiendas y horas</span></div><div class="row" style="gap:12px;padding:10px 12px;border-radius:12px;"><span style="width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;background:#232A39;color:#fff">6</span><span style="font-weight:500;color:#9AA3B5">Música y TV</span></div><div class="row" style="gap:12px;padding:10px 12px;border-radius:12px;"><span style="width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;background:#232A39;color:#fff">7</span><span style="font-weight:500;color:#9AA3B5">Control y atajos</span></div><div class="row" style="gap:12px;padding:10px 12px;border-radius:12px;"><span style="width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;background:#232A39;color:#fff">8</span><span style="font-weight:500;color:#9AA3B5">Listo</span></div>
+<div style="flex:1"></div><span class="sm mut" style="padding:0 12px">Todo se puede cambiar después en Configuración.</span></aside>
+<div class="col" style="flex:1;min-width:0;padding:40px 48px 26px;gap:20px">
+<div class="col" style="gap:8px"><h1 class="h" style="font-size:32px">Bienvenido a AIO</h1><span class="mut" style="font-size:15px">Vamos a dejar todo listo en unos minutos.</span></div>
+<div class="row" style="gap:28px;align-items:center">
+<div style="width:150px;height:150px;border-radius:42px;background:{{accent}};display:flex;align-items:center;justify-content:center;font-family:'Space Grotesk',Inter,sans-serif;font-weight:800;font-size:52px;box-shadow:0 20px 70px rgba(124,92,255,.45);flex:none;animation:logoPop 1s cubic-bezier(.2,1.4,.4,1) both">AIO</div>
+<div class="col" style="gap:10px"><span style="font-size:17px;color:#C9D0DD;line-height:1.5">Tus juegos, tu música, Cine, TV en vivo y el navegador en un solo lugar. Se maneja igual de bien con control, teclado o pantalla táctil.</span></div></div>
+<div class="col" style="gap:10px"><span style="font-weight:700">Idioma</span><div class="row" style="gap:10px"><div class="row" style="gap:10px;height:48px;padding:0 16px;border-radius:14px;background:#141821;outline:3px solid #fff;min-width:320px"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px;"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg><span style="font-weight:600;flex:1">Español (México)</span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;transform:rotate(90deg)"><path d="M9 18l6-6-6-6"/></svg></div></div></div>
+<div class="col" style="gap:10px"><span style="font-weight:700">¿Cómo lo vas a usar más?</span><div class="row" style="gap:8px;flex-wrap:wrap"><button class="chip" style="padding:9px 16px;font-size:14px;">Con control</button><button class="chip" style="padding:9px 16px;font-size:14px;">Con teclado y mouse</button><button class="chip" style="padding:9px 16px;font-size:14px;background:#F2F4F8;color:#0B0D12;font-weight:800">Con ambos</button><button class="chip" style="padding:9px 16px;font-size:14px;">Pantalla táctil</button></div><span class="sm mut">Esto decide si AIO abre en Big Picture o en modo escritorio. Cambia solo cuando conectas o sueltas el control.</span></div>
+<button class="btn" style="align-self:flex-start;background:transparent;color:#C9D0DD;padding-left:0"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>Traer mis ajustes de otra PC (archivo de respaldo)</button>
+<div style="flex:1"></div>
+<div class="row" style="justify-content:space-between"><button class="btn">Atrás</button><div class="row" style="gap:10px"><button class="btn" style="background:transparent">Omitir</button><button class="btn" style="background:{{accent}};font-weight:700;padding:12px 28px">Siguiente</button></div></div>
+</div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#7C5CFF","options":["#7C5CFF","#2F7BFF","#E5484D","#F5A524"]},"$preview":{"width":1440,"height":810}}'>
+class Component extends DCLogic {
+
+renderVals() {
+
+return { accent: this.props.accent ?? '#7C5CFF' };
+}
+}
+</script>
+</body>
+</html>

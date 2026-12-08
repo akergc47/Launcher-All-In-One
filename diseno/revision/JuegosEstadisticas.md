@@ -1,0 +1,94 @@
+# Estadísticas
+
+- Archivo de la ilustración: `JuegosEstadisticas.dc.html` · página «Juegos» · 1440×900
+- Referencia: `diseno/referencias/JuegosEstadisticas.png`
+- Medidas de cada elemento: `diseno/medidas/JuegosEstadisticas.json`
+
+## Textos y elementos (en orden)
+
+- [ ] AIO
+- [ ] LB
+- [ ] Botón: Inicio
+- [ ] Juegos
+- [ ] Botón: Música
+- [ ] Botón: Cine
+- [ ] Botón: TV en vivo
+- [ ] Botón: Navegador
+- [ ] RB
+- [ ] Botón: Buscar
+- [ ] Botón: Notificaciones
+- [ ] Botón: Configuración
+- [ ] 82% 7:24 p. m.
+- [ ] Biblioteca
+- [ ] Descubrir
+- [ ] Descargas
+- [ ] Estadísticas
+- [ ] Todo el tiempo
+- [ ] Este año
+- [ ] 30 días
+- [ ] 7 días
+- [ ] Todas las tiendas
+- [ ] Ordenar: más horas
+- [ ] Tiempo total 1 248 h de Steam, Xbox, Epic y AIO
+- [ ] Juegos 124 37 instalados
+- [ ] Terminados 18 15 %
+- [ ] Para terminar los que juegas ~75 h 4 juegos activos
+- [ ] Espacio usado 1.4 TB D: y E:
+- [ ] Horas por semana
+- [ ] Horas
+- [ ] Sesiones
+- [ ] S1
+- [ ] S2
+- [ ] S3
+- [ ] S4
+- [ ] S5
+- [ ] S6
+- [ ] S7
+- [ ] S8
+- [ ] S9
+- [ ] S10
+- [ ] S11
+- [ ] S12
+- [ ] Más jugados
+- [ ] Más
+- [ ] Menos
+- [ ] HELLDIVERS 2 315 h
+- [ ] The Witcher 3 96 h
+- [ ] Need for Speed Heat 58 h
+- [ ] Forza Horizon 5 41 h
+- [ ] Diablo IV 30 h
+- [ ] Te falta para terminar
+- [ ] Menos falta
+- [ ] Más falta
+- [ ] Red Dead Redemption 2 faltan ~48 h
+- [ ] ARC Raiders faltan ~22 h
+- [ ] Hades II faltan ~3 h
+- [ ] Bodycam faltan ~2 h
+- [ ] Mejor valorados por la comunidad
+- [ ] Steam
+- [ ] GOG
+- [ ] OpenCritic
+- [ ] Hades II Steam 98 %
+- [ ] The Witcher 3 GOG 4.8 ★
+- [ ] HELLDIVERS 2 Steam 92 %
+- [ ] Forza Horizon 5 OpenCritic 92
+- [ ] Mejor valorados por ti
+- [ ] 5 ★
+- [ ] Peor
+- [ ] The Witcher 3
+- [ ] HELLDIVERS 2
+- [ ] Hades II
+- [ ] Bodycam
+- [ ] Fortnite
+- [ ] Espacio por tienda
+- [ ] Tienda
+- [ ] Juego
+- [ ] 1.4 TB
+- [ ] Steam · 46 % Xbox · 20 % Epic · 14 % EA · 12 % Otros · 8 %
+
+## Comportamiento
+
+- [ ] Navegación con control (cruceta, A, B, LB/RB, LT/RT) igual a las pistas de abajo
+- [ ] Navegación con teclado y mouse
+- [ ] Animaciones y tiempos según `diseno/animaciones.json`
+

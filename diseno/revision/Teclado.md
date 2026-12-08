@@ -1,0 +1,96 @@
+# Teclado en pantalla
+
+- Archivo de la ilustración: `Teclado.dc.html` · página «Menús, controles y avisos» · 1440×810
+- Referencia: `diseno/referencias/Teclado.png`
+- Medidas de cada elemento: `diseno/medidas/Teclado.json`
+
+## Textos y elementos (en orden)
+
+- [ ] AIO
+- [ ] LB
+- [ ] Inicio
+- [ ] Botón: Juegos
+- [ ] Botón: Música
+- [ ] Botón: Cine
+- [ ] Botón: TV en vivo
+- [ ] Botón: Navegador
+- [ ] RB
+- [ ] Botón: Buscar
+- [ ] Botón: Notificaciones
+- [ ] Botón: Configuración
+- [ ] 82% 7:24 p. m.
+- [ ] red dea Busca en Juegos, Música, Cine, TV y la web
+- [ ] JUEGOS
+- [ ] ST Red Dead Redemption 2
+- [ ] ST Red Dead Online
+- [ ] EP Redout 2
+- [ ] MÚSICA · CINE · TV · WEB
+- [ ] Dead Red (canción) Mar Azul
+- [ ] Red (película) Cine
+- [ ] Red Deportiva 2 TV en vivo · canal 14
+- [ ] Buscar «red dea» en la web Navegador
+- [ ] Red Dead Redemption 2
+- [ ] red dead
+- [ ] Redout
+- [ ] redacción
+- [ ] Botón: Dictar
+- [ ] Botón: Mover teclado
+- [ ] 1
+- [ ] 2
+- [ ] 3
+- [ ] 4
+- [ ] 5
+- [ ] 6
+- [ ] 7
+- [ ] 8
+- [ ] 9
+- [ ] 0
+- [ ] ⌫
+- [ ] q
+- [ ] w
+- [ ] e
+- [ ] r
+- [ ] t
+- [ ] y
+- [ ] u
+- [ ] i
+- [ ] o
+- [ ] p
+- [ ] ´
+- [ ] a
+- [ ] s
+- [ ] d
+- [ ] f
+- [ ] g
+- [ ] h
+- [ ] j
+- [ ] k
+- [ ] l
+- [ ] ñ
+- [ ] Buscar
+- [ ] ⇧
+- [ ] z
+- [ ] x
+- [ ] c
+- [ ] v
+- [ ] b
+- [ ] n
+- [ ] m
+- [ ] ,
+- [ ] .
+- [ ] -
+- [ ] &123
+- [ ] @
+- [ ] espacio
+- [ ] .com
+- [ ] ←
+- [ ] →
+- [ ] Ocultar
+- [ ] X Borrar Y Espacio LT Mayúsculas RT Símbolos LB · RB Mover cursor Menú Buscar B Cerrar
+
+## Comportamiento
+
+- [ ] Navegación con control (cruceta, A, B, LB/RB, LT/RT) igual a las pistas de abajo
+- [ ] Navegación con teclado y mouse
+- [ ] Animaciones y tiempos según `diseno/animaciones.json`
+

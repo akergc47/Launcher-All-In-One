@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Video de inicio</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#07090D}*{box-sizing:border-box}
+.r{font-family:Inter,system-ui,sans-serif;color:#F2F4F8;background:#0B0D12;position:relative;overflow:hidden;font-size:14px}
+.h{font-family:'Space Grotesk',Inter,sans-serif;margin:0}
+.btn{font:inherit;font-size:14px;border:0;border-radius:12px;padding:10px 16px;background:#1C2130;color:#F2F4F8;cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.ib{font:inherit;border:0;background:transparent;color:#C9D0DD;cursor:pointer;width:40px;height:40px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.cov{position:relative;border-radius:12px;overflow:hidden;display:flex;align-items:flex-end;padding:10px;color:#fff;font-weight:700;font-size:13px;line-height:1.2;flex:none;text-shadow:0 1px 3px rgba(0,0,0,.6);transition:transform .28s cubic-bezier(.2,.8,.2,1),box-shadow .28s ease}
+.bdg{position:absolute;top:6px;right:6px;height:20px;min-width:22px;padding:0 5px;border-radius:6px;background:rgba(0,0,0,.72);font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;letter-spacing:.3px;color:#fff;text-shadow:none}
+.foc{box-shadow:0 0 0 3px #fff,0 18px 34px rgba(0,0,0,.55);transform:translateY(-6px) scale(1.1);z-index:2}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.mut{color:#9AA3B5}.sm{font-size:12px}
+.chip{font:inherit;font-size:13px;border:0;border-radius:999px;padding:7px 13px;background:#1C2130;color:#C9D0DD;cursor:pointer;white-space:nowrap}
+.card{background:#141821;border:1px solid #232A39;border-radius:16px}
+.row{display:flex;align-items:center}.col{display:flex;flex-direction:column}
+.kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;border:1.5px solid #C9D0DD;font-size:11px;font-weight:700;color:#F2F4F8}
+.glass{position:relative;isolation:isolate;text-shadow:0 1px 2px rgba(0,0,0,.3);background:linear-gradient(135deg,rgba(255,255,255,.22),rgba(255,255,255,.07) 42%,rgba(255,255,255,.05));-webkit-backdrop-filter:blur(24px) saturate(190%) brightness(1.06);backdrop-filter:blur(24px) saturate(190%) brightness(1.06);border:1px solid rgba(255,255,255,.32);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -1px 1px rgba(255,255,255,.2),inset 1px 0 0 rgba(255,255,255,.14),inset -1px 0 0 rgba(255,255,255,.1),0 22px 50px rgba(0,0,0,.42)}
+.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;background:radial-gradient(140% 70% at 12% -12%,rgba(255,255,255,.42),rgba(255,255,255,0) 46%),radial-gradient(90% 60% at 100% 125%,rgba(255,255,255,.16),rgba(255,255,255,0) 52%)}
+.glass::after{content:"";position:absolute;inset:1px;border-radius:inherit;pointer-events:none;z-index:-1;box-shadow:inset 0 10px 18px -10px rgba(255,255,255,.35),inset 0 -12px 20px -12px rgba(0,0,0,.3)}
+.av{width:20px;height:20px;border-radius:50%;border:2px solid #0B0D12;margin-left:-7px;flex:none;display:inline-flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:#fff}
+.anim-cov{background-size:220% 220% !important;animation:covmove 7s ease-in-out infinite alternate}
+@keyframes covmove{from{background-position:0% 30%}to{background-position:100% 70%}}
+@keyframes fadeBlack{from{opacity:1}to{opacity:0}}@keyframes logoIn{0%{opacity:0;transform:translate(-50%,-46%) scale(.8)}60%{opacity:1}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@keyframes pulse{from{filter:brightness(.8)}to{filter:brightness(1.25)}}@keyframes float{from{transform:translateY(0)}to{transform:translateY(-40px)}}
+@keyframes tIn{from{opacity:0;transform:translateX(40px) scale(.92)}to{opacity:1;transform:none}}@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}@keyframes ring{from{stroke-dashoffset:132}to{stroke-dashoffset:0}}
+</style>
+</helmet>
+<div class="r" style="width:100%;height:810px;background:#000">
+<div aria-hidden="true" style="position:absolute;inset:0;background:radial-gradient(60% 70% at 50% 55%,#3D2E7A,#150F33 55%,#000);animation:pulse 6s ease-in-out infinite alternate"></div>
+<div aria-hidden="true" style="position:absolute;inset:0"><i style="position:absolute;left:0px;top:0px;width:3px;height:3px;border-radius:50%;background:rgba(255,255,255,0.25);animation:float 6s 0.0s ease-in-out infinite alternate"></i><i style="position:absolute;left:137px;top:89px;width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,0.37);animation:float 7s 0.3s ease-in-out infinite alternate"></i><i style="position:absolute;left:274px;top:178px;width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,0.49);animation:float 8s 0.6s ease-in-out infinite alternate"></i><i style="position:absolute;left:411px;top:267px;width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,0.61);animation:float 9s 0.9s ease-in-out infinite alternate"></i><i style="position:absolute;left:548px;top:356px;width:3px;height:3px;border-radius:50%;background:rgba(255,255,255,0.73);animation:float 10s 1.2s ease-in-out infinite alternate"></i><i style="position:absolute;left:685px;top:445px;width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,0.25);animation:float 6s 1.5s ease-in-out infinite alternate"></i><i style="position:absolute;left:822px;top:534px;width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,0.37);animation:float 7s 1.8s ease-in-out infinite alternate"></i><i style="position:absolute;left:959px;top:623px;width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,0.49);animation:float 8s 2.1s ease-in-out infinite alternate"></i><i style="position:absolute;left:1096px;top:712px;width:3px;height:3px;border-radius:50%;background:rgba(255,255,255,0.61);animation:float 9s 2.4s ease-in-out infinite alternate"></i><i style="position:absolute;left:1233px;top:21px;width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,0.73);animation:float 10s 2.7s ease-in-out infinite alternate"></i><i style="position:absolute;left:1370px;top:110px;width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,0.25);animation:float 6s 3.0s ease-in-out infinite alternate"></i><i style="position:absolute;left:107px;top:199px;width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,0.37);animation:float 7s 3.3s ease-in-out infinite alternate"></i><i style="position:absolute;left:244px;top:288px;width:3px;height:3px;border-radius:50%;background:rgba(255,255,255,0.49);animation:float 8s 3.6s ease-in-out infinite alternate"></i><i style="position:absolute;left:381px;top:377px;width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,0.61);animation:float 9s 3.9s ease-in-out infinite alternate"></i><i style="position:absolute;left:518px;top:466px;width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,0.73);animation:float 10s 4.2s ease-in-out infinite alternate"></i><i style="position:absolute;left:655px;top:555px;width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,0.25);animation:float 6s 4.5s ease-in-out infinite alternate"></i><i style="position:absolute;left:792px;top:644px;width:3px;height:3px;border-radius:50%;background:rgba(255,255,255,0.37);animation:float 7s 4.8s ease-in-out infinite alternate"></i><i style="position:absolute;left:929px;top:733px;width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,0.49);animation:float 8s 5.1s ease-in-out infinite alternate"></i><i style="position:absolute;left:1066px;top:42px;width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,0.61);animation:float 9s 5.4s ease-in-out infinite alternate"></i><i style="position:absolute;left:1203px;top:131px;width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,0.73);animation:float 10s 5.7s ease-in-out infinite alternate"></i><i style="position:absolute;left:1340px;top:220px;width:3px;height:3px;border-radius:50%;background:rgba(255,255,255,0.25);animation:float 6s 6.0s ease-in-out infinite alternate"></i><i style="position:absolute;left:77px;top:309px;width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,0.37);animation:float 7s 6.3s ease-in-out infinite alternate"></i><i style="position:absolute;left:214px;top:398px;width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,0.49);animation:float 8s 6.6s ease-in-out infinite alternate"></i><i style="position:absolute;left:351px;top:487px;width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,0.61);animation:float 9s 6.9s ease-in-out infinite alternate"></i><i style="position:absolute;left:488px;top:576px;width:3px;height:3px;border-radius:50%;background:rgba(255,255,255,0.73);animation:float 10s 7.2s ease-in-out infinite alternate"></i><i style="position:absolute;left:625px;top:665px;width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,0.25);animation:float 6s 7.5s ease-in-out infinite alternate"></i><i style="position:absolute;left:762px;top:754px;width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,0.37);animation:float 7s 7.8s ease-in-out infinite alternate"></i><i style="position:absolute;left:899px;top:63px;width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,0.49);animation:float 8s 8.1s ease-in-out infinite alternate"></i></div>
+<div class="col" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);align-items:center;gap:18px;animation:logoIn 2.4s .6s cubic-bezier(.2,1,.3,1) both">
+<div style="width:150px;height:150px;border-radius:44px;background:{{accent}};display:flex;align-items:center;justify-content:center;font-family:'Space Grotesk',Inter,sans-serif;font-weight:800;font-size:54px;box-shadow:0 0 120px {{accent}}">AIO</div>
+<span class="h" style="font-size:20px;letter-spacing:6px;color:#E6E2FF">TU VIDEO DE INICIO</span></div>
+<div aria-hidden="true" style="position:absolute;inset:0;background:#000;animation:fadeBlack 1.4s ease both;pointer-events:none"></div>
+<div class="glass row" style="position:absolute;right:28px;top:28px;gap:14px;width:400px;padding:14px 16px;border-radius:22px;animation:tIn .7s 3s cubic-bezier(.2,1.3,.4,1) both">
+<span style="width:44px;height:44px;border-radius:14px;background:{{accent}};display:flex;align-items:center;justify-content:center;flex:none"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:22px;height:22px;"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></span>
+<span class="col" style="min-width:0"><span style="font-weight:800;font-size:15px">¡Buenas noches, jugador!</span><span class="sm" style="color:#E6E9F0">HELLDIVERS 2 te espera donde lo dejaste · 2 descargas listas</span></span></div>
+<div class="col" onPointerDown="{{press}}" onPointerUp="{{release}}" onPointerLeave="{{release}}" onPointerCancel="{{release}}" style="position:absolute;right:20px;bottom:20px;align-items:center;gap:4px;cursor:pointer;user-select:none;touch-action:none;color:#fff;animation:fadeUp .6s 1s both" role="button" aria-label="Mantén A para saltar la intro">
+<span style="position:relative;width:34px;height:34px;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 48 48" aria-hidden="true" style="position:absolute;inset:0;width:34px;height:34px;transform:rotate(-90deg)"><circle cx="24" cy="24" r="21" fill="rgba(0,0,0,.35)" stroke="rgba(255,255,255,.35)" stroke-width="2"/><circle cx="24" cy="24" r="21" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-dasharray="132" stroke-dashoffset="132" style="{{ringAnim}}" onAnimationEnd="{{skip}}"/></svg><span style="font-weight:800;font-size:12px;position:relative">A</span></span>
+<span style="font-weight:700;font-size:11px;letter-spacing:.3px">Mantén para saltar</span></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#7C5CFF","options":["#7C5CFF","#2F7BFF","#E5484D","#F5A524"]},"$preview":{"width":1440,"height":810}}'>
+class Component extends DCLogic {
+
+state = { hold: false };
+
+press() { this.setState({ hold: true }); }
+
+release() { this.setState({ hold: false }); }
+
+skip() { window.location.href = 'Main.dc.html'; }
+
+renderVals() {
+
+const hold = !!this.state.hold;
+return { accent: this.props.accent ?? '#7C5CFF', press: this.press, release: this.release, skip: this.skip, ringAnim: hold ? 'animation:ring 1.2s linear forwards' : 'none' };
+}
+}
+</script>
+</body>
+</html>

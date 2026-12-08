@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Inicio · con tema Aurora</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#07090D}*{box-sizing:border-box}
+.r{font-family:Inter,system-ui,sans-serif;color:#F2F4F8;background:#0B0D12;position:relative;overflow:hidden;font-size:14px}
+.h{font-family:'Space Grotesk',Inter,sans-serif;margin:0}
+.btn{font:inherit;font-size:14px;border:0;border-radius:12px;padding:10px 16px;background:#1C2130;color:#F2F4F8;cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.ib{font:inherit;border:0;background:transparent;color:#C9D0DD;cursor:pointer;width:40px;height:40px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.cov{position:relative;border-radius:12px;overflow:hidden;display:flex;align-items:flex-end;padding:10px;color:#fff;font-weight:700;font-size:13px;line-height:1.2;flex:none;text-shadow:0 1px 3px rgba(0,0,0,.6);transition:transform .28s cubic-bezier(.2,.8,.2,1),box-shadow .28s ease}
+.bdg{position:absolute;top:6px;right:6px;height:20px;min-width:22px;padding:0 5px;border-radius:6px;background:rgba(0,0,0,.72);font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;letter-spacing:.3px;color:#fff;text-shadow:none}
+.foc{box-shadow:0 0 0 3px #fff,0 18px 34px rgba(0,0,0,.55);transform:translateY(-6px) scale(1.1);z-index:2}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.mut{color:#9AA3B5}.sm{font-size:12px}
+.chip{font:inherit;font-size:13px;border:0;border-radius:999px;padding:7px 13px;background:#1C2130;color:#C9D0DD;cursor:pointer;white-space:nowrap}
+.card{background:#141821;border:1px solid #232A39;border-radius:16px}
+.row{display:flex;align-items:center}.col{display:flex;flex-direction:column}
+.kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;border:1.5px solid #C9D0DD;font-size:11px;font-weight:700;color:#F2F4F8}
+.glass{position:relative;isolation:isolate;text-shadow:0 1px 2px rgba(0,0,0,.3);background:linear-gradient(135deg,rgba(255,255,255,.22),rgba(255,255,255,.07) 42%,rgba(255,255,255,.05));-webkit-backdrop-filter:blur(24px) saturate(190%) brightness(1.06);backdrop-filter:blur(24px) saturate(190%) brightness(1.06);border:1px solid rgba(255,255,255,.32);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -1px 1px rgba(255,255,255,.2),inset 1px 0 0 rgba(255,255,255,.14),inset -1px 0 0 rgba(255,255,255,.1),0 22px 50px rgba(0,0,0,.42)}
+.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;background:radial-gradient(140% 70% at 12% -12%,rgba(255,255,255,.42),rgba(255,255,255,0) 46%),radial-gradient(90% 60% at 100% 125%,rgba(255,255,255,.16),rgba(255,255,255,0) 52%)}
+.glass::after{content:"";position:absolute;inset:1px;border-radius:inherit;pointer-events:none;z-index:-1;box-shadow:inset 0 10px 18px -10px rgba(255,255,255,.35),inset 0 -12px 20px -12px rgba(0,0,0,.3)}
+.av{width:20px;height:20px;border-radius:50%;border:2px solid #0B0D12;margin-left:-7px;flex:none;display:inline-flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:#fff}
+.anim-cov{background-size:220% 220% !important;animation:covmove 7s ease-in-out infinite alternate}
+@keyframes covmove{from{background-position:0% 30%}to{background-position:100% 70%}}
+.tab{font:inherit;border:0;background:transparent;color:#C9D6F0;font-size:17px;font-weight:300;padding:6px 2px;cursor:pointer;white-space:nowrap}
+.sq{width:96px;height:96px;border-radius:14px;flex:none;position:relative;overflow:hidden}
+.mc{background:rgba(8,18,44,.55);border:1px solid rgba(255,255,255,.14);border-radius:16px}
+</style>
+</helmet>
+<div class="r" style="width:100%;height:810px;position:relative">
+<div aria-hidden="true" style="position:absolute;inset:0;background:linear-gradient(135deg,#1D3A7A 0%,#16306A 45%,#0B1B3E 100%)"></div>
+<div aria-hidden="true" style="position:absolute;right:0;top:0;bottom:0;width:64%;background:radial-gradient(110% 80% at 68% 28%,rgba(122,46,46,.75),rgba(122,46,46,0) 62%)"></div>
+<div aria-hidden="true" style="position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,16,40,.9) 0%,rgba(8,16,40,.45) 42%,rgba(8,16,40,0) 70%),linear-gradient(0deg,rgba(8,16,40,.85) 0%,rgba(8,16,40,0) 40%)"></div>
+<div style="position:relative;display:flex;flex-direction:column;height:100%">
+<div class="row" style="justify-content:space-between;padding:22px 48px 0;gap:18px">
+<div class="row" style="gap:22px"><span class="kbd">LB</span><button class="tab" style="color:#fff;font-weight:600">Inicio</button><button class="tab">Juegos</button><button class="tab">Música</button><button class="tab">Cine</button><button class="tab">TV en vivo</button><button class="tab">Navegador</button><span class="kbd">RB</span></div>
+<div class="row" style="gap:6px;color:#DDE6FA"><button class="ib" aria-label="Buscar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px;"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></button><button class="ib" aria-label="Notificaciones"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px;"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></button><button class="ib" aria-label="Configuración" title="Configuración"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px;"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button><span class="row" style="gap:6px;margin-left:6px;color:#3FCF8E" title="Batería del control"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px;"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v4M5 13h4"/><circle cx="16" cy="12" r="1"/><circle cx="18" cy="14" r="1"/></svg><span class="sm" style="color:#DDE6FA">70 %</span></span><span class="row" style="gap:6px;margin-left:10px" title="Batería de la PC"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:17px;height:17px;"><rect x="2" y="7" width="18" height="10" rx="2"/><path d="M22 11v2M5 10v4M8 10v4M11 10v4"/></svg><span class="sm">82 %</span></span><span style="font-size:17px;font-weight:300;margin-left:12px;white-space:nowrap">7:24 p. m.</span><div style="width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;margin-left:8px;flex:none"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px;"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></div></div>
+</div>
+<div class="row" style="gap:12px;padding:34px 48px 0;align-items:center">
+<div class="sq" style="width:118px;height:118px;background:#7A2E2E;box-shadow:0 0 0 3px #fff,0 16px 30px rgba(0,0,0,.45)"><span class="bdg" style="background:#1B2838">ST</span></div>
+<div class="sq" style="background:#2E4A7A"><span class="bdg" style="background:#1B2838">ST</span></div><div class="sq" style="background:#3D2E7A"><span class="bdg" style="background:#1B2838">ST</span></div><div class="sq" style="background:#2E6B5A"><span class="bdg" style="background:#1B2838">ST</span></div><div class="sq" style="background:#7A5A2E"><span class="bdg" style="background:#1B2838">ST</span></div><div class="sq" style="background:#4A4F5C"><span class="bdg" style="background:#1E5BD8">UBI</span></div><div class="sq" style="background:#2E5F7A"><span class="bdg" style="background:#2A2A2A">EP</span></div><div class="sq" style="background:#6B2E5A"><span class="bdg" style="background:#107C10">XB</span></div>
+<div class="sq" style="background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;color:#DDE6FA"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:30px;height:30px;"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></div>
+</div>
+<div class="col" style="padding:40px 48px 0;gap:12px;max-width:760px">
+<span class="row sm" style="gap:8px;color:#C9D6F0"><span style="padding:2px 7px;border-radius:6px;background:#1B2838;font-size:11px;font-weight:800;color:#fff">ST</span>Steam · Instalado</span>
+<h1 class="h" style="font-family:Inter,sans-serif;font-size:58px;font-weight:300;letter-spacing:-.5px;line-height:1.05">Red Dead Redemption 2</h1>
+<span style="color:#C9D6F0;font-size:15px;font-weight:300">2.6 h jugadas · Te faltan ~48 h para la historia</span>
+<div class="row" style="gap:12px;margin-top:8px"><label class="btn" style="background:#fff;color:#0B0D12;border-radius:999px;padding:12px 44px;font-weight:600;font-size:15px;cursor:pointer">Jugar</label><button class="ib" aria-label="Más opciones" style="background:rgba(255,255,255,.18);color:#fff;border-radius:50%;width:44px;height:44px"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px;"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></div>
+</div>
+<div style="flex:1"></div>
+<div class="col" style="padding:0 48px 14px;gap:10px">
+<span class="sm" style="color:#C9D6F0;font-weight:500;letter-spacing:.3px">Multimedia</span>
+<div class="row" style="gap:14px;flex-wrap:wrap">
+<div class="mc row" style="gap:14px;padding:12px 14px 12px 12px;width:380px;max-width:100%"><div style="position:relative;width:120px;height:68px;border-radius:10px;background:#2E4A3A;overflow:hidden;flex:none"><span style="position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(0,0,0,.45)"><i style="display:block;width:60%;height:4px;background:#fff"></i></span></div><div class="col" style="gap:3px;min-width:0;flex:1"><span style="font-size:11px;font-weight:700;letter-spacing:.5px;color:#C9D6F0">SEGUIR VIENDO · CINE</span><span style="font-weight:600;font-size:15px">The Last of Us</span><span class="sm" style="color:#C9D6F0">T1 E3 · faltan 24 min</span></div><button class="ib" aria-label="Reanudar The Last of Us" style="background:#fff;color:#0B0D12;border-radius:50%"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;"><path d="M6 4l14 8-14 8z" style="fill:currentColor"/></svg></button></div>
+<div class="mc row" style="gap:14px;padding:12px 14px 12px 12px;width:380px;max-width:100%"><div style="width:68px;height:68px;border-radius:10px;background:#3D2E7A;flex:none"></div><div class="col" style="gap:3px;min-width:0;flex:1"><span style="font-size:11px;font-weight:700;letter-spacing:.5px;color:#C9D6F0">ÚLTIMA CANCIÓN · MÚSICA</span><span style="font-weight:600;font-size:15px">Luces de neón</span><span class="sm" style="color:#C9D6F0">Los Satélites · 1:42 de 3:58</span></div><button class="ib" aria-label="Reproducir Luces de neón" style="background:#fff;color:#0B0D12;border-radius:50%"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;"><path d="M6 4l14 8-14 8z" style="fill:currentColor"/></svg></button></div>
+</div></div>
+<div class="row" style="gap:18px;padding:8px 48px 14px;font-size:12px;color:#C9D6F0;flex-wrap:wrap"><span class="row" style="gap:6px"><span class="kbd">A</span>Elegir</span><span class="row" style="gap:6px"><span class="kbd">B</span>Atrás</span><span class="row" style="gap:6px"><span class="kbd">Y</span>Buscar</span><span class="row" style="gap:6px"><span class="kbd">Vista + Menú</span>Menú rápido</span><span class="row" style="gap:6px"><span class="kbd">Guía</span>Menú principal</span><span style="flex:1"></span><span class="row" style="gap:6px;color:#DDE6FA">Tema: Aurora · se cambia en Configuración › General › Apariencia y efectos</span></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#7C5CFF","options":["#7C5CFF","#2F7BFF","#E5484D","#F5A524"]},"$preview":{"width":1440,"height":810}}'>
+class Component extends DCLogic {
+
+renderVals() {
+
+return { accent: this.props.accent ?? '#7C5CFF' };
+}
+}
+</script>
+</body>
+</html>

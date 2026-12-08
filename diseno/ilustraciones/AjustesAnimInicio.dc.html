@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Ajustes · Animación al iniciar un juego</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#07090D}*{box-sizing:border-box}
+.r{font-family:Inter,system-ui,sans-serif;color:#F2F4F8;background:#0B0D12;position:relative;overflow:hidden;font-size:14px}
+.h{font-family:'Space Grotesk',Inter,sans-serif;margin:0}
+.btn{font:inherit;font-size:13px;border:0;border-radius:10px;padding:8px 12px;background:#1C2130;color:#F2F4F8;cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.sm{font-size:12px}.mut{color:#9AA3B5}
+.card{background:#141821;border:1px solid #232A39;border-radius:16px}
+.row{display:flex;align-items:center}.col{display:flex;flex-direction:column}
+.opt{padding:14px;gap:10px;width:360px;height:336px}
+.stage{position:relative;height:180px;border-radius:12px;overflow:hidden;background:radial-gradient(90% 90% at 50% 30%,#1C2440,#0B0D12 75%)}
+.stage > div, .stage > span.lg{position:absolute}
+.con{left:120px;top:62px;width:170px;height:66px;border-radius:12px;background:#1E232E;box-shadow:inset 0 -5px 0 #12151C;z-index:3}
+.led{right:14px;top:14px;width:8px;height:8px;border-radius:50%;background:#2A3142}
+.slot{left:140px;top:92px;width:130px;height:6px;border-radius:3px;background:#05070A;z-index:4}
+.tslot{left:165px;top:66px;width:80px;height:5px;border-radius:3px;background:#05070A;z-index:4}
+.glow{left:120px;top:62px;width:170px;height:66px;border-radius:12px;opacity:0;z-index:2}
+.cart{left:173px;top:36px;width:64px;height:44px;border-radius:5px 5px 3px 3px;background:linear-gradient(#6A707E,#4A4F5C);z-index:2}
+.cart::after{content:"";position:absolute;left:10px;right:10px;top:8px;height:24px;border-radius:3px;background:#2E5F7A}
+.disc{left:8px;top:53px;width:84px;height:84px;border-radius:50%;background:radial-gradient(circle,#0B0D12 0 9px,#2E6B5A 10px 100%);z-index:2}
+.disk{left:10px;top:64px;width:56px;height:56px;border-radius:6px;background:#3A4256;z-index:2}
+.disk::after{content:"";position:absolute;left:8px;right:8px;top:8px;height:38px;border-radius:3px;background:#3D2E7A}
+.tray{left:170px;top:88px;width:120px;height:8px;border-radius:3px;background:#2A3142;z-index:2}
+.tdisc{left:30px;top:-40px;width:56px;height:56px;border-radius:50%;background:radial-gradient(circle,#0B0D12 0 7px,#2E6B5A 8px 100%);opacity:0}
+.disc2{left:50%;top:50%;width:90px;height:90px;margin:-45px 0 0 -45px;border-radius:50%;background:#2E6B5A;opacity:0}
+.ring{left:50%;top:50%;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:3px solid #2F7BFF;opacity:0}
+.pix{left:104px;top:50px;width:120px;height:80px;border-radius:6px;background:linear-gradient(135deg,#7C5CFF,#2F7BFF)}
+.pix::after{content:"";position:absolute;inset:0;border-radius:6px;background-image:linear-gradient(rgba(0,0,0,.28) 1px,transparent 1px),linear-gradient(90deg,rgba(0,0,0,.28) 1px,transparent 1px);background-size:10px 10px}
+.ir{inset:0;background:linear-gradient(135deg,#2E6B5A,#2E5F7A)}
+.irr{left:50%;top:50%;width:150px;height:150px;margin:-75px 0 0 -75px;border-radius:50%;border:3px solid #fff;opacity:0}
+.zc{left:119px;top:55px;width:90px;height:60px;border-radius:8px;background:linear-gradient(135deg,#F5A524,#7A2E5A)}
+.lg{left:12px;bottom:10px;display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:#C9D0DD;z-index:6}
+.spin{width:14px;height:14px;border-radius:50%;border:2px solid #3A4357;border-top-color:#3FCF8E;animation:spin .9s linear infinite}
+.radio{width:16px;height:16px;border-radius:50%;border:2px solid #5A6478;flex:none}
+.radio.on{border-color:#2F7BFF;background:radial-gradient(circle,#2F7BFF 0 4px,transparent 5px)}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes ledOn{0%,60%{background:#2A3142;box-shadow:none}72%,100%{background:#3FCF8E;box-shadow:0 0 10px #3FCF8E}}
+@keyframes slotA{0%,60%{background:#05070A;box-shadow:none}66%,100%{background:#2F7BFF;box-shadow:0 0 8px #2F7BFF}}
+.stage .led{animation:ledOn 3.6s ease infinite}
+.stage .slot{animation:slotA 3.6s ease infinite}
+
+/* 1. CD a consola */
+.a1 .disc{animation:cdIn 3.6s cubic-bezier(.4,0,.2,1) infinite}
+.a1 .glow{background:rgba(47,123,255,.35);filter:blur(10px);animation:glowA 3.6s ease infinite}
+@keyframes cdIn{0%{transform:translateX(0) rotate(0)}35%{transform:translateX(60px) rotate(180deg)}55%{transform:translateX(110px) rotate(300deg) scale(.92)}65%{transform:translateX(140px) rotateY(75deg) scale(.7);opacity:1}70%,100%{transform:translateX(150px) rotateY(80deg) scale(.6);opacity:0}}
+@keyframes glowA{0%,60%{opacity:0}66%{opacity:1}75%,100%{opacity:0}}
+
+/* 2. Cartucho agresivo */
+.a2 .cart{animation:cartAg 3.6s linear infinite}
+.a2 .con{animation:shake 3.6s linear infinite}
+@keyframes cartAg{0%{transform:translateY(-170px) rotate(-14deg);opacity:1}36%{transform:translateY(0) rotate(0)}40%{transform:translateY(-8px)}44%{transform:translateY(0)}72%{transform:translateY(0);opacity:1}88%,100%{transform:translateY(12px);opacity:0}}
+@keyframes shake{0%,36%{transform:none}38%{transform:translate(-3px,2px)}40%{transform:translate(3px,-2px)}42%{transform:translate(-2px,1px)}44%,100%{transform:none}}
+
+/* 3. Cartucho suave */
+.a3 .cart{animation:cartSu 3.6s cubic-bezier(.45,0,.25,1) infinite}
+@keyframes cartSu{0%{transform:translateY(-170px);opacity:1}45%{transform:translateY(0)}70%{transform:translateY(0);opacity:1}88%,100%{transform:translateY(12px);opacity:0}}
+
+/* 4. Disquete retro */
+.a4 .disk{animation:diskIn 3.6s cubic-bezier(.5,0,.3,1) infinite}
+.a4 .glow{background:rgba(245,165,36,.3);filter:blur(10px);animation:glowA 3.6s ease infinite}
+@keyframes diskIn{0%{transform:translateX(0);opacity:1}40%{transform:translateX(60px)}55%{transform:translateX(118px);opacity:1}70%,100%{transform:translateX(124px);opacity:0}}
+
+/* 5. Portal */
+.a5 .disc2{animation:portal 3.6s cubic-bezier(.2,.8,.2,1) infinite}
+.a5 .ring{animation:ringA 3.6s ease-out infinite}
+@keyframes portal{0%{opacity:0;transform:scale(.2)}35%{opacity:1;transform:scale(1)}75%{opacity:1;transform:scale(2.6)}100%{opacity:0;transform:scale(3)}}
+@keyframes ringA{0%{opacity:0;transform:scale(.6)}30%{opacity:1}100%{opacity:0;transform:scale(2.4)}}
+
+/* 6. Bandeja de disco */
+.a6 .tray{animation:trayA 3.6s cubic-bezier(.4,0,.2,1) infinite}
+.a6 .tdisc{animation:tdA 3.6s ease infinite}
+@keyframes trayA{0%,8%{transform:translateX(0)}25%,62%{transform:translateX(-130px)}80%,100%{transform:translateX(0)}}
+@keyframes tdA{0%,24%{opacity:0;transform:translateY(-30px)}30%{opacity:1;transform:translateY(0)}56%{opacity:1;transform:rotate(360deg)}62%,100%{opacity:0;transform:rotate(360deg)}}
+
+/* 7. Pixeles */
+.a7 .pix{animation:pixA 3.6s steps(8,end) infinite}
+@keyframes pixA{0%{clip-path:inset(100% 0 0 0);opacity:1}40%{clip-path:inset(0 0 0 0)}70%{opacity:1}85%,100%{opacity:0;clip-path:inset(0 0 0 0)}}
+
+/* 8. Iris */
+.a8 .ir{animation:irisA 3.6s cubic-bezier(.3,.6,.4,1) infinite}
+.a8 .irr{animation:irrA 3.6s ease infinite}
+@keyframes irisA{0%,8%{clip-path:circle(0% at 50% 50%)}45%,70%{clip-path:circle(75% at 50% 50%)}90%,100%{clip-path:circle(0% at 50% 50%)}}
+@keyframes irrA{0%,8%{opacity:0;transform:scale(.6)}30%{opacity:1;transform:scale(1)}70%{opacity:1}85%,100%{opacity:0;transform:scale(1.8)}}
+
+/* 9. Zoom cinematográfico */
+.a9 .zc{animation:zoomA 3.6s cubic-bezier(.3,.7,.3,1) infinite}
+@keyframes zoomA{0%{transform:scale(.6);opacity:0}22%{transform:scale(1);opacity:1}55%{transform:scale(1)}78%,100%{transform:scale(4.6);opacity:0}}
+</style>
+</helmet>
+<div class="r" style="width:100%;height:1240px;padding:28px 36px;display:flex;flex-direction:column;gap:22px">
+<div class="row" style="justify-content:space-between">
+<div class="col" style="gap:4px"><span class="h" style="font-size:26px">Animación al iniciar un juego</span><span class="sm mut">Se reproduce al presionar Start. Elige una y pruébala con sonido.</span></div>
+<span class="sm mut">9 disponibles</span>
+</div>
+<div class="row" style="gap:20px;flex-wrap:wrap;justify-content:center;align-items:stretch">
+
+<div class="card opt col" style="{{bo1}}">
+<div class="row" style="justify-content:space-between"><span style="font-weight:700;font-size:16px">CD a consola</span><span class="sm mut">Consola</span></div>
+<div class="stage a1" id="s1"><div class="glow"></div><div class="con"><div class="led"></div></div><div class="slot"></div><div class="disc"></div><span class="lg"><i class="spin"></i>Abriendo juego</span></div>
+<span class="sm mut">Un disco entra por la ranura de una consola moderna y se ilumina.</span>
+<div class="row" style="justify-content:space-between;margin-top:auto;gap:8px"><button class="btn" onClick="{{s1}}"><span class="{{r1}}"></span>Seleccionar</button><button class="btn" onClick="{{p1}}">Probar con sonido</button></div>
+</div>
+
+<div class="card opt col" style="{{bo2}}">
+<div class="row" style="justify-content:space-between"><span style="font-weight:700;font-size:16px">Cartucho agresivo</span><span class="sm mut">Impacto</span></div>
+<div class="stage a2" id="s2"><div class="con"><div class="led"></div></div><div class="tslot"></div><div class="cart"></div><span class="lg"><i class="spin"></i>Abriendo juego</span></div>
+<span class="sm mut">El cartucho cae y se hunde en la ranura con un golpe seco.</span>
+<div class="row" style="justify-content:space-between;margin-top:auto;gap:8px"><button class="btn" onClick="{{s2}}"><span class="{{r2}}"></span>Seleccionar</button><button class="btn" onClick="{{p2}}">Probar con sonido</button></div>
+</div>
+
+<div class="card opt col" style="{{bo3}}">
+<div class="row" style="justify-content:space-between"><span style="font-weight:700;font-size:16px">Cartucho suave</span><span class="sm mut">Calma</span></div>
+<div class="stage a3" id="s3"><div class="con"><div class="led"></div></div><div class="tslot"></div><div class="cart"></div><span class="lg"><i class="spin"></i>Abriendo juego</span></div>
+<span class="sm mut">El cartucho se desliza despacio hasta asentarse en la consola.</span>
+<div class="row" style="justify-content:space-between;margin-top:auto;gap:8px"><button class="btn" onClick="{{s3}}"><span class="{{r3}}"></span>Seleccionar</button><button class="btn" onClick="{{p3}}">Probar con sonido</button></div>
+</div>
+
+<div class="card opt col" style="{{bo4}}">
+<div class="row" style="justify-content:space-between"><span style="font-weight:700;font-size:16px">Disquete retro</span><span class="sm mut">Años 90</span></div>
+<div class="stage a4" id="s4"><div class="glow"></div><div class="con"><div class="led"></div></div><div class="slot"></div><div class="disk"></div><span class="lg"><i class="spin"></i>Abriendo juego</span></div>
+<span class="sm mut">Un disquete se desliza a la unidad con un clic y un destello ámbar.</span>
+<div class="row" style="justify-content:space-between;margin-top:auto;gap:8px"><button class="btn" onClick="{{s4}}"><span class="{{r4}}"></span>Seleccionar</button><button class="btn" onClick="{{p4}}">Probar con sonido</button></div>
+</div>
+
+<div class="card opt col" style="{{bo5}}">
+<div class="row" style="justify-content:space-between"><span style="font-weight:700;font-size:16px">Portal</span><span class="sm mut">Fluido</span></div>
+<div class="stage a5" id="s5"><div class="disc2"></div><div class="ring"></div><span class="lg"><i class="spin"></i>Abriendo juego</span></div>
+<span class="sm mut">La portada se expande desde el centro con un anillo azul.</span>
+<div class="row" style="justify-content:space-between;margin-top:auto;gap:8px"><button class="btn" onClick="{{s5}}"><span class="{{r5}}"></span>Seleccionar</button><button class="btn" onClick="{{p5}}">Probar con sonido</button></div>
+</div>
+
+<div class="card opt col" style="{{bo6}}">
+<div class="row" style="justify-content:space-between"><span style="font-weight:700;font-size:16px">Bandeja de disco</span><span class="sm mut">Mecánica</span></div>
+<div class="stage a6" id="s6"><div class="con"><div class="led"></div></div><div class="tray"><div class="tdisc"></div></div><span class="lg"><i class="spin"></i>Abriendo juego</span></div>
+<span class="sm mut">La bandeja sale, el disco cae en su sitio y la bandeja se recoge.</span>
+<div class="row" style="justify-content:space-between;margin-top:auto;gap:8px"><button class="btn" onClick="{{s6}}"><span class="{{r6}}"></span>Seleccionar</button><button class="btn" onClick="{{p6}}">Probar con sonido</button></div>
+</div>
+
+<div class="card opt col" style="{{bo7}}">
+<div class="row" style="justify-content:space-between"><span style="font-weight:700;font-size:16px">Pixeles</span><span class="sm mut">Retro</span></div>
+<div class="stage a7" id="s7"><div class="pix"></div><span class="lg"><i class="spin"></i>Abriendo juego</span></div>
+<span class="sm mut">La portada aparece por bloques de píxeles, como en las consolas de antes.</span>
+<div class="row" style="justify-content:space-between;margin-top:auto;gap:8px"><button class="btn" onClick="{{s7}}"><span class="{{r7}}"></span>Seleccionar</button><button class="btn" onClick="{{p7}}">Probar con sonido</button></div>
+</div>
+
+<div class="card opt col" style="{{bo8}}">
+<div class="row" style="justify-content:space-between"><span style="font-weight:700;font-size:16px">Iris</span><span class="sm mut">Cine</span></div>
+<div class="stage a8" id="s8"><div class="ir"></div><div class="irr"></div><span class="lg"><i class="spin"></i>Abriendo juego</span></div>
+<span class="sm mut">Un obturador se abre desde el centro y se cierra al final.</span>
+<div class="row" style="justify-content:space-between;margin-top:auto;gap:8px"><button class="btn" onClick="{{s8}}"><span class="{{r8}}"></span>Seleccionar</button><button class="btn" onClick="{{p8}}">Probar con sonido</button></div>
+</div>
+
+<div class="card opt col" style="{{bo9}}">
+<div class="row" style="justify-content:space-between"><span style="font-weight:700;font-size:16px">Zoom cinematográfico</span><span class="sm mut">Cine</span></div>
+<div class="stage a9" id="s9"><div class="zc"></div><span class="lg"><i class="spin"></i>Abriendo juego</span></div>
+<span class="sm mut">La portada crece hasta llenar la pantalla con un golpe de sonido.</span>
+<div class="row" style="justify-content:space-between;margin-top:auto;gap:8px"><button class="btn" onClick="{{s9}}"><span class="{{r9}}"></span>Seleccionar</button><button class="btn" onClick="{{p9}}">Probar con sonido</button></div>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#7C5CFF","options":["#7C5CFF","#2F7BFF","#E5484D","#F5A524"]},"$preview":{"width":1440,"height":1240}}'>
+class Component extends DCLogic {
+state = { sel: 1 };
+ctx = null;
+
+ac() {
+if (!this.ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; this.ctx = new C(); }
+if (this.ctx.state === 'suspended') this.ctx.resume();
+return this.ctx;
+}
+
+tone(f, dur, type, t, vol, to) {
+const a = this.ac(); if (!a) return;
+const o = a.createOscillator(), g = a.createGain(), t0 = a.currentTime + t;
+o.type = type; o.frequency.setValueAtTime(f, t0);
+if (to) o.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+o.connect(g); g.connect(a.destination); o.start(t0); o.stop(t0 + dur + 0.05);
+}
+
+noise(dur, t, vol, type, f, to) {
+const a = this.ac(); if (!a) return;
+const n = Math.floor(a.sampleRate * dur), buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
+for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+const s = a.createBufferSource(), bf = a.createBiquadFilter(), g = a.createGain(), t0 = a.currentTime + t;
+s.buffer = buf; bf.type = type; bf.frequency.setValueAtTime(f, t0);
+if (to) bf.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+g.gain.setValueAtTime(vol, t0);
+s.connect(bf); bf.connect(g); g.connect(a.destination); s.start(t0);
+}
+
+snd(n) {
+if (n === 1) { this.noise(1.3, 0, 0.08, 'bandpass', 300, 1400); this.tone(520, 0.12, 'sine', 1.4, 0.18); this.noise(0.12, 2.35, 0.25, 'lowpass', 900); this.tone(660, 0.25, 'sine', 2.55, 0.14); this.tone(880, 0.35, 'sine', 2.7, 0.12); }
+if (n === 2) { this.noise(0.6, 0, 0.3, 'highpass', 3000, 400); this.tone(90, 0.35, 'sine', 1.3, 0.5, 40); this.noise(0.25, 1.3, 0.35, 'lowpass', 1200); this.tone(140, 0.18, 'square', 1.36, 0.08, 60); this.noise(0.5, 1.7, 0.12, 'bandpass', 1500); this.tone(1200, 0.1, 'square', 1.9, 0.06); }
+if (n === 3) { this.noise(1.4, 0, 0.05, 'lowpass', 500, 1400); this.tone(330, 0.08, 'sine', 1.62, 0.12); this.tone(523, 0.4, 'sine', 2.52, 0.12); this.tone(659, 0.5, 'sine', 2.66, 0.1); }
+if (n === 4) { this.noise(1.2, 0.1, 0.1, 'bandpass', 800); this.noise(0.05, 1.7, 0.4, 'highpass', 1500); this.noise(0.05, 2.1, 0.3, 'highpass', 1500); this.tone(988, 0.15, 'square', 2.2, 0.06); this.tone(1319, 0.3, 'square', 2.4, 0.06); }
+if (n === 5) { this.noise(1.2, 0, 0.08, 'bandpass', 200, 2400); this.tone(392, 0.5, 'sine', 1.26, 0.15); this.tone(587, 0.5, 'sine', 1.4, 0.13); this.tone(784, 0.7, 'sine', 1.55, 0.12); }
+if (n === 6) { this.tone(180, 0.06, 'square', 0, 0.1); this.tone(180, 0.06, 'square', 0.9, 0.1); this.noise(0.7, 0.92, 0.08, 'bandpass', 600); this.noise(1.0, 1.2, 0.1, 'bandpass', 900); this.tone(120, 0.12, 'sine', 2.0, 0.3); this.noise(0.6, 2.88, 0.08, 'bandpass', 600); this.tone(660, 0.25, 'sine', 2.9, 0.12); this.tone(880, 0.3, 'sine', 3.0, 0.1); }
+if (n === 7) { for (let i = 0; i < 8; i++) this.tone(440 + i * 110, 0.06, 'square', 0.2 + i * 0.18, 0.06); this.tone(990, 0.3, 'square', 1.6, 0.06); }
+if (n === 8) { this.noise(0.08, 0.36, 0.5, 'highpass', 2500); this.noise(0.9, 0.36, 0.1, 'bandpass', 600, 2500); this.noise(0.06, 2.52, 0.45, 'highpass', 2500); this.noise(0.6, 2.52, 0.08, 'lowpass', 1200, 200); }
+if (n === 9) { this.noise(0.9, 0.9, 0.12, 'bandpass', 300, 3000); this.tone(60, 0.6, 'sine', 2.7, 0.4, 30); this.noise(0.6, 2.7, 0.2, 'lowpass', 800); this.tone(880, 0.2, 'triangle', 2.9, 0.1); }
+}
+
+play(n) {
+const el = document.getElementById('s' + n);
+if (el) { el.classList.remove('a' + n); void el.offsetWidth; el.classList.add('a' + n); }
+this.snd(n);
+}
+
+renderVals() {
+const sel = this.state.sel;
+const v = { accent: this.props.accent ?? '#7C5CFF' };
+for (let n = 1; n <= 9; n++) {
+v['r' + n] = sel === n ? 'radio on' : 'radio';
+v['bo' + n] = sel === n ? 'border-color:#2F7BFF;box-shadow:0 0 0 2px #2F7BFF' : '';
+v['s' + n] = () => this.setState({ sel: n });
+v['p' + n] = () => this.play(n);
+}
+return v;
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,109 @@
+name: AIO · Windows (instalador + portable)
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "diseno/**"
+      - "herramientas/**"
+      - "**/*.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aio-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows x64
+    runs-on: windows-2022
+    env:
+      WEBVIEW2_VERSION: 1.0.4078.44
+      # libmpv de Windows: Nuvio la guarda en Git LFS; se baja fija del commit base de Nuvio.
+      LIBMPV_URL: https://media.githubusercontent.com/media/NuvioMedia/NuvioDesktop/61ffbf9fe212bd64c37b58e6b60d891076bd3d21/composeApp/src/desktopMain/native/windows/runtime/libmpv-2.dll
+      LIBMPV_SHA256: 07c68bb211f23a218ded0a36eb12207dc3aeb44e5318ffca6ce9dcc7c3173906
+      TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
+      TRAKT_CLIENT_SECRET: ${{ secrets.TRAKT_CLIENT_SECRET }}
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v6
+        with:
+          lfs: false
+
+      - name: Bajar libmpv para Windows
+        shell: pwsh
+        run: |
+          $dest = "composeApp/src/desktopMain/native/windows/runtime/libmpv-2.dll"
+          Invoke-WebRequest -Uri $env:LIBMPV_URL -OutFile $dest
+          $hash = (Get-FileHash $dest -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne $env:LIBMPV_SHA256) { throw "libmpv-2.dll no coincide (sha256 $hash)" }
+          Get-Item $dest | Format-List Name, Length
+
+      - name: Preparar Java 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Preparar Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Claves de compilación (opcionales)
+        shell: bash
+        run: |
+          : > local.properties
+          if [[ -n "${TRAKT_CLIENT_ID}" ]]; then echo "TRAKT_CLIENT_ID=${TRAKT_CLIENT_ID}" >> local.properties; fi
+          if [[ -n "${TRAKT_CLIENT_SECRET}" ]]; then echo "TRAKT_CLIENT_SECRET=${TRAKT_CLIENT_SECRET}" >> local.properties; fi
+          echo "local.properties con $(wc -l < local.properties) clave(s)"
+
+      - name: Instalar el SDK de WebView2
+        shell: pwsh
+        run: |
+          nuget install Microsoft.Web.WebView2 `
+            -Version $env:WEBVIEW2_VERSION `
+            -OutputDirectory "$env:RUNNER_TEMP\nuget" `
+            -DirectDownload -NonInteractive -NoCache
+          $root = Join-Path $env:RUNNER_TEMP "nuget\Microsoft.Web.WebView2.$env:WEBVIEW2_VERSION"
+          if (-not (Test-Path (Join-Path $root "build\native\x64\WebView2Loader.dll.lib"))) { throw "Falta WebView2Loader.dll.lib" }
+          "WEBVIEW2_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Compilar instalador y versión portable
+        shell: pwsh
+        run: |
+          & .\gradlew.bat `
+            :composeApp:packageReleaseMsi `
+            :composeApp:createReleaseDistributable `
+            "-Pnuvio.webview2.dir=$env:WEBVIEW2_ROOT" `
+            "-Pcompose.desktop.packaging.checkJdkVendor=false" `
+            --no-configuration-cache --no-daemon --stacktrace
+          if ($LASTEXITCODE -ne 0) { throw "La compilación falló" }
+
+      - name: Armar la versión portable
+        shell: pwsh
+        run: |
+          $app = Get-ChildItem "composeApp/build/compose/binaries/main-release/app" -Directory | Select-Object -First 1
+          if ($null -eq $app) { throw "No se encontró la app sin instalar" }
+          New-Item -ItemType Directory -Force -Path "salida" | Out-Null
+          Compress-Archive -Path "$($app.FullName)\*" -DestinationPath "salida/AIO-Windows-x64-portable.zip"
+          Get-ChildItem "composeApp/build/compose/binaries/main-release/msi/*.msi", "composeApp/build/compose/release-msis/*.msi" -ErrorAction SilentlyContinue | Copy-Item -Destination "salida/"
+          Get-ChildItem salida | Format-Table Name, Length
+
+      - name: Subir instalador (.msi)
+        uses: actions/upload-artifact@v7
+        with:
+          name: AIO-Windows-x64-instalador
+          path: salida/*.msi
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Subir versión portable (.zip)
+        uses: actions/upload-artifact@v7
+        with:
+          name: AIO-Windows-x64-portable
+          path: salida/AIO-Windows-x64-portable.zip
+          if-no-files-found: error
+          retention-days: 14

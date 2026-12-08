@@ -1,0 +1,98 @@
+# Álbum y menú de clic derecho
+
+- Archivo de la ilustración: `MusicaAlbum.dc.html` · página «Música» · 1440×810
+- Referencia: `diseno/referencias/MusicaAlbum.png`
+- Medidas de cada elemento: `diseno/medidas/MusicaAlbum.json`
+
+## Textos y elementos (en orden)
+
+- [ ] AIO
+- [ ] LB
+- [ ] Botón: Inicio
+- [ ] Botón: Juegos
+- [ ] Música
+- [ ] Botón: Cine
+- [ ] Botón: TV en vivo
+- [ ] Botón: Navegador
+- [ ] RB
+- [ ] Botón: Buscar
+- [ ] Botón: Notificaciones
+- [ ] Botón: Configuración
+- [ ] 82% 7:24 p. m.
+- [ ] Tu biblioteca
+- [ ] Botón: Crear o importar playlist
+- [ ] Playlists
+- [ ] Álbumes
+- [ ] Artistas
+- [ ] Descargado
+- [ ] En mi PC
+- [ ] Canciones que te gustan Playlist · 342 canciones
+- [ ] Descargas Sin conexión · 12.1 GB
+- [ ] Mi playlist importada Playlist · traída de un enlace
+- [ ] Nova Ríos Artista
+- [ ] Ruta 57 Álbum · Los Satélites
+- [ ] Mar Azul Artista
+- [ ] En mi PC Carpeta · 812 archivos
+- [ ] Álbum
+- [ ] Ruta 57
+- [ ] Los Satélites · 2024 · 12 canciones, 43 min · descargado (41 MB)
+- [ ] Botón: Reproducir
+- [ ] Botón: Aleatorio
+- [ ] Botón: Descargado
+- [ ] Botón: Guardar
+- [ ] Botón: Más
+- [ ] Con letras y portada para escuchar sin conexión
+- [ ] 1
+- [ ] Luces de neón Los Satélites
+- [ ] 3:08
+- [ ] 2
+- [ ] Ruta 57 Los Satélites
+- [ ] 4:25
+- [ ] 3
+- [ ] Kilómetro cero Los Satélites
+- [ ] 3:42
+- [ ] 4
+- [ ] Marea alta Los Satélites
+- [ ] 4:59
+- [ ] 5
+- [ ] Sin señal Los Satélites
+- [ ] 3:16
+- [ ] 6
+- [ ] Antes del amanecer Los Satélites
+- [ ] 4:33
+- [ ] 7
+- [ ] Último tren Los Satélites
+- [ ] 3:50
+- [ ] 8
+- [ ] Volver a casa Los Satélites
+- [ ] 4:07
+- [ ] Agregar a la cola
+- [ ] Agregar a una playlist
+- [ ] Guardar en Me gusta
+- [ ] Descargar canción
+- [ ] Ir al artista
+- [ ] Ir al álbum
+- [ ] Buscar
+- [ ] Compartir enlace
+- [ ] Canciones similares
+- [ ] Más de este artista
+- [ ] Más de este género
+- [ ] Artistas que colaboran
+- [ ] Botón: Me gusta
+- [ ] Botón: Anterior
+- [ ] Botón: Pausar
+- [ ] Botón: Siguiente
+- [ ] Botón: Repetir
+- [ ] 1:42
+- [ ] 3:58
+- [ ] Botón: Letras
+- [ ] Botón: Cola
+- [ ] Botón: Transmitir a un dispositivo
+- [ ] Botón: Mini reproductor
+
+## Comportamiento
+
+- [ ] Navegación con control (cruceta, A, B, LB/RB, LT/RT) igual a las pistas de abajo
+- [ ] Navegación con teclado y mouse
+- [ ] Animaciones y tiempos según `diseno/animaciones.json`
+

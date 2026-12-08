@@ -1,0 +1,101 @@
+# Biblioteca con filtros y amigos
+
+- Archivo de la ilustración: `JuegosBiblioteca.dc.html` · página «Juegos» · 1440×900
+- Referencia: `diseno/referencias/JuegosBiblioteca.png`
+- Medidas de cada elemento: `diseno/medidas/JuegosBiblioteca.json`
+
+## Textos y elementos (en orden)
+
+- [ ] AIO
+- [ ] LB
+- [ ] Botón: Inicio
+- [ ] Juegos
+- [ ] Botón: Música
+- [ ] Botón: Cine
+- [ ] Botón: TV en vivo
+- [ ] Botón: Navegador
+- [ ] RB
+- [ ] Botón: Buscar
+- [ ] Botón: Notificaciones
+- [ ] Botón: Configuración
+- [ ] 82% 7:24 p. m.
+- [ ] Biblioteca
+- [ ] Descubrir
+- [ ] Descargas
+- [ ] Estadísticas
+- [ ] Buscar en tu biblioteca
+- [ ] Filtros 3
+- [ ] Más jugados
+- [ ] S
+- [ ] M
+- [ ] L
+- [ ] Agregar app
+- [ ] 26 juegos · Instalados · Steam, Epic · la esquina dice dónde está instalado
+- [ ] ST Red Dead Redemption 2 2.6 h
+- [ ] ST A B +1 HELLDIVERS 2 315 h
+- [ ] ST A Need for Speed Heat 58 h
+- [ ] ST Bodycam 10 h
+- [ ] ST A B ARC Raiders 2.3 h
+- [ ] UBI Assassin's Creed Unity 12 h
+- [ ] EP A B +2 Fortnite 6 h
+- [ ] XB Roblox 1 h
+- [ ] EP Bread and Fred Sin jugar
+- [ ] ST Lossless Scaling App
+- [ ] ST Wallpaper Engine 3.6 h
+- [ ] XB A B Forza Horizon 5 41 h
+- [ ] GOG The Witcher 3 96 h
+- [ ] EA A Battlefield 2042 22 h
+- [ ] BN Diablo IV 30 h
+- [ ] AMZ A Fallout 4 14 h
+- [ ] ST Hades II 19 h
+- [ ] APP Mi emulador App
+- [ ] Filtrar y ordenar
+- [ ] Botón: Cerrar
+- [ ] Mostrar
+- [ ] Todos
+- [ ] Instalados
+- [ ] No instalados
+- [ ] Favoritos
+- [ ] Tienda o lanzador
+- [ ] Steam
+- [ ] Epic
+- [ ] GOG
+- [ ] Xbox
+- [ ] EA
+- [ ] Ubisoft
+- [ ] Amazon
+- [ ] Battle.net
+- [ ] Apps
+- [ ] Categoría
+- [ ] Acción
+- [ ] Shooter
+- [ ] Carreras
+- [ ] RPG
+- [ ] Mundo abierto
+- [ ] Cooperativo
+- [ ] Indie
+- [ ] Tiempo jugado
+- [ ] Sin jugar
+- [ ] < 2 h
+- [ ] 2–20 h
+- [ ] 20–100 h
+- [ ] +100 h
+- [ ] Calificación de la comunidad
+- [ ] Steam ≥ 80 %
+- [ ] GOG ≥ 4 ★
+- [ ] OpenCritic ≥ 80
+- [ ] Ordenar por
+- [ ] Menos jugados
+- [ ] Mejor valorados (comunidad)
+- [ ] Mejor valorados (por ti)
+- [ ] Agregados recientemente
+- [ ] Nombre A–Z
+- [ ] Quitar filtros
+- [ ] Ver 26 juegos
+
+## Comportamiento
+
+- [ ] Navegación con control (cruceta, A, B, LB/RB, LT/RT) igual a las pistas de abajo
+- [ ] Navegación con teclado y mouse
+- [ ] Animaciones y tiempos según `diseno/animaciones.json`
+

@@ -1,0 +1,129 @@
+# Descubrir: filtros
+
+- Archivo de la ilustración: `JuegosDescubrirFiltros.dc.html` · página «Juegos» · 1440×900
+- Referencia: `diseno/referencias/JuegosDescubrirFiltros.png`
+- Medidas de cada elemento: `diseno/medidas/JuegosDescubrirFiltros.json`
+
+## Textos y elementos (en orden)
+
+- [ ] AIO
+- [ ] LB
+- [ ] Botón: Inicio
+- [ ] Juegos
+- [ ] Botón: Música
+- [ ] Botón: Cine
+- [ ] Botón: TV en vivo
+- [ ] Botón: Navegador
+- [ ] RB
+- [ ] Botón: Buscar
+- [ ] Botón: Notificaciones
+- [ ] Botón: Configuración
+- [ ] 82% 7:24 p. m.
+- [ ] Biblioteca
+- [ ] Descubrir
+- [ ] Descargas
+- [ ] Estadísticas
+- [ ] Buscar en el catálogo de tus fuentes
+- [ ] Botón: Filtros
+- [ ] Nombre A–Z
+- [ ] S
+- [ ] M
+- [ ] L
+- [ ] NUEVO EN TUS FUENTES Clair Obscur: Expedition 33 RPG por turnos · 46 GB · En 2 fuentes · Steam 95 %
+- [ ] Descargar
+- [ ] Desde $ 699 MXN · Fanatical
+- [ ] F1 F2
+- [ ] Clair Obscur: Expedition 33 RPG · 46 GB $ 699 · Fanatical
+- [ ] Hollow Knight: Silksong Metroidvania · 7 GB $ 289 · Steam
+- [ ] F1 A B
+- [ ] Elden Ring Nightreign Acción · Coop. · 30 GB $ 519 · Humble
+- [ ] F1 F2 A
+- [ ] Split Fiction Coop. local · 85 GB $ 649 · GOG
+- [ ] F1
+- [ ] Kingdom Come: Deliverance II RPG · Mundo abierto · 98 GB $ 799 · Fanatical
+- [ ] F1 F2 A B +1
+- [ ] Monster Hunter Wilds Acción · Coop. · 75 GB $ 899 · Steam
+- [ ] Hades II Roguelike · 10 GB $ 389 · Steam
+- [ ] F1 F2 A B
+- [ ] Baldur's Gate 3 RPG · 122 GB $ 749 · GOG
+- [ ] Balatro Cartas · 0.3 GB $ 129 · Fanatical
+- [ ] Cyberpunk 2077 RPG · Mundo abierto · 70 GB $ 499 · Fanatical
+- [ ] It Takes Two Coop. local · 50 GB $ 349 · Fanatical
+- [ ] Celeste Plataformas · 1.2 GB $ 99 · GOG
+- [ ] Resident Evil 4 Terror · Acción · 67 GB $ 419 · Fanatical
+- [ ] Forza Horizon 5 Carreras · 110 GB $ 599 · Humble
+- [ ] Stardew Valley Simulación · 0.6 GB $ 119 · Steam
+- [ ] F1 A B +1
+- [ ] Sea of Thieves Aventura · Coop. · 85 GB $ 459 · Fanatical
+- [ ] Filtrar y ordenar
+- [ ] Botón: Cerrar
+- [ ] Fuentes
+- [ ] Mi fuente 1
+- [ ] Mi fuente 2
+- [ ] Solo tiendas
+- [ ] Tipo de juego
+- [ ] Un jugador
+- [ ] Multijugador
+- [ ] Cooperativo
+- [ ] Coop. local
+- [ ] VR
+- [ ] Categoría
+- [ ] Acción
+- [ ] Aventura
+- [ ] RPG
+- [ ] Shooter
+- [ ] Carreras
+- [ ] Terror
+- [ ] Estrategia
+- [ ] Deportes
+- [ ] Indie
+- [ ] Peso
+- [ ] < 10 GB
+- [ ] 10–30 GB
+- [ ] 30–60 GB
+- [ ] 60–100 GB
+- [ ] > 100 GB
+- [ ] Calificación
+- [ ] Steam ≥ 90 %
+- [ ] ≥ 80 %
+- [ ] ≥ 70 %
+- [ ] OpenCritic ≥ 85
+- [ ] Lanzamiento
+- [ ] Recién estrenados
+- [ ] Próximos estrenos
+- [ ] 2026
+- [ ] 2025
+- [ ] 2020–2024
+- [ ] Clásicos
+- [ ] Precio (MXN) · Steam, GOG, Fanatical y Humble
+- [ ] Gratis
+- [ ] Hasta $200
+- [ ] $200–$500
+- [ ] $500–$1,000
+- [ ] Más de $1,000
+- [ ] En oferta
+- [ ] Saga
+- [ ] Escribe una saga…
+- [ ] Resident Evil
+- [ ] Assassin’s Creed
+- [ ] Final Fantasy
+- [ ] Forza
+- [ ] Need for Speed
+- [ ] Souls
+- [ ] Ordenar por
+- [ ] Nombre Z–A
+- [ ] Más recientes
+- [ ] Peso: menor
+- [ ] Peso: mayor
+- [ ] Mejor valorados
+- [ ] Precio más bajo
+- [ ] Más fuentes
+- [ ] Quitar filtros
+- [ ] Ver 9 870 juegos
+
+## Comportamiento
+
+- [ ] Navegación con control (cruceta, A, B, LB/RB, LT/RT) igual a las pistas de abajo
+- [ ] Navegación con teclado y mouse
+- [ ] Animaciones y tiempos según `diseno/animaciones.json`
+

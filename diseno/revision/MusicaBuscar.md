@@ -1,0 +1,92 @@
+# Buscar (también por la letra)
+
+- Archivo de la ilustración: `MusicaBuscar.dc.html` · página «Música» · 1440×810
+- Referencia: `diseno/referencias/MusicaBuscar.png`
+- Estado: `diseno/referencias/MusicaBuscar__importar.png`
+- Medidas de cada elemento: `diseno/medidas/MusicaBuscar.json`
+
+## Textos y elementos (en orden)
+
+- [ ] AIO
+- [ ] LB
+- [ ] Botón: Inicio
+- [ ] Botón: Juegos
+- [ ] Música
+- [ ] Botón: Cine
+- [ ] Botón: TV en vivo
+- [ ] Botón: Navegador
+- [ ] RB
+- [ ] Botón: Buscar
+- [ ] Botón: Notificaciones
+- [ ] Botón: Configuración
+- [ ] 82% 7:24 p. m.
+- [ ] Tu biblioteca
+- [ ] Botón: Crear o importar playlist
+- [ ] Playlists
+- [ ] Álbumes
+- [ ] Artistas
+- [ ] Descargado
+- [ ] En mi PC
+- [ ] Canciones que te gustan Playlist · 342 canciones
+- [ ] Descargas Sin conexión · 12.1 GB
+- [ ] Mi playlist importada Playlist · traída de un enlace
+- [ ] Nova Ríos Artista
+- [ ] Ruta 57 Álbum · Los Satélites
+- [ ] Mar Azul Artista
+- [ ] En mi PC Carpeta · 812 archivos
+- [ ] luces apagadas Busca canciones, artistas, álbumes o un pedazo de la letra
+- [ ] Todo
+- [ ] Canciones
+- [ ] Letras
+- [ ] Resultado principal
+- [ ] Luces de neón Canción · Los Satélites Coincide con la letra
+- [ ] Luces de neón Los Satélites
+- [ ] Letra 3:08
+- [ ] Apagadas Mar Azul
+- [ ] 2:51
+- [ ] Luces de la ciudad Nova Ríos
+- [ ] 3:37
+- [ ] Ciudad apagada (en vivo) Los Satélites
+- [ ] En mi PC 4:12
+- [ ] Playlists en internet
+- [ ] Busca por nombre, no hace falta el enlace
+- [ ] Para manejar YouTube Music · 52 canciones
+- [ ] Coincide con tu nombre
+- [ ] Abrir en Playlists
+- [ ] Ver en Descubrir
+- [ ] Para manejar (remix) Spotify · 38 canciones
+- [ ] Manejar de noche Deezer · 61 canciones
+- [ ] Encontrado en la letra
+- [ ] “…cruzamos la ciudad con las luces apagadas …”
+- [ ] Faro Mar Azul
+- [ ] “…dejamos las luces apagadas para ver el mar…”
+- [ ] Madrugada Nova Ríos
+- [ ] “…con las luces apagadas te escuché llegar…”
+- [ ] Importar playlist
+- [ ] Botón: Cerrar
+- [ ] Pega el enlace de una playlist pública o elige un archivo. AIO busca cada canción y arma tu playlist.
+- [ ] Pega un enlace…
+- [ ] YouTube Music Spotify Apple Music Deezer Archivo .m3u / .csv
+- [ ] Agregar carpeta de mi PC
+- [ ] Importando «Para manejar»
+- [ ] 48 de 52 encontradas · 4 por revisar
+- [ ] Revisar las 4
+- [ ] Botón: Me gusta
+- [ ] Botón: Aleatorio
+- [ ] Botón: Anterior
+- [ ] Botón: Pausar
+- [ ] Botón: Siguiente
+- [ ] Botón: Repetir
+- [ ] 1:42
+- [ ] 3:58
+- [ ] Botón: Letras
+- [ ] Botón: Cola
+- [ ] Botón: Transmitir a un dispositivo
+- [ ] Botón: Mini reproductor
+
+## Comportamiento
+
+- [ ] Navegación con control (cruceta, A, B, LB/RB, LT/RT) igual a las pistas de abajo
+- [ ] Navegación con teclado y mouse
+- [ ] Animaciones y tiempos según `diseno/animaciones.json`
+

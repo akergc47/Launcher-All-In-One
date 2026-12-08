@@ -1,80 +1,20 @@
-<div align="center">
+# AIO · Launcher All In One
 
-  <img src="https://nuvio.tv/assets/nuvio-app-logo-wordmark.webp" alt="Nuvio" width="320" />
+Launcher para Windows con Juegos, Música, Cine, TV en vivo y Navegador, pensado para usarse con control, teclado o mouse.
 
-  <p>
-    A free, open-source media app for Windows, macOS, and Linux.
-    <br />
-    Bring your own sources. Nuvio turns them into a library with artwork, ratings, subtitles, and your place saved on every screen.
-  </p>
+- **Plan y decisiones:** [PLAN-AIO.md](PLAN-AIO.md)
+- **Ilustraciones aprobadas:** `diseno/ilustraciones/` (copia del lienzo «AIO — Ilustraciones») con sus capturas en `diseno/referencias/`
+- **Lista de revisión por pantalla:** [diseno/revision/README.md](diseno/revision/README.md)
 
-  [Website](https://nuvio.tv) · [GitHub releases](https://github.com/NuvioMedia/NuvioDesktop/releases/latest) · [Support Nuvio](https://nuvio.tv/support)
+## Base
 
-</div>
+AIO está hecho sobre [Nuvio Desktop](https://github.com/NuvioMedia/NuvioDesktop) (commit `61ffbf9`, 3 de diciembre de 2026). Cine es Nuvio sin pedir cuenta. AIO se publica bajo la misma licencia, GPL-3.0 (ver [LICENSE](LICENSE)). El README original de Nuvio está en [docs/NUVIO-README.md](docs/NUVIO-README.md).
 
-## ⚠️ Alpha Software - Slow Development - Testers Only
+## Instalador y portable
 
-Nuvio Desktop is currently in alpha and is intended only for testers. It is under development and is not suitable for daily use.
+Cada cambio en `main` se compila en GitHub Actions (**AIO · Windows (instalador + portable)**). Al terminar, en la ejecución, sección **Artifacts**:
 
-Expect breaking changes with every update. Features, settings, stored data, and compatibility may change or stop working without notice. Do not rely on this build as your primary media app, and report any issues you encounter during testing.
+- `AIO-Windows-x64-instalador` (.msi)
+- `AIO-Windows-x64-portable` (.zip)
 
-## Get Nuvio Desktop
-
-Download the latest build from [GitHub Releases](https://github.com/NuvioMedia/NuvioDesktop/releases/latest).
-
-- Windows: MSI installer
-- macOS: DMG installer
-- Linux: DEB, RPM, Flatpak, or AppImage
-
-## Build from source
-
-```bash
-git clone https://github.com/NuvioMedia/NuvioDesktop.git
-cd NuvioDesktop
-```
-
-### Run the app
-
-```bash
-./gradlew :composeApp:run
-```
-
-On Windows PowerShell:
-
-```powershell
-.\gradlew.bat :composeApp:run
-```
-
-### Package the app
-
-Build a release package for the current host:
-
-```bash
-./gradlew :composeApp:packageReleaseDistributionForCurrentOS
-```
-
-For platform-specific packaging:
-
-Windows PowerShell:
-
-```powershell
-.\gradlew.bat :composeApp:packageReleaseMsi --rerun-tasks
-```
-
-macOS:
-
-```bash
-./scripts/build-macos-release-dmgs.sh --package-only
-```
-
-Linux:
-
-```bash
-./gradlew :composeApp:packageReleaseDeb
-```
-
-The shared app is built with Kotlin Multiplatform and Compose Multiplatform.
-
-## License
-
-[GNU General Public License v3.0](./LICENSE)
+Mientras no empiece el bloque 1, lo que se compila es Nuvio Desktop sin cambios: sirve para confirmar que la compilación en Windows funciona antes de tocar nada.

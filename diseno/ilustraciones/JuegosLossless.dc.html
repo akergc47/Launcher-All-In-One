@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Juegos · Lossless Scaling por juego</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#07090D}*{box-sizing:border-box}
+.r{font-family:Inter,system-ui,sans-serif;color:#F2F4F8;background:#0B0D12;position:relative;overflow:hidden;font-size:14px}
+.h{font-family:'Space Grotesk',Inter,sans-serif;margin:0}
+.btn{font:inherit;font-size:14px;border:0;border-radius:12px;padding:10px 16px;background:#1C2130;color:#F2F4F8;cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.mut{color:#9AA3B5}.sm{font-size:12px}
+.card{background:#141821;border:1px solid #232A39;border-radius:16px}
+.row{display:flex;align-items:center}.col{display:flex;flex-direction:column}
+.kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;border:1.5px solid #C9D0DD;font-size:11px;font-weight:700;color:#F2F4F8}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl td{padding:7px 0;border-bottom:1px solid #1F2533;vertical-align:top}
+.tbl td:first-child{color:#9AA3B5;width:38%;padding-right:10px}
+.step{width:22px;height:22px;border-radius:50%;background:#1C2130;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;flex:none}
+.tog{width:40px;height:22px;border-radius:999px;background:{{accent}};position:relative;flex:none}
+.tog::after{content:"";position:absolute;top:3px;left:21px;width:16px;height:16px;border-radius:50%;background:#fff}
+</style>
+</helmet>
+<div class="r" style="width:100%;height:1000px;padding:24px 32px;display:flex;flex-direction:column;gap:16px">
+<div class="row" style="justify-content:space-between">
+<div class="col" style="gap:4px"><span class="h" style="font-size:24px">Lossless Scaling para este juego</span><span class="sm mut">Crea el perfil una vez dentro de Lossless Scaling con el nombre del juego. AIO solo lo activa al abrir el juego.</span></div>
+<span class="row sm" style="gap:8px"><span class="mut">Activar al abrir el juego</span><span class="tog"></span></span>
+</div>
+
+<div class="card row" style="padding:12px 16px;gap:12px;background:rgba(245,165,36,.10);border-color:#5A4420"><span class="sm" style="color:#F5E3C2">Lossless Scaling es de pago en Steam. AIO solo lo usa si ya está instalado. Los ajustes de abajo son recomendaciones de guías y foros de usuarios; pueden variar según tu versión y tu GPU.</span></div>
+
+<div class="card col" style="padding:14px 16px;gap:8px">
+<span style="font-weight:700">Requisitos antes de activar</span>
+<span class="row sm" style="gap:8px"><span class="step">1</span>El juego debe estar en modo ventana o sin bordes. No funciona con pantalla completa exclusiva.</span>
+<span class="row sm" style="gap:8px"><span class="step">2</span>Cierra overlays como Steam, Discord, grabación de pantalla, GPU o RTSS. Pueden causar parpadeos o pantalla negra.</span>
+<span class="row sm" style="gap:8px"><span class="step">3</span>El atajo predeterminado de Lossless Scaling es Ctrl+Alt+S. Si lo cambiaste, AIO debe usar el mismo.</span>
+</div>
+
+<div class="row" style="gap:16px;align-items:stretch;flex:1;min-height:0">
+
+<div class="card col" style="flex:1;padding:16px;gap:10px">
+<div class="row" style="justify-content:space-between"><span class="h" style="font-size:20px">Perfil 1 · Más suavidad con generación de fotogramas</span><span class="sm mut">Recomendado</span></div>
+<span class="sm mut">Para juegos que ya corren estables y quieres ver más fotogramas por segundo. La resolución del juego se queda en la nativa de tu monitor.</span>
+<table class="tbl">
+<tr><td>Generación de fotogramas</td><td>LSFG 3.1 (la versión más reciente), modo Fixed, X2</td></tr>
+<tr><td>Escalado</td><td>Off (solo generación de fotogramas)</td></tr>
+<tr><td>Límite de FPS del juego</td><td>La mitad de tu refresco. Ej.: 72 FPS en 144 Hz, 60 FPS en 120 Hz.</td></tr>
+<tr><td>Sync Mode</td><td>Off (permite tearing; reduce latencia)</td></tr>
+<tr><td>Queue Target</td><td>0 o 1. Empieza en 1; prueba 0 si quieres menos latencia y no aparecen tirones.</td></tr>
+<tr><td>Captura</td><td>WGC en Windows 11 24H2 o superior. En versiones anteriores, DXGI.</td></tr>
+</table>
+<span class="row sm" style="gap:8px"><span class="step">1</span>Pon el juego en ventana o sin bordes y limita sus FPS a la mitad del refresco.</span>
+<span class="row sm" style="gap:8px"><span class="step">2</span>En Lossless Scaling elige LSFG 3.1 y X2, ajusta lo de la tabla y guarda el perfil con el nombre exacto del juego.</span>
+<span class="row sm" style="gap:8px"><span class="step">3</span>Vuelve al juego y pulsa Ctrl+Alt+S. Revisa que el contador o el indicador aparezca antes de jugar.</span>
+</div>
+
+<div class="card col" style="flex:1;padding:16px;gap:10px">
+<div class="row" style="justify-content:space-between"><span class="h" style="font-size:20px">Perfil 2 · Escalado para GPU limitada</span><span class="sm mut">Para equipos justos</span></div>
+<span class="sm mut">El juego se renderiza a menor resolución y Lossless Scaling lo amplía. Sube FPS sin cambiar la resolución de tu monitor.</span>
+<table class="tbl">
+<tr><td>Escalado</td><td>LS1 o AMD FSR. LS1 suele verse más nítido; FSR puede rendir mejor en GPU modestas.</td></tr>
+<tr><td>Modo de escalado</td><td>Auto</td></tr>
+<tr><td>Generación de fotogramas</td><td>Off. Opcional: LSFG 3.1 Fixed X2 si aún faltan FPS.</td></tr>
+<tr><td>Resolución del juego</td><td>Menor que la de tu monitor. Ej.: 1080p en un monitor 1440p. Usa ventana.</td></tr>
+<tr><td>Captura</td><td>WGC en Windows 11 24H2 o superior. En versiones anteriores, DXGI.</td></tr>
+</table>
+<span class="row sm" style="gap:8px"><span class="step">1</span>Pon el juego en ventana y baja su resolución a la de la tabla.</span>
+<span class="row sm" style="gap:8px"><span class="step">2</span>En Lossless Scaling elige LS1 (o FSR), modo Auto, y guarda el perfil con el nombre exacto del juego.</span>
+<span class="row sm" style="gap:8px"><span class="step">3</span>Pulsa Ctrl+Alt+S y revisa que el escalado esté activo antes de jugar.</span>
+</div>
+
+</div>
+
+<div class="row" style="justify-content:space-between;gap:12px;padding-top:4px">
+<span class="sm mut">Si el atajo no responde, revisa en Lossless Scaling que el perfil tenga el mismo nombre que el juego.</span>
+<div class="row" style="gap:10px"><button class="btn">Volver</button><button class="btn" style="background:{{accent}};font-weight:700">Listo</button></div>
+</div>
+
+<div class="row" style="gap:18px;padding-top:4px;font-size:12px;color:#C9D0DD;flex-wrap:wrap"><span class="row" style="gap:6px"><span class="kbd">A</span>Elegir</span><span class="row" style="gap:6px"><span class="kbd">B</span>Atrás</span></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#7C5CFF","options":["#7C5CFF","#2F7BFF","#E5484D","#F5A524"]},"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+
+renderVals() {
+
+return { accent: this.props.accent ?? '#7C5CFF' };
+}
+}
+</script>
+</body>
+</html>

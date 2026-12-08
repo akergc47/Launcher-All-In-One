@@ -1,0 +1,122 @@
+/* Clases compartidas de las ilustraciones (versión más común de cada una) */
+.a1 .disc{animation:cdIn 3.6s cubic-bezier(.4,0,.2,1) infinite}  /* en 1 pantallas */
+.a1 .glow{background:rgba(47,123,255,.35);filter:blur(10px);animation:glowA 3.6s ease infinite}  /* en 1 pantallas */
+.a2 .cart{animation:cartAg 3.6s linear infinite}  /* en 1 pantallas */
+.a2 .con{animation:shake 3.6s linear infinite}  /* en 1 pantallas */
+.a3 .cart{animation:cartSu 3.6s cubic-bezier(.45,0,.25,1) infinite}  /* en 1 pantallas */
+.a4 .disk{animation:diskIn 3.6s cubic-bezier(.5,0,.3,1) infinite}  /* en 1 pantallas */
+.a4 .glow{background:rgba(245,165,36,.3);filter:blur(10px);animation:glowA 3.6s ease infinite}  /* en 1 pantallas */
+.a5 .disc2{animation:portal 3.6s cubic-bezier(.2,.8,.2,1) infinite}  /* en 1 pantallas */
+.a5 .ring{animation:ringA 3.6s ease-out infinite}  /* en 1 pantallas */
+.a6 .tdisc{animation:tdA 3.6s ease infinite}  /* en 1 pantallas */
+.a6 .tray{animation:trayA 3.6s cubic-bezier(.4,0,.2,1) infinite}  /* en 1 pantallas */
+.a7 .pix{animation:pixA 3.6s steps(8,end) infinite}  /* en 1 pantallas */
+.a8 .ir{animation:irisA 3.6s cubic-bezier(.3,.6,.4,1) infinite}  /* en 1 pantallas */
+.a8 .irr{animation:irrA 3.6s ease infinite}  /* en 1 pantallas */
+.a9 .zc{animation:zoomA 3.6s cubic-bezier(.3,.7,.3,1) infinite}  /* en 1 pantallas */
+.anim-cov{background-size:220% 220% !important;animation:covmove 7s ease-in-out infinite alternate}  /* en 58 pantallas */
+.av{width:20px;height:20px;border-radius:50%;border:2px solid #0B0D12;margin-left:-7px;flex:none;display:inline-flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:#fff}  /* en 59 pantallas */
+.avs{position:absolute;right:8px;bottom:8px;display:flex;padding-left:7px}  /* en 1 pantallas */
+.bar{height:8px;border-radius:4px;background:#2A3142;overflow:hidden}  /* en 1 pantallas */
+.bar i{display:block;height:100%;width:38%;border-radius:4px;background:linear-gradient(90deg,#2F7BFF,#7C5CFF)}  /* en 1 pantallas */
+.bdg{position:absolute;top:6px;right:6px;height:20px;min-width:22px;padding:0 5px;border-radius:6px;background:rgba(0,0,0,.72);font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;letter-spacing:.3px;color:#fff;text-shadow:none}  /* en 60 pantallas; 2 variantes */
+.btn{font:inherit;font-size:14px;border:0;border-radius:12px;padding:10px 16px;background:#1C2130;color:#F2F4F8;cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}  /* en 64 pantallas; 2 variantes */
+.card{background:#141821;border:1px solid #232A39;border-radius:16px}  /* en 62 pantallas */
+.cart{left:173px;top:36px;width:64px;height:44px;border-radius:5px 5px 3px 3px;background:linear-gradient(#6A707E,#4A4F5C);z-index:2}  /* en 1 pantallas */
+.cart::after{content:"";position:absolute;left:10px;right:10px;top:8px;height:24px;border-radius:3px;background:#2E5F7A}  /* en 1 pantallas */
+.chip{font:inherit;font-size:13px;border:0;border-radius:999px;padding:7px 13px;background:#1C2130;color:#C9D0DD;cursor:pointer;white-space:nowrap}  /* en 62 pantallas; 4 variantes */
+.chk{width:18px;height:18px;border-radius:5px;border:1.5px solid #5B6478;flex:none;display:flex;align-items:center;justify-content:center}  /* en 1 pantallas */
+.chk.on{background:{{accent}  /* en 1 pantallas */
+.con{left:120px;top:62px;width:170px;height:66px;border-radius:12px;background:#1E232E;box-shadow:inset 0 -5px 0 #12151C;z-index:3}  /* en 1 pantallas */
+.cov{position:relative;border-radius:12px;overflow:hidden;display:flex;align-items:flex-end;padding:10px;color:#fff;font-weight:700;font-size:13px;line-height:1.2;flex:none;text-shadow:0 1px 3px rgba(0,0,0,.6);transition:transform .28s cubic-bezier(.2,.8,.2,1),box-shadow .28s ease}  /* en 60 pantallas; 3 variantes */
+.del{position:absolute;top:-9px;left:-9px;width:24px;height:24px;border-radius:50%;background:#E5484D;border:2px solid #fff;padding:0;align-items:center;justify-content:center;cursor:pointer;z-index:5;box-shadow:0 2px 6px rgba(0,0,0,.45)}  /* en 1 pantallas */
+.disc{left:8px;top:53px;width:84px;height:84px;border-radius:50%;background:radial-gradient(circle,#0B0D12 0 9px,#2E6B5A 10px 100%);z-index:2}  /* en 1 pantallas */
+.disc2{left:50%;top:50%;width:90px;height:90px;margin:-45px 0 0 -45px;border-radius:50%;background:#2E6B5A;opacity:0}  /* en 1 pantallas */
+.disk{left:10px;top:64px;width:56px;height:56px;border-radius:6px;background:#3A4256;z-index:2}  /* en 1 pantallas */
+.disk::after{content:"";position:absolute;left:8px;right:8px;top:8px;height:38px;border-radius:3px;background:#3D2E7A}  /* en 1 pantallas */
+.field{height:40px;border-radius:10px;background:#0F131A;border:1px solid #2A3142;padding:0 12px;display:flex;align-items:center;font-size:13px}  /* en 1 pantallas */
+.fld{height:42px;border-radius:12px;background:#0F131A;border:1px solid #2A3142;padding:0 14px;display:flex;align-items:center;font-size:13px;color:#C9D0DD;gap:8px}  /* en 10 pantallas */
+.foc{box-shadow:0 0 0 3px #fff,0 18px 34px rgba(0,0,0,.55);transform:translateY(-6px) scale(1.1);z-index:2}  /* en 58 pantallas */
+.focbtn{box-shadow:0 0 0 3px #fff,0 10px 24px rgba(0,0,0,.5);transform:scale(1.06)}  /* en 10 pantallas */
+.focrow{box-shadow:0 0 0 3px #fff,0 14px 30px rgba(0,0,0,.5);transform:scale(1.02);position:relative;z-index:2}  /* en 10 pantallas */
+.fx-blur{background:rgba(22,26,36,.5);-webkit-backdrop-filter:blur(22px) saturate(120%);backdrop-filter:blur(22px) saturate(120%);border:1px solid rgba(255,255,255,.1);box-shadow:0 20px 50px rgba(0,0,0,.35)}  /* en 1 pantallas */
+.fx-clear{background:rgba(22,26,36,.58);border:1px solid rgba(255,255,255,.08);box-shadow:0 20px 50px rgba(0,0,0,.3)}  /* en 1 pantallas */
+.fx-solid{background:#1C2130;border:1px solid #2A3142;box-shadow:0 20px 50px rgba(0,0,0,.45)}  /* en 1 pantallas */
+.glass{position:relative;isolation:isolate;text-shadow:0 1px 2px rgba(0,0,0,.3);background:linear-gradient(135deg,rgba(255,255,255,.22),rgba(255,255,255,.07) 42%,rgba(255,255,255,.05));-webkit-backdrop-filter:blur(24px) saturate(190%) brightness(1.06);backdrop-filter:blur(24px) saturate(190%) brightness(1.06);border:1px solid rgba(255,255,255,.32);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -1px 1px rgba(255,255,255,.2),inset 1px 0 0 rgba(255,255,255,.14),inset -1px 0 0 rgba(255,255,255,.1),0 22px 50px rgba(0,0,0,.42)}  /* en 61 pantallas; 3 variantes */
+.glass.lv0{-webkit-backdrop-filter:blur(10px) saturate(150%);backdrop-filter:blur(10px) saturate(150%)}  /* en 1 pantallas */
+.glass.lv2{-webkit-backdrop-filter:blur(40px) saturate(230%) brightness(1.12);backdrop-filter:blur(40px) saturate(230%) brightness(1.12)}  /* en 1 pantallas */
+.glass::after{content:"";position:absolute;inset:1px;border-radius:inherit;pointer-events:none;z-index:-1;box-shadow:inset 0 10px 18px -10px rgba(255,255,255,.35),inset 0 -12px 20px -12px rgba(0,0,0,.3)}  /* en 58 pantallas */
+.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;background:radial-gradient(140% 70% at 12% -12%,rgba(255,255,255,.42),rgba(255,255,255,0) 46%),radial-gradient(90% 60% at 100% 125%,rgba(255,255,255,.16),rgba(255,255,255,0) 52%)}  /* en 58 pantallas */
+.glint{position:absolute;inset:0;pointer-events:none;z-index:3;background:linear-gradient(135deg,transparent 40%,rgba(255,255,255,.32) 50%,transparent 60%);transform:translate(-100%,-100%);animation:glint 3.6s ease-in-out infinite}  /* en 1 pantallas */
+.glow{left:120px;top:62px;width:170px;height:66px;border-radius:12px;opacity:0;z-index:2}  /* en 1 pantallas */
+.h{font-family:'Space Grotesk',Inter,sans-serif;margin:0}  /* en 64 pantallas */
+.hero{position:absolute;left:0;right:0;top:0;height:330px;overflow:hidden;pointer-events:none}  /* en 2 pantallas; 2 variantes */
+.hero-art{position:absolute;inset:0;background:linear-gradient(120deg,#2E4A7A,#3D2E7A 55%,#0B0D12)}  /* en 1 pantallas */
+.hero-blur{position:absolute;inset:0;backdrop-filter:blur(18px) saturate(115%);-webkit-backdrop-filter:blur(18px) saturate(115%);-webkit-mask-image:linear-gradient(to right,#000 0%,#000 28%,rgba(0,0,0,.55) 60%,rgba(0,0,0,0) 100%);mask-image:linear-gradient(to right,#000 0%,#000 28%,rgba(0,0,0,.55) 60%,rgba(0,0,0,0) 100%)}  /* en 1 pantallas */
+.hero-shade{position:absolute;inset:0;background:linear-gradient(to top,#0B0D12 0%,rgba(11,13,18,0) 62%)}  /* en 1 pantallas */
+.ib{font:inherit;border:0;background:transparent;color:#C9D0DD;cursor:pointer;width:40px;height:40px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;flex:none}  /* en 62 pantallas */
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}  /* en 62 pantallas */
+.ico{width:36px;height:36px;border-radius:10px;background:#1C2130;display:flex;align-items:center;justify-content:center;flex:none}  /* en 10 pantallas */
+.ir{inset:0;background:linear-gradient(135deg,#2E6B5A,#2E5F7A)}  /* en 1 pantallas */
+.irr{left:50%;top:50%;width:150px;height:150px;margin:-75px 0 0 -75px;border-radius:50%;border:3px solid #fff;opacity:0}  /* en 1 pantallas */
+.it{position:absolute;touch-action:none;user-select:none;-webkit-user-select:none}  /* en 1 pantallas */
+.kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;border:1.5px solid #C9D0DD;font-size:11px;font-weight:700;color:#F2F4F8}  /* en 63 pantallas */
+.launch{position:relative;overflow:hidden}  /* en 1 pantallas */
+.launch::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:linear-gradient(90deg,transparent,#fff,transparent);transform:translateX(-100%);animation:launchbar 1.4s ease-in-out infinite}  /* en 1 pantallas */
+.lbl{font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#9AA3B5}  /* en 3 pantallas; 2 variantes */
+.led{right:14px;top:14px;width:8px;height:8px;border-radius:50%;background:#2A3142}  /* en 1 pantallas */
+.lg{left:12px;bottom:10px;display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:#C9D0DD;z-index:6}  /* en 1 pantallas */
+.lo{position:absolute;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:radial-gradient(80% 70% at 50% 45%,#1C2440,#05070B 80%)}  /* en 7 pantallas */
+.lo-cd{position:absolute;left:20px;top:80px;width:140px;height:140px;border-radius:50%;background:radial-gradient(circle,#0B0D12 0 11px,#2E6B5A 12px 100%);animation:loCd 3.2s cubic-bezier(.4,0,.2,1) forwards}  /* en 7 pantallas */
+.lo-con{position:absolute;right:20px;top:90px;width:180px;height:120px;border-radius:16px;background:#262C3D;box-shadow:inset 0 -8px 0 #1A1F2C}  /* en 7 pantallas */
+.lo-con::before{content:"";position:absolute;left:30px;right:30px;top:28px;height:10px;border-radius:5px;background:#0A0D14}  /* en 7 pantallas */
+.lo-glow{position:absolute;right:20px;top:90px;width:180px;height:120px;border-radius:16px;background:rgba(47,123,255,.4);filter:blur(14px);opacity:0;animation:loGlow 3.2s ease forwards}  /* en 7 pantallas */
+.lo-stage{position:relative;width:600px;height:300px}  /* en 7 pantallas */
+.lo-txt{position:absolute;left:0;right:0;bottom:110px;text-align:center;font-weight:700;color:#3FCF8E;letter-spacing:.4px;font-size:14px}  /* en 7 pantallas */
+.lst{display:flex;align-items:center;gap:14px;width:100%;padding:12px 16px;border-bottom:1px solid #1F2533;border-radius:12px}  /* en 10 pantallas */
+.mc{background:rgba(8,18,44,.55);border:1px solid rgba(255,255,255,.14);border-radius:16px}  /* en 1 pantallas */
+.mut{color:#9AA3B5}  /* en 62 pantallas */
+.on{background:#F2F4F8;color:#0B0D12;font-weight:700}  /* en 1 pantallas */
+.opt{padding:14px;gap:10px;width:360px;height:336px}  /* en 1 pantallas */
+.pbar{position:absolute;left:10px;right:10px;bottom:8px;height:4px;border-radius:2px;background:rgba(255,255,255,.25);overflow:hidden}  /* en 10 pantallas */
+.pbar i{display:block;height:100%}  /* en 10 pantallas */
+.pix{left:104px;top:50px;width:120px;height:80px;border-radius:6px;background:linear-gradient(135deg,#7C5CFF,#2F7BFF)}  /* en 1 pantallas */
+.pix::after{content:"";position:absolute;inset:0;border-radius:6px;background-image:linear-gradient(rgba(0,0,0,.28) 1px,transparent 1px),linear-gradient(90deg,rgba(0,0,0,.28) 1px,transparent 1px);background-size:10px 10px}  /* en 1 pantallas */
+.r{font-family:Inter,system-ui,sans-serif;color:#F2F4F8;background:#0B0D12;position:relative;overflow:hidden;font-size:14px}  /* en 64 pantallas */
+.radio{width:16px;height:16px;border-radius:50%;border:2px solid #5A6478;flex:none}  /* en 1 pantallas */
+.radio.on{border-color:#2F7BFF;background:radial-gradient(circle,#2F7BFF 0 4px,transparent 5px)}  /* en 1 pantallas */
+.rail{position:absolute;right:12px;display:flex;flex-direction:column;align-items:center;gap:6px;z-index:3}  /* en 10 pantallas */
+.rail i{width:6px;height:6px;border-radius:3px;background:rgba(255,255,255,.28);display:block}  /* en 10 pantallas */
+.rail i.cur{height:22px;background:#fff}  /* en 10 pantallas */
+.ring{left:50%;top:50%;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:3px solid #2F7BFF;opacity:0}  /* en 1 pantallas */
+.row{display:flex;align-items:center}  /* en 64 pantallas */
+.rowx{display:flex;align-items:flex-end;gap:14px;padding:18px 14px 12px;margin:0 -14px;overflow:visible}  /* en 10 pantallas */
+.rs{position:absolute;top:-9px;right:-9px;width:24px;height:24px;border-radius:50%;background:#fff;border:1px solid rgba(0,0,0,.3);padding:0;align-items:center;justify-content:center;cursor:nwse-resize;z-index:5;box-shadow:0 2px 6px rgba(0,0,0,.45)}  /* en 1 pantallas */
+.sec{font-size:12px;font-weight:700;letter-spacing:.6px;color:#9AA3B5;text-transform:uppercase;padding-left:4px}  /* en 10 pantallas */
+.sel{outline:3px solid {{accent}  /* en 1 pantallas */
+.slot{left:140px;top:92px;width:130px;height:6px;border-radius:3px;background:#05070A;z-index:4}  /* en 1 pantallas */
+.sm{font-size:12px}  /* en 2 pantallas */
+.smb{font:inherit;font-size:12px;border:0;border-radius:10px;padding:7px 11px;background:#1C2130;color:#E6E9F0;cursor:pointer;white-space:nowrap}  /* en 1 pantallas */
+.spin{width:14px;height:14px;border-radius:50%;border:2px solid #3A4357;border-top-color:#3FCF8E;animation:spin .9s linear infinite}  /* en 2 pantallas; 2 variantes */
+.sq{width:96px;height:96px;border-radius:14px;flex:none;position:relative;overflow:hidden}  /* en 1 pantallas */
+.stage{position:relative;height:180px;border-radius:12px;overflow:hidden;background:radial-gradient(90% 90% at 50% 30%,#1C2440,#0B0D12 75%)}  /* en 1 pantallas */
+.stage .led{animation:ledOn 3.6s ease infinite}  /* en 1 pantallas */
+.stage .slot{animation:slotA 3.6s ease infinite}  /* en 1 pantallas */
+.step{width:22px;height:22px;border-radius:50%;background:#1C2130;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;flex:none}  /* en 1 pantallas */
+.tab{font:inherit;border:0;background:transparent;color:#C9D6F0;font-size:17px;font-weight:300;padding:6px 2px;cursor:pointer;white-space:nowrap}  /* en 1 pantallas */
+.tag{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:6px;font-size:10px;font-weight:800;letter-spacing:.3px;background:#232A39;color:#E6E9F0}  /* en 11 pantallas; 2 variantes */
+.tbl{width:100%;border-collapse:collapse;font-size:13px}  /* en 1 pantallas */
+.tbl td{padding:7px 0;border-bottom:1px solid #1F2533;vertical-align:top}  /* en 1 pantallas */
+.tbl td:first-child{color:#9AA3B5;width:38%;padding-right:10px}  /* en 1 pantallas */
+.tdisc{left:30px;top:-40px;width:56px;height:56px;border-radius:50%;background:radial-gradient(circle,#0B0D12 0 7px,#2E6B5A 8px 100%);opacity:0}  /* en 1 pantallas */
+.thumb{border-radius:10px;position:relative;overflow:hidden;flex:none}  /* en 1 pantallas */
+.tog{width:44px;height:26px;border-radius:13px;background:#2A3142;position:relative;flex:none}  /* en 12 pantallas; 3 variantes */
+.tog.off{background:#2A3142}  /* en 10 pantallas */
+.tog.on2{background:{{accent}  /* en 1 pantallas */
+.tog.on2::after{left:21px;background:#fff}  /* en 1 pantallas */
+.tog::after{content:"";position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:50%;background:#fff}  /* en 12 pantallas; 3 variantes */
+.tray{left:170px;top:88px;width:120px;height:8px;border-radius:3px;background:#2A3142;z-index:2}  /* en 1 pantallas */
+.tslot{left:165px;top:66px;width:80px;height:5px;border-radius:3px;background:#05070A;z-index:4}  /* en 1 pantallas */
+.where{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:rgba(20,24,33,.92);border:1px solid #2A3142;font-size:12px;color:#E6E9F0;white-space:nowrap}  /* en 10 pantallas */
+.where b{color:#fff}  /* en 10 pantallas */
+.zc{left:119px;top:55px;width:90px;height:60px;border-radius:8px;background:linear-gradient(135deg,#F5A524,#7A2E5A)}  /* en 1 pantallas */

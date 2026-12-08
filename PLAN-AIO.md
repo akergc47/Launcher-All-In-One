@@ -1,0 +1,98 @@
+# AIO · Launcher All In One — plan de construcción
+
+Este archivo es la referencia para construir AIO sin perder nada entre conversaciones. Si algo aquí choca con las ilustraciones, mandan las ilustraciones.
+
+- **Ilustraciones aprobadas:** lienzo «AIO — Ilustraciones» (https://claude.ai/artifact/KRrCFHbNjJCchHkY9uvWYs). Copia exacta en `diseno/ilustraciones/` (64 pantallas + `canvas.json`).
+- **Base de código:** Nuvio Desktop (https://github.com/NuvioMedia/NuvioDesktop), commit `61ffbf9` del 3 de diciembre de 2026, licencia GPL-3.0. AIO también es GPL-3.0 y el repo es público.
+- **Repo anterior:** `akergc47/AIO-Launcher`. No se usa como base. Solo se copian de ahí los motores indicados en «Qué se reutiliza».
+
+## Decisiones (7 de diciembre de 2026)
+
+1. **Inicio:** los 7 estilos (A Consola de fábrica, B Escritorio, C Mosaico, D Panel, E Carrusel 3D, F Minimal, G Columnas) muestran los últimos juegos en fila, «Seguir viendo» (Cine) y «Última canción» (Música). Los dos espacios se mueven, cambian de tamaño o se quitan desde el editor de temas (pestaña Elementos).
+2. **Temas:** los 13 temas (Aurora/PS5, Verde/Xbox Series, Toque/Switch, Gran Pantalla/Steam Big Picture, Solo logo, Vitrina vertical, Biblioteca de escritorio/Steam, Lateral oscuro/Hydra, Ola azul/PS4, Sesenta y cuatro/N64, Cubo/GameCube, Canales/Wii, Cuchillas/Xbox 360) cambian el Inicio general y el inicio de Juegos. Por tema se elige «Inicio y Juegos», «Solo Inicio» o «Solo Juegos». Ejemplo dibujado: `InicioTema.dc.html`.
+3. **Descubrir:** filtro de precio (Gratis, hasta $200, $200–$500, $500–$1,000, más de $1,000, En oferta), «Recién estrenados» y «Próximos estrenos», además de los filtros que ya estaban.
+4. **Precios:** en pesos mexicanos, de Steam, GOG, Fanatical y Humble (no Eneba, Instant Gaming ni Kinguin).
+5. **Cine sin Simkl.** Se quedan Trakt (opcional), Debrid y TorBox. Sin cuenta de Nuvio, sin Watch Party y sin perfiles con inicio de sesión.
+6. **Engrane** en la barra de arriba de todas las secciones; abre Configuración y se marca con el color principal mientras estás ahí.
+7. **Cine con pestañas arriba (LT/RT),** como en las pantallas, no barra lateral.
+8. **Base:** Nuvio Desktop más reciente; de la app anterior solo los motores (ver abajo). Todo lo visual se hace nuevo desde las ilustraciones.
+9. **Repo nuevo:** «Launcher All In One».
+10. **Claves:** Configuración › General › Claves de servicios, con pasos y página de cada clave (`AjustesClaves.dc.html`).
+
+Extra: en Música, «Liberar espacio» también borra solo las letras.
+
+## Cómo se garantiza que la app sea igual a las ilustraciones
+
+1. **Referencias medidas.** `diseno/referencias/` tiene la captura de cada pantalla a 1440 px de ancho (y de cada estado interactivo). `diseno/medidas/` tiene, por pantalla, cada elemento con su posición, tamaño, color, fondo, degradado, redondeo, sombra, letra (familia, tamaño, peso, interlineado, espaciado), opacidad, transformación, desenfoque y animación. Se construye con esos números, no a ojo.
+2. **Sistema de diseño único.** `diseno/tokens.json` (colores, tamaños, pesos, redondeos, sombras más usados), `diseno/estilos-base.css` (las clases compartidas: `.btn`, `.ib`, `.chip`, `.card`, `.cov`, `.foc`, `.glass`, `.kbd`, etc.) y `diseno/animaciones.json` (todos los `@keyframes`, duraciones y curvas). Se traducen una sola vez a Kotlin (`AioColors`, `AioType`, `AioShapes`, `Modifier.glass()`, `Modifier.focusRing()`, componentes `AioButton`, `AioChip`, `AioCover`, `AioKbd`…) y todas las pantallas los usan.
+3. **Íconos y sonidos de las propias pantallas.** `diseno/iconos/` (115 íconos SVG; `index.html` muestra dónde se usa cada uno) se convierten a `ImageVector`. `diseno/sonidos/` tiene los 9 sonidos de «Animación al iniciar un juego» generados con el mismo código de la ilustración.
+4. **Letras:** Inter (400–800, 300 para Aurora) y Space Grotesk (500, 700), incluidas en la app (licencia OFL).
+5. **Comparación automática.** Cada pantalla de Compose se renderiza sin ventana (`ImageComposeScene` a 1440×810 o al alto de su ilustración) y se compara con su referencia: imagen lado a lado + mapa de diferencias + porcentaje. Las animaciones se comparan con videos lado a lado. Una pantalla no pasa hasta que coincide; se publica una página con todas las comparaciones para revisarla sin compilar.
+6. **Lista de revisión.** `diseno/revision/` tiene una lista por pantalla con cada texto y botón en orden (3 071 casillas) más el comportamiento con control y teclado.
+7. **Compilación en Windows solo al cerrar cada bloque.** Antes se compila todo aquí, incluida la parte de Windows, para que GitHub Actions no falle.
+
+`herramientas/diseno/` tiene los scripts que generaron todo esto (`render.py` + `dcmini.js` previsualizan una ilustración sin el visor; `dump.js` saca las medidas; `sounds.py` genera los sonidos; `gen_design.py` genera tokens, íconos y animaciones). Si cambia una ilustración, se vuelven a correr.
+
+## Bloques de construcción
+
+Cada bloque termina con: comparaciones aprobadas, lista de revisión marcada, compilación verde en GitHub Actions y prueba en la PC con una lista corta.
+
+1. **Base, barra, Inicio y temas.** Ventana sin bordes a pantalla completa, modo Big Picture / escritorio (cambia solo al conectar o soltar el control), barra de arriba (AIO, LB/RB, secciones, buscar, notificaciones, engrane, estado, perfil), navegación con control y teclado, 7 estilos de Inicio, 13 temas, editor de temas, Configuración › General › Apariencia y efectos (Liquid Glass, Desenfoque, Transparente, Sólido; intensidad; tinte) y Claves de servicios.
+2. **Juegos.** Biblioteca con filtros y amigos, ficha del juego (con sus animaciones: portada, corazón, banda sonora que baja), Descubrir y sus filtros, ficha de descarga, otras fuentes estilo Hydra, descargas, estadísticas, agregar app y editar datos, Lossless Scaling por juego, animaciones al iniciar (9) y Configuración › Juegos.
+3. **Menús y primer inicio.** Menú rápido (normal y edición) encima de los juegos, menú principal (Guía), avisos y centro de notificaciones, controles (DualSense, Xbox, Joy-Con, Legion Go), teclado en pantalla, asistente de 8 pasos, video de inicio y sus ajustes.
+4. **Cine.** Nuvio dentro de AIO con las pantallas de Cine (Inicio, Buscar, Biblioteca, Colecciones, Descargas, Complementos, Ficha, Fuentes, Reproductor con menú rápido y 60 FPS con Lossless Scaling) y Configuración › Cine con todos los ajustes de Nuvio.
+5. **Música.** Inicio, álbum y menú de clic derecho, buscar (también por letra), letras sincronizadas (4 estilos), mini reproductor, Big Picture, ajustes (calidad, liberar espacio por canción, álbum, artista, playlist, letras o todo).
+6. **TV en vivo y Navegador.** Canales y guía, deportes, mis listas M3U/Xtream, Navegador (solo modo escritorio), bajar videos de inicio desde el navegador, y sus ajustes.
+
+## Arquitectura
+
+- **Kotlin Multiplatform + Compose Multiplatform (escritorio, JVM).** Se compila con JDK 25 como Nuvio. Paquete propio `com.aio` dentro de `composeApp/src/desktopMain`; Nuvio queda en `com.nuvio.app` y se usa como librería de Cine.
+- **Cine:** se reutilizan los repositorios, modelos y el reproductor de Nuvio (complementos Stremio, plugins, colecciones JSON, servidores Plex/Jellyfin/Emby, Debrid/TorBox, Usenet, Trakt, MDBList, TMDB, descargas, mpv). Las pantallas se dibujan con el sistema de diseño de AIO siguiendo `Cine*.dc.html`. En Windows, la interfaz del reproductor de Nuvio es HTML sobre WebView2 (`resources/player-ui`): ahí se aplica el diseño de `CineReproductor.dc.html`. Se desactivan en la interfaz: cuenta, perfiles con inicio de sesión, membresía, Watch Party y Simkl.
+- **Ventana del menú rápido:** ventana aparte, transparente y siempre encima, que se abre con Vista + Menú (o Alt + Q) aunque el juego tenga el foco. Funciona sobre juegos en ventana o sin bordes; en pantalla completa exclusiva Windows normalmente no deja dibujar encima.
+- **Control:** XInput (Xbox, Legion Go) y HID/SDL para DualSense y Joy-Con; batería cada minuto y al conectar o desconectar.
+- **Funciones de Windows:** volumen y salida de audio (Core Audio), brillo, Wi‑Fi y Bluetooth, energía (suspender, reiniciar, apagar), atajos globales, envío del atajo de Lossless Scaling (SendInput).
+
+## Qué se reutiliza del repo anterior (`akergc47/AIO-Launcher`)
+
+Solo motores, revisados y adaptados; nada de su interfaz:
+
+- TV en vivo: `features/iptv` (listas M3U/Xtream, guía XMLTV, favoritos) y `features/sports` (deportes del día con sus fuentes).
+- Música: `features/youtube` (motor de YouTube Music, biblioteca).
+- Juegos: `features/games` (detección de Steam, Epic, GOG, Xbox, EA, Ubisoft, Amazon, Battle.net y ejecutables propios).
+
+## Datos y servicios
+
+- **Juegos instalados y horas:** archivos locales de cada tienda (Steam sin iniciar sesión; Epic con inicio de sesión para horas).
+- **Portadas:** SteamGridDB (clave gratuita), en todos los formatos; animadas en WebP ligero.
+- **Amigos de Steam y sus horas:** Steam Web API (clave gratuita + perfil). Epic y EA no ofrecen una forma pública.
+- **Catálogo de Descubrir:** fuentes JSON del usuario (formato Hydra) + IGDB (clave gratuita de Twitch) para géneros, modo de juego, sagas, fechas y próximos estrenos.
+- **Precios en pesos:** Steam (precio de México) y las demás tiendas con servicios públicos de precios (GOG, Fanatical, Humble).
+- **Calificaciones:** Steam, GOG, OpenCritic (clave opcional).
+- **Descargas de juegos:** fuentes JSON que agrega el usuario (AIO no trae ninguna), magnet/HTTP y TorBox, Real-Debrid o AllDebrid.
+- **Música:** YouTube Music; descarga en Opus ~130 kbps sin recomprimir (~3.4 MB por canción de 3:30); letras sincronizadas guardadas junto a cada canción.
+- **Cine:** complementos y plugins que agrega el usuario (la primera vez se ofrece Cinemeta).
+
+## Reglas de reproducción
+
+- Al abrir una película o serie, la música se pausa y guarda su lugar.
+- Al abrir un juego se cierra la película o serie; la música sigue, salvo que se apague desde el menú rápido.
+- Si Cine está en imagen en imagen y pones música, Cine se pausa; al pausar la música, Cine sigue solo.
+- La música de fondo de cada juego se pausa cuando escuchas música, ves Cine o TV, o abres un juego; tu música siempre tiene prioridad.
+
+## Entrega
+
+- Instalador MSI y versión portable (.zip con `AIO.exe`; datos en `AIOData` junto al programa) por GitHub Actions en cada cambio a `main` (`.github/workflows/aio-windows.yml`).
+- Mientras no empiece el bloque 1, el flujo compila Nuvio Desktop sin cambios, para confirmar que la compilación en Windows funciona antes de tocar nada.
+
+## Detalles de la compilación
+
+- `libmpv-2.dll` (Windows) está en Git LFS en Nuvio. El repo de AIO guarda solo el puntero; el flujo la baja fija del commit base de Nuvio y revisa su sha256 antes de compilar.
+- El puente del reproductor de Windows (`player_bridge.dll`, WebView2 + libmpv) se compila en el propio flujo con el SDK de WebView2 (NuGet), como hace Nuvio.
+- Se quitaron los flujos de Nuvio (Android, iOS, publicación de releases, bots de issues); AIO solo compila Windows.
+- Trakt necesita una app propia registrada en trakt.tv (gratis). Su Client ID y Client Secret se guardan como secretos del repo `TRAKT_CLIENT_ID` y `TRAKT_CLIENT_SECRET` (Settings › Secrets and variables › Actions). Sin ellos la app compila igual y solo falta Trakt. Supabase, Sentry y la cuenta de Nuvio no se usan.
+
+## Para continuar en una conversación nueva
+
+1. Pega la liga del lienzo y la de este repo.
+2. Pide: «Lee `PLAN-AIO.md` del repo Launcher-All-In-One y empieza el bloque 1».
+3. Para compilar y comparar pantallas, el entorno de código necesita acceso a internet para todos los dominios (Maven Central, Google Maven y el portal de plugins de Gradle). En claude.ai se cambia en Configuración › Capacidades (en planes de equipo, el administrador lo cambia en la configuración de la organización). El cambio se aplica en conversaciones nuevas.

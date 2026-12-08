@@ -1,0 +1,115 @@
+# Página del juego (toca los botones)
+
+- Archivo de la ilustración: `JuegosFicha.dc.html` · página «Juegos» · 1440×810 · interactiva
+- Referencia: `diseno/referencias/JuegosFicha.png`
+- Estado: `diseno/referencias/JuegosFicha__banda_sonora.png`
+- Estado: `diseno/referencias/JuegosFicha__carpeta.png`
+- Estado: `diseno/referencias/JuegosFicha__covers.png`
+- Estado: `diseno/referencias/JuegosFicha__edit.png`
+- Estado: `diseno/referencias/JuegosFicha__iniciando.png`
+- Estado: `diseno/referencias/JuegosFicha__saves.png`
+- Estado: `diseno/referencias/JuegosFicha__similar.png`
+- Medidas de cada elemento: `diseno/medidas/JuegosFicha.json`
+
+## Textos y elementos (en orden)
+
+- [ ] AIO
+- [ ] LB
+- [ ] Botón: Inicio
+- [ ] Juegos
+- [ ] Botón: Música
+- [ ] Botón: Cine
+- [ ] Botón: TV en vivo
+- [ ] Botón: Navegador
+- [ ] RB
+- [ ] Botón: Buscar
+- [ ] Botón: Notificaciones
+- [ ] Botón: Configuración
+- [ ] 82% 7:24 p. m.
+- [ ] Biblioteca
+- [ ] Descubrir
+- [ ] Descargas
+- [ ] Estadísticas
+- [ ] Fondo: portada animada · Steam · 1.4 MB
+- [ ] ST Red Dead Redemption 2
+- [ ] Logo del juego (fondo transparente)
+- [ ] ST Steam · Instalado en D:\SteamLibrary Música de fondo del juego · sonando
+- [ ] Botón: Calificar
+- [ ] Jugar
+- [ ] Botón: Favorito
+- [ ] Editar datos
+- [ ] Portadas
+- [ ] Partidas guardadas
+- [ ] Banda sonora
+- [ ] Similares
+- [ ] Archivos locales
+- [ ] Tiempo jugado 2.6 h tomado de Steam
+- [ ] Última vez Hace 3 días sesión de 48 min
+- [ ] Logros 4 / 51 8 %
+- [ ] Tamaño 121 GB en D:
+- [ ] Comunidad Steam 92 % Muy positivas
+- [ ] Amigos que lo tienen (4) Steam muestra sus horas · Epic y EA solo si están en línea
+- [ ] C ST Carlos Jugando ahora
+- [ ] D ST Dani 84 h jugadas
+- [ ] M EP Mafer En línea · lo jugó ayer
+- [ ] L EA Luis Lo tiene · 12 h
+- [ ] ¿Cuánto te falta? ~48 h para la historia
+- [ ] Tú: 2.6 h Historia ~50 h + Extras ~80 h 100 % ~165 h
+- [ ] A Elegir B Atrás X Calificar Y Editar datos LT Similares
+- [ ] Toca los botones para ver cada animación
+- [ ] Botón: Cerrar
+- [ ] Nombre
+- [ ] Red Dead Redemption 2
+- [ ] Saga
+- [ ] Red Dead
+- [ ] Género
+- [ ] Acción · Mundo abierto
+- [ ] Lanzamiento
+- [ ] 2019
+- [ ] Ejecutable
+- [ ] D:\SteamLibrary\…\RDR2.exe
+- [ ] Argumentos
+- [ ] —
+- [ ] Cancelar
+- [ ] Guardar
+- [ ] Animada ✓
+- [ ] Animada
+- [ ] Clásica
+- [ ] Arte 2
+- [ ] Arte 3
+- [ ] Vertical ✓ Horizontal ✓ Cuadrada ✓ Fondo grande ✓ Logo ✓ Ícono ✓
+- [ ] Cada portada se descarga en todos los formatos para que se vea bien en cualquier tema. Animadas en WebP ligero (≈ 1–3 MB).
+- [ ] Capítulo 2 · Horseshoe Overlook Hoy 9:14 p. m. · nube de Steam ✓
+- [ ] Restaurar
+- [ ] Respaldo automático Ayer 11:02 p. m. · AIO\Respaldos
+- [ ] Antes de la misión final 12 nov · AIO\Respaldos
+- [ ] Respaldar ahora
+- [ ] Abrir carpeta de partidas
+- [ ] Juegos similares
+- [ ] Mundo abierto · Western · Historia larga
+- [ ] Todos En mi biblioteca En mis fuentes En oferta
+- [ ] ST A B Ghost of Tsushima
+- [ ] GOG A The Witcher 3
+- [ ] ST Kingdom Come II
+- [ ] GOG A B +1 Cyberpunk 2077
+- [ ] ST Days Gone
+- [ ] ST Mafia: The Old Country
+- [ ] Botón: Juegos
+- [ ] Música
+- [ ] Encontrada en YouTube Music · 24 pistas · sigue sonando aunque vuelvas al juego
+- [ ] Descargar
+- [ ] Volver al juego
+- [ ] 1 Pista 1 · Tema principal 3:41
+- [ ] 2 Pista 2 · Cabalgata 4:05
+- [ ] 3 Pista 3 · Campamento 2:58
+- [ ] 4 Pista 4 · Persecución 3:22
+- [ ] 5 Pista 5 · Atardecer 5:10
+- [ ] Abriendo la carpeta del juego D:\SteamLibrary\steamapps\common\Red Dead Redemption 2 · RDR2.exe
+- [ ] Iniciando Red Dead Redemption 2… Steam · la música se pausa sola · Vista + Menú abre el menú rápido
+
+## Comportamiento
+
+- [ ] Navegación con control (cruceta, A, B, LB/RB, LT/RT) igual a las pistas de abajo
+- [ ] Navegación con teclado y mouse
+- [ ] Animaciones y tiempos según `diseno/animaciones.json`
+
