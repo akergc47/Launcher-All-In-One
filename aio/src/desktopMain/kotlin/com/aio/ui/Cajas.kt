@@ -102,8 +102,15 @@ fun Modifier.bordeArribaCss(grosor: Dp, color: Color): Modifier =
 
 /** Miniatura de video (120×68, radio 10) con la barra de avance de 4 abajo (fondo negro al 45 %). */
 @Composable
-fun MiniaturaVideo(color: Color, progreso: Float, modifier: Modifier = Modifier, ancho: Dp = 120.dp, alto: Dp = 68.dp) {
-    val acento = LocalAioTema.current.acento
+fun MiniaturaVideo(
+    color: Color,
+    progreso: Float,
+    modifier: Modifier = Modifier,
+    ancho: Dp = 120.dp,
+    alto: Dp = 68.dp,
+    colorAvance: Color = LocalAioTema.current.acento,
+) {
+    val acento = colorAvance
     Box(modifier.size(ancho, alto).clip(RoundedCornerShape(10.dp)).background(color)) {
         Box(Modifier.align(androidx.compose.ui.Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color.Black.copy(alpha = 0.45f))) {
             Box(Modifier.fillMaxHeight().fillMaxWidth(progreso).background(acento))

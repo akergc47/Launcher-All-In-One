@@ -4,7 +4,7 @@
   const root = document.getElementById('dc-root');
   const out = { textos: [], iconos: [], cajas: [] };
   const caja = r => ({ x: +r.x.toFixed(2), y: +r.y.toFixed(2), w: +r.width.toFixed(2), h: +r.height.toFixed(2) });
-  const clases = ['kbd', 'btn', 'ib', 'cov', 'bdg', 'glass', 'chip', 'card'];
+  const clases = ['kbd', 'btn', 'ib', 'cov', 'bdg', 'glass', 'chip', 'card', 'sq', 'mc'];
   const filtro = {
     acceptNode(n) {
       if (n.nodeType === 3) return NodeFilter.FILTER_ACCEPT;

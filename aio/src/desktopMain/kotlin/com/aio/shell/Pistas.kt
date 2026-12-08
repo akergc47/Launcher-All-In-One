@@ -1,13 +1,17 @@
 package com.aio.shell
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aio.ui.AioColores
 import com.aio.ui.FilaCss
+import com.aio.ui.pesoCss
 import com.aio.ui.Kbd
 import com.aio.ui.Texto
 import com.aio.ui.texto
@@ -22,17 +26,29 @@ val PistasInicio = listOf(
 
 /** Fila de pistas: 12 px, #C9D0DD, 18 entre pistas, 6 entre botón y texto, relleno 10×32, pasa a otra línea si no cabe. */
 @Composable
-fun FilaPistas(pistas: List<Pista>, modifier: Modifier = Modifier, llenar: Boolean = true) {
+fun FilaPistas(
+    pistas: List<Pista>,
+    modifier: Modifier = Modifier,
+    llenar: Boolean = true,
+    color: Color = AioColores.TextoSecundario,
+    relleno: PaddingValues = PaddingValues(vertical = 10.dp, horizontal = 32.dp),
+    /** Algo al final de la fila, empujado a la derecha (un span con flex:1 antes). */
+    final: (@Composable () -> Unit)? = null,
+) {
     FilaCss(
-        modifier.let { if (llenar) it.fillMaxWidth() else it }.padding(vertical = 10.dp, horizontal = 32.dp),
+        modifier.let { if (llenar) it.fillMaxWidth() else it }.padding(relleno),
         separacion = 18.dp,
         envolver = true,
     ) {
         pistas.forEach { p ->
             FilaCss(separacion = 6.dp) {
                 Kbd(p.boton)
-                Texto(p.accion, texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
+                Texto(p.accion, texto(12.sp, color = color), sinCorte = true)
             }
+        }
+        if (final != null) {
+            Spacer(Modifier.pesoCss())
+            final()
         }
     }
 }
