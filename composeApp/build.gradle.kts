@@ -1419,6 +1419,8 @@ compose.desktop {
                 "java.instrument",
                 "java.management",
                 "java.net.http",
+                // motor de juegos de AIO: bases SQLite de GOG y Amazon (sqlite-jdbc)
+                "java.sql",
                 "jdk.accessibility",
                 "jdk.httpserver",
                 "jdk.management",
