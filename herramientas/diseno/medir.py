@@ -47,11 +47,25 @@ def iconos_globales():
     return m
 
 
+# Estados de las ilustraciones interactivas: «Pantalla__estado» → (ilustración, estado que se le pone).
+ESTADOS = {
+    **{f'EditorTema__pestana{i}': ('EditorTema', {'tab': i}) for i in range(1, 7)},
+    'EditorTema__editando': ('EditorTema', {'editing': True}),
+    'EditorTema__vista_inicio': ('EditorTema', {'pv': 1}),
+    'AjustesApariencia__efecto1': ('AjustesApariencia', {'efecto': 1}),
+    'AjustesApariencia__efecto2': ('AjustesApariencia', {'efecto': 2}),
+    'AjustesApariencia__efecto3': ('AjustesApariencia', {'efecto': 3}),
+    'AjustesApariencia__tinte1': ('AjustesApariencia', {'tinte': 1}),
+    'AjustesApariencia__tinte2': ('AjustesApariencia', {'tinte': 2}),
+}
+
+
 def medir_ilustracion(nombre, salida):
     from playwright.sync_api import sync_playwright
     render.FONT_CSS = CSS_FUENTES
-    fuente = os.path.join(RAIZ, 'diseno/ilustraciones', nombre + '.dc.html')
-    pagina, prev = render.build(fuente)
+    base, estado = ESTADOS.get(nombre, (nombre, None))
+    fuente = os.path.join(RAIZ, 'diseno/ilustraciones', base + '.dc.html')
+    pagina, prev = render.build(fuente, state=estado)
     tmp = os.path.join(os.path.dirname(salida), '_tmp_' + nombre + '.html')
     open(tmp, 'w', encoding='utf-8').write(pagina)
     with sync_playwright() as pw:

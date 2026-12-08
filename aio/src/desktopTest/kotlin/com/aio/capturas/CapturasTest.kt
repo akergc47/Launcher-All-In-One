@@ -16,6 +16,8 @@ import com.aio.inicio.InicioMosaico
 import com.aio.inicio.InicioPanel
 import com.aio.inicio.InicioTema
 import com.aio.temas.AjustesDeTema
+import com.aio.temas.EditorTema
+import com.aio.temas.EstadoEditorTema
 import com.aio.temas.TemasJuegos
 import com.aio.temas.TemasMas
 import com.aio.ui.ConEstiloBase
@@ -73,4 +75,14 @@ class CapturasTest {
     @Test fun temasJuegos() = capturar("TemasJuegos", 1440, 1700) { TemasJuegos(AjustesDeTema()) }
 
     @Test fun temasMas() = capturar("TemasMas", 1440, 2050) { TemasMas() }
+
+    @Test fun editorTema() = capturar("EditorTema", 1440, 900) { EditorTema(EstadoEditorTema()) }
+
+    @Test fun editorTemaPestanas() {
+        for (i in 1..6) capturar("EditorTema__pestana$i", 1440, 900) { EditorTema(EstadoEditorTema().apply { pestana = i }) }
+    }
+
+    @Test fun editorTemaEditando() = capturar("EditorTema__editando", 1440, 900) { EditorTema(EstadoEditorTema().apply { editando = true }) }
+
+    @Test fun editorTemaVistaInicio() = capturar("EditorTema__vista_inicio", 1440, 900) { EditorTema(EstadoEditorTema().apply { vista = 1 }) }
 }

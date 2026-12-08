@@ -241,8 +241,10 @@ private fun MeasureScope.flex(
             hip[i] = if (d!!.base.isNaN()) 0f else d.base * density
         } else {
             // flex:none (encoger = 0): no se aprieta aunque no quepa (se sale y, si el contenedor recorta, se corta)
+            // lo que queda, redondeado hacia arriba: el contenedor ya se midió con un entero (p. ej. 596 en vez de
+            // 596.66) y con floor un hijo que sí cabe (88.2 en 88.87) se apretaría a 88
             val resto = if (!acotado || d?.encoger == 0f) Constraints.Infinity
-            else if (envolver) maxPrin else max(0, floor(disponible - usado).toInt())
+            else if (envolver) maxPrin else max(0, kotlin.math.ceil(disponible - usado - 0.001f).toInt())
             asignar(d, Float.NaN, if (estira(d)) cruzExacta - maxCruz else Float.NaN)
             val p = medibles[i].measure(restr(0, resto, if (estira(d)) maxCruz else 0, maxCruz))
             placeables[i] = p

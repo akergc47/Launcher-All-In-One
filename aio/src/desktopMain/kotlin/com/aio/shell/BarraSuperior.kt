@@ -173,6 +173,8 @@ fun RejillaTresColumnas(
     modifier: Modifier,
     separacion: androidx.compose.ui.unit.Dp,
     ladosIguales: Boolean = false,
+    /** Alto fijo de la rejilla (cada hijo va centrado en él con su alto exacto, como align-items:center). */
+    altoFijo: androidx.compose.ui.unit.Dp? = null,
     izquierda: @Composable () -> Unit,
     centro: @Composable () -> Unit,
     derecha: @Composable () -> Unit,
@@ -190,13 +192,17 @@ fun RejillaTresColumnas(
         val anchoR = r.indices.maxOfOrNull { exacto(r[it], pr[it]) } ?: 0f
         val izq = if (anchoR > lado && !ladosIguales) max(0f, total - anchoC - 2 * sep - anchoR) else lado
         val pl = l.map { it.measure(Constraints(maxWidth = floor(izq).toInt(), maxHeight = restr.maxHeight)) }
-        val alto = listOf(pl, pc, pr).flatten().maxOfOrNull { it.height } ?: 0
+        val alto = altoFijo?.roundToPx() ?: (listOf(pl, pc, pr).flatten().maxOfOrNull { it.height } ?: 0)
         fun px(v: Float) = floor(v + 0.5f).toInt()
         // coloca y le pasa al hijo lo que se redondeó (ver DatosCss.residuoX)
         fun Placeable.PlacementScope.colocar(m: Measurable, p: Placeable, x: Float) {
             val d = m.parentData as? DatosCss
             d?.residuoX = x - px(x)
-            p.place(px(x), (alto - p.height) / 2)
+            if (altoFijo != null) {
+                val y = (alto - (p.height - (d?.sobraAlto ?: 0f))) / 2f
+                d?.residuoY = y - px(y)
+                p.place(px(x), px(y))
+            } else p.place(px(x), (alto - p.height) / 2)
         }
         layout(restr.maxWidth, alto) {
             l.indices.forEach { i -> colocar(l[i], pl[i], 0f) }

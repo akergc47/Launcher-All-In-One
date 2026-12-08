@@ -363,3 +363,23 @@ fun rellenar(icono: ImageVector): ImageVector = cacheRelleno.getOrPut(icono) {
     }
     b.build()
 }
+
+private val cacheGrosor = HashMap<Pair<ImageVector, Float>, ImageVector>()
+
+/** El mismo ícono con otro grosor de trazo (stroke-width en las unidades del viewBox de 24). Conserva su nombre. */
+fun conGrosor(icono: ImageVector, grosor: Float): ImageVector = cacheGrosor.getOrPut(icono to grosor) {
+    val b = ImageVector.Builder(icono.name, icono.defaultWidth, icono.defaultHeight, icono.viewportWidth, icono.viewportHeight)
+    for (n in icono.root) {
+        if (n is androidx.compose.ui.graphics.vector.VectorPath) {
+            b.addPath(
+                pathData = n.pathData,
+                fill = n.fill,
+                stroke = n.stroke,
+                strokeLineWidth = grosor,
+                strokeLineCap = n.strokeLineCap,
+                strokeLineJoin = n.strokeLineJoin,
+            )
+        }
+    }
+    b.build()
+}
