@@ -1,2 +1,5 @@
-composeApp/src/desktopMain/native/windows/runtime/libmpv-2.dll filter=lfs diff=lfs merge=lfs -text
-composeApp/src/desktopMain/native/macos/runtime/**/*.dylib filter=lfs diff=lfs merge=lfs -text
+# AIO: los binarios que Nuvio guarda en Git LFS no vienen en este repositorio.
+# - libmpv-2.dll (Windows) se baja en la compilación desde el commit base de Nuvio y se revisa su sha256
+#   (ver .github/workflows/aio-windows.yml).
+# - Las .dylib de macOS no hacen falta para la versión de Windows.
+# Aquí quedan solo los apuntadores de LFS como texto, sin el filtro, para que clonar no falle.
