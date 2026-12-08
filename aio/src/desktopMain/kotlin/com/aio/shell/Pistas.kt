@@ -22,9 +22,9 @@ val PistasInicio = listOf(
 
 /** Fila de pistas: 12 px, #C9D0DD, 18 entre pistas, 6 entre botón y texto, relleno 10×32, pasa a otra línea si no cabe. */
 @Composable
-fun FilaPistas(pistas: List<Pista>, modifier: Modifier = Modifier) {
+fun FilaPistas(pistas: List<Pista>, modifier: Modifier = Modifier, llenar: Boolean = true) {
     FilaCss(
-        modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 32.dp),
+        modifier.let { if (llenar) it.fillMaxWidth() else it }.padding(vertical = 10.dp, horizontal = 32.dp),
         separacion = 18.dp,
         envolver = true,
     ) {

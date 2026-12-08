@@ -36,5 +36,26 @@
       if (c.length && r.width > 0) out.cajas.push({ c: c.join(' '), txt: (n.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40), ...caja(r) });
     }
   }
+  // Un texto con partes en <b>, <i>… dentro del mismo bloque se cuenta como uno solo (así lo arma la app).
+  const bloque = n => { let e = n.parentElement; while (e && getComputedStyle(e).display === 'inline') e = e.parentElement; return e; };
+  const grupos = new Map();
+  const walker2 = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, filtro);
+  let t2;
+  while ((t2 = walker2.nextNode())) {
+    if (!t2.nodeValue.trim() || !t2.parentElement) continue;
+    const b = bloque(t2);
+    if (!grupos.has(b)) grupos.set(b, []);
+    grupos.get(b).push(t2);
+  }
+  for (const [b, nodos] of grupos) {
+    if (nodos.length < 2 || !nodos.some(x => x.parentElement !== b)) continue;
+    const textos = nodos.map(x => x.nodeValue.replace(/\s+/g, ' ').trim());
+    const i0 = out.textos.findIndex(x => x.txt === textos[0]);
+    if (i0 < 0) continue;
+    const rg = document.createRange(); rg.setStart(nodos[0], 0); rg.setEnd(nodos[nodos.length - 1], nodos[nodos.length - 1].length);
+    const r = rg.getBoundingClientRect();
+    const junto = (b.textContent || '').replace(/\s+/g, ' ').trim();
+    out.textos.splice(i0, nodos.length, { ...out.textos[i0], txt: junto, ...caja(r) });
+  }
   return out;
 }

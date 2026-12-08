@@ -5,7 +5,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.ParentDataModifier
@@ -46,6 +49,11 @@ class DatosCss {
     var encoger: Float = 1f
     /** flex-basis en dp; NaN = auto (su tamaño propio). */
     var base: Float = Float.NaN
+    /**
+     * La base es «0%» (flex:1): si el contenedor no tiene tamaño en ese eje (p. ej. mientras se calcula el alto de
+     * una fila de la rejilla) cuenta su contenido, como en CSS.
+     */
+    var basePorcentaje: Boolean = false
     /** min-width (o min-height en columna) en dp al encoger; NaN = 0. */
     var minimo: Float = Float.NaN
     /** align-self. */
@@ -56,13 +64,24 @@ class DatosCss {
      */
     var residuoX: Float = 0f
     var residuoY: Float = 0f
+    /**
+     * Cuando el contenedor lo mide con un tamaño fijo (flex, estirar, rejilla): lo que el tamaño exacto que le tocó
+     * tiene de más (o de menos) respecto al entero con que lo midió; NaN si no. Como el relleno es entero, sirve
+     * igual por dentro del relleno: así se centra y se reparte con el tamaño real y no con el entero.
+     */
+    var deltaAncho: Float = Float.NaN
+    var deltaAlto: Float = Float.NaN
     /** position:absolute dentro de una CajaCss (ver [absolutoCss]). */
     var absoluto: Absoluto? = null
+    /** grid-column: span n dentro de una RejillaCss. */
+    var columnas: Int = 1
 
     internal val flexible get() = crecer > 0f || !base.isNaN()
 
     internal fun copiarFlexDe(o: DatosCss) {
-        crecer = o.crecer; encoger = o.encoger; base = o.base; minimo = o.minimo; alinear = o.alinear; absoluto = o.absoluto
+        crecer = o.crecer; encoger = o.encoger; base = o.base; basePorcentaje = o.basePorcentaje
+        minimo = o.minimo; alinear = o.alinear; absoluto = o.absoluto
+        columnas = o.columnas
     }
 }
 
@@ -97,11 +116,16 @@ fun Modifier.flexCss(crecer: Float = 0f, encoger: Float = 1f, base: Dp = Dp.Unsp
             it.crecer = crecer; it.encoger = encoger
             it.base = if (base.isSpecified) base.value else Float.NaN
             it.minimo = if (minimo.isSpecified) minimo.value else Float.NaN
+            it.basePorcentaje = false
         },
     )
 
 /** «flex:1; min-width:0»: se reparte el espacio libre. */
-fun Modifier.pesoCss(peso: Float = 1f): Modifier = flexCss(crecer = peso, encoger = 1f, base = 0.dp, minimo = 0.dp)
+fun Modifier.pesoCss(peso: Float = 1f): Modifier = this.then(
+    ModificadorDatosCss(null) {
+        it.crecer = peso; it.encoger = 1f; it.base = 0f; it.minimo = 0f; it.basePorcentaje = true
+    },
+)
 
 /** align-self. */
 fun Modifier.alinearCss(a: AlinearCss): Modifier = this.then(ModificadorDatosCss(null) { it.alinear = a })
@@ -183,8 +207,17 @@ private fun MeasureScope.flex(
     val maxCruz = if (horizontal) c.maxHeight else c.maxWidth
     val minCruz = if (horizontal) c.minHeight else c.minWidth
     val acotado = maxPrin != Constraints.Infinity
-    val disponible = if (acotado) maxPrin.toFloat() else Float.POSITIVE_INFINITY
+    val deltaPrin = if (horizontal) datos.deltaAncho else datos.deltaAlto
+    val deltaCruz = if (horizontal) datos.deltaAlto else datos.deltaAncho
+    val disponible = if (!acotado) Float.POSITIVE_INFINITY
+    else if (minPrin == maxPrin && !deltaPrin.isNaN()) maxPrin + deltaPrin else maxPrin.toFloat()
     val cruzFija = minCruz == maxCruz && maxCruz != Constraints.Infinity
+    val cruzExacta = if (cruzFija && !deltaCruz.isNaN()) maxCruz + deltaCruz else maxCruz.toFloat()
+    // le dice al hijo cuánto difiere el tamaño exacto que le toca del entero con que se le mide (NaN = no aplica)
+    fun asignar(d: DatosCss?, prin: Float, cruz: Float) {
+        if (d == null) return
+        if (horizontal) { d.deltaAncho = prin; d.deltaAlto = cruz } else { d.deltaAlto = prin; d.deltaAncho = cruz }
+    }
     fun prin(p: Placeable, d: DatosCss?) = if (horizontal) p.anchoExacto(d) else p.altoExacto(d)
     fun cruz(p: Placeable, d: DatosCss?) = if (horizontal) p.altoExacto(d) else p.anchoExacto(d)
     fun restr(prinMin: Int, prinMax: Int, cruzMin: Int, cruzMax: Int) =
@@ -193,6 +226,8 @@ private fun MeasureScope.flex(
     // Con align-self: stretch puesto a mano y el otro eje sin tamaño fijo (p. ej. una barra debajo de un texto
     // en una columna que mide lo que su texto): se mide al final con el tamaño de los demás en el otro eje.
     fun diferido(d: DatosCss?) = !cruzFija && d?.alinear == AlinearCss.Estirar
+    // flex:1 (base 0%) sin tamaño del contenedor en ese eje: cuenta como de tamaño propio
+    fun flexible(d: DatosCss?) = d?.flexible == true && !(d.basePorcentaje && !acotado)
 
     val n = medibles.size
     val placeables = arrayOfNulls<Placeable>(n)
@@ -202,10 +237,13 @@ private fun MeasureScope.flex(
     for (i in 0 until n) {
         val d = medibles[i].css
         if (diferido(d)) continue
-        if (d?.flexible == true) {
-            hip[i] = if (d.base.isNaN()) 0f else d.base * density
+        if (flexible(d)) {
+            hip[i] = if (d!!.base.isNaN()) 0f else d.base * density
         } else {
-            val resto = if (!acotado) Constraints.Infinity else if (envolver) maxPrin else max(0, floor(disponible - usado).toInt())
+            // flex:none (encoger = 0): no se aprieta aunque no quepa (se sale y, si el contenedor recorta, se corta)
+            val resto = if (!acotado || d?.encoger == 0f) Constraints.Infinity
+            else if (envolver) maxPrin else max(0, floor(disponible - usado).toInt())
+            asignar(d, Float.NaN, if (estira(d)) cruzExacta - maxCruz else Float.NaN)
             val p = medibles[i].measure(restr(0, resto, if (estira(d)) maxCruz else 0, maxCruz))
             placeables[i] = p
             hip[i] = prin(p, d)
@@ -217,7 +255,7 @@ private fun MeasureScope.flex(
         val d = medibles[i].css
         if (!diferido(d)) continue
         val cz = px(cruzDiferidos)
-        hip[i] = if (d?.flexible == true) (if (d.base.isNaN()) 0f else d.base * density)
+        hip[i] = if (flexible(d)) (if (d!!.base.isNaN()) 0f else d.base * density)
         else (if (horizontal) medibles[i].maxIntrinsicWidth(cz) else medibles[i].maxIntrinsicHeight(cz)).toFloat()
     }
     // 2) líneas
@@ -285,6 +323,7 @@ private fun MeasureScope.flex(
                 val t = max(0, px(x + tam[i]) - px(x))
                 val d = medibles[i].css
                 val cz = px(cruzDiferidos)
+                asignar(d, tam[i] - t, if (estira(d)) cruzExacta - maxCruz else if (diferido(d)) cruzDiferidos - cz else Float.NaN)
                 placeables[i] = medibles[i].measure(
                     if (diferido(d)) restr(t, t, cz, cz) else restr(t, t, if (estira(d)) maxCruz else 0, maxCruz),
                 )
@@ -296,7 +335,7 @@ private fun MeasureScope.flex(
             x += tam[i] + gap + extra
         }
         prinMax = max(prinMax, total)
-        val cruzLinea = if (cruzFija && lineas.size == 1) maxCruz.toFloat()
+        val cruzLinea = if (cruzFija && lineas.size == 1) cruzExacta
         else linea.maxOfOrNull { cruz(placeables[it]!!, medibles[it].css) } ?: 0f
         for (i in linea) {
             val a = medibles[i].css?.alinear ?: alinear
@@ -373,7 +412,24 @@ fun CajaCss(
     contenido: @Composable () -> Unit,
 ) {
     val datos = remember { DatosCss() }
-    Layout(contenido, modifier.datosCss(datos)) { medibles, c ->
+    Layout(contenido, modifier.datosCss(datos), PoliticaCajaCss(datos, alineacion))
+}
+
+/** Medidas «intrínsecas» de una CajaCss: las de sus hijos normales (los absolutos no cuentan, como en CSS). */
+private abstract class IntrinsecosCaja : MeasurePolicy {
+    private fun List<IntrinsicMeasurable>.normales() = filter { (it.parentData as? DatosCss)?.absoluto == null }
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int) =
+        measurables.normales().maxOfOrNull { it.minIntrinsicWidth(height) } ?: 0
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int) =
+        measurables.normales().maxOfOrNull { it.maxIntrinsicWidth(height) } ?: 0
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int) =
+        measurables.normales().maxOfOrNull { it.minIntrinsicHeight(width) } ?: 0
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int) =
+        measurables.normales().maxOfOrNull { it.maxIntrinsicHeight(width) } ?: 0
+}
+
+private class PoliticaCajaCss(val datos: DatosCss, val alineacion: Alignment) : IntrinsecosCaja() {
+    override fun MeasureScope.measure(medibles: List<Measurable>, c: Constraints): MeasureResult {
         // primero los normales (dan el tamaño de la caja); los absolutos no cuentan para el tamaño
         val normales = medibles.indices.filter { medibles[it].css?.absoluto == null }
         val placeables = arrayOfNulls<Placeable>(medibles.size)
@@ -384,8 +440,8 @@ fun CajaCss(
         val (alto, sobraH) = enteroYSobra(hExacto, c.minHeight, c.maxHeight, c.minHeight == c.maxHeight)
         datos.sobraAncho = sobraW
         datos.sobraAlto = sobraH
-        val w = if (c.minWidth == c.maxWidth) ancho.toFloat() else max(wExacto, c.minWidth.toFloat())
-        val h = if (c.minHeight == c.maxHeight) alto.toFloat() else max(hExacto, c.minHeight.toFloat())
+        val w = if (c.minWidth == c.maxWidth) ancho + (datos.deltaAncho.takeIf { !it.isNaN() } ?: 0f) else max(wExacto, c.minWidth.toFloat())
+        val h = if (c.minHeight == c.maxHeight) alto + (datos.deltaAlto.takeIf { !it.isNaN() } ?: 0f) else max(hExacto, c.minHeight.toFloat())
         // los absolutos, con el tamaño de la caja ya conocido
         val posAbs = HashMap<Int, Pair<Float, Float>>()
         for (i in medibles.indices) {
@@ -421,7 +477,7 @@ fun CajaCss(
             val y = if (!y0.isNaN()) y0 else if (!ab.isNaN()) h - ab - eh else 0f
             posAbs[i] = x to y
         }
-        layout(ancho, alto) {
+        return layout(ancho, alto) {
             placeables.forEachIndexed { i, p ->
                 p!!
                 val abs = posAbs[i]
@@ -463,10 +519,14 @@ fun Modifier.anchoMaximoPct(pct: Float): Modifier = this.layout { m, c ->
     layout(p.width, p.height) { p.place(0, 0) }
 }
 
+/** grid-column: span [n] en una [RejillaCss]. */
+fun Modifier.columnasCss(n: Int): Modifier = this.then(ModificadorDatosCss(null) { it.columnas = n })
+
 /**
- * display:grid con [columnas] columnas iguales (repeat(n, minmax(0, 1fr))) y [separacion] entre celdas. Cada hijo
- * va al inicio de su celda (con su propio tamaño, a lo más el de la celda); el alto de cada fila es el del hijo más
- * alto. Con [estirar] los hijos toman el ancho de su celda.
+ * display:grid con [columnas] columnas iguales (repeat(n, minmax(0, 1fr))) y [separacion] entre celdas; cada hijo
+ * ocupa [columnasCss] columnas y se acomodan en orden, fila por fila. Sin [estirar], cada hijo va al inicio de su
+ * celda con su propio tamaño (a lo más el de la celda) y la fila mide lo del más alto. Con [estirar] (lo normal en
+ * CSS para tarjetas) todos toman el ancho de su celda y el alto de su fila.
  */
 @Composable
 fun RejillaCss(
@@ -483,24 +543,53 @@ fun RejillaCss(
         val gapF = separacionFilas.toPx()
         val total = if (c.hasBoundedWidth) c.maxWidth.toFloat() else 0f
         val celda = max(0f, (total - gap * (columnas - 1)) / columnas)
-        val placeables = medibles.mapIndexed { i, m ->
-            val x = (i % columnas) * (celda + gap)
-            val w = max(0, px(x + celda) - px(x))
-            m.measure(if (estirar) Constraints(w, w, 0, Constraints.Infinity) else Constraints(maxWidth = w))
+        // acomodo: (fila, columna) de cada hijo
+        val fila = IntArray(medibles.size)
+        val col = IntArray(medibles.size)
+        var f = 0
+        var k = 0
+        medibles.forEachIndexed { i, m ->
+            val span = (m.css?.columnas ?: 1).coerceIn(1, columnas)
+            if (k + span > columnas) { f++; k = 0 }
+            fila[i] = f; col[i] = k
+            k += span
+            if (k >= columnas) { f++; k = 0 }
         }
-        val filas = (medibles.size + columnas - 1) / columnas
+        val filas = (fila.maxOrNull() ?: -1) + 1
+        fun x(i: Int) = col[i] * (celda + gap)
+        fun ancho(i: Int): Int {
+            val span = (medibles[i].css?.columnas ?: 1).coerceIn(1, columnas)
+            return max(0, px(x(i) + span * celda + (span - 1) * gap) - px(x(i)))
+        }
+        val altoFila = FloatArray(filas)
+        val placeables = arrayOfNulls<Placeable>(medibles.size)
+        if (estirar) {
+            for (i in medibles.indices) altoFila[fila[i]] = max(altoFila[fila[i]], medibles[i].maxIntrinsicHeight(ancho(i)).toFloat())
+            for (i in medibles.indices) {
+                val w = ancho(i)
+                val h = px(altoFila[fila[i]])
+                val span = (medibles[i].css?.columnas ?: 1).coerceIn(1, columnas)
+                medibles[i].css?.let { it.deltaAncho = span * celda + (span - 1) * gap - w; it.deltaAlto = altoFila[fila[i]] - h }
+                placeables[i] = medibles[i].measure(Constraints(w, w, h, h))
+            }
+        } else {
+            for (i in medibles.indices) {
+                val p = medibles[i].measure(Constraints(maxWidth = ancho(i)))
+                placeables[i] = p
+                altoFila[fila[i]] = max(altoFila[fila[i]], p.altoExacto(medibles[i].css))
+            }
+        }
         val ys = FloatArray(filas)
         var y = 0f
-        for (f in 0 until filas) {
-            ys[f] = y
-            val alto = (f * columnas until min(medibles.size, (f + 1) * columnas)).maxOfOrNull { placeables[it].altoExacto(medibles[it].css) } ?: 0f
-            y += alto + if (f < filas - 1) gapF else 0f
+        for (r in 0 until filas) {
+            ys[r] = y
+            y += altoFila[r] + if (r < filas - 1) gapF else 0f
         }
         val (alto, sobraH) = enteroYSobra(y, c.minHeight, c.maxHeight, false)
         datos.sobraAlto = sobraH
         layout(if (c.hasBoundedWidth) c.maxWidth else 0, alto) {
             placeables.forEachIndexed { i, p ->
-                colocar(p, medibles[i].css, datos.residuoX + (i % columnas) * (celda + gap), datos.residuoY + ys[i / columnas])
+                colocar(p!!, medibles[i].css, datos.residuoX + x(i), datos.residuoY + ys[fila[i]])
             }
         }
     }

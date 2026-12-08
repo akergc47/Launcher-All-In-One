@@ -67,6 +67,16 @@ fun Texto(
     modifier: Modifier = Modifier,
     lineas: Int = Int.MAX_VALUE,
     sinCorte: Boolean = false,
+) = Texto(AnnotatedString(texto), estilo, modifier, lineas, sinCorte)
+
+/** Texto con partes de otro estilo (p. ej. «<b>Águilas vs Halcones</b> · Red Deportiva 2»). */
+@Composable
+fun Texto(
+    texto: AnnotatedString,
+    estilo: TextStyle,
+    modifier: Modifier = Modifier,
+    lineas: Int = Int.MAX_VALUE,
+    sinCorte: Boolean = false,
 ) {
     val heredada = LocalSombraTexto.current
     val datos = remember { DatosCss() }
@@ -82,7 +92,7 @@ fun Texto(
         text = texto,
         style = estiloFinal,
         modifier = modifier
-            .medida("txt", texto) { base[0] }
+            .medida("txt", texto.text) { base[0] }
             .datosCss(datos)
             .drawWithContent {
                 // Cada línea base cae en un píxel entero de la pantalla (como en el navegador): se toma en cuenta
@@ -117,8 +127,8 @@ fun Texto(
             val conDecimales = !interlineado.isNaN() && interlineado != interlineado.toInt().toFloat()
             lineasAparte[0] = if (r.lineCount > 1 && conDecimales && (0 until r.lineCount).none { r.isLineEllipsized(it) }) {
                 (0 until r.lineCount).map { i ->
-                    val trozo = texto.substring(r.getLineStart(i), r.getLineEnd(i, visibleEnd = true))
-                    val linea = medidor.measure(AnnotatedString(trozo), e, softWrap = false, maxLines = 1, density = densidad)
+                    val trozo = texto.subSequence(r.getLineStart(i), r.getLineEnd(i, visibleEnd = true))
+                    val linea = medidor.measure(trozo, e, softWrap = false, maxLines = 1, density = densidad)
                     // y = línea base de esta línea (desde arriba del texto); al dibujar se ajusta al píxel
                     linea to Offset(r.getLineLeft(i), i * interlineado + base[0])
                 }
@@ -234,6 +244,8 @@ fun PortadaBase(
     radio: Dp = 12.dp,
     insignia: String? = null,
     colorInsignia: Color = Color.Black.copy(alpha = 0.72f),
+    /** «.anim-cov»: degradado de 135° que se mueve en lugar del color liso. */
+    fondoMovil: List<Pair<Float, Color>>? = null,
     contenido: @Composable () -> Unit,
 ) {
     val escala by animateFloatAsState(if (enfocada) 1.1f else 1f, tween(DuracionEnfoque, easing = CurvaEnfoque))
@@ -243,6 +255,7 @@ fun PortadaBase(
     // CajaCss (y no Box) para que lo que se redondeó al colocar la portada llegue a la insignia y al texto
     CajaCss(
         modifier
+            .flexCss(encoger = 0f) // «.cov»: flex:none
             .zIndex(if (enfocada) 2f else 0f)
             .size(ancho, alto)
             .graphicsLayer {
@@ -256,7 +269,7 @@ fun PortadaBase(
                 Sombra(Color.Black.copy(alpha = 0.55f * brillo), y = 18f, desenfoque = 34f),
             )
             .clip(forma)
-            .background(color),
+            .let { if (fondoMovil != null) it.fondoMovilCss(135f, *fondoMovil.toTypedArray()) else it.background(color) },
     ) {
         // .cov: text-shadow 0 1px 3px rgba(0,0,0,.6) para todo el texto de adentro
         CompositionLocalProvider(LocalSombraTexto provides sombraTextoCss(Color.Black.copy(alpha = 0.6f), 0f, 1f, 3f)) {

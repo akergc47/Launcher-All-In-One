@@ -82,7 +82,9 @@ fun Vidrio(
                 Box(
                     Modifier.layout { medible, restricciones ->
                         val p = medible.measure(Constraints.fixed(fondo.tamano.width.roundToPx(), fondo.tamano.height.roundToPx()))
-                        layout(restricciones.maxWidth, restricciones.maxHeight) {
+                        val w = if (restricciones.hasBoundedWidth) restricciones.maxWidth else restricciones.minWidth
+                        val h = if (restricciones.hasBoundedHeight) restricciones.maxHeight else restricciones.minHeight
+                        layout(w, h) {
                             p.place(-posicion.x.roundToInt(), -posicion.y.roundToInt())
                         }
                     },

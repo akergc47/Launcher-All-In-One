@@ -33,8 +33,12 @@ object AioColores {
     val Ubisoft = Color(0xFF1E5BD8)
     val Epic = Color(0xFF2A2A2A)
     val Xbox = Color(0xFF107C10)
-    val Gog = Color(0xFF86328A)
-    val Ea = Color(0xFFFF4747)
+    val Gog = Color(0xFF5C2D91)
+    val Ea = Color(0xFFD93A3A)
+    val BattleNet = Color(0xFF0E86D4)
+    val Amazon = Color(0xFFE07A00)
+    /** Juegos agregados a mano (APP). */
+    val Aplicacion = Color(0xFF475569)
 }
 
 @Immutable

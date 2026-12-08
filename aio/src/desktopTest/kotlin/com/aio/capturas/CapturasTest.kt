@@ -5,14 +5,17 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
 import com.aio.datos.Muestra
+import com.aio.datos.MuestraPanel
 import com.aio.inicio.InicioColumnas
 import com.aio.inicio.InicioConsola
 import com.aio.inicio.InicioEscritorio
 import com.aio.inicio.InicioMinimal
 import com.aio.inicio.InicioMosaico
+import com.aio.inicio.InicioPanel
 import com.aio.inicio.InicioEscritorio
 import com.aio.inicio.InicioMinimal
 import com.aio.inicio.InicioMosaico
+import com.aio.inicio.InicioPanel
 import com.aio.ui.ConEstiloBase
 import com.aio.ui.LocalRegistroMedidas
 import com.aio.ui.RegistroMedidas
@@ -54,4 +57,6 @@ class CapturasTest {
     @Test fun inicioMinimal() = capturar("InicioMinimal", 1440, 810) { InicioMinimal(Muestra.inicio) }
 
     @Test fun inicioColumnas() = capturar("InicioColumnas", 1440, 810) { InicioColumnas(Muestra.inicio) }
+
+    @Test fun inicioPanel() = capturar("InicioPanel", 1440, 810) { InicioPanel(MuestraPanel.panel) }
 }

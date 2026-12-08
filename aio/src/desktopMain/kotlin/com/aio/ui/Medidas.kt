@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 
 /**
@@ -41,7 +40,9 @@ fun Modifier.medida(tipo: String, valor: String, base: (() -> Float)? = null): M
     val registro = LocalRegistroMedidas.current ?: return this
     val clave = remember { Any() }
     return this.onGloballyPositioned { c ->
-        val b = c.boundsInRoot()
-        registro.anotar(clave, RegistroMedidas.Medida(tipo, valor, b.left, b.top, b.width, b.height, base?.let { b.top + it() }))
+        // sin recortar (como getBoundingClientRect): lo que queda fuera de un contenedor que recorta también cuenta
+        val a = c.localToRoot(androidx.compose.ui.geometry.Offset.Zero)
+        val z = c.localToRoot(androidx.compose.ui.geometry.Offset(c.size.width.toFloat(), c.size.height.toFloat()))
+        registro.anotar(clave, RegistroMedidas.Medida(tipo, valor, a.x, a.y, z.x - a.x, z.y - a.y, base?.let { a.y + it() }))
     }
 }

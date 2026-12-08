@@ -20,6 +20,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.layout.layout
+import kotlin.math.max
 
 /**
  * Fondo, borde y radio como una caja de CSS con box-sizing: border-box: el borde va dentro del tamaño y lo que
@@ -107,4 +109,35 @@ fun MiniaturaVideo(color: Color, progreso: Float, modifier: Modifier = Modifier,
             Box(Modifier.fillMaxHeight().fillMaxWidth(progreso).background(acento))
         }
     }
+}
+
+/**
+ * «.av»: círculo con una letra (9 px ExtraBold, blanca). Con [borde] lleva un aro de 2 del color dado; con
+ * [encimar] se corre 7 a la izquierda (margin-left:-7px) para encimarse con el anterior.
+ */
+@Composable
+fun Avatar(
+    letra: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+    tamano: Dp = 20.dp,
+    borde: Color? = AioColores.Fondo,
+    encimar: Boolean = true,
+) {
+    CajaCss(
+        modifier
+            .let { if (encimar) it.margenIzquierdoCss((-7).dp) else it }
+            .size(tamano)
+            .cajaCss(fondo = color, radio = tamano / 2, borde = if (borde != null) 2.dp else 0.dp, colorBorde = borde ?: Color.Transparent),
+        alineacion = androidx.compose.ui.Alignment.Center,
+    ) {
+        Texto(letra, texto(9.sp, FontWeight.ExtraBold, Color.White), sinCorte = true)
+    }
+}
+
+/** margin-left (también negativo): corre el elemento y le quita (o le da) ese espacio en la fila. */
+fun Modifier.margenIzquierdoCss(margen: Dp): Modifier = this.layout { m, c ->
+    val d = margen.roundToPx()
+    val p = m.measure(c)
+    layout(max(0, p.width + d), p.height) { p.place(d, 0) }
 }
