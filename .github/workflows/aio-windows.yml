@@ -89,6 +89,9 @@ jobs:
           $app = Get-ChildItem "composeApp/build/compose/binaries/main-release/app" -Directory | Select-Object -First 1
           if ($null -eq $app) { throw "No se encontró la app sin instalar" }
           New-Item -ItemType Directory -Force -Path "salida" | Out-Null
+          # AIOData junto a AIO.exe: con esa carpeta, AIO guarda ahí sus datos (versión portable)
+          New-Item -ItemType Directory -Force -Path "$($app.FullName)\AIOData" | Out-Null
+          "Aquí guarda AIO sus datos en la versión portable. No la borres si quieres conservar tus ajustes." | Out-File -Encoding utf8 "$($app.FullName)\AIOData\LEEME.txt"
           Compress-Archive -Path "$($app.FullName)\*" -DestinationPath "salida/AIO-Windows-x64-portable.zip"
           Get-ChildItem "composeApp/build/compose/binaries/main-release/msi/*.msi", "composeApp/build/compose/release-msis/*.msi" -ErrorAction SilentlyContinue | Copy-Item -Destination "salida/"
           Get-ChildItem salida | Format-Table Name, Length

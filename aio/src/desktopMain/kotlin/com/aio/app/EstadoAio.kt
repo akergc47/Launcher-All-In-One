@@ -39,7 +39,8 @@ enum class Encima { Nada, Configuracion, Temas, Editor }
  * Aurora en Juegos. Al elegir un tema, su «Se aplica en» decide si cambia el Inicio, Juegos o los dos; al elegir un
  * estilo, el Inicio vuelve a ese estilo.
  */
-class EstadoAio {
+/** [persistir]: false en las pruebas (no toca la carpeta de datos). */
+class EstadoAio(private val persistir: Boolean = true) {
     var seccion by mutableStateOf(Seccion.Inicio)
     var encima by mutableStateOf(Encima.Nada)
     var seccionAjustes by mutableStateOf(SeccionAjustes.General)
@@ -86,6 +87,7 @@ class EstadoAio {
     private val archivo get() = Rutas.archivo("aio.properties")
 
     fun cargar() {
+        if (!persistir) return
         val p = Properties()
         runCatching { archivo.inputStream().use { p.load(it) } }.onFailure { return }
         p.getProperty("acento")?.toLongOrNull(16)?.let { acento = Color(it.toInt()) }
@@ -100,6 +102,7 @@ class EstadoAio {
     }
 
     fun guardar() {
+        if (!persistir) return
         val p = Properties()
         p.setProperty("acento", Integer.toHexString(acento.toArgb()))
         p.setProperty("estiloInicio", estiloInicio.name)

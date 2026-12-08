@@ -20,6 +20,8 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import androidx.compose.ui.unit.dp
+import com.aio.app.AppAio
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import com.nuvio.app.core.deeplink.handleAppUrl
 import com.nuvio.app.core.diagnostics.SentryInitializer
 import com.nuvio.app.core.ui.NuvioTheme
@@ -126,6 +128,12 @@ fun main(args: Array<String>) {
             placement = initialPlacement,
         )
         val fullscreenController = remember { DesktopAppFullscreenController() }
+        val iconoNuvio = painterResource(appIconState.selected.transparentPreviewResource)
+        val aioIcono = remember {
+            runCatching {
+                Thread.currentThread().contextClassLoader.getResourceAsStream("icons/aio-app-icon.png")?.use { ImageIO.read(it) }
+            }.getOrNull()?.let { androidx.compose.ui.graphics.painter.BitmapPainter(it.toComposeImageBitmap()) }
+        } ?: iconoNuvio
         val closeApplication = {
             P2pStreamingEngine.shutdown()
             DiscordPresenceManager.shutdown()
@@ -135,9 +143,9 @@ fun main(args: Array<String>) {
 
         SwingWindow(
             onCloseRequest = closeApplication,
-            title = if (smokePlayerUrl == null) "Nuvio" else "Nuvio Player Smoke",
+            title = if (smokePlayerUrl == null) "AIO" else "Nuvio Player Smoke",
             state = windowState,
-            icon = painterResource(appIconState.selected.transparentPreviewResource),
+            icon = aioIcono,
             init = ::configureMacosWindowBeforePeer,
         ) {
             MacosAppMenuBar(
@@ -150,9 +158,9 @@ fun main(args: Array<String>) {
                 window.contentPane.background = NuvioDesktopNativeBackground
                 (window.contentPane as? JComponent)?.isOpaque = true
             }
-            LaunchedEffect(window, appIconState.selected) {
-                val backgroundSuffix = "-transparent"
-                val iconPath = "icons/app-icon-${appIconState.selected.key}$backgroundSuffix.png"
+            LaunchedEffect(window) {
+                // AIO: el ícono de AIO (el mismo logo de la barra de arriba)
+                val iconPath = "icons/aio-app-icon.png"
                 runCatching {
                     Thread.currentThread().contextClassLoader.getResourceAsStream(iconPath)?.use { stream ->
                         ImageIO.read(stream)
@@ -238,7 +246,10 @@ fun main(args: Array<String>) {
                     ProvideDesktopWindowInsets(
                         isFullscreen = windowState.placement == WindowPlacement.Fullscreen,
                     ) {
-                        MiddleClickAutoscroll { App() }
+                        MiddleClickAutoscroll {
+                            // AIO es la ventana; Nuvio va dentro de Cine
+                            AppAio(cine = { App() }, abrirEnlace = ::abrirEnNavegador)
+                        }
                     }
                 }
             } else {
@@ -310,3 +321,11 @@ private fun handleDesktopLaunchArgs(args: Array<String>) {
 private fun isDesktopAppUrl(value: String): Boolean =
     value.startsWith("nuvio://", ignoreCase = true) ||
         value.startsWith("stremio://", ignoreCase = true)
+
+/**
+ * AIO: abre una página (claves de servicios). Hasta que exista el Navegador de AIO (bloque 6), en el navegador del
+ * sistema.
+ */
+private fun abrirEnNavegador(url: String) {
+    runCatching { if (Desktop.isDesktopSupported()) Desktop.getDesktop().browse(java.net.URI(url)) }
+}

@@ -52,6 +52,8 @@ ESTADOS = {
     **{f'EditorTema__pestana{i}': ('EditorTema', {'tab': i}) for i in range(1, 7)},
     'EditorTema__editando': ('EditorTema', {'editing': True}),
     'EditorTema__vista_inicio': ('EditorTema', {'pv': 1}),
+    # la app completa (AppAio) contra la ilustración de su pantalla
+    'App_Main': ('Main', None),
     'AjustesApariencia__efecto1': ('AjustesApariencia', {'fx': 1}),
     'AjustesApariencia__efecto2': ('AjustesApariencia', {'fx': 2}),
     'AjustesApariencia__efecto3': ('AjustesApariencia', {'fx': 3}),

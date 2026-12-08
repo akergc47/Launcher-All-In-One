@@ -186,7 +186,8 @@ fun MarcoConfiguracion(
                         ) {
                             val color = if (activa) Color.White else AioColores.TextoSecundario
                             AioIcono(e.icono(), color, 18.dp)
-                            Texto(e.nombre, texto(14.sp, if (activa) FontWeight.Bold else FontWeight.Medium, color), sinCorte = true)
+                            // si no cabe se parte en dos renglones (como «Sonidos, música y animaciones»)
+                            Texto(e.nombre, texto(14.sp, if (activa) FontWeight.Bold else FontWeight.Medium, color))
                         }
                     }
                 }
