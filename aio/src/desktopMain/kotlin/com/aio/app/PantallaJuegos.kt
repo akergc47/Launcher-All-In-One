@@ -22,6 +22,15 @@ import com.aio.entrada.TipoEvento
 import com.aio.entrada.rememberMapaEnfoque
 import com.aio.inicio.InicioTema
 import com.aio.juegos.AccionesBiblioteca
+import com.aio.juegos.AccionesFicha
+import com.aio.juegos.EstadoFicha
+import com.aio.juegos.FichaJuego
+import com.aio.juegos.fichaDe
+import com.aio.juegos.motor.Game
+import com.aio.ui.CajaCss
+import com.aio.ui.absolutoCss
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.text.font.FontWeight
 import com.aio.juegos.BibliotecaJuegos
 import com.aio.juegos.EstadoJuegos
 import com.aio.juegos.JuegoBiblioteca
@@ -45,9 +54,47 @@ val LocalFocoRaiz = staticCompositionLocalOf<FocusRequester?> { null }
 @Composable
 internal fun PantallaJuegos(app: EstadoAio, motor: MotorJuegos, estado: EstadoJuegos) {
     val todos = remember(motor.juegos) { motor.juegos.filter { !it.hidden }.map { it.aBiblioteca() } }
-    when (estado.vista) {
-        VistaJuegos.Inicio -> InicioDeJuegos(app, motor, estado, todos)
-        VistaJuegos.Pestanas -> PestanasDeJuegos(motor, estado, todos)
+    CajaCss(Modifier.fillMaxSize()) {
+        when (estado.vista) {
+            VistaJuegos.Inicio -> InicioDeJuegos(app, motor, estado, todos)
+            VistaJuegos.Pestanas -> PestanasDeJuegos(motor, estado, todos)
+        }
+        // la página del juego va encima (lo de atrás sigue ahí para volver con B al mismo lugar)
+        motor.juego(estado.ficha)?.let { g -> PantallaFicha(motor, estado, g) }
+        motor.error?.let { AvisoError(it) { motor.error = null } }
+    }
+}
+
+/** La página de un juego con sus acciones de verdad. */
+@Composable
+private fun PantallaFicha(motor: MotorJuegos, estado: EstadoJuegos, g: Game) {
+    val ficha = remember(g.id) { EstadoFicha(g.userRating ?: 0, g.favorite) }
+    val datos = remember(g, motor.juegos, motor.sesiones) { fichaDe(g, motor.juegos, motor.sesiones) }
+    FichaJuego(
+        datos, ficha, Modifier.fillMaxSize(),
+        AccionesFicha(
+            alCerrar = { estado.ficha = null },
+            alJugar = { ficha.iniciando = true; motor.jugar(g.id) },
+            alCalificar = { motor.calificar(g.id, it) },
+            alFavorito = { motor.ponerFavorito(g.id, it) },
+            alAbrirCarpeta = { motor.abrirCarpeta(g.id) },
+            alGuardarDatos = { motor.editar(g.id, it) },
+            alAbrirSimilar = { estado.ficha = it.id },
+        ),
+    )
+}
+
+/** Aviso de algo que falló (abajo al centro, 5 s). */
+@Composable
+private fun AvisoError(texto: String, alCerrar: () -> Unit) {
+    LaunchedEffect(texto) { kotlinx.coroutines.delay(5000); alCerrar() }
+    CajaCss(Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, abajo = 58.dp), alineacion = Alignment.BottomCenter) {
+        com.aio.ui.Vidrio(radio = 18.dp) {
+            com.aio.ui.FilaCss(Modifier.padding(vertical = 12.dp, horizontal = 18.dp), separacion = 12.dp) {
+                com.aio.ui.AioIcono(com.aio.ui.AioIconos.Info, AioColores.Naranja, 20.dp)
+                Texto(texto, texto(14.sp, FontWeight.Bold))
+            }
+        }
     }
 }
 
@@ -86,7 +133,7 @@ private fun InicioDeJuegos(app: EstadoAio, motor: MotorJuegos, estado: EstadoJue
             Boton.A -> {
                 if (e.tipo != TipoEvento.Pulsar) return@ManejarEntrada true
                 val j = recientes.getOrNull(f)
-                if (j?.id != null) motor.jugar(j.id) else estado.abrirPestana(PestanaJuegos.Biblioteca)
+                if (j?.id != null) estado.ficha = j.id else estado.abrirPestana(PestanaJuegos.Biblioteca)
                 true
             }
             Boton.Y -> { if (e.tipo == TipoEvento.Pulsar) estado.abrirPestana(PestanaJuegos.Biblioteca); true }
@@ -146,7 +193,7 @@ private fun PestanasDeJuegos(motor: MotorJuegos, estado: EstadoJuegos, todos: Li
                     }
                     BibliotecaJuegos(
                         b, visibles, visibles.size, m,
-                        acciones = AccionesBiblioteca(alAbrir = { motor.jugar(it.id) }),
+                        acciones = AccionesBiblioteca(alAbrir = { estado.ficha = it.id }),
                         aviso = aviso,
                     )
                 }

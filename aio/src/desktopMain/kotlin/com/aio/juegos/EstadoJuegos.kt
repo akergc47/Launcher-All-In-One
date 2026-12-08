@@ -15,6 +15,8 @@ class EstadoJuegos {
     val biblioteca = EstadoBiblioteca()
     /** Cuadro enfocado en el inicio de Juegos (el último es la biblioteca). */
     var enfocadoInicio by mutableIntStateOf(0)
+    /** La página del juego abierta (id), encima de lo demás. */
+    var ficha by mutableStateOf<String?>(null)
 
     fun abrirPestana(p: PestanaJuegos) {
         pestana = p

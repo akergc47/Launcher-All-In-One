@@ -6,6 +6,10 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
 import com.aio.datos.Muestra
 import com.aio.datos.MuestraJuegos
+import com.aio.datos.MuestraFicha
+import com.aio.juegos.EstadoFicha
+import com.aio.juegos.FichaJuego
+import com.aio.juegos.PanelFicha
 import com.aio.juegos.BibliotecaJuegos
 import com.aio.juegos.EstadoBiblioteca
 import com.aio.juegos.FiltroTienda
@@ -133,5 +137,20 @@ class CapturasTest {
     @Test fun juegosBiblioteca() = capturar("JuegosBiblioteca", 1440, 900) {
         val estado = EstadoBiblioteca(mostrar = Mostrar.Instalados, orden = OrdenBiblioteca.MasJugados, panelAbierto = true).apply { tiendas = setOf(FiltroTienda.Steam, FiltroTienda.Epic) }
         PaginaJuegos(PestanaJuegos.Biblioteca) { m -> BibliotecaJuegos(estado, MuestraJuegos.biblioteca, 26, m, enfocadoSinMapa = 9) }
+    }
+
+    private fun ficha(nombre: String, cambio: EstadoFicha.() -> Unit = {}) = capturar(nombre, 1440, 810) {
+        FichaJuego(MuestraFicha.ficha, EstadoFicha(calificacion = 4).apply(cambio))
+    }
+
+    @Test fun juegosFicha() {
+        ficha("JuegosFicha")
+        ficha("JuegosFicha__edit") { panel = PanelFicha.Editar }
+        ficha("JuegosFicha__covers") { panel = PanelFicha.Portadas }
+        ficha("JuegosFicha__saves") { panel = PanelFicha.Partidas }
+        ficha("JuegosFicha__similar") { panel = PanelFicha.Similares }
+        ficha("JuegosFicha__banda_sonora") { musica = true }
+        ficha("JuegosFicha__carpeta") { avisoCarpeta = true }
+        ficha("JuegosFicha__iniciando") { iniciando = true }
     }
 }

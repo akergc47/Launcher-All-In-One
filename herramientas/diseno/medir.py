@@ -54,12 +54,23 @@ ESTADOS = {
     'EditorTema__vista_inicio': ('EditorTema', {'pv': 1}),
     # la app completa (AppAio) contra la ilustración de su pantalla
     'App_Main': ('Main', None),
+    'JuegosFicha__edit': ('JuegosFicha', {'panel': 'edit'}),
+    'JuegosFicha__covers': ('JuegosFicha', {'panel': 'covers'}),
+    'JuegosFicha__saves': ('JuegosFicha', {'panel': 'saves'}),
+    'JuegosFicha__similar': ('JuegosFicha', {'panel': 'similar'}),
+    'JuegosFicha__banda_sonora': ('JuegosFicha', {'music': True}),
+    'JuegosFicha__carpeta': ('JuegosFicha', {'toast': True}),
+    'JuegosFicha__iniciando': ('JuegosFicha', {'launching': True}),
     'AjustesApariencia__efecto1': ('AjustesApariencia', {'fx': 1}),
     'AjustesApariencia__efecto2': ('AjustesApariencia', {'fx': 2}),
     'AjustesApariencia__efecto3': ('AjustesApariencia', {'fx': 3}),
     'AjustesApariencia__tinte1': ('AjustesApariencia', {'tint': 1}),
     'AjustesApariencia__tinte2': ('AjustesApariencia', {'tint': 2}),
 }
+
+
+# Ilustraciones que se vuelven a pintar solas al poco de abrir (ver medir_ilustracion).
+REPINTAR = {'JuegosFicha'}
 
 
 def medir_ilustracion(nombre, salida):
@@ -74,7 +85,14 @@ def medir_ilustracion(nombre, salida):
         b = pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--allow-file-access-from-files', '--disable-web-security'])
         p = b.new_page(viewport={'width': int(prev.get('width', 1440)), 'height': int(prev.get('height', 810))}, device_scale_factor=1)
         p.goto('file://' + tmp)
-        p.wait_for_timeout(700)
+        if base in REPINTAR:
+            # la ilustración se vuelve a pintar sola (un temporizador de componentDidMount) y eso reinicia sus
+            # animaciones: se espera a que pase, se pinta otra vez y se mide 741 ms después, como la app
+            p.wait_for_timeout(1200)
+            p.evaluate('window.__dcRender()')
+            p.wait_for_timeout(int(os.environ.get('MEDIR_ESPERA', '741')))
+        else:
+            p.wait_for_timeout(700)
         d = p.evaluate(open(os.path.join(AQUI, 'cajas.js'), encoding='utf-8').read())
         b.close()
     os.remove(tmp)

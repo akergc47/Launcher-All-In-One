@@ -43,6 +43,7 @@ import com.aio.ui.LocalAioTema
 import com.aio.ui.RejillaCss
 import com.aio.ui.Texto
 import com.aio.ui.flexCss
+import com.aio.ui.absolutoCss
 import com.aio.ui.margenAutoCss
 import com.aio.ui.pesoCss
 import com.aio.ui.texto
@@ -177,19 +178,33 @@ fun CampoBusqueda(valor: String, indicacion: String, alCambiar: (String) -> Unit
     ) {
         AioIcono(AioIconos.Buscar, AioColores.Apagado, 18.dp)
         val estilo = texto(14.sp, color = if (valor.isEmpty()) AioColores.Apagado else AioColores.Texto)
+        CampoTexto(valor, valor.ifEmpty { indicacion }, estilo, alCambiar, Modifier.pesoCss(1f), pedir)
+    }
+}
+
+/**
+ * Caja para escribir: lo que se ve es un Texto colocado como en el navegador ([visible]: el valor o la indicación);
+ * el campo de verdad va encima, del mismo tamaño y sin color, y solo pone el cursor y recibe el teclado.
+ */
+@Composable
+fun CampoTexto(
+    valor: String,
+    visible: String,
+    estilo: androidx.compose.ui.text.TextStyle,
+    alCambiar: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    pedir: FocusRequester? = null,
+) {
+    CajaCss(modifier) {
+        Texto(visible, estilo, sinCorte = true)
         BasicTextField(
             value = valor,
             onValueChange = alCambiar,
             singleLine = true,
             textStyle = estilo.copy(color = Color.Transparent),
             cursorBrush = SolidColor(AioColores.Texto),
-            modifier = Modifier.pesoCss(1f).focusRequester(pedir),
-            decorationBox = { campo ->
-                CajaCss(alineacion = Alignment.CenterStart) {
-                    Texto(valor.ifEmpty { indicacion }, estilo, sinCorte = true)
-                    campo()
-                }
-            },
+            modifier = Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, arriba = 0.dp, abajo = 0.dp)
+                .let { if (pedir != null) it.focusRequester(pedir) else it },
         )
     }
 }

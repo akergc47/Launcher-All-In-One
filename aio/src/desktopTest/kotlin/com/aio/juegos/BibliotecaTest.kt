@@ -90,3 +90,36 @@ class BibliotecaTest {
         assertEquals(colorDe(g.id), colorDe(g.id))
     }
 }
+
+class FichaRealTest {
+    @Test fun paginaDeUnJuegoDeVerdad() {
+        val g = com.aio.juegos.motor.Game(
+            id = "steam:1174180",
+            source = GameSource.STEAM,
+            sourceId = "1174180",
+            title = "Red Dead Redemption 2",
+            installed = true,
+            installDir = "D:\\SteamLibrary\\steamapps\\common\\Red Dead Redemption 2",
+            sizeBytes = 121_000_000_000L,
+            importedMinutes = 156,
+            lastPlayedMs = System.currentTimeMillis() - 3 * 86_400_000L,
+            communityPercent = 92,
+            hltbMainHours = 50.4, hltbExtraHours = 80.0, hltbCompletionistHours = 165.0,
+            genres = listOf("Action", "Open World"),
+        )
+        val otro = g.copy(id = "steam:2", sourceId = "2", title = "Ghost of Tsushima", genres = listOf("Action"))
+        val f = fichaDe(g, listOf(g, otro), emptyList())
+        assertEquals("Instalado en D:\\SteamLibrary", f.ubicacion)
+        assertEquals(listOf("2.6 h", "Hace 3 días", "—", "121 GB", "Steam 92 %"), f.datos.map { it.valor })
+        assertEquals(listOf("tomado de Steam", "—", "sin datos de logros", "en D:", "Muy positivas"), f.datos.map { it.detalle })
+        assertEquals(listOf("Ghost of Tsushima"), f.similares.map { it.nombre })
+        assertNotNull(f.duracion)
+        // editar: el nombre y el ejecutable quedan como editados (una nueva búsqueda no los cambia)
+        val e = g.conDatos(f.editables.copy(nombre = "RDR2", ejecutable = "D:\\RDR2.exe"))
+        assertEquals("RDR2", e.title)
+        assertTrue(Game_FIELD_TITLE in e.userEdited && Game_FIELD_EXE in e.userEdited)
+    }
+
+    private val Game_FIELD_TITLE = com.aio.juegos.motor.Game.FIELD_TITLE
+    private val Game_FIELD_EXE = com.aio.juegos.motor.Game.FIELD_EXE
+}

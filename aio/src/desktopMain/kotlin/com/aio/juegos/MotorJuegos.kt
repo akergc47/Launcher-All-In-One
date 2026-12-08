@@ -126,8 +126,31 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
         guardar()
     }
 
+    fun ponerFavorito(id: String, si: Boolean) {
+        juego(id)?.let { if (it.favorite != si) actualizar(it.copy(favorite = si)) }
+    }
+
     fun alternarFavorito(id: String) {
         juego(id)?.let { actualizar(it.copy(favorite = !it.favorite)) }
+    }
+
+    /** Guarda lo que se cambió en Editar datos. */
+    fun editar(id: String, datos: DatosEditables) {
+        juego(id)?.let { actualizar(it.conDatos(datos)) }
+    }
+
+    /** Abre la carpeta del juego en el Explorador (con su ejecutable marcado, si se sabe). */
+    fun abrirCarpeta(id: String) {
+        val g = juego(id) ?: return
+        alcance.launch {
+            val exe = g.exePath?.takeIf { java.io.File(it).isFile }
+            val dir = g.installDir?.takeIf { java.io.File(it).isDirectory }
+            when {
+                exe != null -> com.aio.juegos.motor.ProcessRunner.spawn(listOf("explorer.exe", "/select,$exe"))
+                dir != null -> runCatching { java.awt.Desktop.getDesktop().open(java.io.File(dir)) }
+                else -> withContext(Dispatchers.Main) { error = "Este juego no tiene una carpeta en esta PC." }
+            }
+        }
     }
 
     fun calificar(id: String, estrellas: Int?) {
