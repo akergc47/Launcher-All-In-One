@@ -38,6 +38,7 @@ import com.aio.ui.contornoCss
 import com.aio.ui.tarjeta
 import com.aio.ui.texto
 import com.aio.ui.titulo
+import com.aio.entrada.accion
 
 /**
  * «Temas de AIO» (diseno/ilustraciones/TemasJuegos.dc.html, 1440 × 1700): los 6 temas principales y la tarjeta
@@ -130,7 +131,7 @@ private fun TarjetaTema(id: IdTema, enfocada: Boolean, alElegir: () -> Unit) {
             id,
             Modifier
                 .let { if (enfocada) it.contornoCss(3.dp, Color.White, 14.dp, 3.dp) else it }
-                .clickable(remember { MutableInteractionSource() }, indication = null, onClick = alElegir),
+                .accion("tema:$id", 14.dp, 3.dp, alElegir),
         )
         ColumnaCss(Modifier.padding(top = 12.dp), separacion = 8.dp) {
             FilaCss(separacion = 10.dp) {
@@ -189,7 +190,7 @@ private fun <T> GrupoOpciones(nombre: String, opciones: List<T>, elegida: T?, et
             for (o in opciones) {
                 val activa = o == elegida
                 Boton(
-                    Modifier.clickable(remember { MutableInteractionSource() }, indication = null) { alElegir(o) },
+                    Modifier.accion("opcion:$nombre:$o", 999.dp) { alElegir(o) },
                     fondo = if (activa) LocalAioTema.current.acento else AioColores.Boton,
                     forma = RoundedCornerShape(999.dp),
                     relleno = PaddingValues(vertical = 7.dp, horizontal = 13.dp),

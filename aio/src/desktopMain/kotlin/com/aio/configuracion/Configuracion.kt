@@ -44,6 +44,7 @@ import com.aio.ui.flexCss
 import com.aio.ui.pesoCss
 import com.aio.ui.texto
 import com.aio.ui.titulo
+import com.aio.entrada.accion
 
 /*
  * Configuración (se entra con el engrane de la barra de arriba): el título con las seis secciones en chips, el menú
@@ -153,7 +154,7 @@ fun MarcoConfiguracion(
             for (s in SeccionAjustes.entries) {
                 val activa = s == seccion
                 Boton(
-                    Modifier.clickable(remember { MutableInteractionSource() }, null) { alElegirSeccion(s) },
+                    Modifier.accion("seccion:$s", 999.dp) { alElegirSeccion(s) },
                     fondo = if (activa) acento else AioColores.Boton,
                     forma = RoundedCornerShape(999.dp),
                     relleno = PaddingValues(vertical = 7.dp, horizontal = 13.dp),
@@ -178,7 +179,7 @@ fun MarcoConfiguracion(
                     seccion.menu.forEachIndexed { i, e ->
                         val activa = i == entrada
                         FilaCss(
-                            Modifier.fillMaxWidth().clickable(remember { MutableInteractionSource() }, null) { alElegirEntrada(i) }
+                            Modifier.fillMaxWidth().accion("menu:$i", 12.dp) { alElegirEntrada(i) }
                                 .clip(RoundedCornerShape(12.dp)).background(if (activa) AioColores.Boton else Color.Transparent)
                                 .padding(vertical = 11.dp, horizontal = 14.dp),
                             separacion = 12.dp,

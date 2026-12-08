@@ -44,20 +44,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.foundation.focusable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -69,6 +61,10 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aio.entrada.Aparato
+import com.aio.entrada.Boton
+import com.aio.entrada.ManejarEntrada
+import com.aio.entrada.TipoEvento
 import com.aio.shell.BarraSuperior
 import com.aio.shell.RejillaTresColumnas
 import com.aio.shell.Seccion
@@ -143,41 +139,44 @@ fun EditorTema(
     seccion: Seccion = Seccion.Juegos,
     alCambiarTema: () -> Unit = {},
     alGuardarComoNuevo: (PersonalizacionTema) -> Unit = {},
+    /** Después de «Guardar» (la app guarda y cierra el editor). */
+    alGuardar: () -> Unit = {},
+    /** Después de cancelar (botón o mantener B). */
+    alCancelar: () -> Unit = {},
 ) {
     val alcance = rememberCoroutineScope()
     var cancelacion by remember { mutableStateOf<Job?>(null) }
-    val foco = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { foco.requestFocus() } }
+    ManejarEntrada { e ->
+        estado.conControl = e.aparato == Aparato.Control
+        if (e.boton == Boton.B) {
+            // mantener B (o Esc) 700 ms: cancelar
+            if (e.tipo == TipoEvento.Pulsar && cancelacion == null) cancelacion = alcance.launch { delay(700); estado.cancelar(); alCancelar() }
+            if (e.tipo == TipoEvento.Soltar) { cancelacion?.cancel(); cancelacion = null }
+            return@ManejarEntrada true
+        }
+        if (!e.baja) return@ManejarEntrada false
+        val dir = when (e.boton) {
+            Boton.Arriba -> 0 to -1; Boton.Abajo -> 0 to 1; Boton.Izquierda -> -1 to 0; Boton.Derecha -> 1 to 0
+            else -> null
+        }
+        when {
+            dir != null -> {
+                if (estado.editando && estado.tomado.isNotEmpty()) estado.empujar(estado.tomado, dir.first * 10, dir.second * 10)
+                else estado.mover(if (dir.first + dir.second < 0) -1 else 1)
+                true
+            }
+            e.boton == Boton.A && e.tipo == TipoEvento.Pulsar -> {
+                val clave = estado.recorrido().getOrNull(estado.enfoque)?.clave
+                estado.activar()
+                if (clave == "guardar") alGuardar()
+                if (clave == "cancelar") alCancelar()
+                true
+            }
+            else -> false
+        }
+    }
     ColumnaCss(
-        modifier.fillMaxSize().background(AioColores.Fondo).onPreviewKeyEvent { ev ->
-            val abajo = ev.type == KeyEventType.KeyDown
-            val arriba = ev.type == KeyEventType.KeyUp
-            val tecla = ev.key
-            val esB = tecla == Key.Escape || tecla == Key.Backspace
-            if (esB) {
-                // mantener B (Esc) 700 ms: cancelar
-                if (abajo && cancelacion == null) cancelacion = alcance.launch { delay(700); estado.cancelar() }
-                if (arriba) { cancelacion?.cancel(); cancelacion = null }
-                estado.conControl = false
-                return@onPreviewKeyEvent true
-            }
-            if (!abajo) return@onPreviewKeyEvent false
-            val dir = when (tecla) {
-                Key.DirectionUp -> 0 to -1; Key.DirectionDown -> 0 to 1
-                Key.DirectionLeft -> -1 to 0; Key.DirectionRight -> 1 to 0
-                else -> null
-            }
-            when {
-                dir != null -> {
-                    estado.conControl = false
-                    if (estado.editando && estado.tomado.isNotEmpty()) estado.empujar(estado.tomado, dir.first * 10, dir.second * 10)
-                    else estado.mover(if (dir.first + dir.second < 0) -1 else 1)
-                    true
-                }
-                tecla == Key.Enter || tecla == Key.Spacebar || tecla == Key.NumPadEnter -> { estado.conControl = false; estado.activar(); true }
-                else -> false
-            }
-        }.focusRequester(foco).focusable(),
+        modifier.fillMaxSize().background(AioColores.Fondo),
     ) {
         BarraSuperior(seccion)
         FilaCss(Modifier.pesoCss().fillMaxWidth(), alinear = AlinearCss.Estirar) {
@@ -190,7 +189,7 @@ fun EditorTema(
                 EncabezadoVista(estado)
                 BotonesHistorial(estado)
                 VistaPrevia(estado)
-                PieEditor(estado, alGuardarComoNuevo)
+                PieEditor(estado, alGuardarComoNuevo, alGuardar, alCancelar)
             }
         }
     }
@@ -400,7 +399,7 @@ private fun BotonCuadrado(icono: ImageVector, color: Color, fondo: Color, enfoca
 }
 
 @Composable
-private fun PieEditor(estado: EstadoEditorTema, alGuardarComoNuevo: (PersonalizacionTema) -> Unit) {
+private fun PieEditor(estado: EstadoEditorTema, alGuardarComoNuevo: (PersonalizacionTema) -> Unit, alGuardar: () -> Unit, alCancelar: () -> Unit) {
     val acento = LocalAioTema.current.acento
     FilaCss(Modifier.width(OpcionesEditor.AnchoVista.dp), separacion = 10.dp, justificar = Justificar.Entre) {
         FilaCss(separacion = 12.dp, envolver = true) {
@@ -423,14 +422,14 @@ private fun PieEditor(estado: EstadoEditorTema, alGuardarComoNuevo: (Personaliza
             BotonPie("Restablecer", estado.enfocado("restablecer"), AioColores.Boton) { estado.restablecer() }
             BotonPie("Guardar como tema nuevo", estado.enfocado("nuevo"), AioColores.Boton) { alGuardarComoNuevo(estado.actual) }
             Boton(
-                Modifier.focoPie(estado.enfocado("cancelar")).clickable(remember { MutableInteractionSource() }, null) { estado.cancelar() },
+                Modifier.focoPie(estado.enfocado("cancelar")).clickable(remember { MutableInteractionSource() }, null) { estado.cancelar(); alCancelar() },
                 fondo = Color(0xFF3A1F24),
             ) {
                 // «Cancelar <span class="sm mut">· mantén B</span>»: dos piezas del botón (inline-flex con gap 8)
                 Texto("Cancelar", texto(14.sp), sinCorte = true)
                 Texto("· " + if (estado.conControl) "mantén B" else "mantén Esc", texto(12.sp, color = AioColores.Apagado), sinCorte = true)
             }
-            BotonPie("Guardar", estado.enfocado("guardar"), acento, FontWeight.ExtraBold) { estado.guardar() }
+            BotonPie("Guardar", estado.enfocado("guardar"), acento, FontWeight.ExtraBold) { estado.guardar(); alGuardar() }
         }
     }
 }

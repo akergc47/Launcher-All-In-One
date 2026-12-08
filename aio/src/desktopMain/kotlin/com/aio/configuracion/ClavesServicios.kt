@@ -56,6 +56,7 @@ import com.aio.ui.pesoCss
 import com.aio.ui.tarjeta
 import com.aio.ui.texto
 import com.aio.ui.titulo
+import com.aio.entrada.accion
 
 /** Grupos de la página, en orden. */
 enum class GrupoClaves(val nombre: String) { Juegos("Juegos"), Cine("Cine"), Descargas("Descargas · Juegos y Cine usan la misma") }
@@ -201,7 +202,7 @@ fun PaginaClaves(
             Texto("Claves de servicios", titulo(22.sp, FontWeight.Normal), sinCorte = true)
             Texto("Todas son gratis. Se guardan solo en esta PC, nunca se suben ni se comparten. Cada una se pega una vez.", texto(12.sp, color = AioColores.Apagado))
         }
-        Boton(Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = alProbarTodas)) { Texto("Probar todas", texto(14.sp), sinCorte = true) }
+        Boton(Modifier.accion("probarTodas", 12.dp, alElegir = alProbarTodas)) { Texto("Probar todas", texto(14.sp), sinCorte = true) }
     }
     for (g in GrupoClaves.entries) {
         ColumnaCss(separacion = 8.dp) {
@@ -257,14 +258,14 @@ private fun FilaClave(s: ServicioClave, c: Clave, linea: Boolean, alAbrir: () ->
         }
         PastillaClave(s, c)
         Boton(
-            Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = alPegar),
+            Modifier.accion("pegar:$s", 12.dp, alElegir = alPegar),
             relleno = PaddingValues(vertical = 7.dp, horizontal = 12.dp),
         ) {
             AioIcono(AioIconos.Portapapeles, AioColores.Texto, 15.dp)
             Texto("Pegar", texto(13.sp), sinCorte = true)
         }
         CajaCss(
-            Modifier.flexCss(encoger = 0f).size(32.dp).medida("caja", "ib").clickable(remember { MutableInteractionSource() }, null, onClick = alAbrir)
+            Modifier.flexCss(encoger = 0f).size(32.dp).medida("caja", "ib").accion("abrir:$s", 12.dp, alElegir = alAbrir)
                 .clip(RoundedCornerShape(12.dp)),
             alineacion = Alignment.Center,
         ) { AioIcono(AioIconos.FlechaDerecha, AioColores.Apagado, 18.dp) }
@@ -297,7 +298,7 @@ private fun FilaClaveAbierta(
 ) {
     val acento = LocalAioTema.current.acento
     ColumnaCss(Modifier.fillMaxWidth().let { if (linea) it.lineaAbajo() else it }.padding(vertical = 14.dp, horizontal = 16.dp), separacion = 12.dp) {
-        FilaCss(Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = alCerrar), separacion = 14.dp) {
+        FilaCss(Modifier.accion("cerrar:$s", 12.dp, alElegir = alCerrar), separacion = 14.dp) {
             IconoFila(s.icono())
             ColumnaCss(Modifier.pesoCss(), separacion = 2.dp) {
                 Texto(s.nombre, texto(14.sp, FontWeight.SemiBold))
@@ -329,15 +330,15 @@ private fun FilaClaveAbierta(
                 )
             }
             CajaCss(
-                Modifier.flexCss(encoger = 0f).size(40.dp).medida("caja", "ib").clickable(remember { MutableInteractionSource() }, null, onClick = alMostrar)
+                Modifier.flexCss(encoger = 0f).size(40.dp).medida("caja", "ib").accion("mostrar", 12.dp, alElegir = alMostrar)
                     .clip(RoundedCornerShape(12.dp)).background(AioColores.Boton),
                 alineacion = Alignment.Center,
             ) { AioIcono(AioIconos.i040, AioColores.TextoSecundario, 18.dp) }
-            Boton(Modifier.clickable(remember { MutableInteractionSource() }, null) { alPegar(s) }) {
+            Boton(Modifier.accion("pegarAbierta", 12.dp) { alPegar(s) }) {
                 AioIcono(AioIconos.Portapapeles, AioColores.Texto, 16.dp)
                 Texto("Pegar", texto(14.sp), sinCorte = true)
             }
-            Boton(Modifier.clickable(remember { MutableInteractionSource() }, null) { alProbar(s) }) { Texto("Probar", texto(14.sp), sinCorte = true) }
+            Boton(Modifier.accion("probar", 12.dp) { alProbar(s) }) { Texto("Probar", texto(14.sp), sinCorte = true) }
         }
         ColumnaCss(Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF10131A)).padding(vertical = 14.dp, horizontal = 16.dp), separacion = 10.dp) {
             Texto("Cómo conseguirla · gratis, 1 minuto", texto(12.sp, FontWeight.Bold))
@@ -350,7 +351,7 @@ private fun FilaClaveAbierta(
                 }
             }
             FilaCss(Modifier.padding(top = 2.dp), separacion = 10.dp, envolver = true) {
-                Boton(Modifier.clickable(remember { MutableInteractionSource() }, null) { alAbrirPagina(s) }, fondo = acento) {
+                Boton(Modifier.accion("pagina", 12.dp) { alAbrirPagina(s) }, fondo = acento) {
                     AioIcono(AioIconos.Navegador, Color.White, 17.dp)
                     Texto("Abrir en el navegador de AIO", texto(14.sp, FontWeight.Bold, Color.White), sinCorte = true)
                 }

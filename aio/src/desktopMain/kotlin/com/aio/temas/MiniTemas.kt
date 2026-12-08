@@ -22,7 +22,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -111,10 +114,29 @@ internal fun Modifier.fijo(w: Number, h: Number): Modifier = flexCss(encoger = 0
 internal fun estilo(tamano: Number, peso: Int = 400, color: Color = Color.White, espaciado: Number = 0) =
     texto(tamano.toFloat().sp, FontWeight(peso), color, espaciado = if (espaciado.toFloat() == 0f) TextUnit.Unspecified else espaciado.toFloat().sp)
 
-/** Marco de la miniatura: 664 × 374, radio 14, recorta lo que se sale. */
+/** Las miniaturas se muestran en pantalla completa (el Inicio de un tema): sin redondeo y escaladas. */
+val LocalMiniEnPantalla = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+/**
+ * Marco de la miniatura: 664 × 374, radio 14, recorta lo que se sale. En pantalla completa ([LocalMiniEnPantalla])
+ * llena la pantalla con su color y escala la miniatura (la misma ilustración, más grande) al centro.
+ */
 @Composable
 internal fun MarcoMini(fondo: Color, modifier: Modifier = Modifier, contenido: @Composable () -> Unit) {
+    if (LocalMiniEnPantalla.current) {
+        androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize().background(fondo).clipToBounds()) {
+            val k = minOf(maxWidth / AnchoMini.dp, maxHeight / AltoMini.dp)
+            CajaCss(Modifier.align(Alignment.Center).requiredSize(AnchoMini.dp, AltoMini.dp).graphicsLayer { scaleX = k; scaleY = k }.background(fondo), contenido = contenido)
+        }
+        return
+    }
     CajaCss(modifier.flexCss(encoger = 0f).size(AnchoMini.dp, AltoMini.dp).clip(RoundedCornerShape(14.dp)).background(fondo), contenido = contenido)
+}
+
+/** El Inicio de un tema que solo está dibujado en miniatura: su miniatura en pantalla completa. */
+@Composable
+fun InicioMiniEnPantalla(id: IdTema, modifier: Modifier = Modifier) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalMiniEnPantalla provides true) { MiniTema(id, modifier) }
 }
 
 /** La miniatura de un tema. */

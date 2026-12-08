@@ -435,7 +435,17 @@ private class PoliticaCajaCss(val datos: DatosCss, val alineacion: Alignment) : 
         // primero los normales (dan el tamaño de la caja); los absolutos no cuentan para el tamaño
         val normales = medibles.indices.filter { medibles[it].css?.absoluto == null }
         val placeables = arrayOfNulls<Placeable>(medibles.size)
-        for (i in normales) placeables[i] = medibles[i].measure(c.copy(minWidth = 0, minHeight = 0))
+        // La caja pasa a sus hijos lo que su tamaño exacto tiene de más que el entero: un hijo que la llena (p. ej.
+        // fillMaxWidth) recibe el ancho exacto, no el entero, como en CSS. Si ningún hijo la llena, no se usa.
+        val pasaAncho = c.hasBoundedWidth && !datos.deltaAncho.isNaN()
+        val pasaAlto = c.hasBoundedHeight && !datos.deltaAlto.isNaN()
+        for (i in normales) {
+            medibles[i].css?.let { d ->
+                d.deltaAncho = if (pasaAncho) datos.deltaAncho else Float.NaN
+                d.deltaAlto = if (pasaAlto) datos.deltaAlto else Float.NaN
+            }
+            placeables[i] = medibles[i].measure(c.copy(minWidth = 0, minHeight = 0))
+        }
         val wExacto = normales.maxOfOrNull { placeables[it]!!.anchoExacto(medibles[it].css) } ?: 0f
         val hExacto = normales.maxOfOrNull { placeables[it]!!.altoExacto(medibles[it].css) } ?: 0f
         val (ancho, sobraW) = enteroYSobra(wExacto, c.minWidth, c.maxWidth, c.minWidth == c.maxWidth)

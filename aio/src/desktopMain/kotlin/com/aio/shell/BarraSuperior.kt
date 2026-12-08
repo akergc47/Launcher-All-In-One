@@ -2,6 +2,8 @@ package com.aio.shell
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.composed
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -50,6 +52,24 @@ enum class Seccion(val titulo: String, val icono: () -> ImageVector) {
     Navegador("Navegador", { AioIconos.Navegador }),
 }
 
+/** Qué hacen los botones de la barra (los pone la app; en las capturas no hacen nada). */
+class AccionesBarra(
+    val alElegirSeccion: (Seccion) -> Unit = {},
+    val alAbrirConfiguracion: () -> Unit = {},
+    val alBuscar: () -> Unit = {},
+    val alAbrirNotificaciones: () -> Unit = {},
+)
+
+val LocalAccionesBarra = androidx.compose.runtime.staticCompositionLocalOf { AccionesBarra() }
+
+/** Modo escritorio (sin control conectado): se ve el Navegador. En Big Picture (con control) se oculta. */
+val LocalModoEscritorio = androidx.compose.runtime.compositionLocalOf { true }
+
+/** Clic sin efecto de onda (como en las ilustraciones). */
+private fun Modifier.alTocar(accion: () -> Unit): Modifier = this.composed {
+    this.clickable(androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onClick = accion)
+}
+
 /** Estado del sistema que muestra la pastilla de la derecha. */
 data class EstadoSistema(
     val bateriaControl: Float? = 0.7f,
@@ -67,12 +87,13 @@ fun BarraSuperior(
     activa: Seccion?,
     modifier: Modifier = Modifier,
     enConfiguracion: Boolean = false,
-    mostrarNavegador: Boolean = true,
+    mostrarNavegador: Boolean = LocalModoEscritorio.current,
     estado: EstadoSistema = EstadoSistema(),
     /** «minmax(0,1fr) auto minmax(0,1fr)» (algunas ilustraciones): los lados miden igual aunque la derecha no quepa. */
     ladosIguales: Boolean = false,
 ) {
     val acento = LocalAioTema.current.acento
+    val acciones = LocalAccionesBarra.current
     RejillaTresColumnas(
         modifier.fillMaxWidth().padding(vertical = 14.dp, horizontal = 32.dp),
         separacion = 18.dp,
@@ -90,6 +111,7 @@ fun BarraSuperior(
                 Seccion.entries.filter { mostrarNavegador || it != Seccion.Navegador }.forEach { s ->
                     if (s == activa) {
                         Boton(
+                            Modifier.alTocar { acciones.alElegirSeccion(s) },
                             fondo = acento,
                             forma = RoundedCornerShape(999.dp),
                             relleno = PaddingValues(vertical = 9.dp, horizontal = 16.dp),
@@ -98,7 +120,7 @@ fun BarraSuperior(
                             Texto(s.titulo, texto(14.sp, color = Color.White), sinCorte = true)
                         }
                     } else {
-                        BotonIcono(s.icono(), tamanoIcono = 21.dp)
+                        BotonIcono(s.icono(), Modifier.alTocar { acciones.alElegirSeccion(s) }, tamanoIcono = 21.dp)
                     }
                 }
                 Kbd("RB", Modifier.padding(start = 4.dp))
@@ -106,10 +128,10 @@ fun BarraSuperior(
         },
         derecha = {
             FilaCss(separacion = 4.dp) {
-                BotonIcono(AioIconos.Buscar)
-                BotonIcono(AioIconos.Campana)
-                if (enConfiguracion) BotonIcono(AioIconos.Engrane, color = Color.White, fondo = acento)
-                else BotonIcono(AioIconos.Engrane)
+                BotonIcono(AioIconos.Buscar, Modifier.alTocar(acciones.alBuscar))
+                BotonIcono(AioIconos.Campana, Modifier.alTocar(acciones.alAbrirNotificaciones))
+                if (enConfiguracion) BotonIcono(AioIconos.Engrane, Modifier.alTocar(acciones.alAbrirConfiguracion), color = Color.White, fondo = acento)
+                else BotonIcono(AioIconos.Engrane, Modifier.alTocar(acciones.alAbrirConfiguracion))
                 PastillaEstado(estado)
                 Box(
                     Modifier.padding(start = 2.dp).size(34.dp).clip(CircleShape).background(AioColores.Circulo),

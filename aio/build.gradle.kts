@@ -16,6 +16,7 @@ kotlin {
                 implementation(libs.compose.foundation)
                 implementation(libs.compose.ui)
                 implementation(libs.kotlinx.coroutines.swing)
+                implementation(libs.jna)
             }
         }
         val desktopTest by getting {

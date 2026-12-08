@@ -55,6 +55,7 @@ import com.aio.ui.fondoMovilCss
 import com.aio.ui.pesoCss
 import com.aio.ui.tarjeta
 import com.aio.ui.texto
+import com.aio.entrada.accion
 
 /** Capas a las que se les aplica el efecto («Se aplica a»). */
 enum class CapaConEfecto(val nombre: String) {
@@ -89,7 +90,7 @@ fun PaginaApariencia(ajustes: AjustesApariencia, alCambiar: (AjustesApariencia) 
             val elegido = e == ajustes.efecto
             val forma = RoundedCornerShape(14.dp)
             ColumnaCss(
-                Modifier.clickable(remember { MutableInteractionSource() }, null) { alCambiar(ajustes.copy(efecto = e)) }
+                Modifier.accion("efecto:$e", 14.dp) { alCambiar(ajustes.copy(efecto = e)) }
                     .clip(forma).background(if (elegido) AioColores.Boton else AioColores.Tarjeta)
                     .border(2.dp, if (elegido) acento else AioColores.BordeTarjeta, forma).padding(2.dp).padding(12.dp),
                 separacion = 6.dp,
@@ -110,7 +111,7 @@ fun PaginaApariencia(ajustes: AjustesApariencia, alCambiar: (AjustesApariencia) 
             for (c in CapaConEfecto.entries) {
                 val activa = c in ajustes.aplicaA
                 FilaCss(
-                    Modifier.clickable(remember { MutableInteractionSource() }, null) {
+                    Modifier.accion("aplica:$c", 12.dp) {
                         alCambiar(ajustes.copy(aplicaA = if (activa) ajustes.aplicaA - c else ajustes.aplicaA + c))
                     }.clip(RoundedCornerShape(12.dp)).background(AioColores.Tarjeta).padding(vertical = 8.dp, horizontal = 12.dp),
                     separacion = 8.dp,
@@ -126,11 +127,11 @@ fun PaginaApariencia(ajustes: AjustesApariencia, alCambiar: (AjustesApariencia) 
         ColumnaCss(Modifier.tarjeta().padding(4.dp)) {
             FilaAjuste(
                 AioIconos.Rayo, "Usar «Sólido» cuando la PC esté sin cargador", "Ahorra batería y gráfica", linea = true,
-                Modifier.clickable(remember { MutableInteractionSource() }, null) { alCambiar(ajustes.copy(solidoSinCargador = !ajustes.solidoSinCargador)) },
+                Modifier.accion("ahorro:0", 12.dp) { alCambiar(ajustes.copy(solidoSinCargador = !ajustes.solidoSinCargador)) },
             ) { Interruptor(ajustes.solidoSinCargador) }
             FilaAjuste(
                 AioIconos.Procesador, "Pausar el efecto mientras juegas", "No gasta nada dentro de los juegos", linea = true,
-                Modifier.clickable(remember { MutableInteractionSource() }, null) { alCambiar(ajustes.copy(pausarEnJuego = !ajustes.pausarEnJuego)) },
+                Modifier.accion("ahorro:1", 12.dp) { alCambiar(ajustes.copy(pausarEnJuego = !ajustes.pausarEnJuego)) },
             ) { Interruptor(ajustes.pausarEnJuego) }
         }
     }
@@ -145,7 +146,7 @@ private fun GrupoChipsAjuste(nombre: String, opciones: List<String>, elegida: In
             opciones.forEachIndexed { i, o ->
                 val activa = i == elegida
                 Boton(
-                    Modifier.clickable(remember { MutableInteractionSource() }, null) { alElegir(i) },
+                    Modifier.accion("chip:$nombre:$i", 999.dp) { alElegir(i) },
                     fondo = if (activa) Color(0xFFF2F4F8) else AioColores.Boton,
                     forma = RoundedCornerShape(999.dp),
                     relleno = PaddingValues(vertical = 7.dp, horizontal = 13.dp),

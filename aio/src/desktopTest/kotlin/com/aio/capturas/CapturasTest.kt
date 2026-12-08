@@ -15,6 +15,8 @@ import com.aio.inicio.InicioMinimal
 import com.aio.inicio.InicioMosaico
 import com.aio.inicio.InicioPanel
 import com.aio.inicio.InicioTema
+import com.aio.inicio.EstiloInicio
+import com.aio.inicio.PrimerInicioInicio
 import com.aio.configuracion.AjustesApariencia
 import com.aio.configuracion.Clave
 import com.aio.configuracion.EstadoClave
@@ -116,4 +118,6 @@ class CapturasTest {
         )
         MarcoConfiguracion(SeccionAjustes.General, 11) { PaginaClaves(EstadoClaves(claves)) }
     }
+
+    @Test fun primerInicioInicio() = capturar("PrimerInicioInicio", 1440, 810) { PrimerInicioInicio(EstiloInicio.Consola) }
 }
