@@ -5,6 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
 import com.aio.datos.Muestra
+import com.aio.inicio.InicioColumnas
 import com.aio.inicio.InicioConsola
 import com.aio.inicio.InicioEscritorio
 import com.aio.inicio.InicioMinimal
@@ -51,4 +52,6 @@ class CapturasTest {
     @Test fun inicioMosaico() = capturar("InicioMosaico", 1440, 810) { InicioMosaico(Muestra.inicio) }
 
     @Test fun inicioMinimal() = capturar("InicioMinimal", 1440, 810) { InicioMinimal(Muestra.inicio) }
+
+    @Test fun inicioColumnas() = capturar("InicioColumnas", 1440, 810) { InicioColumnas(Muestra.inicio) }
 }

@@ -47,6 +47,17 @@ data class UltimaCancion(
 /** «Continuar jugando»: el último juego abierto. */
 data class ContinuarJugando(val juego: JuegoReciente, val ultimaVez: String, val amigosJugando: Int = 0)
 
+/** Un renglón de una columna del Inicio Columnas (juego, canción, película o canal). */
+data class ElementoColumna(val titulo: String, val detalle: String, val color: Color, val redondo: Boolean = false)
+
+/** Lo que muestra cada columna del Inicio Columnas. */
+data class ColumnasInicio(
+    val juegos: List<ElementoColumna>,
+    val musica: List<ElementoColumna>,
+    val cine: List<ElementoColumna>,
+    val tv: List<ElementoColumna>,
+)
+
 /** Una tarjeta de «Para ti» (de la pestaña Descubrir). */
 data class Sugerencia(val titulo: String, val detalle: String, val color: Color)
 
@@ -66,6 +77,7 @@ data class DatosInicio(
     val paraTi: List<Sugerencia> = emptyList(),
     val canalesTv: Int = 0,
     val pestanasNavegador: Int = 0,
+    val columnas: ColumnasInicio? = null,
 )
 
 /** Datos de ejemplo de las ilustraciones (portadas, horas y nombres de muestra). */
@@ -99,5 +111,31 @@ object Muestra {
         ),
         canalesTv = 412,
         pestanasNavegador = 3,
+        columnas = ColumnasInicio(
+            juegos = listOf(
+                ElementoColumna("HELLDIVERS 2", "315 h · ayer", Color(0xFF2E4A7A)),
+                ElementoColumna("Bodycam", "10 h · nuevo", Color(0xFF2E6B5A)),
+                ElementoColumna("Red Dead Redemption 2", "2.6 h", Color(0xFF7A2E2E)),
+                ElementoColumna("Hades II", "19 h", Color(0xFF3D2E7A)),
+            ),
+            musica = listOf(
+                ElementoColumna("Luces de neón", "Sonando · Los Satélites", Color(0xFF2E4A7A)),
+                ElementoColumna("Para manejar", "Playlist", Color(0xFF7A5A2E)),
+                ElementoColumna("Nova Ríos", "Artista", Color(0xFF6B2E5A), redondo = true),
+                ElementoColumna("Descargas", "Sin conexión", Color(0xFF2F6E3B)),
+            ),
+            cine = listOf(
+                ElementoColumna("The Last of Us", "Seguir viendo · T1 E3 · faltan 24 min", Color(0xFF5A2E7A)),
+                ElementoColumna("Película de ejemplo", "En tu lista", Color(0xFF7A2E2E)),
+                ElementoColumna("Serie de ejemplo", "Nuevo episodio", Color(0xFF2E5F7A)),
+                ElementoColumna("Documental", "Recomendado", Color(0xFF4A4F5C)),
+            ),
+            tv = listOf(
+                ElementoColumna("Red Deportiva 2", "Águilas vs Halcones · en vivo", Color(0xFF1E3A2A)),
+                ElementoColumna("Noticias 24", "Noticiero de la noche", Color(0xFF2E4A7A)),
+                ElementoColumna("Cine Clásico", "El último faro", Color(0xFF3D2E7A)),
+                ElementoColumna("Deportes hoy", "3 en vivo", Color(0xFF7A2E2E)),
+            ),
+        ),
     )
 }

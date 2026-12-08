@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
@@ -53,6 +54,8 @@ fun Vidrio(
     modifier: Modifier = Modifier,
     radio: Dp = 18.dp,
     nivel: NivelVidrio = NivelVidrio.Normal,
+    /** Otro fondo en lugar del degradado blanco de 135° (p. ej. las columnas con su color arriba). */
+    fondoPropio: Brush? = null,
     contenido: @Composable () -> Unit,
 ) {
     val forma = RoundedCornerShape(radio)
@@ -91,7 +94,7 @@ fun Vidrio(
             Modifier
                 .absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp)
                 .background(
-                    degradadoLinealCss(
+                    fondoPropio ?: degradadoLinealCss(
                         135f,
                         0f to Color.White.copy(alpha = 0.22f),
                         0.42f to Color.White.copy(alpha = 0.07f),

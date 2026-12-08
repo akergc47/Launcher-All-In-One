@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
+import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.min
 
@@ -99,8 +100,10 @@ fun Texto(
             // (los intrínsecos de Compose ya vienen redondeados hacia arriba: se usa el ancho real de la línea;
             // un texto de varias líneas ocupa todo el ancho disponible, igual que en el navegador)
             val c = r.layoutInput.constraints
+            // El navegador guarda los anchos en 1/64 de píxel redondeando hacia arriba (LayoutUnit): igual aquí,
+            // para que las posiciones que caen justo en .5 se redondeen igual.
             datos.sobraAncho = if (c.minWidth >= r.size.width || r.lineCount != 1) 0f
-            else (r.size.width - min(r.getLineRight(0) - r.getLineLeft(0), r.size.width.toFloat())).coerceAtLeast(0f)
+            else (r.size.width - min(ceil((r.getLineRight(0) - r.getLineLeft(0)) * 64f) / 64f, r.size.width.toFloat())).coerceAtLeast(0f)
             val altoExacto = if (interlineado.isNaN()) r.size.height.toFloat() else r.lineCount * interlineado
             datos.sobraAlto = if (c.minHeight >= r.size.height) 0f else (r.size.height - altoExacto).coerceAtLeast(0f)
             // la línea base donde la pone el navegador (Compose la centra con decimales)
@@ -122,7 +125,8 @@ fun Texto(
             } else null
         },
         maxLines = if (sinCorte) 1 else lineas,
-        softWrap = !sinCorte,
+        // una sola línea con «…» corta letra por letra, como white-space:nowrap; text-overflow:ellipsis
+        softWrap = !(sinCorte || lineas == 1),
         overflow = if (lineas != Int.MAX_VALUE) TextOverflow.Ellipsis else TextOverflow.Clip,
     )
 }
@@ -184,11 +188,13 @@ fun Boton(
     forma: RoundedCornerShape = RoundedCornerShape(12.dp),
     relleno: PaddingValues = PaddingValues(vertical = 10.dp, horizontal = 16.dp),
     separacion: Dp = 8.dp,
+    justificar: Justificar = Justificar.Inicio,
     contenido: @Composable () -> Unit,
 ) {
     FilaCss(
         modifier.medida("caja", "btn").clip(forma).background(fondo).padding(relleno),
         separacion = separacion,
+        justificar = justificar,
         contenido = contenido,
     )
 }
