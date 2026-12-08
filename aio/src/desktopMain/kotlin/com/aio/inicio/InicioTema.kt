@@ -30,6 +30,7 @@ import com.aio.shell.PistasInicio
 import com.aio.shell.Seccion
 import com.aio.ui.AioColores
 import com.aio.ui.AioIcono
+import com.aio.ui.ImagenPortada
 import com.aio.ui.AioIconos
 import com.aio.ui.Boton
 import com.aio.ui.BotonIcono
@@ -84,22 +85,37 @@ fun FondoAurora(colorJuego: Color = Color(0xFF7A2E2E)) {
  * Pestañas arriba, portadas cuadradas, el juego enfocado en letras delgadas y grandes, «Multimedia» abajo.
  */
 @Composable
-fun InicioTema(datos: DatosInicio, modifier: Modifier = Modifier, enfocado: Int = 0, nombreTema: String = "Aurora") {
-    val juego = datos.recientes.getOrNull(enfocado) ?: datos.recientes.firstOrNull()
+fun InicioTema(
+    datos: DatosInicio,
+    modifier: Modifier = Modifier,
+    enfocado: Int = 0,
+    nombreTema: String = "Aurora",
+    /** La sección que se marca en la barra (el tema también es el inicio de Juegos). */
+    seccion: Seccion = Seccion.Inicio,
+    /** «Multimedia» (Seguir viendo y Última canción) solo en el Inicio general. */
+    conMultimedia: Boolean = true,
+) {
+    // el último cuadro (biblioteca) también se enfoca: entonces la ficha habla de la biblioteca
+    val enBiblioteca = enfocado == datos.recientes.size
+    val juego = if (enBiblioteca) null else datos.recientes.getOrNull(enfocado) ?: datos.recientes.firstOrNull()
     CajaCss(modifier.fillMaxSize().background(AioColores.Fondo)) {
         FondoAurora(juego?.color ?: Color(0xFF7A2E2E))
         ColumnaCss(Modifier.fillMaxSize()) {
-            BarraAurora()
+            BarraAurora(seccion)
             // portadas cuadradas: la enfocada de 118 con anillo blanco, las demás de 96
             FilaCss(Modifier.zIndex(2f).padding(start = 48.dp, end = 48.dp, top = 34.dp), separacion = 12.dp) {
                 datos.recientes.forEachIndexed { i, j -> Cuadro(j, i == enfocado) }
-                CajaCss(Modifier.medida("caja", "sq").size(96.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.1f)), alineacion = Alignment.Center) {
+                val lado: Dp = if (enBiblioteca) 118.dp else 96.dp
+                var m = Modifier.medida("caja", "sq").size(lado)
+                if (enBiblioteca) m = m.sombras(14f, Sombra(Color.White, extension = 3f), Sombra(Color.Black.copy(alpha = 0.45f), y = 16f, desenfoque = 30f))
+                CajaCss(m.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.1f)), alineacion = Alignment.Center) {
                     AioIcono(AioIconos.Biblioteca, TextoAuroraClaro, 30.dp)
                 }
             }
             if (juego != null) FichaAurora(juego)
+            else if (enBiblioteca) FichaBibliotecaAurora(datos.totalBiblioteca, datos.instalados)
             Spacer(Modifier.pesoCss())
-            ColumnaCss(Modifier.padding(start = 48.dp, end = 48.dp, bottom = 14.dp), separacion = 10.dp) {
+            if (conMultimedia) ColumnaCss(Modifier.padding(start = 48.dp, end = 48.dp, bottom = 14.dp), separacion = 10.dp) {
                 Texto("Multimedia", texto(12.sp, FontWeight.Medium, TextoAurora, espaciado = 0.3.sp), sinCorte = true)
                 FilaCss(separacion = 14.dp, envolver = true) {
                     datos.seguirViendo?.let { s ->
@@ -131,12 +147,12 @@ fun InicioTema(datos: DatosInicio, modifier: Modifier = Modifier, enfocado: Int 
 
 /** Barra del tema: pestañas de texto (17, delgadas) entre LB y RB; a la derecha íconos, baterías, hora y perfil. */
 @Composable
-private fun BarraAurora() {
+private fun BarraAurora(seccion: Seccion) {
     FilaCss(Modifier.fillMaxWidth().padding(start = 48.dp, end = 48.dp, top = 22.dp), separacion = 18.dp, justificar = Justificar.Entre) {
         FilaCss(separacion = 22.dp) {
             Kbd("LB")
             Seccion.entries.forEach { s ->
-                val activa = s == Seccion.Inicio
+                val activa = s == seccion
                 Texto(
                     s.titulo,
                     texto(17.sp, if (activa) FontWeight.SemiBold else FontWeight.Light, if (activa) Color.White else TextoAurora),
@@ -174,7 +190,25 @@ private fun Cuadro(j: JuegoReciente, enfocado: Boolean) {
     var m = Modifier.medida("caja", "sq").size(lado)
     if (enfocado) m = m.sombras(14f, Sombra(Color.White, extension = 3f), Sombra(Color.Black.copy(alpha = 0.45f), y = 16f, desenfoque = 30f))
     CajaCss(m.clip(RoundedCornerShape(14.dp)).background(j.color)) {
+        j.portada?.let { ImagenPortada(it, Modifier.fillMaxSize()) }
         CajaCss(Modifier.fillMaxSize().padding(6.dp), alineacion = Alignment.TopEnd) { Insignia(j.tienda.insignia, j.tienda.color) }
+    }
+}
+
+/** Con el cuadro de la biblioteca enfocado: «Tu biblioteca», cuántos juegos hay y «Abrir». */
+@Composable
+private fun FichaBibliotecaAurora(total: Int, instalados: Int) {
+    ColumnaCss(Modifier.widthIn(max = 760.dp).padding(start = 48.dp, end = 48.dp, top = 40.dp), separacion = 12.dp) {
+        Texto("Biblioteca y pestañas de Juegos", texto(12.sp, color = TextoAurora), sinCorte = true)
+        Texto("Tu biblioteca", texto(58.sp, FontWeight.Light, espaciado = (-0.5).sp, interlineado = 60.9.sp))
+        Texto("$total ${if (total == 1) "juego" else "juegos"} · $instalados instalados", texto(15.sp, FontWeight.Light, TextoAurora), sinCorte = true)
+        FilaCss(Modifier.padding(top = 8.dp), separacion = 12.dp) {
+            Boton(
+                fondo = Color.White,
+                forma = RoundedCornerShape(999.dp),
+                relleno = PaddingValues(vertical = 12.dp, horizontal = 44.dp),
+            ) { Texto("Abrir", texto(15.sp, FontWeight.SemiBold, AioColores.Fondo), sinCorte = true) }
+        }
     }
 }
 

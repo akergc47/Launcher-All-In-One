@@ -17,6 +17,12 @@ kotlin {
                 implementation(libs.compose.ui)
                 implementation(libs.kotlinx.coroutines.swing)
                 implementation(libs.jna)
+                // motor de juegos (del repo anterior): JSON, registro de Windows y bases SQLite de GOG y Amazon
+                implementation("org.json:json:20240303")
+                implementation("net.java.dev.jna:jna-platform:${libs.versions.jna.get()}")
+                implementation("org.xerial:sqlite-jdbc:3.47.1.0")
+                // manifiesto de Ludusavi (dónde guarda cada juego sus partidas)
+                implementation("org.yaml:snakeyaml:2.3")
             }
         }
         val desktopTest by getting {

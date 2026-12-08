@@ -41,6 +41,8 @@ import com.aio.entrada.ManejarMapa
 import com.aio.entrada.TipoEvento
 import com.aio.entrada.rememberMapaEnfoque
 import com.aio.inicio.EstiloInicio
+import com.aio.juegos.EstadoJuegos
+import com.aio.juegos.MotorJuegos
 import com.aio.inicio.InicioCarrusel
 import com.aio.inicio.InicioColumnas
 import com.aio.inicio.InicioConsola
@@ -78,13 +80,23 @@ private const val AnchoDiseno = 1440f
  * (en el navegador de AIO cuando exista; mientras, en el del sistema).
  */
 @Composable
-fun AppAio(cine: @Composable () -> Unit, abrirEnlace: (String) -> Unit, estado: EstadoAio = remember { EstadoAio().apply { cargar() } }) {
+fun AppAio(
+    cine: @Composable () -> Unit,
+    abrirEnlace: (String) -> Unit,
+    estado: EstadoAio = remember { EstadoAio().apply { cargar() } },
+    juegos: EstadoJuegos = remember { EstadoJuegos() },
+) {
     val despachador = remember { Despachador() }
     val alcance = rememberCoroutineScope()
     val control = remember { ControlXInput(despachador) }
     DisposableEffect(Unit) { control.iniciar(alcance); onDispose { control.detener() } }
     val foco = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { foco.requestFocus() } }
+    // la biblioteca de juegos (en las pruebas, en una carpeta temporal y sin buscar en las tiendas)
+    val motor = remember {
+        if (estado.persistir) MotorJuegos() else MotorJuegos(java.nio.file.Files.createTempDirectory("aio-prueba-juegos"))
+    }
+    DisposableEffect(motor) { motor.iniciar(buscarAlEmpezar = estado.persistir); onDispose { motor.detener() } }
     val densidadOriginal = LocalDensity.current
     BoxWithConstraints(
         Modifier.fillMaxSize().background(AioColores.Fondo).onKeyEvent { despachador.tecla(it) }.focusRequester(foco).focusable(),
@@ -103,6 +115,7 @@ fun AppAio(cine: @Composable () -> Unit, abrirEnlace: (String) -> Unit, estado: 
             LocalDespachador provides despachador,
             LocalAccionesBarra provides acciones,
             LocalModoEscritorio provides escritorio,
+            LocalFocoRaiz provides foco,
         ) {
             ConEstiloBase {
                 // atrás de todo: LB/RB cambian de sección y Menú abre Configuración
@@ -121,7 +134,7 @@ fun AppAio(cine: @Composable () -> Unit, abrirEnlace: (String) -> Unit, estado: 
                     }
                 }
                 when (estado.encima) {
-                    Encima.Nada -> SeccionActual(estado, cine, densidadOriginal)
+                    Encima.Nada -> SeccionActual(estado, motor, juegos, cine, densidadOriginal)
                     Encima.Configuracion -> PantallaConfiguracion(estado, abrirEnlace)
                     Encima.Temas -> PantallaTemas(estado)
                     Encima.Editor -> PantallaEditor(estado)
@@ -132,9 +145,10 @@ fun AppAio(cine: @Composable () -> Unit, abrirEnlace: (String) -> Unit, estado: 
 }
 
 @Composable
-private fun SeccionActual(estado: EstadoAio, cine: @Composable () -> Unit, densidadOriginal: Density) {
+private fun SeccionActual(estado: EstadoAio, motor: MotorJuegos, juegos: EstadoJuegos, cine: @Composable () -> Unit, densidadOriginal: Density) {
     when (estado.seccion) {
         Seccion.Inicio -> InicioActual(estado)
+        Seccion.Juegos -> PantallaJuegos(estado, motor, juegos)
         Seccion.Cine -> ColumnaCss(Modifier.fillMaxSize()) {
             BarraSuperior(Seccion.Cine)
             // Nuvio con su propia escala
@@ -144,7 +158,6 @@ private fun SeccionActual(estado: EstadoAio, cine: @Composable () -> Unit, densi
             BarraSuperior(estado.seccion)
             Pendiente(
                 when (estado.seccion) {
-                    Seccion.Juegos -> "Juegos llega en el bloque 2: biblioteca, ficha, Descubrir, descargas y estadísticas."
                     Seccion.Musica -> "Música llega en el bloque 5."
                     Seccion.Tv -> "TV en vivo llega en el bloque 6."
                     else -> "El Navegador llega en el bloque 6."

@@ -1,0 +1,20 @@
+package com.aio.prueba
+
+import java.lang.reflect.InvocationTargetException
+import javax.swing.SwingUtilities
+
+/**
+ * Corre [bloque] en el hilo de la interfaz (EDT), como en la app. Compose de escritorio manda ahí los avisos
+ * atrasados del RectManager (dispatchCallbacks → defragment); si la escena se maneja desde el hilo de la prueba,
+ * los dos se cruzan y a veces falla con «LayoutNode … not found in RectList» (CMP-10678). Así no hay carrera.
+ */
+fun <T> enHiloUi(bloque: () -> T): T {
+    if (SwingUtilities.isEventDispatchThread()) return bloque()
+    var resultado: Result<T>? = null
+    try {
+        SwingUtilities.invokeAndWait { resultado = runCatching(bloque) }
+    } catch (e: InvocationTargetException) {
+        throw e.cause ?: e
+    }
+    return resultado!!.getOrThrow()
+}

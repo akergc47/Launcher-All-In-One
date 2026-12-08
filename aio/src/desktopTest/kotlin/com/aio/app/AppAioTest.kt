@@ -12,6 +12,9 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.unit.Density
 import com.aio.configuracion.SeccionAjustes
+import com.aio.juegos.EstadoJuegos
+import com.aio.juegos.PestanaJuegos
+import com.aio.juegos.VistaJuegos
 import com.aio.shell.Seccion
 import com.aio.temas.IdTema
 import com.aio.ui.LocalRegistroMedidas
@@ -20,6 +23,7 @@ import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import com.aio.prueba.enHiloUi
 
 /** La app entera sin ventana: navegación con teclas y que el Inicio se dibuje igual que su ilustración. */
 class AppAioTest {
@@ -31,11 +35,12 @@ class AppAioTest {
         escena.render(0)
     }
 
-    private fun escena(estado: EstadoAio, registro: RegistroMedidas? = null) = ImageComposeScene(1440, 810, Density(1f)) {
-        CompositionLocalProvider(LocalRegistroMedidas provides registro) {
-            AppAio(cine = { Box(Modifier.fillMaxSize()) }, abrirEnlace = {}, estado = estado)
+    private fun escena(estado: EstadoAio, registro: RegistroMedidas? = null, juegos: EstadoJuegos = EstadoJuegos()) =
+        ImageComposeScene(1440, 810, Density(1f)) {
+            CompositionLocalProvider(LocalRegistroMedidas provides registro) {
+                AppAio(cine = { Box(Modifier.fillMaxSize()) }, abrirEnlace = {}, estado = estado, juegos = juegos)
+            }
         }
-    }
 
     private fun guardar(escena: ImageComposeScene, nombre: String, registro: RegistroMedidas? = null) {
         escena.render(1_000_000L)
@@ -44,13 +49,13 @@ class AppAioTest {
         registro?.let { File(salida, "$nombre.medidas.json").writeText(it.json()) }
     }
 
-    @Test fun inicioDeLaAppIgualAlDeLaIlustracion() {
+    @Test fun inicioDeLaAppIgualAlDeLaIlustracion() = enHiloUi {
         val registro = RegistroMedidas()
         val e = escena(EstadoAio(persistir = false), registro)
         try { e.render(0); guardar(e, "App_Main", registro) } finally { e.close() }
     }
 
-    @Test fun seNavegaConElTeclado() {
+    @Test fun seNavegaConElTeclado() = enHiloUi {
         val estado = EstadoAio(persistir = false)
         val e = escena(estado)
         try {
@@ -78,7 +83,36 @@ class AppAioTest {
         } finally { e.close() }
     }
 
-    @Test fun paginasDeTemas() {
+    @Test fun juegosConElTeclado() = enHiloUi {
+        val estado = EstadoAio(persistir = false)
+        val juegos = EstadoJuegos()
+        val e = escena(estado, juegos = juegos)
+        try {
+            e.render(0)
+            tecla(e, Key.E)
+            assertEquals(Seccion.Juegos, estado.seccion)
+            assertEquals(VistaJuegos.Inicio, juegos.vista, "Juegos abre en su inicio (con el tema de Juegos)")
+            e.render(500_000_000L)
+            guardar(e, "App_JuegosInicio")
+            // sin juegos: A en el cuadro de la biblioteca la abre
+            tecla(e, Key.Enter)
+            assertEquals(VistaJuegos.Pestanas, juegos.vista)
+            assertEquals(PestanaJuegos.Biblioteca, juegos.pestana)
+            tecla(e, Key.F)
+            assertEquals(true, juegos.biblioteca.panelAbierto, "Y abre y cierra «Filtrar y ordenar»")
+            e.render(500_000_000L)
+            guardar(e, "App_JuegosBiblioteca")
+            tecla(e, Key.PageDown)
+            assertEquals(PestanaJuegos.Descubrir, juegos.pestana, "RT: pestaña siguiente")
+            tecla(e, Key.PageUp)
+            tecla(e, Key.Escape)
+            assertEquals(false, juegos.biblioteca.panelAbierto, "B primero cierra el panel")
+            tecla(e, Key.Escape)
+            assertEquals(VistaJuegos.Inicio, juegos.vista, "B regresa al inicio de Juegos")
+        } finally { e.close() }
+    }
+
+    @Test fun paginasDeTemas() = enHiloUi {
         val estado = EstadoAio(persistir = false).apply { encima = Encima.Configuracion; seccionAjustes = SeccionAjustes.Juegos; entradaAjustes = 2 }
         val e = escena(estado)
         try { e.render(0); guardar(e, "App_TemaDelInicio") } finally { e.close() }

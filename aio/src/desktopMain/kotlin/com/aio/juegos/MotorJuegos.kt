@@ -1,0 +1,383 @@
+package com.aio.juegos
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import com.aio.configuracion.AlmacenClaves
+import com.aio.configuracion.ServicioClave
+import com.aio.datos.Rutas
+import com.aio.datos.Tienda
+import com.aio.juegos.motor.ArtworkKind
+import com.aio.juegos.motor.ArtworkRef
+import com.aio.juegos.motor.CompletionStatus
+import com.aio.juegos.motor.DataFolders
+import com.aio.juegos.motor.Game
+import com.aio.juegos.motor.GameDatabase
+import com.aio.juegos.motor.GameLauncher
+import com.aio.juegos.motor.GameProcesses
+import com.aio.juegos.motor.GameSource
+import com.aio.juegos.motor.HowLongToBeat
+import com.aio.juegos.motor.LaunchResult
+import com.aio.juegos.motor.LibraryMerger
+import com.aio.juegos.motor.PlaySession
+import com.aio.juegos.motor.PlaytimeMonitor
+import com.aio.juegos.motor.ScanResult
+import com.aio.juegos.motor.SteamGridDb
+import com.aio.juegos.motor.SteamStoreArtwork
+import com.aio.juegos.motor.SystemActions
+import com.aio.juegos.motor.GameArtwork
+import com.aio.juegos.motor.tiendas.AmazonLibrary
+import com.aio.juegos.motor.tiendas.EpicLibrary
+import com.aio.juegos.motor.tiendas.GogLibrary
+import com.aio.juegos.motor.tiendas.InstalledProgramsScanner
+import com.aio.juegos.motor.tiendas.PublisherLibraries
+import com.aio.juegos.motor.tiendas.SteamLibrary
+import com.aio.juegos.motor.tiendas.UbisoftLibrary
+import com.aio.juegos.motor.tiendas.XboxPcLibrary
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.nio.file.Files
+import java.nio.file.Path
+
+/**
+ * La biblioteca de juegos de verdad (motor del repo anterior, revisado): busca en las tiendas instaladas (Steam,
+ * Epic, GOG, Amazon, Ubisoft, EA, Battle.net y Xbox), guarda la biblioteca en la carpeta de datos (Juegos\Biblioteca),
+ * abre los juegos, cuenta las horas de cada sesión y busca las portadas que falten (Steam, luego SteamGridDB con tu
+ * clave). El estado se cambia solo en el hilo de la interfaz.
+ */
+internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) {
+    private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    val carpetas = DataFolders(raiz)
+
+    var juegos by mutableStateOf<List<Game>>(emptyList())
+        private set
+    var sesiones by mutableStateOf<List<PlaySession>>(emptyList())
+        private set
+    /** Ya se leyó la biblioteca guardada (aunque esté vacía). */
+    var cargado by mutableStateOf(false)
+        private set
+    var buscando by mutableStateOf(false)
+        private set
+    /** «Buscando en Steam…» mientras busca. */
+    var estadoBusqueda by mutableStateOf<String?>(null)
+        private set
+    /** Avisos de la última búsqueda (p. ej. «Steam no está instalado»). */
+    var avisos by mutableStateOf<List<String>>(emptyList())
+        private set
+    /** Juegos abiertos ahora (los ve el monitor de procesos). */
+    var abiertos by mutableStateOf<Set<String>>(emptySet())
+        private set
+    /** El juego que se está abriendo (hasta que aparece su proceso). */
+    var abriendo by mutableStateOf<String?>(null)
+        private set
+    /** Último aviso de algo que falló al abrir (lo muestra la pantalla). */
+    var error by mutableStateOf<String?>(null)
+
+    private var base: GameDatabase? = null
+    private val nombresSteam = HashMap<String, Pair<String, String>>()
+    private var iniciado = false
+
+    private val monitor = PlaytimeMonitor(
+        games = { juegos },
+        onSessionStart = { g -> enUi { alEmpezar(g) } },
+        onSessionEnd = { g, s -> enUi { alTerminar(g, s) } },
+    )
+
+    /** Lee la biblioteca guardada, empieza a contar horas y, unos segundos después, busca en las tiendas. */
+    fun iniciar(buscarAlEmpezar: Boolean = true) {
+        if (iniciado) return
+        iniciado = true
+        alcance.launch {
+            val db = GameDatabase(carpetas.library)
+            base = db
+            val g = db.loadGames()
+            val s = db.loadSessions()
+            leerNombresSteam()
+            withContext(Dispatchers.Main) {
+                juegos = g
+                sesiones = s
+                cargado = true
+            }
+            runCatching { monitor.start() }
+            if (buscarAlEmpezar) {
+                delay(3_000) // primero que termine de abrir AIO
+                buscarEnTiendas()
+            }
+        }
+    }
+
+    fun detener() {
+        runCatching { monitor.stop() }
+        guardarYa()
+        alcance.cancel()
+    }
+
+    fun juego(id: String?): Game? = id?.let { b -> juegos.firstOrNull { it.id == b } }
+
+    fun actualizar(g: Game) {
+        juegos = juegos.map { if (it.id == g.id) g else it }
+        guardar()
+    }
+
+    fun alternarFavorito(id: String) {
+        juego(id)?.let { actualizar(it.copy(favorite = !it.favorite)) }
+    }
+
+    fun calificar(id: String, estrellas: Int?) {
+        juego(id)?.let { actualizar(it.copy(userRating = estrellas)) }
+    }
+
+    // ───────────── Tiendas ─────────────
+
+    /** Busca los juegos de todas las tiendas y los junta con la biblioteca (lo que editaste no se toca). */
+    fun buscarEnTiendas() {
+        if (buscando) return
+        buscando = true
+        alcance.launch {
+            val claves = AlmacenClaves.cargar()
+            val claveSteam = claves[ServicioClave.SteamWeb]?.valor.orEmpty()
+            val resultados = ArrayList<ScanResult>()
+            val mensajes = ArrayList<String>()
+            suspend fun paso(origen: GameSource, nombre: String, bloque: () -> ScanResult) {
+                withContext(Dispatchers.Main) { estadoBusqueda = "Buscando en $nombre…" }
+                val r = runCatching(bloque).getOrElse { ScanResult(origen, emptyList(), false, "$nombre: ${it.message}") }
+                resultados += r
+                r.message?.let { mensajes += it }
+            }
+            paso(GameSource.STEAM, "Steam") { SteamLibrary.scan(claveSteam, "", nombresSteam).also { guardarNombresSteam() } }
+            paso(GameSource.EPIC, "Epic Games") { EpicLibrary.scan() }
+            paso(GameSource.GOG, "GOG Galaxy") { GogLibrary.scan() }
+            paso(GameSource.AMAZON, "Amazon Games") { AmazonLibrary.scan() }
+            paso(GameSource.UBISOFT, "Ubisoft Connect") { UbisoftLibrary.scan() }
+            paso(GameSource.EA, "EA app") { PublisherLibraries.scanEa() }
+            paso(GameSource.BATTLENET, "Battle.net") { PublisherLibraries.scanBattleNet() }
+            paso(GameSource.XBOX, "Xbox") { XboxPcLibrary.scan() }
+            withContext(Dispatchers.Main) {
+                val antes = juegos.associateBy { it.id }
+                val juntos = LibraryMerger.merge(juegos, resultados)
+                juegos = juntos
+                estadoBusqueda = null
+                buscando = false
+                avisos = mensajes
+                guardar()
+                // portadas de lo nuevo y de lo que aún no tiene (de 60 en 60 para no saturar)
+                juntos.filter { it.artwork.cover == null || it.id !in antes }.take(60).forEach { buscarPortadaSiFalta(it) }
+            }
+        }
+    }
+
+    /** Agrega un programa o juego a mano (Agregar app). */
+    fun agregar(nombre: String, exe: Path, argumentos: String = ""): Game {
+        val ahora = System.currentTimeMillis()
+        val g = Game(
+            id = Game.idFor(GameSource.MANUAL, "${exe.toString().lowercase()}"),
+            source = GameSource.MANUAL,
+            sourceId = exe.toString(),
+            title = nombre,
+            installed = true,
+            installDir = exe.parent?.toString(),
+            exePath = exe.toString(),
+            launchArgs = argumentos,
+            addedMs = ahora,
+            userEdited = setOf(Game.FIELD_TITLE, Game.FIELD_EXE, Game.FIELD_ARGS),
+        )
+        juegos = juegos.filterNot { it.id == g.id } + g
+        guardar()
+        buscarPortadaSiFalta(g)
+        return g
+    }
+
+    // ───────────── Portadas ─────────────
+
+    /** Portada, fondo y logo para los que no tienen: imágenes de Steam (sin clave) o SteamGridDB (con tu clave). */
+    fun buscarPortadaSiFalta(g: Game) {
+        if (g.artwork.cover != null && g.artwork.hero != null) return
+        alcance.launch {
+            val clave = AlmacenClaves.cargar()[ServicioClave.SteamGridDB]?.valor.orEmpty()
+            val (arte, idSteam) = runCatching { buscarArte(g, clave) }.getOrNull() ?: return@launch
+            withContext(Dispatchers.Main) {
+                val actual = juego(g.id) ?: return@withContext
+                actualizar(actual.copy(artwork = actual.artwork.orFrom(arte), steamAppId = actual.steamAppId ?: idSteam))
+            }
+        }
+    }
+
+    private fun buscarArte(g: Game, claveSgdb: String): Pair<GameArtwork, String?>? {
+        val idSteam = g.steamAppId ?: runCatching {
+            SteamStoreArtwork.search(g.title).firstOrNull { HowLongToBeat.similarity(it.name, g.title) > 0.8 }?.id
+        }.getOrNull()
+        if (idSteam != null) return SteamLibrary.defaultArtwork(idSteam) to idSteam
+        if (claveSgdb.isBlank()) return null
+        val sgdb = SteamGridDb(claveSgdb)
+        val m = sgdb.search(g.title).firstOrNull() ?: return null
+        fun primera(k: ArtworkKind) = runCatching { sgdb.artwork(m.id, k, animated = false).firstOrNull() }.getOrNull()
+            ?.let { ArtworkRef(it.url, it.mediaType) }
+        return GameArtwork(cover = primera(ArtworkKind.COVER), hero = primera(ArtworkKind.HERO), logo = primera(ArtworkKind.LOGO)) to null
+    }
+
+    // ───────────── Jugar ─────────────
+
+    fun jugar(id: String) {
+        val g = juego(id) ?: return
+        if (g.id in abiertos) {
+            alcance.launch { SystemActions.focusProcessWindow(monitor.pidsOf(g.id)) }
+            return
+        }
+        abriendo = g.id
+        alcance.launch {
+            val r = GameLauncher.launch(g)
+            withContext(Dispatchers.Main) {
+                when (r) {
+                    is LaunchResult.Started -> {
+                        monitor.expect(g.id)
+                        // sin carpeta propia, el juego se reconoce por el nombre de su ejecutable
+                        val exe = g.exePath?.let { runCatching { Path.of(it).fileName.toString() }.getOrNull() }
+                        if (g.processNames.isEmpty() && !GameProcesses.isTrackableDir(g.installDir) && exe != null) {
+                            juego(g.id)?.let { actualizar(it.copy(processNames = listOf(exe))) }
+                        }
+                        // si nunca aparece un proceso (p. ej. el launcher pide iniciar sesión) deja de decir «abriendo»
+                        delay(45_000)
+                        if (abriendo == g.id) abriendo = null
+                    }
+                    is LaunchResult.Failed -> {
+                        abriendo = null
+                        error = r.message
+                    }
+                }
+            }
+        }
+    }
+
+    fun instalar(id: String) {
+        val g = juego(id) ?: return
+        alcance.launch {
+            val r = GameLauncher.install(g)
+            if (r is LaunchResult.Failed) withContext(Dispatchers.Main) { error = r.message }
+        }
+    }
+
+    private fun alEmpezar(g: Game) {
+        abiertos = abiertos + g.id
+        if (abriendo == g.id) abriendo = null
+        val actual = juego(g.id) ?: return
+        val estado = if (actual.status == CompletionStatus.NOT_PLAYED || actual.status == CompletionStatus.PLAN_TO_PLAY) CompletionStatus.PLAYING else actual.status
+        actualizar(actual.copy(lastPlayedMs = System.currentTimeMillis(), status = estado))
+    }
+
+    private fun alTerminar(g: Game, s: PlaySession) {
+        abiertos = abiertos - g.id
+        val actual = juego(g.id) ?: return
+        if (s.minutes >= 1) {
+            sesiones = sesiones + s
+            actualizar(actual.copy(trackedMinutes = actual.trackedMinutes + s.minutes, lastPlayedMs = s.endMs))
+            if (actual.hltbMainHours == null && actual.estimatedHours == null) buscarCuantoDura(actual.id)
+        } else {
+            guardar()
+        }
+    }
+
+    /** Cuánto dura (HowLongToBeat): historia, historia + extras y 100 %. */
+    fun buscarCuantoDura(id: String) {
+        val g = juego(id) ?: return
+        alcance.launch {
+            val r = runCatching { HowLongToBeat.lookup(g.title) }.getOrNull() ?: return@launch
+            withContext(Dispatchers.Main) {
+                juego(id)?.let { actualizar(it.copy(hltbMainHours = r.mainHours, hltbExtraHours = r.extraHours, hltbCompletionistHours = r.completionistHours)) }
+            }
+        }
+    }
+
+    // ───────────── Guardado ─────────────
+
+    private fun guardar() {
+        val g = juegos
+        val s = sesiones
+        alcance.launch { base?.saveGames(g); base?.saveSessions(s) }
+    }
+
+    private fun guardarYa() {
+        runCatching { base?.saveGames(juegos); base?.saveSessions(sesiones) }
+    }
+
+    private val archivoNombres: Path get() = carpetas.manifests.resolve("steam-names.json")
+
+    private fun leerNombresSteam() {
+        runCatching {
+            val json = JSONObject(Files.readString(archivoNombres))
+            json.keys().forEach { k -> val e = json.getJSONObject(k); nombresSteam[k] = e.getString("name") to e.optString("type", "game") }
+        }
+    }
+
+    private fun guardarNombresSteam() {
+        runCatching {
+            val json = JSONObject()
+            nombresSteam.forEach { (id, p) -> json.put(id, JSONObject().put("name", p.first).put("type", p.second)) }
+            Files.writeString(archivoNombres, json.toString())
+        }
+    }
+
+    private fun enUi(bloque: () -> Unit) {
+        alcance.launch(Dispatchers.Main) { bloque() }
+    }
+}
+
+// ───────────── De la biblioteca a lo que dibujan las pantallas ─────────────
+
+/** Colores de las portadas sin imagen (los de las ilustraciones). */
+private val ColoresPortada = listOf(
+    0xFF7A2E2E, 0xFF2E4A7A, 0xFF3D2E7A, 0xFF2E6B5A, 0xFF7A5A2E, 0xFF4A4F5C,
+    0xFF2E5F7A, 0xFF6B2E5A, 0xFF5A6B2E, 0xFF2F6E3B, 0xFF6B4F2E,
+).map { Color(it) }
+
+/** Un color fijo por juego (el mismo cada vez). */
+fun colorDe(id: String): Color = ColoresPortada[Math.floorMod(id.hashCode(), ColoresPortada.size)]
+
+internal fun tiendaDe(s: GameSource): Tienda = when (s) {
+    GameSource.STEAM -> Tienda.Steam
+    GameSource.EPIC -> Tienda.Epic
+    GameSource.GOG -> Tienda.Gog
+    GameSource.AMAZON -> Tienda.Amazon
+    GameSource.UBISOFT -> Tienda.Ubisoft
+    GameSource.EA -> Tienda.Ea
+    GameSource.BATTLENET -> Tienda.BattleNet
+    GameSource.XBOX -> Tienda.Xbox
+    GameSource.RECOMP, GameSource.INSTALLED, GameSource.MANUAL -> Tienda.Aplicacion
+}
+
+/** Categorías del filtro a partir de los géneros y etiquetas (en inglés o español). */
+internal fun categoriasDe(g: Game): Set<Categoria> {
+    val t = (g.genres + g.tags).joinToString("|").lowercase()
+    return buildSet {
+        if ("action" in t || "acción" in t || "accion" in t) add(Categoria.Accion)
+        if ("shooter" in t || "fps" in t || "disparos" in t) add(Categoria.Shooter)
+        if ("racing" in t || "carreras" in t || "driving" in t) add(Categoria.Carreras)
+        if ("rpg" in t || "role-playing" in t || "rol" in t) add(Categoria.Rpg)
+        if ("open world" in t || "mundo abierto" in t) add(Categoria.MundoAbierto)
+        if ("co-op" in t || "coop" in t || "cooperativ" in t) add(Categoria.Cooperativo)
+        if ("indie" in t) add(Categoria.Indie)
+    }
+}
+
+internal fun Game.aBiblioteca(): JuegoBiblioteca = JuegoBiblioteca(
+    id = id,
+    nombre = title,
+    tienda = tiendaDe(source),
+    color = colorDe(id),
+    minutos = playtimeMinutes,
+    esApp = source == GameSource.MANUAL || source == GameSource.INSTALLED,
+    instalado = installed,
+    favorito = favorite,
+    categorias = categoriasDe(this),
+    calificacionSteam = communityPercent,
+    miCalificacion = userRating,
+    agregado = addedMs,
+    ultimaVez = lastPlayedMs,
+    portada = artwork.cover?.location,
+)

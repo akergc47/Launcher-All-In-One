@@ -95,7 +95,15 @@ fun rememberMapaEnfoque(): MapaEnfoque = remember { MapaEnfoque() }
  * anillo de enfoque (outline).
  */
 @OptIn(ExperimentalFoundationApi::class)
-fun Modifier.enfocable(mapa: MapaEnfoque?, clave: Any, radio: Dp, separacion: Dp = 2.dp, alElegir: () -> Unit): Modifier =
+fun Modifier.enfocable(
+    mapa: MapaEnfoque?,
+    clave: Any,
+    radio: Dp,
+    separacion: Dp = 2.dp,
+    /** false: el control dibuja su propio enfoque (p. ej. la portada que crece con su anillo, «.foc»). */
+    anillo: Boolean = true,
+    alElegir: () -> Unit,
+): Modifier =
     if (mapa == null) this else composed {
         val traer = remember { BringIntoViewRequester() }
         val accion by rememberUpdatedState(alElegir)
@@ -105,7 +113,7 @@ fun Modifier.enfocable(mapa: MapaEnfoque?, clave: Any, radio: Dp, separacion: Dp
         this.bringIntoViewRequester(traer)
             // sin recortar: lo que está fuera de la vista (por desplazar) también se puede alcanzar
             .onGloballyPositioned { mapa.anotar(clave, Rect(it.positionInRoot(), it.size.toSize()), { accion() }, traer) }
-            .let { if (enfocado) it.contornoCss(3.dp, Color.White, radio, separacion) else it }
+            .let { if (enfocado && anillo) it.contornoCss(3.dp, Color.White, radio, separacion) else it }
     }
 
 /** La pantalla usa este mapa con la cruceta y A mientras esté [activa]; [extra] recibe lo demás. */
@@ -128,8 +136,8 @@ val LocalMapaEnfoque = androidx.compose.runtime.staticCompositionLocalOf<MapaEnf
  * Un control que se elige con clic o con la cruceta y A: clicable (sin efecto de onda, como en las ilustraciones) y
  * enfocable en el mapa de la pantalla, con el anillo de [radio] a [separacion].
  */
-fun Modifier.accion(clave: Any, radio: Dp, separacion: Dp = 2.dp, alElegir: () -> Unit): Modifier = composed {
+fun Modifier.accion(clave: Any, radio: Dp, separacion: Dp = 2.dp, anillo: Boolean = true, alElegir: () -> Unit): Modifier = composed {
     val mapa = LocalMapaEnfoque.current
-    this.enfocable(mapa, clave, radio, separacion, alElegir)
+    this.enfocable(mapa, clave, radio, separacion, anillo, alElegir)
         .clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onClick = alElegir)
 }

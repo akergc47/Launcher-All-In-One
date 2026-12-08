@@ -131,7 +131,7 @@ private fun TarjetaTema(id: IdTema, enfocada: Boolean, alElegir: () -> Unit) {
             id,
             Modifier
                 .let { if (enfocada) it.contornoCss(3.dp, Color.White, 14.dp, 3.dp) else it }
-                .accion("tema:$id", 14.dp, 3.dp, alElegir),
+                .accion("tema:$id", 14.dp, 3.dp, alElegir = alElegir),
         )
         ColumnaCss(Modifier.padding(top = 12.dp), separacion = 8.dp) {
             FilaCss(separacion = 10.dp) {

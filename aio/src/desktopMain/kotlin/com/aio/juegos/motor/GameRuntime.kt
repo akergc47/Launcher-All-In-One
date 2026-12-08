@@ -1,0 +1,270 @@
+package com.aio.juegos.motor
+
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.Paths
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+
+internal data class RunningProcess(val pid: Long, val command: String)
+
+/** Finds, matches and stops the processes of a game. */
+internal object GameProcesses {
+    private val tooGenericDirs: Set<String> by lazy {
+        listOf(
+            WinEnv.programFiles, WinEnv.programFilesX86, WinEnv.winDir, WinEnv.userHome, WinEnv.appData,
+            WinEnv.localAppData, WinEnv.programData, WinEnv.documents,
+        ).map { normalize(it.toString()) }.toSet() + WinEnv.driveRoots().map { normalize(it.toString()) }
+    }
+
+    fun normalize(path: String): String = path.replace('/', '\\').trimEnd('\\').lowercase(Locale.ROOT)
+
+    fun snapshot(): List<RunningProcess> = runCatching {
+        ProcessHandle.allProcesses().use { stream ->
+            stream.map { handle -> handle.info().command().orElse(null)?.let { RunningProcess(handle.pid(), it) } }
+                .toList()
+                .filterNotNull()
+        }
+    }.getOrDefault(emptyList())
+
+    /** True when [dir] is specific enough to identify one game (not "C:\Program Files" or a drive). */
+    fun isTrackableDir(dir: String?): Boolean {
+        dir ?: return false
+        val n = normalize(dir)
+        if (n.length < 6 || n in tooGenericDirs) return false
+        return n.count { it == '\\' } >= 1
+    }
+
+    fun matches(game: Game, process: RunningProcess): Boolean {
+        val command = normalize(process.command)
+        game.installDir?.takeIf(::isTrackableDir)?.let { dir ->
+            if (command.startsWith(normalize(dir) + "\\")) return true
+        }
+        game.exePath?.let { if (command == normalize(it)) return true }
+        if (game.processNames.isNotEmpty()) {
+            val name = command.substringAfterLast('\\')
+            if (game.processNames.any { it.equals(name, ignoreCase = true) }) return true
+        }
+        return false
+    }
+
+    fun running(game: Game, processes: List<RunningProcess> = snapshot()): List<RunningProcess> = processes.filter { matches(game, it) }
+
+    /** Ends the game's processes (and their children): politely first, then forcibly. */
+    fun stop(pids: Collection<Long>) {
+        pids.forEach { pid ->
+            ProcessHandle.of(pid).ifPresent { handle ->
+                handle.descendants().forEach { runCatching { it.destroy() } }
+                runCatching { handle.destroy() }
+            }
+        }
+        Thread.sleep(1_500)
+        pids.forEach { pid ->
+            ProcessHandle.of(pid).ifPresent { handle ->
+                if (handle.isAlive) {
+                    if (WinEnv.isWindows) {
+                        ProcessRunner.run(listOf("taskkill", "/PID", pid.toString(), "/T", "/F"), 10)
+                    } else {
+                        handle.destroyForcibly()
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Splits a command-line argument string, keeping "quoted parts" together. */
+internal fun splitArguments(args: String): List<String> {
+    val out = ArrayList<String>()
+    val current = StringBuilder()
+    var quoted = false
+    var hasToken = false
+    for (c in args) {
+        when {
+            c == '"' -> {
+                quoted = !quoted
+                hasToken = true
+            }
+            c.isWhitespace() && !quoted -> {
+                if (hasToken) out += current.toString()
+                current.setLength(0)
+                hasToken = false
+            }
+            else -> {
+                current.append(c)
+                hasToken = true
+            }
+        }
+    }
+    if (hasToken) out += current.toString()
+    return out
+}
+
+internal sealed interface LaunchResult {
+    data object Started : LaunchResult
+    data class Failed(val message: String) : LaunchResult
+}
+
+/** Starts and installs games: through the store's protocol when there is one, else the executable. */
+internal object GameLauncher {
+    fun launch(game: Game): LaunchResult {
+        val uri = game.launchUri
+        val exe = game.exePath
+        // An edited executable wins over the store protocol (the user chose it on purpose).
+        if (exe != null && (uri == null || game.isEdited(Game.FIELD_EXE) || game.isEdited(Game.FIELD_ARGS))) {
+            return launchExe(Paths.get(exe), game.launchArgs, game.workingDir)
+        }
+        if (uri != null) return openShellTarget(uri)
+        return LaunchResult.Failed("Este juego no tiene un ejecutable configurado. Edítalo y elige su .exe.")
+    }
+
+    fun install(game: Game): LaunchResult {
+        val uri = game.installUri ?: return LaunchResult.Failed("Esta tienda no permite instalar desde AIO. Abre su launcher.")
+        return openShellTarget(uri)
+    }
+
+    fun uninstall(game: Game): LaunchResult {
+        val command = game.uninstallCommand ?: return LaunchResult.Failed("No hay un desinstalador registrado para este juego.")
+        if (command.contains("://")) return openShellTarget(command)
+        val started = if (WinEnv.isWindows) {
+            ProcessRunner.spawn(listOf("cmd.exe", "/c", command)) != null
+        } else {
+            false
+        }
+        return if (started) LaunchResult.Started else LaunchResult.Failed("No se pudo iniciar el desinstalador.")
+    }
+
+    fun openShellTarget(raw: String): LaunchResult {
+        val target = inSteamApp(raw)
+        val ok = if (target.startsWith("shell:", ignoreCase = true)) {
+            ProcessRunner.spawn(listOf("explorer.exe", target)) != null
+        } else {
+            ProcessRunner.openUri(target)
+        }
+        return if (ok) LaunchResult.Started else LaunchResult.Failed("No se pudo abrir $target. ¿Está instalado el launcher de la tienda?")
+    }
+
+    /** Pages of the Steam store and community open inside the Steam app when it's installed. */
+    fun inSteamApp(url: String): String {
+        val lower = url.lowercase(java.util.Locale.ROOT)
+        val steamWeb = lower.startsWith("https://store.steampowered.com") || lower.startsWith("http://store.steampowered.com") ||
+            lower.startsWith("https://steamcommunity.com") || lower.startsWith("http://steamcommunity.com")
+        if (!steamWeb) return url
+        return if (runCatching { com.aio.juegos.motor.tiendas.SteamLibrary.findRoot() }.getOrNull() != null) "steam://openurl/$url" else url
+    }
+
+    fun launchExe(exe: Path, args: String, workingDir: String?): LaunchResult {
+        if (!Files.isRegularFile(exe)) return LaunchResult.Failed("No se encontró el ejecutable:\n$exe")
+        val dir = workingDir?.let { File(it) }?.takeIf { it.isDirectory } ?: exe.parent?.toFile()
+        val command = listOf(exe.toString()) + splitArguments(args)
+        val direct = runCatching {
+            ProcessBuilder(command).directory(dir).redirectErrorStream(true)
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+        }
+        if (direct.isSuccess) return LaunchResult.Started
+        val message = direct.exceptionOrNull()?.message.orEmpty()
+        // error=740: the game asks for administrator rights. Let Windows show its UAC prompt.
+        if (WinEnv.isWindows && (message.contains("740") || message.contains("elevation", true))) {
+            fun quote(s: String) = "'" + s.replace("'", "''") + "'"
+            val argList = if (args.isBlank()) "" else " -ArgumentList ${quote(args)}"
+            val wd = dir?.let { " -WorkingDirectory ${quote(it.toString())}" }.orEmpty()
+            val result = ProcessRunner.powershell("Start-Process -FilePath ${quote(exe.toString())}$argList$wd -Verb RunAs", 60)
+            return if (result.ok) LaunchResult.Started else LaunchResult.Failed("Windows no permitió iniciar el juego como administrador.")
+        }
+        return LaunchResult.Failed("No se pudo iniciar el juego: $message")
+    }
+}
+
+/**
+ * Watches running processes and records play sessions for every installed game, whether it was
+ * started from Aio or not. Callbacks run on the monitor's own thread.
+ */
+internal class PlaytimeMonitor(
+    private val games: () -> List<Game>,
+    private val onSessionStart: (Game) -> Unit,
+    private val onSessionEnd: (Game, PlaySession) -> Unit,
+    private val pollMs: Long = 4_000L,
+) {
+    private data class Active(val gameId: String, val startMs: Long, var lastSeenMs: Long, var pids: Set<Long>)
+
+    private val active = ConcurrentHashMap<String, Active>()
+    private val running = AtomicBoolean(false)
+    @Volatile private var expectedGameId: String? = null
+    @Volatile private var expectedUntilMs: Long = 0L
+    private var thread: Thread? = null
+
+    val activeGameIds: Set<String> get() = active.keys.toSet()
+
+    fun pidsOf(gameId: String): Set<Long> = active[gameId]?.pids.orEmpty()
+
+    fun startedAt(gameId: String): Long? = active[gameId]?.startMs
+
+    /** Tells the monitor a game was just launched, so it polls faster until the game shows up. */
+    fun expect(gameId: String) {
+        expectedGameId = gameId
+        expectedUntilMs = System.currentTimeMillis() + 10 * 60_000L
+    }
+
+    fun start() {
+        if (!running.compareAndSet(false, true)) return
+        thread = Thread({ loop() }, "aio-playtime-monitor").apply {
+            isDaemon = true
+            start()
+        }
+    }
+
+    fun stop() {
+        running.set(false)
+        thread?.interrupt()
+        // Close open sessions so the time played so far is kept.
+        val now = System.currentTimeMillis()
+        val byId = games().associateBy { it.id }
+        active.values.toList().forEach { a ->
+            active.remove(a.gameId)
+            byId[a.gameId]?.let { onSessionEnd(it, PlaySession(a.gameId, a.startMs, now)) }
+        }
+    }
+
+    private fun loop() {
+        while (running.get()) {
+            runCatching { tick() }
+            val fast = expectedGameId != null && System.currentTimeMillis() < expectedUntilMs
+            try {
+                Thread.sleep(if (fast) 1_500L else pollMs)
+            } catch (_: InterruptedException) {
+                return
+            }
+        }
+    }
+
+    fun tick(now: Long = System.currentTimeMillis(), processes: List<RunningProcess> = GameProcesses.snapshot()) {
+        val candidates = games().filter { it.installed && (GameProcesses.isTrackableDir(it.installDir) || it.exePath != null || it.processNames.isNotEmpty()) }
+        val seen = HashMap<String, Set<Long>>()
+        for (game in candidates) {
+            val pids = processes.filter { GameProcesses.matches(game, it) }.map { it.pid }.toSet()
+            if (pids.isNotEmpty()) seen[game.id] = pids
+        }
+        val byId = candidates.associateBy { it.id }
+        for ((id, pids) in seen) {
+            val current = active[id]
+            if (current == null) {
+                active[id] = Active(id, now, now, pids)
+                if (expectedGameId == id) expectedGameId = null
+                byId[id]?.let(onSessionStart)
+            } else {
+                current.lastSeenMs = now
+                current.pids = pids
+            }
+        }
+        // A game is over when none of its processes has been seen for a little while (launch hand-offs).
+        active.values.toList().forEach { a ->
+            if (a.gameId !in seen && now - a.lastSeenMs > 6_000L) {
+                active.remove(a.gameId)
+                val game = byId[a.gameId] ?: games().firstOrNull { it.id == a.gameId } ?: return@forEach
+                onSessionEnd(game, PlaySession(a.gameId, a.startMs, a.lastSeenMs))
+            }
+        }
+    }
+}

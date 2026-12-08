@@ -75,6 +75,8 @@ class DatosCss {
     var absoluto: Absoluto? = null
     /** grid-column: span n dentro de una RejillaCss. */
     var columnas: Int = 1
+    /** margin-top:auto (en columna) o margin-left:auto (en fila): se lleva el espacio libre antes de él. */
+    var margenAuto: Boolean = false
 
     internal val flexible get() = crecer > 0f || !base.isNaN()
 
@@ -82,6 +84,7 @@ class DatosCss {
         crecer = o.crecer; encoger = o.encoger; base = o.base; basePorcentaje = o.basePorcentaje
         minimo = o.minimo; alinear = o.alinear; absoluto = o.absoluto
         columnas = o.columnas
+        margenAuto = o.margenAuto
     }
 }
 
@@ -126,6 +129,12 @@ fun Modifier.pesoCss(peso: Float = 1f): Modifier = this.then(
         it.crecer = peso; it.encoger = 1f; it.base = 0f; it.minimo = 0f; it.basePorcentaje = true
     },
 )
+
+/**
+ * margin-top:auto (en una columna) o margin-left:auto (en una fila): el espacio libre de la línea va antes de este
+ * hijo (si no hay espacio libre, nada; el hijo no se aprieta).
+ */
+fun Modifier.margenAutoCss(): Modifier = this.then(ModificadorDatosCss(null) { it.margenAuto = true })
 
 /** align-self. */
 fun Modifier.alinearCss(a: AlinearCss): Modifier = this.then(ModificadorDatosCss(null) { it.alinear = a })
@@ -243,7 +252,8 @@ private fun MeasureScope.flex(
             // flex:none (encoger = 0): no se aprieta aunque no quepa (se sale y, si el contenedor recorta, se corta)
             // lo que queda, redondeado hacia arriba: el contenedor ya se midió con un entero (p. ej. 596 en vez de
             // 596.66) y con floor un hijo que sí cabe (88.2 en 88.87) se apretaría a 88
-            val resto = if (!acotado || d?.encoger == 0f) Constraints.Infinity
+            // en columna el alto de un hijo nunca se limita a lo que queda (CSS: min-height:auto; si no cabe, se sale)
+            val resto = if (!acotado || d?.encoger == 0f || !horizontal) Constraints.Infinity
             else if (envolver) maxPrin else max(0, kotlin.math.ceil(disponible - usado - 0.001f).toInt())
             asignar(d, Float.NaN, if (estira(d)) cruzExacta - maxCruz else Float.NaN)
             val p = medibles[i].measure(restr(0, resto, if (estira(d)) maxCruz else 0, maxCruz))
@@ -312,14 +322,20 @@ private fun MeasureScope.flex(
             }
         }
         val total = linea.sumOf { tam[it].toDouble() }.toFloat() + gaps
-        val sobrante = if (acotado) max(0f, disponible - total) else 0f
-        var x = when (justificar) {
+        // sin tope (p. ej. dentro de algo que se desplaza) pero con alto mínimo: el contenedor mide al menos eso
+        // (min-height de CSS) y ese espacio se reparte igual
+        val sobrante = if (acotado) max(0f, disponible - total) else max(0f, minPrin - total)
+        // los márgenes automáticos se llevan el espacio libre antes que justify-content
+        val autos = linea.count { medibles[it].css?.margenAuto == true }
+        val porAuto = if (autos > 0) sobrante / autos else 0f
+        var x = if (autos > 0) 0f else when (justificar) {
             Justificar.Inicio, Justificar.Entre -> 0f
             Justificar.Centro -> sobrante / 2f
             Justificar.Fin -> sobrante
         }
-        val extra = if (justificar == Justificar.Entre && linea.count() > 1) sobrante / (linea.count() - 1) else 0f
+        val extra = if (autos == 0 && justificar == Justificar.Entre && linea.count() > 1) sobrante / (linea.count() - 1) else 0f
         for (i in linea) {
+            if (medibles[i].css?.margenAuto == true) x += porAuto
             posPrin[i] = x
             if (placeables[i] == null) {
                 val t = max(0, px(x + tam[i]) - px(x))
@@ -345,7 +361,8 @@ private fun MeasureScope.flex(
         }
         cruzTotal += cruzLinea + if (k < lineas.lastIndex) gapLineas else 0f
     }
-    val llenoPrin = acotado && (hayCrecer || justificar != Justificar.Inicio || minPrin == maxPrin)
+    val hayAutos = medibles.any { it.css?.margenAuto == true }
+    val llenoPrin = acotado && (hayCrecer || hayAutos || justificar != Justificar.Inicio || minPrin == maxPrin)
     val (prinEntero, sobraPrin) = enteroYSobra(prinMax, minPrin, maxPrin, llenoPrin)
     val (cruzEntero, sobraCruz) = enteroYSobra(cruzTotal, minCruz, maxCruz, cruzFija)
     if (horizontal) {
@@ -558,6 +575,11 @@ fun RejillaCss(
      * celda y se sale de ella, como en el navegador.
      */
     desbordar: Boolean = false,
+    /**
+     * repeat(auto-fill, minmax([autoLlenar], 1fr)): caben tantas columnas como quepan de ese ancho mínimo (con la
+     * separación) y se reparten el ancho; [columnas] no se usa.
+     */
+    autoLlenar: Dp = Dp.Unspecified,
     contenido: @Composable () -> Unit,
 ) {
     val datos = remember { DatosCss() }
@@ -565,6 +587,8 @@ fun RejillaCss(
         val gap = separacion.toPx()
         val gapF = separacionFilas.toPx()
         val total = if (c.hasBoundedWidth) c.maxWidth.toFloat() else 0f
+        @Suppress("NAME_SHADOWING")
+        val columnas = if (autoLlenar.isSpecified) max(1, floor((total + gap) / (autoLlenar.toPx() + gap)).toInt()) else columnas
         val libre = max(0f, total - gap * (columnas - 1))
         val fr = fracciones?.takeIf { it.size == columnas } ?: List(columnas) { 1f }
         val suma = fr.sum()

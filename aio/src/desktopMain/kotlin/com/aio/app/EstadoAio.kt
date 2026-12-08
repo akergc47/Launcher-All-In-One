@@ -40,7 +40,7 @@ enum class Encima { Nada, Configuracion, Temas, Editor }
  * estilo, el Inicio vuelve a ese estilo.
  */
 /** [persistir]: false en las pruebas (no toca la carpeta de datos). */
-class EstadoAio(private val persistir: Boolean = true) {
+class EstadoAio(val persistir: Boolean = true) {
     var seccion by mutableStateOf(Seccion.Inicio)
     var encima by mutableStateOf(Encima.Nada)
     var seccionAjustes by mutableStateOf(SeccionAjustes.General)

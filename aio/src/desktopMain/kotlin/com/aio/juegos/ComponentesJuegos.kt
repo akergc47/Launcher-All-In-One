@@ -1,0 +1,138 @@
+package com.aio.juegos
+
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.aio.entrada.accion
+import com.aio.ui.AioColores
+import com.aio.ui.Avatar
+import com.aio.ui.Boton
+import com.aio.ui.CajaCss
+import com.aio.ui.ColumnaCss
+import com.aio.ui.FilaCss
+import com.aio.ui.PortadaBase
+import com.aio.ui.Texto
+import com.aio.ui.absolutoCss
+import com.aio.ui.texto
+import com.aio.ui.ImagenPortada
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * «.chip» de Juegos: 13 px, relleno 7×13, redondo, fondo #1C2130 y letra #C9D0DD; el elegido va blanco con letra
+ * oscura en negritas (pestañas, filtros, S/M/L).
+ */
+@Composable
+fun ChipJuegos(
+    texto: String,
+    elegido: Boolean,
+    modifier: Modifier = Modifier,
+    relleno: PaddingValues = PaddingValues(vertical = 7.dp, horizontal = 13.dp),
+) {
+    Boton(
+        modifier,
+        clase = "chip",
+        fondo = if (elegido) AioColores.Texto else AioColores.Boton,
+        forma = RoundedCornerShape(999.dp),
+        relleno = relleno,
+    ) {
+        Texto(
+            texto,
+            texto(13.sp, if (elegido) FontWeight.Bold else FontWeight.Normal, if (elegido) AioColores.Fondo else AioColores.TextoSecundario),
+            sinCorte = true,
+        )
+    }
+}
+
+/** Fila de pestañas de Juegos (relleno 0 32 10, separación 8). */
+@Composable
+fun PestanasJuegos(
+    activa: PestanaJuegos,
+    modifier: Modifier = Modifier,
+    alElegir: (PestanaJuegos) -> Unit = {},
+) {
+    FilaCss(modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, bottom = 10.dp), separacion = 8.dp, envolver = true) {
+        PestanaJuegos.entries.forEach { p ->
+            ChipJuegos(p.titulo, p == activa, Modifier.accion("pestana:${p.name}", 999.dp) { alElegir(p) })
+        }
+    }
+}
+
+/** Degradado de 135° que se mueve en la portada enfocada sin imagen («.anim-cov»): el color y uno un poco más cálido. */
+fun degradadoPortada(color: Color): List<Pair<Float, Color>> {
+    val calido = color.copy(green = min(1f, color.green + 15f / 255f))
+    return listOf(0f to calido, 0.55f to color, 1f to calido)
+}
+
+/**
+ * Hijo de una caja flex sin ancho propio y con padding-right [resto]: mide lo que pida su contenido, a lo más lo que
+ * cabe, pero nunca menos que su palabra más larga (min-width:auto de los elementos flex), como en el navegador.
+ */
+fun Modifier.anchoContenidoFlex(resto: Dp): Modifier = this.layout { m, c ->
+    val disponible = (c.maxWidth - resto.roundToPx()).coerceAtLeast(0)
+    val alto = if (c.hasBoundedHeight) c.maxHeight else Constraints.Infinity
+    val w = max(min(m.maxIntrinsicWidth(alto), disponible), m.minIntrinsicWidth(alto))
+    val p = m.measure(Constraints(maxWidth = w, maxHeight = c.maxHeight))
+    layout(p.width, p.height) { p.place(0, 0) }
+}
+
+/**
+ * Portada de la Biblioteca («.cov»): insignia de la tienda arriba a la derecha, nombre y horas abajo a la izquierda
+ * y las iniciales de hasta dos amigos que lo tienen (más «+n») abajo a la derecha. El nombre deja libre el espacio
+ * de los amigos (padding-right 14 + 13 por cada círculo).
+ */
+@Composable
+fun PortadaJuego(
+    j: JuegoBiblioteca,
+    tamano: TamanoPortadas,
+    enfocada: Boolean,
+    modifier: Modifier = Modifier,
+    conTienda: Boolean = true,
+    conAmigos: Boolean = true,
+) {
+    val amigos = if (conAmigos) j.amigos else emptyList()
+    val circulos = if (amigos.size <= 2) amigos.map { it.nombre.take(1).uppercase() to it.color }
+    else amigos.take(2).map { it.nombre.take(1).uppercase() to it.color } + ("+${amigos.size - 2}" to AioColores.Circulo)
+    PortadaBase(
+        color = j.color,
+        enfocada = enfocada,
+        modifier = modifier,
+        ancho = tamano.ancho,
+        alto = tamano.alto,
+        insignia = if (conTienda) j.tienda.insignia else null,
+        colorInsignia = j.tienda.color,
+        fondoMovil = if (enfocada && j.portada == null) degradadoPortada(j.color) else null,
+    ) {
+        if (j.portada != null) ImagenPortada(j.portada, Modifier.fillMaxSize())
+        CajaCss(Modifier.fillMaxSize().padding(10.dp), alineacion = Alignment.BottomStart) {
+            val resto = if (circulos.isEmpty()) 0.dp else (14 + 13 * circulos.size).dp
+            ColumnaCss(Modifier.anchoContenidoFlex(resto)) {
+                Texto(j.nombre, texto(13.sp, FontWeight.Bold, Color.White, interlineado = 15.6.sp))
+                // opacity .85 en CSS aplica al texto y a su sombra juntos
+                Texto(
+                    j.detalle,
+                    texto(11.sp, FontWeight.Medium, Color.White, interlineado = 13.2.sp),
+                    Modifier.padding(top = 3.dp).graphicsLayer { alpha = 0.85f },
+                )
+            }
+        }
+        if (circulos.isNotEmpty()) {
+            FilaCss(Modifier.absolutoCss(derecha = 7.dp, abajo = 7.dp).padding(start = 7.dp)) {
+                circulos.forEach { (letra, color) -> Avatar(letra, color, enPortada = true) }
+            }
+        }
+    }
+}

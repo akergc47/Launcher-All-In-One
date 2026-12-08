@@ -27,6 +27,10 @@ data class JuegoReciente(
     val estrellas: Int = 4,
     /** «te faltan ~48 h» (versión corta de [faltan]). */
     val faltanCorto: String? = null,
+    /** Archivo o dirección de la portada, si hay (si no, se ve [color]). */
+    val portada: String? = null,
+    /** Id del juego en la biblioteca (null en los datos de ejemplo). */
+    val id: String? = null,
 )
 
 data class SeguirViendo(

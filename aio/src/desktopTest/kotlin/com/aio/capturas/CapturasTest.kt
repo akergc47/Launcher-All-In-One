@@ -5,6 +5,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
 import com.aio.datos.Muestra
+import com.aio.datos.MuestraJuegos
+import com.aio.juegos.BibliotecaJuegos
+import com.aio.juegos.EstadoBiblioteca
+import com.aio.juegos.FiltroTienda
+import com.aio.juegos.Mostrar
+import com.aio.juegos.OrdenBiblioteca
+import com.aio.juegos.PaginaJuegos
+import com.aio.juegos.PestanaJuegos
 import com.aio.datos.MuestraCarrusel
 import com.aio.datos.MuestraPanel
 import com.aio.inicio.InicioCarrusel
@@ -39,6 +47,7 @@ import com.aio.ui.RegistroMedidas
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
 import kotlin.test.Test
+import com.aio.prueba.enHiloUi
 
 /**
  * Captura cada pantalla de AIO al tamaño de su ilustración (densidad 1, como las referencias)
@@ -47,7 +56,7 @@ import kotlin.test.Test
 class CapturasTest {
     private val salida = File(System.getProperty("aio.capturas") ?: "build/aio-capturas").apply { mkdirs() }
 
-    private fun capturar(nombre: String, ancho: Int, alto: Int, contenido: @Composable () -> Unit) {
+    private fun capturar(nombre: String, ancho: Int, alto: Int, contenido: @Composable () -> Unit) = enHiloUi {
         val registro = RegistroMedidas()
         val escena = ImageComposeScene(ancho, alto, Density(1f)) {
             CompositionLocalProvider(LocalRegistroMedidas provides registro) { ConEstiloBase(contenido) }
@@ -120,4 +129,9 @@ class CapturasTest {
     }
 
     @Test fun primerInicioInicio() = capturar("PrimerInicioInicio", 1440, 810) { PrimerInicioInicio(EstiloInicio.Consola) }
+
+    @Test fun juegosBiblioteca() = capturar("JuegosBiblioteca", 1440, 900) {
+        val estado = EstadoBiblioteca(mostrar = Mostrar.Instalados, orden = OrdenBiblioteca.MasJugados, panelAbierto = true).apply { tiendas = setOf(FiltroTienda.Steam, FiltroTienda.Epic) }
+        PaginaJuegos(PestanaJuegos.Biblioteca) { m -> BibliotecaJuegos(estado, MuestraJuegos.biblioteca, 26, m, enfocadoSinMapa = 9) }
+    }
 }

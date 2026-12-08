@@ -178,7 +178,7 @@ private fun TarjetaEstilo(e: EstiloInicio, elegida: Boolean, enfocada: Boolean, 
     val forma = RoundedCornerShape(16.dp)
     ColumnaCss(
         Modifier.let { if (enfocada) it.contornoCss(3.dp, Color.White, 16.dp, 3.dp) else it }
-            .accion("estilo:$e", 16.dp, 3.dp, alElegir)
+            .accion("estilo:$e", 16.dp, 3.dp, alElegir = alElegir)
             .clip(forma).background(if (elegida) AioColores.Boton else AioColores.Tarjeta)
             .border(2.dp, if (elegida) acento else AioColores.BordeTarjeta, forma).padding(2.dp).padding(10.dp),
         separacion = 8.dp,
