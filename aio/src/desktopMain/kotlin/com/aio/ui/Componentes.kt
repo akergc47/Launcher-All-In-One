@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -43,6 +44,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
@@ -67,7 +69,9 @@ fun Texto(
     modifier: Modifier = Modifier,
     lineas: Int = Int.MAX_VALUE,
     sinCorte: Boolean = false,
-) = Texto(AnnotatedString(texto), estilo, modifier, lineas, sinCorte)
+    puntal: TextUnit = TextUnit.Unspecified,
+    alDibujar: (DrawScope.(TextLayoutResult) -> Unit)? = null,
+) = Texto(AnnotatedString(texto), estilo, modifier, lineas, sinCorte, puntal, alDibujar)
 
 /** Texto con partes de otro estilo (p. ej. «<b>Águilas vs Halcones</b> · Red Deportiva 2»). */
 @Composable
@@ -77,8 +81,17 @@ fun Texto(
     modifier: Modifier = Modifier,
     lineas: Int = Int.MAX_VALUE,
     sinCorte: Boolean = false,
+    /**
+     * Tamaño de letra del bloque que contiene a este texto cuando el texto es un <span> en línea dentro de él (con
+     * letra Inter e interlineado normal): el renglón mide lo del más alto de los dos y la línea base queda donde
+     * la pone el más alto arriba de ella, como en CSS («strut»).
+     */
+    puntal: TextUnit = TextUnit.Unspecified,
+    /** Dibujo extra sobre el texto, en sus coordenadas (p. ej. el borde de abajo de una parte, como un <span>). */
+    alDibujar: (DrawScope.(TextLayoutResult) -> Unit)? = null,
 ) {
     val heredada = LocalSombraTexto.current
+    val capa = remember { arrayOfNulls<TextLayoutResult>(1) }
     val datos = remember { DatosCss() }
     val densidad = LocalDensity.current
     val medidor = rememberTextMeasurer(cacheSize = 0)
@@ -87,7 +100,10 @@ fun Texto(
     // Compose redondea hacia arriba el alto de cada línea (15.6 → 16); con varias líneas y un interlineado con
     // decimales cada línea se dibuja aparte en su lugar exacto (línea i en i × interlineado + línea base).
     val lineasAparte = remember { arrayOfNulls<List<Pair<TextLayoutResult, Offset>>>(1) }
-    val estiloFinal = if (estilo.shadow == null && heredada != null) estilo.copy(shadow = heredada) else estilo
+    val conSombra = if (estilo.shadow == null && heredada != null) estilo.copy(shadow = heredada) else estilo
+    val lhPuntal = if (puntal.isSpecified) interlineadoNormal(puntal, AioLetras.Inter) else TextUnit.Unspecified
+    val estiloFinal = if (puntal.isSpecified && (!conSombra.lineHeight.isSpecified || conSombra.lineHeight.value < lhPuntal.value))
+        conSombra.copy(lineHeight = lhPuntal) else conSombra
     BasicText(
         text = texto,
         style = estiloFinal,
@@ -99,7 +115,12 @@ fun Texto(
                 // lo que el contenedor redondeó al colocar este texto (residuoY).
                 val r = datos.residuoY
                 val aparte = lineasAparte[0]
-                if (aparte == null) translate(top = base[1] + (floor(r + base[0] + 0.5f) - base[0])) { this@drawWithContent.drawContent() }
+                if (aparte == null) translate(top = base[1] + (floor(r + base[0] + 0.5f) - base[0])) {
+                    this@drawWithContent.drawContent()
+                    val extra = alDibujar
+                    val l = capa[0]
+                    if (extra != null && l != null) extra(l)
+                }
                 else aparte.forEach { (linea, pos) -> drawText(linea, topLeft = Offset(pos.x, floor(r + pos.y + 0.5f) - linea.firstBaseline)) }
             },
         onTextLayout = { r ->
@@ -117,8 +138,15 @@ fun Texto(
             val altoExacto = if (interlineado.isNaN()) r.size.height.toFloat() else r.lineCount * interlineado
             datos.sobraAlto = if (c.minHeight >= r.size.height) 0f else (r.size.height - altoExacto).coerceAtLeast(0f)
             // la línea base donde la pone el navegador (Compose la centra con decimales)
+            capa[0] = r
             if (!interlineado.isNaN() && tam > 0f) {
-                base[0] = lineaBaseCss(tam, e.fontFamily, interlineado)
+                base[0] = if (puntal.isSpecified) {
+                    // el texto (con su interlineado normal) y el puntal del bloque, en el mismo renglón
+                    val propio = with(densidad) { interlineadoNormal(e.fontSize, e.fontFamily ?: AioLetras.Inter).toPx() }
+                    val tamPuntal = with(densidad) { puntal.toPx() }
+                    val lhP = with(densidad) { lhPuntal.toPx() }
+                    maxOf(lineaBaseCss(tam, e.fontFamily, propio), lineaBaseCss(tamPuntal, AioLetras.Inter, lhP))
+                } else lineaBaseCss(tam, e.fontFamily, interlineado)
                 base[1] = base[0] - r.firstBaseline
             } else {
                 base[0] = r.firstBaseline

@@ -41,10 +41,14 @@ fun Modifier.medida(tipo: String, valor: String, base: (() -> Float)? = null): M
     val clave = remember { Any() }
     return this.onGloballyPositioned { c ->
         // sin recortar (como getBoundingClientRect): lo que queda fuera de un contenedor que recorta también cuenta
-        val a = c.localToRoot(androidx.compose.ui.geometry.Offset.Zero)
-        val z = c.localToRoot(androidx.compose.ui.geometry.Offset(c.size.width.toFloat(), c.size.height.toFloat()))
+        // con giro, la caja que envuelve las cuatro esquinas (como getBoundingClientRect)
+        val w = c.size.width.toFloat()
+        val h = c.size.height.toFloat()
+        val esquinas = listOf(0f to 0f, w to 0f, 0f to h, w to h).map { (x, y) -> c.localToRoot(androidx.compose.ui.geometry.Offset(x, y)) }
+        val x0 = esquinas.minOf { it.x }
+        val y0 = esquinas.minOf { it.y }
         // la línea base también pasa por la escala de lo que esté escalado
         val b = base?.let { c.localToRoot(androidx.compose.ui.geometry.Offset(0f, it())).y }
-        registro.anotar(clave, RegistroMedidas.Medida(tipo, valor, a.x, a.y, z.x - a.x, z.y - a.y, b))
+        registro.anotar(clave, RegistroMedidas.Medida(tipo, valor, x0, y0, esquinas.maxOf { it.x } - x0, esquinas.maxOf { it.y } - y0, b))
     }
 }

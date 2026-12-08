@@ -15,11 +15,9 @@ import com.aio.inicio.InicioMinimal
 import com.aio.inicio.InicioMosaico
 import com.aio.inicio.InicioPanel
 import com.aio.inicio.InicioTema
-import com.aio.inicio.InicioEscritorio
-import com.aio.inicio.InicioMinimal
-import com.aio.inicio.InicioMosaico
-import com.aio.inicio.InicioPanel
-import com.aio.inicio.InicioTema
+import com.aio.temas.AjustesDeTema
+import com.aio.temas.TemasJuegos
+import com.aio.temas.TemasMas
 import com.aio.ui.ConEstiloBase
 import com.aio.ui.LocalRegistroMedidas
 import com.aio.ui.RegistroMedidas
@@ -71,4 +69,8 @@ class CapturasTest {
     @Test fun inicioCarrusel() = capturar("InicioCarrusel", 1440, 810) {
         InicioCarrusel(Muestra.inicio, MuestraCarrusel.juegos, MuestraCarrusel.enfocado, MuestraCarrusel.filtros)
     }
+
+    @Test fun temasJuegos() = capturar("TemasJuegos", 1440, 1700) { TemasJuegos(AjustesDeTema()) }
+
+    @Test fun temasMas() = capturar("TemasMas", 1440, 2050) { TemasMas() }
 }

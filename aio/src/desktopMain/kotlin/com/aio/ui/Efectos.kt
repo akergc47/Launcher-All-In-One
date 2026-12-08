@@ -176,6 +176,48 @@ fun Modifier.bordePunteadoCss(ancho: Dp, color: Color, radio: Dp): Modifier {
     }
 }
 
+/**
+ * outline: [ancho] solid [color] con outline-offset [separacion], como lo pinta Chrome: afuera de la caja (o
+ * adentro, con separación negativa), encima del contenido y siguiendo el border-radius [radio] (el radio crece con la
+ * separación y el grosor; si la caja no tiene radio, el contorno queda en esquinas rectas). Con [punteado], guiones
+ * de 3 × grosor y huecos de 2 × grosor, como border: dashed.
+ */
+fun Modifier.contornoCss(
+    ancho: Dp,
+    color: Color,
+    radio: Dp = 0.dp,
+    separacion: Dp = 0.dp,
+    punteado: Boolean = false,
+): Modifier = this.drawWithContent {
+    drawContent()
+    val w = ancho.toPx()
+    val o = separacion.toPx()
+    val r = radio.toPx()
+    fun radioCon(extra: Float) = if (r <= 0f) 0f else (r + extra).coerceAtLeast(0f)
+    if (punteado) {
+        // el trazo va por la mitad del grosor del contorno
+        val m = o + w / 2f
+        val rr = radioCon(m)
+        val ancho2 = size.width + 2f * m
+        val alto2 = size.height + 2f * m
+        val perimetro = 2f * (ancho2 - 2f * rr) + 2f * (alto2 - 2f * rr) + 2f * Math.PI.toFloat() * rr
+        val periodoBase = 5f * w
+        val n = (perimetro / periodoBase).roundToInt().coerceAtLeast(1)
+        val periodo = perimetro / n
+        val guion = 3f * w * (periodo / periodoBase)
+        val camino = Path().apply { addRoundRect(RoundRect(-m, -m, size.width + m, size.height + m, CornerRadius(rr))) }
+        drawPath(camino, color, style = Stroke(width = w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(guion, periodo - guion))))
+        return@drawWithContent
+    }
+    val afuera = o + w
+    val camino = Path().apply {
+        fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+        addRoundRect(RoundRect(-afuera, -afuera, size.width + afuera, size.height + afuera, CornerRadius(radioCon(afuera))))
+        addRoundRect(RoundRect(-o, -o, size.width + o, size.height + o, CornerRadius(radioCon(o))))
+    }
+    drawPath(camino, color)
+}
+
 /** text-shadow de CSS (x, y y desenfoque en px de CSS; sigma = desenfoque / 2). Compose lo recibe en px de pantalla. */
 @Composable
 fun sombraTextoCss(color: Color, x: Float, y: Float, desenfoque: Float): Shadow {
@@ -206,6 +248,28 @@ fun DrawScope.degradadoRadialElipse(
         )
     }
 }
+
+/**
+ * radial-gradient de CSS con varias paradas, en toda la caja: elipse de radios [rx] × [ry] (px) con centro en [c];
+ * para «circle» se pasa el mismo radio. Más allá de la última parada se queda su color, como en CSS.
+ */
+fun DrawScope.radialCss(rx: Float, ry: Float, c: Offset, vararg paradas: Pair<Float, Color>) {
+    if (rx <= 0f || ry <= 0f) return
+    clipRect {
+        withTransform({ scale(1f, ry / rx, pivot = c) }) {
+            val k = rx / ry
+            drawRect(
+                brush = Brush.radialGradient(*paradas, center = c, radius = rx),
+                topLeft = Offset(0f, c.y - c.y * k),
+                size = Size(size.width, size.height * k),
+            )
+        }
+    }
+}
+
+/** Radio de «circle» sin tamaño (farthest-corner): la distancia del centro a la esquina más lejana. */
+fun DrawScope.esquinaMasLejana(c: Offset): Float =
+    maxOf(c.x, size.width - c.x).let { x -> maxOf(c.y, size.height - c.y).let { y -> kotlin.math.sqrt(x * x + y * y) } }
 
 /** backdrop-filter de CSS: blur(desenfoque) saturate(saturacion) brightness(brillo). */
 fun filtroFondo(desenfoque: Float, saturacion: Float = 1f, brillo: Float = 1f, densidad: Float = 1f): RenderEffect {

@@ -463,7 +463,11 @@ private class PoliticaCajaCss(val datos: DatosCss, val alineacion: Alignment) : 
             }
             val x0 = if (!iz.isNaN()) iz else if (!de.isNaN() && !anchoFijo.isNaN()) w - de - anchoFijo else Float.NaN
             val y0 = if (!ar.isNaN()) ar else if (!ab.isNaN() && !altoFijo.isNaN()) h - ab - altoFijo else Float.NaN
-            val cw = if (anchoFijo.isNaN()) Constraints(maxWidth = c.maxWidth) else {
+            // sin ancho: se acomoda («shrink-to-fit») en el ancho de la caja menos left y right
+            val cw = if (anchoFijo.isNaN()) {
+                val disp = w - (iz.takeIf { !it.isNaN() } ?: 0f) - (de.takeIf { !it.isNaN() } ?: 0f)
+                Constraints(maxWidth = if (w > 0f) max(0, kotlin.math.ceil(disp - 0.01f).toInt()) else c.maxWidth)
+            } else {
                 val t = max(0, px((x0.takeIf { !it.isNaN() } ?: 0f) + anchoFijo) - px(x0.takeIf { !it.isNaN() } ?: 0f)); Constraints(t, t)
             }
             val ch = if (altoFijo.isNaN()) (0 to c.maxHeight) else {
@@ -535,6 +539,13 @@ fun RejillaCss(
     separacion: Dp = 0.dp,
     separacionFilas: Dp = separacion,
     estirar: Boolean = false,
+    /** grid-template-columns con fracciones distintas (p. ej. 1.25fr 1fr .8fr); null = todas iguales. */
+    fracciones: List<Float>? = null,
+    /**
+     * justify-items:start con hijos más anchos que su celda (minmax(0, 1fr)): el hijo se mide sin el tope de la
+     * celda y se sale de ella, como en el navegador.
+     */
+    desbordar: Boolean = false,
     contenido: @Composable () -> Unit,
 ) {
     val datos = remember { DatosCss() }
@@ -542,7 +553,14 @@ fun RejillaCss(
         val gap = separacion.toPx()
         val gapF = separacionFilas.toPx()
         val total = if (c.hasBoundedWidth) c.maxWidth.toFloat() else 0f
-        val celda = max(0f, (total - gap * (columnas - 1)) / columnas)
+        val libre = max(0f, total - gap * (columnas - 1))
+        val fr = fracciones?.takeIf { it.size == columnas } ?: List(columnas) { 1f }
+        val suma = fr.sum()
+        // inicio de cada columna y su ancho exactos
+        val anchoCol = FloatArray(columnas) { libre * fr[it] / suma }
+        val inicioCol = FloatArray(columnas)
+        for (k2 in 1 until columnas) inicioCol[k2] = inicioCol[k2 - 1] + anchoCol[k2 - 1] + gap
+        fun anchoSpan(k0: Int, span: Int): Float = (k0 until k0 + span).sumOf { anchoCol[it].toDouble() }.toFloat() + (span - 1) * gap
         // acomodo: (fila, columna) de cada hijo
         val fila = IntArray(medibles.size)
         val col = IntArray(medibles.size)
@@ -556,11 +574,10 @@ fun RejillaCss(
             if (k >= columnas) { f++; k = 0 }
         }
         val filas = (fila.maxOrNull() ?: -1) + 1
-        fun x(i: Int) = col[i] * (celda + gap)
-        fun ancho(i: Int): Int {
-            val span = (medibles[i].css?.columnas ?: 1).coerceIn(1, columnas)
-            return max(0, px(x(i) + span * celda + (span - 1) * gap) - px(x(i)))
-        }
+        fun span(i: Int) = (medibles[i].css?.columnas ?: 1).coerceIn(1, columnas)
+        fun x(i: Int) = inicioCol[col[i]]
+        fun anchoExactoCelda(i: Int) = anchoSpan(col[i], span(i))
+        fun ancho(i: Int): Int = max(0, px(x(i) + anchoExactoCelda(i)) - px(x(i)))
         val altoFila = FloatArray(filas)
         val placeables = arrayOfNulls<Placeable>(medibles.size)
         if (estirar) {
@@ -568,13 +585,12 @@ fun RejillaCss(
             for (i in medibles.indices) {
                 val w = ancho(i)
                 val h = px(altoFila[fila[i]])
-                val span = (medibles[i].css?.columnas ?: 1).coerceIn(1, columnas)
-                medibles[i].css?.let { it.deltaAncho = span * celda + (span - 1) * gap - w; it.deltaAlto = altoFila[fila[i]] - h }
+                medibles[i].css?.let { it.deltaAncho = anchoExactoCelda(i) - w; it.deltaAlto = altoFila[fila[i]] - h }
                 placeables[i] = medibles[i].measure(Constraints(w, w, h, h))
             }
         } else {
             for (i in medibles.indices) {
-                val p = medibles[i].measure(Constraints(maxWidth = ancho(i)))
+                val p = medibles[i].measure(if (desbordar) Constraints() else Constraints(maxWidth = ancho(i)))
                 placeables[i] = p
                 altoFila[fila[i]] = max(altoFila[fila[i]], p.altoExacto(medibles[i].css))
             }

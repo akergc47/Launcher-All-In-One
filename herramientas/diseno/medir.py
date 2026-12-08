@@ -106,7 +106,7 @@ def main():
         app_ico = [m for m in app if m['tipo'] == 'icon']
         app_caja = [m for m in app if m['tipo'] == 'caja']
         grupos = [
-            ('texto', emparejar(ref['textos'], app_txt, lambda r: r['txt'], lambda m: m['valor'].strip()), lambda r: r['txt'], lambda r: r.get('lineas', 1) == 1),
+            ('texto', emparejar(ref['textos'], app_txt, lambda r: r['txt'], lambda m: re.sub(r'\s+', ' ', m['valor']).strip()), lambda r: r['txt'], lambda r: r.get('lineas', 1) == 1),
             ('ícono', emparejar(ref['iconos'], app_ico, lambda r: r['id'], lambda m: m['valor'].replace('-relleno', '')), lambda r: r['id'], lambda r: True),
             ('caja', emparejar(ref['cajas'], app_caja, lambda r: r['c'].replace(' foc', ''), lambda m: m['valor']), lambda r: f"{r['c']} «{r['txt'][:24]}»", lambda r: True),
         ]
@@ -134,7 +134,13 @@ def main():
                     exacto = m['x'] != int(m['x']) or m['y'] != int(m['y']) or r['w'] != int(r['w']) or r['h'] != int(r['h'])
                 rd = (lambda v: v) if exacto else px
                 dx = m['x'] - rd(r['x'])
-                if tipo == 'texto':
+                vertical = tipo == 'texto' and r['h'] > 2 * r['w'] and len(r['txt']) > 2
+                if vertical:
+                    # texto vertical (writing-mode): se compara la caja que ocupa, no la línea base
+                    exacto = False
+                    dx = m['x'] - px(r['x'])
+                    dy = m['y'] - px(r['y'])
+                elif tipo == 'texto':
                     # el texto se compara por su línea base: arriba del texto + ascendente redondeado de la fuente
                     dy = m.get('b', m['y']) - rd(r['y'] + A * k)
                 else:

@@ -54,8 +54,13 @@
     const textos = nodos.map(x => x.nodeValue.replace(/\s+/g, ' ').trim());
     const i0 = out.textos.findIndex(x => x.txt === textos[0]);
     if (i0 < 0) continue;
-    const rg = document.createRange(); rg.setStart(nodos[0], 0); rg.setEnd(nodos[nodos.length - 1], nodos[nodos.length - 1].length);
-    const r = rg.getBoundingClientRect();
+    // unión de las cajas de cada trozo de texto (un rango que abarca los <span> contaría su relleno y su borde)
+    let l = Infinity, t = Infinity, rr = -Infinity, bb = -Infinity;
+    for (const x of nodos) {
+      const q = document.createRange(); q.selectNodeContents(x);
+      for (const c of q.getClientRects()) { l = Math.min(l, c.left); t = Math.min(t, c.top); rr = Math.max(rr, c.right); bb = Math.max(bb, c.bottom); }
+    }
+    const r = { x: l, y: t, width: rr - l, height: bb - t };
     const junto = (b.textContent || '').replace(/\s+/g, ' ').trim();
     out.textos.splice(i0, nodos.length, { ...out.textos[i0], txt: junto, ...caja(r) });
   }
