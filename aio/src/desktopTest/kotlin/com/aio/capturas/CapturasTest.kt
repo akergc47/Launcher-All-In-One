@@ -7,8 +7,10 @@ import androidx.compose.ui.unit.Density
 import com.aio.datos.Muestra
 import com.aio.inicio.InicioConsola
 import com.aio.inicio.InicioEscritorio
+import com.aio.inicio.InicioMinimal
 import com.aio.inicio.InicioMosaico
 import com.aio.inicio.InicioEscritorio
+import com.aio.inicio.InicioMinimal
 import com.aio.inicio.InicioMosaico
 import com.aio.ui.ConEstiloBase
 import com.aio.ui.LocalRegistroMedidas
@@ -30,9 +32,10 @@ class CapturasTest {
             CompositionLocalProvider(LocalRegistroMedidas provides registro) { ConEstiloBase(contenido) }
         }
         try {
-            // Primer cuadro y luego 1 s después para que las animaciones de enfoque terminen.
+            // Primer cuadro y luego 740 ms después: las animaciones de enfoque ya terminaron y las que no paran
+            // (fondos que se mueven) quedan en el mismo momento que en las referencias (Chrome a ~740 ms de cargar).
             escena.render(0)
-            val imagen = escena.render(1_000_000_000L)
+            val imagen = escena.render(740_000_000L)
             val png = imagen.encodeToData(EncodedImageFormat.PNG) ?: error("No se pudo codificar $nombre")
             File(salida, "$nombre.png").writeBytes(png.bytes)
             File(salida, "$nombre.medidas.json").writeText(registro.json())
@@ -46,4 +49,6 @@ class CapturasTest {
     @Test fun inicioEscritorio() = capturar("InicioEscritorio", 1440, 810) { InicioEscritorio(Muestra.inicio) }
 
     @Test fun inicioMosaico() = capturar("InicioMosaico", 1440, 810) { InicioMosaico(Muestra.inicio) }
+
+    @Test fun inicioMinimal() = capturar("InicioMinimal", 1440, 810) { InicioMinimal(Muestra.inicio) }
 }

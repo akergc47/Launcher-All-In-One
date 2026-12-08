@@ -3,7 +3,6 @@ package com.aio.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -54,14 +53,15 @@ fun Vidrio(
     modifier: Modifier = Modifier,
     radio: Dp = 18.dp,
     nivel: NivelVidrio = NivelVidrio.Normal,
-    contenido: @Composable BoxScope.() -> Unit,
+    contenido: @Composable () -> Unit,
 ) {
     val forma = RoundedCornerShape(radio)
     val r = radio.value
     var posicion by remember { mutableStateOf(Offset.Zero) }
     val fondo = LocalFondoCompartido.current
     val densidad = LocalDensity.current.density
-    Box(
+    // CajaCss: las capas van en position:absolute (inset 0) y el contenido da el tamaño con sus medidas exactas
+    CajaCss(
         modifier
             .sombras(r, Sombra(Color.Black.copy(alpha = 0.42f), y = 22f, desenfoque = 50f))
             .onGloballyPositioned { posicion = it.positionInRoot() }
@@ -71,7 +71,7 @@ fun Vidrio(
         if (fondo != null) {
             Box(
                 Modifier
-                    .matchParentSize()
+                    .absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp)
                     .graphicsLayer { renderEffect = filtroFondo(nivel.desenfoque, nivel.saturacion, nivel.brillo, densidad); clip = true },
             ) {
                 // El fondo completo de la pantalla, puesto de modo que su (0,0) caiga en el (0,0) de la ventana.
@@ -89,7 +89,7 @@ fun Vidrio(
         // fondo de 135°, las sombras «inset» del propio .glass (dentro del borde de 1 px) y el borde
         Box(
             Modifier
-                .matchParentSize()
+                .absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp)
                 .background(
                     degradadoLinealCss(
                         135f,
@@ -111,7 +111,7 @@ fun Vidrio(
         // ::before: ocupa el interior del borde (radio 18) con dos brillos radiales
         Box(
             Modifier
-                .matchParentSize()
+                .absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp)
                 .padding(1.dp)
                 .clip(forma)
                 .drawBehind {
@@ -122,7 +122,7 @@ fun Vidrio(
         // ::after: 1 px más adentro (radio 18), brillo arriba y sombra abajo
         Box(
             Modifier
-                .matchParentSize()
+                .absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp)
                 .padding(2.dp)
                 .sombrasInteriores(
                     r,
@@ -132,7 +132,7 @@ fun Vidrio(
         )
         // el contenido va dentro del borde y hereda el text-shadow 0 1px 2px rgba(0,0,0,.3) del .glass
         CompositionLocalProvider(LocalSombraTexto provides sombraTextoCss(Color.Black.copy(alpha = 0.3f), 0f, 1f, 2f)) {
-            Box(Modifier.padding(1.dp), content = contenido)
+            CajaCss(Modifier.padding(1.dp), contenido = contenido)
         }
     }
 }

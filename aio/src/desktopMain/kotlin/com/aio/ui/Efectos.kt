@@ -1,5 +1,6 @@
 package com.aio.ui
 
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -21,6 +22,8 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.nativeCanvas
@@ -221,3 +224,42 @@ fun filtroFondo(desenfoque: Float, saturacion: Float = 1f, brillo: Float = 1f, d
 /** filter: blur(n) de CSS (sigma = n). */
 fun filtroDesenfoque(desenfoque: Float, densidad: Float = 1f): RenderEffect =
     ImageFilter.makeBlur(desenfoque * densidad, desenfoque * densidad, FilterTileMode.CLAMP).asComposeRenderEffect()
+
+/** ease-in-out de CSS. */
+val EaseInOutCss = androidx.compose.animation.core.CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
+
+/**
+ * Fondo «.anim-cov» de las ilustraciones: un linear-gradient de [angulo] del 220 % del tamaño que se mueve de
+ * background-position [desde] a [hasta] (en fracción, 0–1) en [duracionMs], ida y vuelta, con ease-in-out.
+ */
+@Composable
+fun Modifier.fondoMovilCss(
+    angulo: Float,
+    vararg paradas: Pair<Float, Color>,
+    desde: Offset = Offset(0f, 0.3f),
+    hasta: Offset = Offset(1f, 0.7f),
+    duracionMs: Int = 7000,
+): Modifier {
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "fondo")
+    val avance = t.animateFloat(
+        0f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(duracionMs, easing = EaseInOutCss),
+            androidx.compose.animation.core.RepeatMode.Reverse,
+        ),
+        label = "avance",
+    )
+    val brocha = remember(angulo, paradas.toList()) { degradadoLinealCss(angulo, *paradas) as ShaderBrush }
+    return this.drawBehind {
+        val p = avance.value
+        val w = size.width * 2.2f
+        val h = size.height * 2.2f
+        val x = (size.width - w) * (desde.x + (hasta.x - desde.x) * p)
+        val y = (size.height - h) * (desde.y + (hasta.y - desde.y) * p)
+        // el degradado se calcula para la imagen del 220 % (drawRect con brocha usaría el tamaño del lienzo)
+        val imagen = ShaderBrush(brocha.createShader(Size(w, h)))
+        clipRect {
+            translate(x, y) { drawRect(imagen, size = Size(w, h)) }
+        }
+    }
+}
