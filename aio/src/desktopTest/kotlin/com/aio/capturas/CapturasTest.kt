@@ -15,7 +15,18 @@ import com.aio.inicio.InicioMinimal
 import com.aio.inicio.InicioMosaico
 import com.aio.inicio.InicioPanel
 import com.aio.inicio.InicioTema
+import com.aio.configuracion.AjustesApariencia
+import com.aio.configuracion.Clave
+import com.aio.configuracion.EstadoClave
+import com.aio.configuracion.EstadoClaves
+import com.aio.configuracion.MarcoConfiguracion
+import com.aio.configuracion.PaginaApariencia
+import com.aio.configuracion.PaginaClaves
+import com.aio.configuracion.SeccionAjustes
+import com.aio.configuracion.ServicioClave
 import com.aio.temas.AjustesDeTema
+import com.aio.ui.EfectoCapas
+import com.aio.ui.TinteCapas
 import com.aio.temas.EditorTema
 import com.aio.temas.EstadoEditorTema
 import com.aio.temas.TemasJuegos
@@ -85,4 +96,24 @@ class CapturasTest {
     @Test fun editorTemaEditando() = capturar("EditorTema__editando", 1440, 900) { EditorTema(EstadoEditorTema().apply { editando = true }) }
 
     @Test fun editorTemaVistaInicio() = capturar("EditorTema__vista_inicio", 1440, 900) { EditorTema(EstadoEditorTema().apply { vista = 1 }) }
+
+    private fun apariencia(nombre: String, a: AjustesApariencia) =
+        capturar(nombre, 1440, 1040) { MarcoConfiguracion(SeccionAjustes.General, 0) { PaginaApariencia(a) } }
+
+    @Test fun ajustesApariencia() {
+        apariencia("AjustesApariencia", AjustesApariencia())
+        apariencia("AjustesApariencia__efecto1", AjustesApariencia(efecto = EfectoCapas.Desenfoque))
+        apariencia("AjustesApariencia__efecto2", AjustesApariencia(efecto = EfectoCapas.Transparente))
+        apariencia("AjustesApariencia__efecto3", AjustesApariencia(efecto = EfectoCapas.Solido))
+        apariencia("AjustesApariencia__tinte1", AjustesApariencia(tinte = TinteCapas.ColorPrincipal))
+        apariencia("AjustesApariencia__tinte2", AjustesApariencia(tinte = TinteCapas.Oscuro))
+    }
+
+    @Test fun ajustesClaves() = capturar("AjustesClaves", 1440, 1360) {
+        val claves = mapOf(
+            ServicioClave.SteamGridDB to Clave("d41d8cd98f00b204e9800998ec3f9a", EstadoClave.Funciona),
+            ServicioClave.TorBox to Clave("tb-0000000000000000", EstadoClave.Funciona),
+        )
+        MarcoConfiguracion(SeccionAjustes.General, 11) { PaginaClaves(EstadoClaves(claves)) }
+    }
 }

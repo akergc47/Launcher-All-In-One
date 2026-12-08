@@ -52,11 +52,11 @@ ESTADOS = {
     **{f'EditorTema__pestana{i}': ('EditorTema', {'tab': i}) for i in range(1, 7)},
     'EditorTema__editando': ('EditorTema', {'editing': True}),
     'EditorTema__vista_inicio': ('EditorTema', {'pv': 1}),
-    'AjustesApariencia__efecto1': ('AjustesApariencia', {'efecto': 1}),
-    'AjustesApariencia__efecto2': ('AjustesApariencia', {'efecto': 2}),
-    'AjustesApariencia__efecto3': ('AjustesApariencia', {'efecto': 3}),
-    'AjustesApariencia__tinte1': ('AjustesApariencia', {'tinte': 1}),
-    'AjustesApariencia__tinte2': ('AjustesApariencia', {'tinte': 2}),
+    'AjustesApariencia__efecto1': ('AjustesApariencia', {'fx': 1}),
+    'AjustesApariencia__efecto2': ('AjustesApariencia', {'fx': 2}),
+    'AjustesApariencia__efecto3': ('AjustesApariencia', {'fx': 3}),
+    'AjustesApariencia__tinte1': ('AjustesApariencia', {'tint': 1}),
+    'AjustesApariencia__tinte2': ('AjustesApariencia', {'tint': 2}),
 }
 
 
@@ -137,7 +137,7 @@ def main():
                 # medidas con decimales.
                 k = 1.0
                 if tipo == 'texto':
-                    asc, desc = (0.984, 0.292) if r.get('ff') == 'Space Grotesk' else (1984 / 2048, 494 / 2048)
+                    asc, desc = (0.984, 0.292) if r.get('ff') == 'Space Grotesk' else (1901 / 2048, 483 / 2048) if r.get('ff') in ('ui-monospace', 'Consolas', 'monospace') else (1984 / 2048, 494 / 2048)
                     A, D = round(r['fs'] * asc), round(r['fs'] * desc)
                     n = r.get('lineas', 1)
                     esperado = (A + D) if n == 1 else (n - 1) * (r.get('lh') or (A + D)) + A + D

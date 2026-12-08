@@ -56,13 +56,17 @@
     if (i0 < 0) continue;
     // unión de las cajas de cada trozo de texto (un rango que abarca los <span> contaría su relleno y su borde)
     let l = Infinity, t = Infinity, rr = -Infinity, bb = -Infinity;
+    const renglones = new Set();
     for (const x of nodos) {
       const q = document.createRange(); q.selectNodeContents(x);
-      for (const c of q.getClientRects()) { l = Math.min(l, c.left); t = Math.min(t, c.top); rr = Math.max(rr, c.right); bb = Math.max(bb, c.bottom); }
+      for (const c of q.getClientRects()) {
+        l = Math.min(l, c.left); t = Math.min(t, c.top); rr = Math.max(rr, c.right); bb = Math.max(bb, c.bottom);
+        renglones.add(Math.round(c.bottom));
+      }
     }
     const r = { x: l, y: t, width: rr - l, height: bb - t };
     const junto = (b.textContent || '').replace(/\s+/g, ' ').trim();
-    out.textos.splice(i0, nodos.length, { ...out.textos[i0], txt: junto, ...caja(r) });
+    out.textos.splice(i0, nodos.length, { ...out.textos[i0], txt: junto, lineas: renglones.size, ...caja(r) });
   }
   return out;
 }

@@ -78,29 +78,7 @@ fun Vidrio(
             .medida("caja", "glass")
             .clip(forma),
     ) {
-        if (fondo != null) {
-            Box(
-                Modifier
-                    .absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp)
-                    .graphicsLayer { renderEffect = filtroFondo(nivel.desenfoque, nivel.saturacion, nivel.brillo, densidad); clip = true },
-            ) {
-                // El fondo completo de la pantalla, puesto de modo que su (0,0) caiga en el (0,0) de la ventana.
-                // (Con requiredSize Compose lo centraría al no caber: por eso se coloca a mano.)
-                Box(
-                    Modifier.layout { medible, restricciones ->
-                        val p = medible.measure(Constraints.fixed(fondo.tamano.width.roundToPx(), fondo.tamano.height.roundToPx()))
-                        val w = if (restricciones.hasBoundedWidth) restricciones.maxWidth else restricciones.minWidth
-                        val h = if (restricciones.hasBoundedHeight) restricciones.maxHeight else restricciones.minHeight
-                        layout(w, h) {
-                            p.place(-posicion.x.roundToInt(), -posicion.y.roundToInt())
-                        }
-                    },
-                ) {
-                    // la copia del fondo no se anota para la revisión (ya se anotó el de verdad)
-                    CompositionLocalProvider(LocalRegistroMedidas provides null) { fondo.dibujar() }
-                }
-            }
-        }
+        FondoDesenfocado(fondo, posicion, nivel.desenfoque, nivel.saturacion, nivel.brillo)
         // fondo de 135°, las sombras «inset» del propio .glass (dentro del borde de 1 px) y el borde
         Box(
             Modifier
@@ -168,3 +146,97 @@ private fun CapasVidrio(forma: RoundedCornerShape, r: Float) {
     )
 }
 
+
+/**
+ * El fondo de la pantalla desenfocado detrás de una capa (backdrop-filter: blur saturate brightness), en
+ * position:absolute con inset 0 dentro de una CajaCss. [posicion]: dónde está la capa en la ventana.
+ */
+@Composable
+internal fun FondoDesenfocado(fondo: FondoCompartido?, posicion: Offset, desenfoque: Float, saturacion: Float, brillo: Float) {
+    if (fondo == null) return
+    val densidad = LocalDensity.current.density
+            Box(
+                Modifier
+                    .absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp)
+                    .graphicsLayer { renderEffect = filtroFondo(desenfoque, saturacion, brillo, densidad); clip = true },
+            ) {
+                // El fondo completo de la pantalla, puesto de modo que su (0,0) caiga en el (0,0) de la ventana.
+                // (Con requiredSize Compose lo centraría al no caber: por eso se coloca a mano.)
+                Box(
+                    Modifier.layout { medible, restricciones ->
+                        val p = medible.measure(Constraints.fixed(fondo.tamano.width.roundToPx(), fondo.tamano.height.roundToPx()))
+                        val w = if (restricciones.hasBoundedWidth) restricciones.maxWidth else restricciones.minWidth
+                        val h = if (restricciones.hasBoundedHeight) restricciones.maxHeight else restricciones.minHeight
+                        layout(w, h) {
+                            p.place(-posicion.x.roundToInt(), -posicion.y.roundToInt())
+                        }
+                    },
+                ) {
+                    // la copia del fondo no se anota para la revisión (ya se anotó el de verdad)
+                    CompositionLocalProvider(LocalRegistroMedidas provides null) { fondo.dibujar() }
+                }
+            }
+}
+
+/** Efecto de las capas flotantes (Configuración › General › Apariencia y efectos). */
+enum class EfectoCapas(val nombre: String, val descripcion: String) {
+    LiquidGlass("Liquid Glass", "Vidrio con brillo y relieve (recomendado)"),
+    Desenfoque("Desenfoque", "Fondo borroso, sin brillo"),
+    Transparente("Transparente", "Se ve lo de atrás, sin desenfoque"),
+    Solido("Sólido", "Sin transparencia: lo más ligero"),
+}
+
+/** Tinte de las capas con Liquid Glass. */
+enum class TinteCapas(val nombre: String) { Neutro("Neutro"), ColorPrincipal("Color principal"), Oscuro("Oscuro") }
+
+/** El degradado del tinte (Neutro = el degradado blanco de siempre: null). */
+fun brochaTinte(tinte: TinteCapas, acento: Color): Brush? = when (tinte) {
+    TinteCapas.Neutro -> null
+    TinteCapas.ColorPrincipal -> degradadoLinealCss(135f, 0f to acento.copy(alpha = 0x66 / 255f), 1f to acento.copy(alpha = 0x1F / 255f))
+    TinteCapas.Oscuro -> degradadoLinealCss(135f, 0f to Color(10, 12, 18).copy(alpha = 0.55f), 1f to Color(10, 12, 18).copy(alpha = 0.3f))
+}
+
+/**
+ * Una capa flotante (aviso, mini reproductor, menú rápido…) con el efecto elegido: Liquid Glass (con su
+ * [nivel] de intensidad y el [tinte], que solo cambia el vidrio), Desenfoque (fondo borroso sin brillo),
+ * Transparente o Sólido. Con borde de 1 px (dentro del tamaño) y su sombra, como «.fx-blur», «.fx-clear» y «.fx-solid».
+ */
+@Composable
+fun CapaFlotante(
+    modifier: Modifier = Modifier,
+    efecto: EfectoCapas = EfectoCapas.LiquidGlass,
+    nivel: NivelVidrio = NivelVidrio.Normal,
+    tinte: TinteCapas = TinteCapas.Neutro,
+    radio: Dp = 22.dp,
+    contenido: @Composable () -> Unit,
+) {
+    if (efecto == EfectoCapas.LiquidGlass) {
+        Vidrio(modifier, radio = radio, nivel = nivel, fondoPropio = brochaTinte(tinte, LocalAioTema.current.acento), contenido = contenido)
+        return
+    }
+    val forma = RoundedCornerShape(radio)
+    var posicion by remember { mutableStateOf(Offset.Zero) }
+    val (fondoColor, borde, sombra) = when (efecto) {
+        EfectoCapas.Desenfoque -> Triple(Color(22, 26, 36).copy(alpha = 0.5f), Color.White.copy(alpha = 0.10f), 0.35f)
+        EfectoCapas.Transparente -> Triple(Color(22, 26, 36).copy(alpha = 0.58f), Color.White.copy(alpha = 0.08f), 0.30f)
+        else -> Triple(Color(0xFF1C2130), Color(0xFF2A3142), 0.45f)
+    }
+    val fondo = LocalFondoCompartido.current
+    CajaCss(
+        modifier
+            .sombras(radio.value, Sombra(Color.Black.copy(alpha = sombra), y = 20f, desenfoque = 50f))
+            .onGloballyPositioned { posicion = it.positionInRoot() }
+            .clip(forma),
+    ) {
+        if (efecto == EfectoCapas.Desenfoque) FondoDesenfocado(fondo, posicion, 22f, 1.2f, 1f)
+        Box(
+            Modifier
+                .absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp)
+                .background(fondoColor)
+                .border(1.dp, borde, forma),
+        )
+        CompositionLocalProvider(LocalSombraTexto provides null) {
+            CajaCss(Modifier.padding(1.dp), contenido = contenido)
+        }
+    }
+}

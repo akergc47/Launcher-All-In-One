@@ -40,9 +40,23 @@ object AioLetras {
  */
 private val InterlineadoCss = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
 
+/** Ascendente y descendente de la monoespaciada del sistema (la que usa FontFamily.Monospace en esta PC). */
+private val metricasMono: Pair<Float, Float> by lazy {
+    runCatching {
+        val fm = org.jetbrains.skia.FontMgr.default
+        val nombres = listOf("Consolas", "DejaVu Sans Mono", "Liberation Mono", "Noto Sans Mono", "Menlo", "Courier New", "monospace")
+        val tf = nombres.firstNotNullOfOrNull { n -> fm.matchFamilyStyle(n, org.jetbrains.skia.FontStyle.NORMAL)?.takeIf { it.familyName.equals(n, true) || n == "monospace" } }
+        val m = org.jetbrains.skia.Font(tf, 1f).metrics
+        -m.ascent to m.descent
+    }.getOrDefault(0.928f to 0.236f)
+}
+
 /** Ascendente y descendente (proporción del tamaño) de la fuente. */
-private fun metricas(familia: FontFamily?): Pair<Float, Float> =
-    if (familia == AioLetras.SpaceGrotesk) 0.984f to 0.292f else (1984f / 2048f) to (494f / 2048f)
+private fun metricas(familia: FontFamily?): Pair<Float, Float> = when (familia) {
+    AioLetras.SpaceGrotesk -> 0.984f to 0.292f
+    FontFamily.Monospace -> metricasMono
+    else -> (1984f / 2048f) to (494f / 2048f)
+}
 
 fun interlineadoNormal(tamano: TextUnit, familia: FontFamily): TextUnit {
     val (asc, desc) = metricas(familia)
