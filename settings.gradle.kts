@@ -33,9 +33,12 @@ dependencyResolutionManagement {
 }
 
 include(":composeApp")
+include(":aio")
 include(":androidApp")
 include(":desktopSentry")
-if (!System.getProperty("os.name").contains("win", ignoreCase = true)) {
+// AIO: «-Paio.fuentesWindows=true» compila en Linux el código de Windows (solo para revisar que compile).
+val aioFuentesWindows = providers.gradleProperty("aio.fuentesWindows").orNull == "true"
+if (!System.getProperty("os.name").contains("win", ignoreCase = true) && !aioFuentesWindows) {
     include(":composeMediaPlayer")
     project(":composeMediaPlayer").projectDir = file("vendor/compose-media-player/mediaplayer")
 }

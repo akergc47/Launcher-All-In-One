@@ -1,0 +1,223 @@
+package com.aio.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.LinearGradientShader
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.RenderEffect
+import androidx.compose.ui.graphics.Shader
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import org.jetbrains.skia.ClipMode
+import org.jetbrains.skia.ColorMatrix
+import org.jetbrains.skia.FilterBlurMode
+import org.jetbrains.skia.FilterTileMode
+import org.jetbrains.skia.ImageFilter
+import org.jetbrains.skia.MaskFilter
+import org.jetbrains.skia.PathFillMode
+import org.jetbrains.skia.RRect
+import org.jetbrains.skia.Rect
+import org.jetbrains.skia.ColorFilter as SkColorFilter
+import org.jetbrains.skia.Paint as SkPaint
+import org.jetbrains.skia.PathBuilder
+
+/**
+ * Equivalentes de CSS que Compose no trae: box-shadow (afuera y adentro), degradado radial elíptico
+ * y backdrop-filter (desenfoque + saturación + brillo). Valores en px de CSS = dp a densidad 1.
+ */
+
+/** Una capa de box-shadow de CSS. [desenfoque] es el «blur radius» de CSS (sigma = desenfoque / 2). */
+data class Sombra(
+    val color: Color,
+    val x: Float = 0f,
+    val y: Float = 0f,
+    val desenfoque: Float = 0f,
+    val extension: Float = 0f,
+    val interior: Boolean = false,
+)
+
+private fun rrect(l: Float, t: Float, r: Float, b: Float, radio: Float): RRect =
+    RRect.makeLTRB(l, t, r, b, radio.coerceAtLeast(0f))
+
+private fun pintura(s: Sombra, d: Float): SkPaint = SkPaint().apply {
+    color = s.color.toArgb()
+    isAntiAlias = true
+    if (s.desenfoque > 0f) maskFilter = MaskFilter.makeBlur(FilterBlurMode.NORMAL, s.desenfoque * d / 2f)
+}
+
+private fun DrawScope.pintarSombraExterior(s: Sombra, radio: Float) {
+    val d = density
+    drawIntoCanvas { c ->
+        val canvas = c.nativeCanvas
+        val e = s.extension * d
+        canvas.save()
+        // CSS no pinta la sombra exterior debajo del elemento.
+        canvas.clipRRect(rrect(0f, 0f, size.width, size.height, radio * d), ClipMode.DIFFERENCE, true)
+        canvas.drawRRect(
+            rrect(-e + s.x * d, -e + s.y * d, size.width + e + s.x * d, size.height + e + s.y * d, radio * d + e),
+            pintura(s, d),
+        )
+        canvas.restore()
+    }
+}
+
+private fun DrawScope.pintarSombraInterior(s: Sombra, radio: Float, margen: Float) {
+    val d = density
+    drawIntoCanvas { c ->
+        val canvas = c.nativeCanvas
+        val e = s.extension * d
+        val m = margen * d
+        val (l, t, r, b) = listOf(m, m, size.width - m, size.height - m)
+        canvas.save()
+        canvas.clipRRect(rrect(l, t, r, b, radio * d), ClipMode.INTERSECT, true)
+        val anillo = PathBuilder(PathFillMode.EVEN_ODD).apply {
+            addRect(Rect.makeLTRB(-size.width, -size.height, size.width * 2, size.height * 2))
+            addRRect(rrect(l + s.x * d + e, t + s.y * d + e, r + s.x * d - e, b + s.y * d - e, radio * d - e))
+        }.detach()
+        canvas.drawPath(anillo, pintura(s, d))
+        canvas.restore()
+    }
+}
+
+/** Sombras de CSS (en el orden de CSS: la primera queda arriba). Las exteriores van detrás del contenido. */
+fun Modifier.sombras(radio: Float, vararg capas: Sombra): Modifier = this
+    .drawBehind { capas.filter { !it.interior }.asReversed().forEach { pintarSombraExterior(it, radio) } }
+
+/**
+ * Sombras «inset» de CSS encima del contenido de este Modifier. [margen]: cuánto más adentro empieza la caja
+ * de la sombra (CSS las pinta dentro del borde: con borde de 1 px, margen 1 y radio exterior − 1).
+ */
+fun Modifier.sombrasInteriores(radio: Float, vararg capas: Sombra, margen: Float = 0f): Modifier = this
+    .drawWithContent {
+        drawContent()
+        capas.filter { it.interior }.asReversed().forEach { pintarSombraInterior(it, radio, margen) }
+    }
+
+/**
+ * linear-gradient(<ángulo>deg, …) de CSS: 0° hacia arriba, 90° hacia la derecha; la línea pasa por el centro
+ * y mide |ancho·sen| + |alto·cos|, así que las esquinas quedan exactamente en el 0 % y el 100 %.
+ */
+fun degradadoLinealCss(anguloGrados: Float, vararg paradas: Pair<Float, Color>): Brush = object : ShaderBrush() {
+    override fun createShader(size: Size): Shader {
+        val a = Math.toRadians(anguloGrados.toDouble())
+        val dx = sin(a).toFloat()
+        val dy = -cos(a).toFloat()
+        val largo = abs(size.width * dx) + abs(size.height * dy)
+        val c = Offset(size.width / 2f, size.height / 2f)
+        val mitad = Offset(dx * largo / 2f, dy * largo / 2f)
+        return LinearGradientShader(
+            from = c - mitad,
+            to = c + mitad,
+            colors = paradas.map { it.second },
+            colorStops = paradas.map { it.first },
+        )
+    }
+}
+
+/**
+ * Grosor de borde como lo pinta el navegador: se redondea hacia abajo a píxeles de la pantalla y nunca baja de 1.
+ * Ej.: «1.5px» se ve de 1 px con escala 100 % y de 2 px con 150 %.
+ */
+@Composable
+fun bordeCss(ancho: Dp): Dp {
+    val d = LocalDensity.current.density
+    return (floor(ancho.value * d).coerceAtLeast(1f) / d).dp
+}
+
+/**
+ * border: dashed de CSS como lo pinta el navegador: guiones de 3 × grosor y huecos de 2 × grosor a lo largo de todo
+ * el contorno redondeado, ajustados para que quepa un número entero de guiones.
+ */
+@Composable
+fun Modifier.bordePunteadoCss(ancho: Dp, color: Color, radio: Dp): Modifier {
+    val grosor = bordeCss(ancho)
+    return this.drawBehind {
+        val w = grosor.toPx()
+        val r = (radio.toPx() - w / 2f).coerceAtLeast(0f)
+        val ancho2 = size.width - w
+        val alto2 = size.height - w
+        val perimetro = 2f * (ancho2 - 2f * r) + 2f * (alto2 - 2f * r) + 2f * Math.PI.toFloat() * r
+        val periodoBase = 5f * w
+        val n = (perimetro / periodoBase).roundToInt().coerceAtLeast(1)
+        val periodo = perimetro / n
+        val guion = 3f * w * (periodo / periodoBase)
+        val camino = Path().apply {
+            addRoundRect(RoundRect(w / 2f, w / 2f, size.width - w / 2f, size.height - w / 2f, CornerRadius(r)))
+        }
+        drawPath(camino, color, style = Stroke(width = w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(guion, periodo - guion))))
+    }
+}
+
+/** text-shadow de CSS (x, y y desenfoque en px de CSS; sigma = desenfoque / 2). Compose lo recibe en px de pantalla. */
+@Composable
+fun sombraTextoCss(color: Color, x: Float, y: Float, desenfoque: Float): Shadow {
+    val d = LocalDensity.current.density
+    return remember(color, x, y, desenfoque, d) { Shadow(color, Offset(x * d, y * d), desenfoque * d / 2f) }
+}
+
+/** radial-gradient(Wx% Hy% at Cx% Cy%, color, transparente parada%) de CSS, recortado a la forma. */
+fun DrawScope.degradadoRadialElipse(
+    anchoPct: Float, altoPct: Float, cxPct: Float, cyPct: Float,
+    color: Color, paradaFinal: Float,
+) {
+    val rx = size.width * anchoPct
+    val ry = size.height * altoPct
+    val c = Offset(size.width * cxPct, size.height * cyPct)
+    if (rx <= 0f || ry <= 0f) return
+    withTransform({ scale(1f, ry / rx, pivot = c) }) {
+        drawRect(
+            brush = Brush.radialGradient(
+                0f to color,
+                paradaFinal to color.copy(alpha = 0f),
+                1f to color.copy(alpha = 0f),
+                center = c,
+                radius = rx,
+            ),
+            topLeft = Offset(0f, c.y - c.y * rx / ry),
+            size = Size(size.width, size.height * rx / ry),
+        )
+    }
+}
+
+/** backdrop-filter de CSS: blur(desenfoque) saturate(saturacion) brightness(brillo). */
+fun filtroFondo(desenfoque: Float, saturacion: Float = 1f, brillo: Float = 1f, densidad: Float = 1f): RenderEffect {
+    val s = saturacion
+    val b = brillo
+    val m = floatArrayOf(
+        (0.213f + 0.787f * s) * b, (0.715f - 0.715f * s) * b, (0.072f - 0.072f * s) * b, 0f, 0f,
+        (0.213f - 0.213f * s) * b, (0.715f + 0.285f * s) * b, (0.072f - 0.072f * s) * b, 0f, 0f,
+        (0.213f - 0.213f * s) * b, (0.715f - 0.715f * s) * b, (0.072f + 0.928f * s) * b, 0f, 0f,
+        0f, 0f, 0f, 1f, 0f,
+    )
+    val desenf = if (desenfoque > 0f) ImageFilter.makeBlur(desenfoque * densidad, desenfoque * densidad, FilterTileMode.CLAMP) else null
+    return ImageFilter.makeColorFilter(SkColorFilter.makeMatrix(ColorMatrix(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11], m[12], m[13], m[14], m[15], m[16], m[17], m[18], m[19])), desenf, null).asComposeRenderEffect()
+}
+
+/** filter: blur(n) de CSS (sigma = n). */
+fun filtroDesenfoque(desenfoque: Float, densidad: Float = 1f): RenderEffect =
+    ImageFilter.makeBlur(desenfoque * densidad, desenfoque * densidad, FilterTileMode.CLAMP).asComposeRenderEffect()

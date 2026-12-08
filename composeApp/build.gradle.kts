@@ -583,6 +583,8 @@ val generateRuntimeConfigs = tasks.register<GenerateRuntimeConfigsTask>("generat
 
 val isMacHost = System.getProperty("os.name").contains("mac", ignoreCase = true)
 val isWindowsHost = System.getProperty("os.name").contains("win", ignoreCase = true)
+// AIO: «-Paio.fuentesWindows=true» usa las fuentes de Windows al compilar en otro sistema (solo para revisar que compile).
+val aioUsaFuentesWindows = isWindowsHost || providers.gradleProperty("aio.fuentesWindows").orNull == "true"
 val macosPlayerBridgeSource = layout.projectDirectory.file("src/desktopMain/native/macos/player_bridge.mm")
 val macosLibmpvHeaders = layout.projectDirectory.dir("src/desktopMain/native/macos/include")
 fun normalizedMacosArch(value: String): String =
@@ -1268,7 +1270,7 @@ kotlin {
             kotlin.srcDir(fullPluginSourceDir)
             kotlin.srcDir(fullTrailerSourceDir)
             kotlin.srcDir(
-                if (isWindowsHost) {
+                if (aioUsaFuentesWindows) {
                     "src/windowsDesktopMain/kotlin"
                 } else {
                     "src/nonWindowsDesktopMain/kotlin"
@@ -1277,7 +1279,7 @@ kotlin {
             resources.srcDir(desktopSentryResourceDir)
             dependencies {
                 implementation(compose.desktop.currentOs)
-                if (!isWindowsHost) {
+                if (!aioUsaFuentesWindows) {
                     implementation(project(":composeMediaPlayer"))
                 }
                 implementation(libs.kotlinx.coroutines.swing)

@@ -1,0 +1,47 @@
+package com.aio.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+
+/**
+ * Solo para revisar contra las ilustraciones: anota dónde quedó cada texto, ícono o caja marcada
+ * (en píxeles de la ventana) para compararlo con diseno/medidas. En la app no hay registro y no hace nada.
+ */
+class RegistroMedidas {
+    data class Medida(
+        val tipo: String, val valor: String, val x: Float, val y: Float, val ancho: Float, val alto: Float,
+        /** Para textos: la línea base que se ve (en la ventana). */
+        val base: Float? = null,
+    )
+
+    private val medidas = LinkedHashMap<Any, Medida>()
+
+    fun anotar(clave: Any, medida: Medida) {
+        medidas[clave] = medida
+    }
+
+    fun todas(): List<Medida> = medidas.values.toList()
+
+    fun json(): String = todas().joinToString(",\n", "[\n", "\n]") { m ->
+        val valor = m.valor.replace("\\", "\\\\").replace("\"", "\\\"")
+        val base = m.base?.let { ""","b":$it""" } ?: ""
+        """{"tipo":"${m.tipo}","valor":"$valor","x":${m.x},"y":${m.y},"w":${m.ancho},"h":${m.alto}$base}"""
+    }
+}
+
+val LocalRegistroMedidas = staticCompositionLocalOf<RegistroMedidas?> { null }
+
+/** Marca un elemento para la revisión. Sin registro (la app normal) devuelve el mismo Modifier. */
+@Composable
+fun Modifier.medida(tipo: String, valor: String, base: (() -> Float)? = null): Modifier {
+    val registro = LocalRegistroMedidas.current ?: return this
+    val clave = remember { Any() }
+    return this.onGloballyPositioned { c ->
+        val b = c.boundsInRoot()
+        registro.anotar(clave, RegistroMedidas.Medida(tipo, valor, b.left, b.top, b.width, b.height, base?.let { b.top + it() }))
+    }
+}

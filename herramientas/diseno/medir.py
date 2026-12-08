@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""Compara, con números, dónde quedó cada texto, ícono y componente de la app contra su ilustración.
+
+Uso (desde la raíz del repo, después de «./gradlew :aio:desktopTest»):
+    python3 herramientas/diseno/medir.py Main [Otra …] [--umbral 0.6] [--todo]
+
+- Ilustración: abre diseno/ilustraciones/<Pantalla>.dc.html en Chrome (con las mismas fuentes que la app) y toma
+  las cajas exactas con cajas.js (se guardan en build/aio-medidas/<Pantalla>.ref.json).
+- App: lee build/aio-capturas/<Pantalla>.medidas.json, que escribe la prueba de capturas.
+- Empareja por texto, por ícono y por clase (kbd, btn, ib, cov, bdg, glass…). El navegador pinta cada caja de
+  redondear(x) a redondear(x + ancho); se compara contra eso: dónde empieza cada texto e ícono y los cuatro bordes
+  de cada componente. Muestra lo que se mueve más que el umbral (en px; 0.5 = cualquier píxel de diferencia).
+  Tolerancias: ±1 px en el borde derecho y de abajo de los componentes (su tamaño entero depende del decimal en que
+  empiezan) y hasta 1 px en lo que está escalado (la portada enfocada).
+  Sale con código 1 si algo pasa del umbral, falta o sobra.
+"""
+import argparse
+import glob
+import json
+import math
+import os
+import re
+import sys
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+RAIZ = os.path.abspath(os.path.join(AQUI, '..', '..'))
+sys.path.insert(0, AQUI)
+import render  # noqa: E402
+
+FUENTES = os.path.join(RAIZ, 'aio/src/desktopMain/resources/aio/fuentes')
+CSS_FUENTES = ''.join(
+    f"@font-face{{font-family:'Inter';font-weight:{w};src:url('file://{FUENTES}/Inter-{n}.ttf')}}"
+    for n, w in (('Light', 300), ('Regular', 400), ('Medium', 500), ('SemiBold', 600), ('Bold', 700), ('ExtraBold', 800))
+) + ''.join(
+    f"@font-face{{font-family:'Space Grotesk';font-weight:{w};src:url('file://{FUENTES}/SpaceGrotesk-{n}.ttf')}}"
+    for n, w in (('Regular', 400), ('Medium', 500), ('Bold', 700))
+)
+
+
+def iconos_globales():
+    m = {}
+    for f in glob.glob(os.path.join(RAIZ, 'diseno/iconos/icono-*.svg')):
+        s = open(f, encoding='utf-8').read()
+        k = re.search(r'stroke-linejoin="round">(.*)</svg>', s, re.S)
+        if k:
+            m[re.sub(r'\s+', ' ', k.group(1)).strip()] = os.path.basename(f)[:-4]
+    return m
+
+
+def medir_ilustracion(nombre, salida):
+    from playwright.sync_api import sync_playwright
+    render.FONT_CSS = CSS_FUENTES
+    fuente = os.path.join(RAIZ, 'diseno/ilustraciones', nombre + '.dc.html')
+    pagina, prev = render.build(fuente)
+    tmp = os.path.join(os.path.dirname(salida), '_tmp_' + nombre + '.html')
+    open(tmp, 'w', encoding='utf-8').write(pagina)
+    with sync_playwright() as pw:
+        b = pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--allow-file-access-from-files', '--disable-web-security'])
+        p = b.new_page(viewport={'width': int(prev.get('width', 1440)), 'height': int(prev.get('height', 810))}, device_scale_factor=1)
+        p.goto('file://' + tmp)
+        p.wait_for_timeout(700)
+        d = p.evaluate(open(os.path.join(AQUI, 'cajas.js'), encoding='utf-8').read())
+        b.close()
+    os.remove(tmp)
+    g = iconos_globales()
+    for i in d['iconos']:
+        i['id'] = g.get(i.pop('key'), '?')
+    json.dump(d, open(salida, 'w'), ensure_ascii=False, indent=0)
+    return d
+
+
+def px(v):
+    """Redondeo del navegador al pintar (la mitad sube)."""
+    return math.floor(v + 0.5)
+
+
+def emparejar(ref, app, clave_ref, clave_app):
+    """Empareja cada elemento de la ilustración con el más cercano de la app que tenga la misma clave."""
+    libres = list(app)
+    pares = []
+    for r in ref:
+        cands = [a for a in libres if clave_app(a) == clave_ref(r)]
+        if not cands:
+            pares.append((r, None))
+            continue
+        a = min(cands, key=lambda a: abs(a['x'] - r['x']) + abs(a['y'] - r['y']))
+        libres.remove(a)
+        pares.append((r, a))
+    return pares
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('pantallas', nargs='+')
+    ap.add_argument('--umbral', type=float, default=0.5)
+    ap.add_argument('--todo', action='store_true', help='muestra también lo que está dentro del umbral')
+    ap.add_argument('--rehacer', action='store_true', help='vuelve a medir la ilustración aunque ya esté guardada')
+    a = ap.parse_args()
+    os.makedirs(os.path.join(RAIZ, 'build/aio-medidas'), exist_ok=True)
+    fallas = 0
+    for nombre in a.pantallas:
+        ruta_ref = os.path.join(RAIZ, 'build/aio-medidas', nombre + '.ref.json')
+        ref = json.load(open(ruta_ref)) if os.path.exists(ruta_ref) and not a.rehacer else medir_ilustracion(nombre, ruta_ref)
+        app = json.load(open(os.path.join(RAIZ, 'build/aio-capturas', nombre + '.medidas.json')))
+        app_txt = [m for m in app if m['tipo'] == 'txt']
+        app_ico = [m for m in app if m['tipo'] == 'icon']
+        app_caja = [m for m in app if m['tipo'] == 'caja']
+        grupos = [
+            ('texto', emparejar(ref['textos'], app_txt, lambda r: r['txt'], lambda m: m['valor'].strip()), lambda r: r['txt'], lambda r: r.get('lineas', 1) == 1),
+            ('ícono', emparejar(ref['iconos'], app_ico, lambda r: r['id'], lambda m: m['valor'].replace('-relleno', '')), lambda r: r['id'], lambda r: True),
+            ('caja', emparejar(ref['cajas'], app_caja, lambda r: r['c'].replace(' foc', ''), lambda m: m['valor']), lambda r: f"{r['c']} «{r['txt'][:24]}»", lambda r: True),
+        ]
+        print(f'== {nombre}')
+        filas = []
+        for tipo, pares, etiqueta, ancho_cuenta in grupos:
+            for r, m in pares:
+                if m is None:
+                    filas.append((999, tipo, etiqueta(r), 'FALTA en la app', r))
+                    continue
+                # El navegador pinta cada caja de redondear(x) a redondear(x + w): eso es lo que se compara.
+                # (Lo que está escalado —la portada enfocada— se compara con decimales.)
+                exacto = m['x'] != int(m['x']) or m['y'] != int(m['y'])
+                rd = (lambda v: v) if exacto else px
+                dx = m['x'] - rd(r['x'])
+                if tipo == 'texto':
+                    # el texto se compara por su línea base: arriba del texto + ascendente redondeado de la fuente
+                    asc = 0.984 if r.get('ff') == 'Space Grotesk' else 1984 / 2048
+                    dy = m.get('b', m['y']) - rd(r['y'] + round(r['fs'] * asc))
+                else:
+                    dy = m['y'] - rd(r['y'])
+                if tipo == 'caja':
+                    dw = (m['x'] + m['w']) - rd(r['x'] + r['w']) - dx
+                    dh = (m['y'] + m['h']) - rd(r['y'] + r['h']) - dy
+                else:
+                    dw = dh = 0.0  # textos e íconos: cuenta dónde empiezan
+                # El ancho/alto entero de un componente puede salir 1 px distinto del que pinta el navegador según
+                # en qué decimal le toque empezar (eso no se sabe al medir): ±1 en el borde derecho/de abajo se acepta.
+                # Lo escalado (decimales) se acepta hasta 1 px.
+                peor = max(abs(dx), abs(dy), max(0.0, abs(dw) - 1.0 + 0.5 * (abs(dw) > 1)), max(0.0, abs(dh) - 1.0 + 0.5 * (abs(dh) > 1)))
+                if exacto:
+                    peor = max(0.0, peor - 0.5)
+                filas.append((peor, tipo, etiqueta(r), f'dx {dx:+.1f}  dy {dy:+.1f}  dw {dw:+.1f}  dh {dh:+.1f}', r))
+        usados = {id(m) for _, pares, _, _ in grupos for _, m in pares if m is not None}
+        sobran = [m for m in app if id(m) not in usados]
+        for peor, tipo, et, txt, r in sorted(filas, key=lambda f: -f[0]):
+            if peor > a.umbral or a.todo:
+                print(f'  {"✗" if peor > a.umbral else "·"} {tipo:5} {et[:46]:46} {txt}   (ilustración x {r["x"]:.1f} y {r["y"]:.1f} w {r["w"]:.1f} h {r["h"]:.1f})')
+        for m in sobran:
+            print(f'  ? sobra en la app: {m["tipo"]} «{m["valor"]}» x {m["x"]:.0f} y {m["y"]:.0f}')
+        malos = sum(1 for f in filas if f[0] > a.umbral)
+        print(f'  {len(filas)} elementos · {malos} fuera de {a.umbral} px · {len(sobran)} de más')
+        fallas += malos + len(sobran)
+    sys.exit(1 if fallas else 0)
+
+
+if __name__ == '__main__':
+    main()
