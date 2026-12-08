@@ -44,20 +44,16 @@ import com.aio.ui.BotonIcono
 import com.aio.ui.CajaCss
 import com.aio.ui.ColumnaCss
 import com.aio.ui.FilaCss
-import com.aio.ui.Justificar
 import com.aio.ui.FondoCompartido
 import com.aio.ui.LocalAioTema
 import com.aio.ui.LocalFondoCompartido
+import com.aio.ui.MosaicoBiblioteca
 import com.aio.ui.Portada
 import com.aio.ui.Texto
 import com.aio.ui.Vidrio
-import com.aio.ui.LocalSombraTexto
-import com.aio.ui.bordePunteadoCss
 import com.aio.ui.degradadoLinealCss
 import com.aio.ui.filtroDesenfoque
-import com.aio.ui.medida
 import com.aio.ui.pesoCss
-import com.aio.ui.sombraTextoCss
 import com.aio.ui.texto
 import com.aio.ui.titulo
 
@@ -92,7 +88,7 @@ fun InicioConsola(datos: DatosInicio, enfocado: Int = 0, modifier: Modifier = Mo
                             enfocada = i == enfocado,
                         )
                     }
-                    MosaicoBiblioteca(datos.totalBiblioteca)
+                    MosaicoBiblioteca("Biblioteca", "Ver los ${datos.totalBiblioteca}")
                 }
                 if (juego != null) FichaJuego(juego, Modifier.offset(y = (-10).dp))
                 FilaCss(
@@ -177,25 +173,6 @@ private fun EstrellaCalificacion(llena: Boolean) {
     Box(Modifier.size(18.dp)) {
         if (llena) AioIcono(com.aio.ui.rellenar(AioIconos.Estrella), color, 18.dp)
         else AioIcono(AioIconos.Estrella, color, 18.dp)
-    }
-}
-
-/** Último mosaico de la fila: «Biblioteca · Ver los N», borde punteado de 1.5 #3A4357. */
-@Composable
-private fun MosaicoBiblioteca(total: Int) {
-    // button.cov con font:inherit (14 px normal) pero con el text-shadow de .cov
-    CompositionLocalProvider(LocalSombraTexto provides sombraTextoCss(Color.Black.copy(alpha = 0.6f), 0f, 1f, 3f)) {
-        ColumnaCss(
-            Modifier.medida("caja", "cov").size(132.dp, 186.dp).clip(RoundedCornerShape(12.dp)).background(AioColores.Tarjeta)
-                .bordePunteadoCss(1.5.dp, AioColores.BordeTenue, 12.dp),
-            separacion = 10.dp,
-            alinear = Alignment.CenterHorizontally,
-            justificar = Justificar.Centro,
-        ) {
-            AioIcono(AioIconos.Biblioteca, AioColores.Texto, 30.dp)
-            Texto("Biblioteca", texto(14.sp, FontWeight.Bold), sinCorte = true)
-            Texto("Ver los $total", texto(12.sp, color = AioColores.Apagado), sinCorte = true)
-        }
     }
 }
 

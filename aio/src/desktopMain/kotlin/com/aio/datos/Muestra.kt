@@ -24,8 +24,29 @@ data class JuegoReciente(
     val estrellas: Int = 4,
 )
 
-data class SeguirViendo(val titulo: String, val episodio: String, val falta: String, val progreso: Float, val color: Color)
-data class UltimaCancion(val titulo: String, val artista: String, val posicion: String, val color: Color)
+data class SeguirViendo(
+    val titulo: String,
+    val episodio: String,
+    val falta: String,
+    val progreso: Float,
+    val color: Color,
+    val capitulo: String? = null,
+)
+
+data class UltimaCancion(
+    val titulo: String,
+    val artista: String,
+    val posicion: String,
+    val color: Color,
+    /** Avance de la canción (0–1). */
+    val progreso: Float = 0f,
+)
+
+/** «Continuar jugando»: el último juego abierto. */
+data class ContinuarJugando(val juego: JuegoReciente, val ultimaVez: String, val amigosJugando: Int = 0)
+
+/** Descarga en curso (juegos). */
+data class DescargaActiva(val nombre: String, val porcentaje: Int, val velocidad: String, val falta: String? = null, val siguiente: String? = null)
 
 /** Lo que muestra el Inicio. Mientras no hay datos reales (primer arranque) se usan los de las ilustraciones. */
 data class DatosInicio(
@@ -33,6 +54,10 @@ data class DatosInicio(
     val totalBiblioteca: Int,
     val seguirViendo: SeguirViendo?,
     val ultimaCancion: UltimaCancion?,
+    val continuar: ContinuarJugando? = null,
+    val descarga: DescargaActiva? = null,
+    /** Juegos instalados (de [totalBiblioteca]). */
+    val instalados: Int = 0,
 )
 
 /** Datos de ejemplo de las ilustraciones (portadas, horas y nombres de muestra). */
@@ -49,7 +74,14 @@ object Muestra {
             JuegoReciente("Roblox", "1 h", Color(0xFF6B2E5A), Tienda.Xbox),
         ),
         totalBiblioteca = 124,
-        seguirViendo = SeguirViendo("The Last of Us", "T1 E3", "faltan 24 min", 0.6f, Color(0xFF2E4A3A)),
-        ultimaCancion = UltimaCancion("Luces de neón", "Los Satélites", "1:42 de 3:58", Color(0xFF3D2E7A)),
+        seguirViendo = SeguirViendo("The Last of Us", "T1 E3", "faltan 24 min", 0.6f, Color(0xFF2E4A3A), capitulo = "El camino"),
+        ultimaCancion = UltimaCancion("Luces de neón", "Los Satélites", "1:42 de 3:58", Color(0xFF3D2E7A), progreso = 0.42f),
+        continuar = ContinuarJugando(
+            JuegoReciente("HELLDIVERS 2", "315 h", Color(0xFF2E4A7A), Tienda.Steam),
+            ultimaVez = "ayer",
+            amigosJugando = 2,
+        ),
+        descarga = DescargaActiva("Bodycam", 62, "18 MB/s"),
+        instalados = 37,
     )
 }

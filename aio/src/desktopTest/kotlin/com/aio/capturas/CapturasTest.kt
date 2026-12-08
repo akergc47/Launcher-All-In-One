@@ -6,6 +6,8 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
 import com.aio.datos.Muestra
 import com.aio.inicio.InicioConsola
+import com.aio.inicio.InicioEscritorio
+import com.aio.inicio.InicioEscritorio
 import com.aio.ui.ConEstiloBase
 import com.aio.ui.LocalRegistroMedidas
 import com.aio.ui.RegistroMedidas
@@ -37,6 +39,7 @@ class CapturasTest {
         }
     }
 
-    @Test
-    fun inicioConsola() = capturar("Main", 1440, 810) { InicioConsola(Muestra.inicio) }
+    @Test fun inicioConsola() = capturar("Main", 1440, 810) { InicioConsola(Muestra.inicio) }
+
+    @Test fun inicioEscritorio() = capturar("InicioEscritorio", 1440, 810) { InicioEscritorio(Muestra.inicio) }
 }
