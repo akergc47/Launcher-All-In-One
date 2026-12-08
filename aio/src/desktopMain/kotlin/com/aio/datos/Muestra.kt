@@ -22,6 +22,8 @@ data class JuegoReciente(
     val horasJugadas: String = horas,
     val faltan: String? = null,
     val estrellas: Int = 4,
+    /** «te faltan ~48 h» (versión corta de [faltan]). */
+    val faltanCorto: String? = null,
 )
 
 data class SeguirViendo(
@@ -45,6 +47,9 @@ data class UltimaCancion(
 /** «Continuar jugando»: el último juego abierto. */
 data class ContinuarJugando(val juego: JuegoReciente, val ultimaVez: String, val amigosJugando: Int = 0)
 
+/** Una tarjeta de «Para ti» (de la pestaña Descubrir). */
+data class Sugerencia(val titulo: String, val detalle: String, val color: Color)
+
 /** Descarga en curso (juegos). */
 data class DescargaActiva(val nombre: String, val porcentaje: Int, val velocidad: String, val falta: String? = null, val siguiente: String? = null)
 
@@ -58,13 +63,16 @@ data class DatosInicio(
     val descarga: DescargaActiva? = null,
     /** Juegos instalados (de [totalBiblioteca]). */
     val instalados: Int = 0,
+    val paraTi: List<Sugerencia> = emptyList(),
+    val canalesTv: Int = 0,
+    val pestanasNavegador: Int = 0,
 )
 
 /** Datos de ejemplo de las ilustraciones (portadas, horas y nombres de muestra). */
 object Muestra {
     val inicio = DatosInicio(
         recientes = listOf(
-            JuegoReciente("Red Dead Redemption 2", "2.6 h", Color(0xFF7A2E2E), Tienda.Steam, horasJugadas = "2.6 h jugadas", faltan = "Te faltan ~48 h para la historia", estrellas = 4),
+            JuegoReciente("Red Dead Redemption 2", "2.6 h", Color(0xFF7A2E2E), Tienda.Steam, horasJugadas = "2.6 h jugadas", faltan = "Te faltan ~48 h para la historia", estrellas = 4, faltanCorto = "te faltan ~48 h"),
             JuegoReciente("HELLDIVERS 2", "315 h", Color(0xFF2E4A7A), Tienda.Steam),
             JuegoReciente("Need for Speed Heat", "58 h", Color(0xFF3D2E7A), Tienda.Steam),
             JuegoReciente("Bodycam", "10 h", Color(0xFF2E6B5A), Tienda.Steam),
@@ -83,5 +91,13 @@ object Muestra {
         ),
         descarga = DescargaActiva("Bodycam", 62, "18 MB/s"),
         instalados = 37,
+        paraTi = listOf(
+            Sugerencia("Recomendado", "Por tus horas en acción", Color(0xFF4A4F5C)),
+            Sugerencia("Mejor valorado", "97 % positivas en Steam", Color(0xFF2E5F7A)),
+            Sugerencia("Recién estrenado", "Salió esta semana", Color(0xFF6B2E5A)),
+            Sugerencia("Oferta", "-60 % en una tienda", Color(0xFF5A6B2E)),
+        ),
+        canalesTv = 412,
+        pestanasNavegador = 3,
     )
 }

@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import kotlin.math.floor
 import kotlin.math.max
+import kotlin.math.min
 
 /*
  * Filas, columnas y cajas que acomodan como el navegador de las ilustraciones (flexbox).
@@ -460,4 +461,47 @@ fun Modifier.anchoMaximoPct(pct: Float): Modifier = this.layout { m, c ->
     val tope = if (c.hasBoundedWidth) floor(c.maxWidth * pct).toInt() else Constraints.Infinity
     val p = m.measure(c.copy(minWidth = minOf(c.minWidth, tope), maxWidth = tope))
     layout(p.width, p.height) { p.place(0, 0) }
+}
+
+/**
+ * display:grid con [columnas] columnas iguales (repeat(n, minmax(0, 1fr))) y [separacion] entre celdas. Cada hijo
+ * va al inicio de su celda (con su propio tamaño, a lo más el de la celda); el alto de cada fila es el del hijo más
+ * alto. Con [estirar] los hijos toman el ancho de su celda.
+ */
+@Composable
+fun RejillaCss(
+    columnas: Int,
+    modifier: Modifier = Modifier,
+    separacion: Dp = 0.dp,
+    separacionFilas: Dp = separacion,
+    estirar: Boolean = false,
+    contenido: @Composable () -> Unit,
+) {
+    val datos = remember { DatosCss() }
+    Layout(contenido, modifier.datosCss(datos)) { medibles, c ->
+        val gap = separacion.toPx()
+        val gapF = separacionFilas.toPx()
+        val total = if (c.hasBoundedWidth) c.maxWidth.toFloat() else 0f
+        val celda = max(0f, (total - gap * (columnas - 1)) / columnas)
+        val placeables = medibles.mapIndexed { i, m ->
+            val x = (i % columnas) * (celda + gap)
+            val w = max(0, px(x + celda) - px(x))
+            m.measure(if (estirar) Constraints(w, w, 0, Constraints.Infinity) else Constraints(maxWidth = w))
+        }
+        val filas = (medibles.size + columnas - 1) / columnas
+        val ys = FloatArray(filas)
+        var y = 0f
+        for (f in 0 until filas) {
+            ys[f] = y
+            val alto = (f * columnas until min(medibles.size, (f + 1) * columnas)).maxOfOrNull { placeables[it].altoExacto(medibles[it].css) } ?: 0f
+            y += alto + if (f < filas - 1) gapF else 0f
+        }
+        val (alto, sobraH) = enteroYSobra(y, c.minHeight, c.maxHeight, false)
+        datos.sobraAlto = sobraH
+        layout(if (c.hasBoundedWidth) c.maxWidth else 0, alto) {
+            placeables.forEachIndexed { i, p ->
+                colocar(p, medibles[i].css, datos.residuoX + (i % columnas) * (celda + gap), datos.residuoY + ys[i / columnas])
+            }
+        }
+    }
 }

@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.aio.datos.DatosInicio
 import com.aio.shell.BarraSuperior
 import com.aio.shell.FilaPistas
@@ -81,7 +82,8 @@ fun InicioEscritorio(datos: DatosInicio, enfocado: Int = 1, modifier: Modifier =
                 sinCorte = true,
             )
         }
-        FilaCss(Modifier.padding(horizontal = 32.dp, vertical = 26.dp), separacion = 14.dp) {
+        // z-index 2 de la portada enfocada: su sombra queda encima de lo de abajo
+        FilaCss(Modifier.zIndex(2f).padding(horizontal = 32.dp, vertical = 26.dp), separacion = 14.dp) {
             datos.recientes.forEachIndexed { i, j ->
                 Portada(
                     nombre = j.nombre, detalle = j.horas, color = j.color,

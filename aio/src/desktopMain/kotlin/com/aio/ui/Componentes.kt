@@ -214,28 +214,28 @@ fun Insignia(etiqueta: String, fondo: Color, modifier: Modifier = Modifier) {
 }
 
 /**
- * «.cov»: portada de 132×186 con insignia (a 6 de arriba y de la derecha), nombre y horas abajo (relleno 10).
- * Con [enfocada]: anillo blanco de 3, sombra 0 18 34 al 55 %, sube 6 y crece a 1.1 en 280 ms con
- * cubic-bezier(.2,.8,.2,1), y queda encima de las demás (z-index 2).
+ * Base de «.cov»: caja con radio 12, el color de fondo, la insignia de tienda (a 6 de arriba y de la derecha) y,
+ * con [enfocada], anillo blanco de 3, sombra 0 18 34 al 55 %, sube 6 y crece a 1.1 en 280 ms con
+ * cubic-bezier(.2,.8,.2,1), y queda encima de las demás (z-index 2). El [contenido] lleva el text-shadow de «.cov».
  */
 @Composable
-fun Portada(
-    nombre: String,
-    detalle: String?,
+fun PortadaBase(
     color: Color,
-    insignia: String?,
-    colorInsignia: Color,
     enfocada: Boolean,
     modifier: Modifier = Modifier,
     ancho: Dp = 132.dp,
     alto: Dp = 186.dp,
     radio: Dp = 12.dp,
+    insignia: String? = null,
+    colorInsignia: Color = Color.Black.copy(alpha = 0.72f),
+    contenido: @Composable () -> Unit,
 ) {
     val escala by animateFloatAsState(if (enfocada) 1.1f else 1f, tween(DuracionEnfoque, easing = CurvaEnfoque))
     val subida by animateFloatAsState(if (enfocada) -6f else 0f, tween(DuracionEnfoque, easing = CurvaEnfoque))
     val brillo by animateFloatAsState(if (enfocada) 1f else 0f, tween(DuracionEnfoque, easing = CurvaEnfoque))
     val forma = RoundedCornerShape(radio)
-    Box(
+    // CajaCss (y no Box) para que lo que se redondeó al colocar la portada llegue a la insignia y al texto
+    CajaCss(
         modifier
             .zIndex(if (enfocada) 2f else 0f)
             .size(ancho, alto)
@@ -252,25 +252,44 @@ fun Portada(
             .clip(forma)
             .background(color),
     ) {
-        // .cov: text-shadow 0 1px 3px rgba(0,0,0,.6) para el nombre y las horas
+        // .cov: text-shadow 0 1px 3px rgba(0,0,0,.6) para todo el texto de adentro
         CompositionLocalProvider(LocalSombraTexto provides sombraTextoCss(Color.Black.copy(alpha = 0.6f), 0f, 1f, 3f)) {
-            CajaCss(Modifier.fillMaxSize().padding(10.dp), alineacion = Alignment.BottomStart) {
-                ColumnaCss {
-                    Texto(nombre, texto(13.sp, FontWeight.Bold, Color.White, interlineado = 15.6.sp))
-                    if (detalle != null) {
-                        // opacity .85 en CSS aplica al texto y a su sombra juntos
-                        Texto(
-                            detalle,
-                            texto(11.sp, FontWeight.Medium, Color.White, interlineado = 13.2.sp),
-                            Modifier.padding(top = 3.dp).graphicsLayer { alpha = 0.85f },
-                        )
-                    }
-                }
-            }
+            contenido()
         }
         if (insignia != null) {
             CajaCss(Modifier.fillMaxSize().padding(6.dp), alineacion = Alignment.TopEnd) {
                 Insignia(insignia, colorInsignia)
+            }
+        }
+    }
+}
+
+/** «.cov»: portada con insignia, nombre (13 negritas) y horas (11, al 85 %) abajo a la izquierda, relleno 10. */
+@Composable
+fun Portada(
+    nombre: String,
+    detalle: String?,
+    color: Color,
+    insignia: String?,
+    colorInsignia: Color,
+    enfocada: Boolean,
+    modifier: Modifier = Modifier,
+    ancho: Dp = 132.dp,
+    alto: Dp = 186.dp,
+    radio: Dp = 12.dp,
+) {
+    PortadaBase(color, enfocada, modifier, ancho, alto, radio, insignia, colorInsignia) {
+        CajaCss(Modifier.fillMaxSize().padding(10.dp), alineacion = Alignment.BottomStart) {
+            ColumnaCss {
+                Texto(nombre, texto(13.sp, FontWeight.Bold, Color.White, interlineado = 15.6.sp))
+                if (detalle != null) {
+                    // opacity .85 en CSS aplica al texto y a su sombra juntos
+                    Texto(
+                        detalle,
+                        texto(11.sp, FontWeight.Medium, Color.White, interlineado = 13.2.sp),
+                        Modifier.padding(top = 3.dp).graphicsLayer { alpha = 0.85f },
+                    )
+                }
             }
         }
     }

@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.aio.datos.DatosInicio
 import com.aio.datos.JuegoReciente
 import com.aio.datos.SeguirViendo
@@ -74,8 +75,9 @@ fun InicioConsola(datos: DatosInicio, enfocado: Int = 0, modifier: Modifier = Mo
             Column(Modifier.fillMaxSize()) {
                 BarraSuperior(activa = Seccion.Inicio)
                 // Fila de portadas: relleno 24 32 12, margin-top −10 (todo lo de abajo sube 10), separación 14
+                // z-index 2 de la portada enfocada: su sombra queda encima de la ficha de abajo
                 FilaCss(
-                    Modifier.offset(y = (-10).dp).padding(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 12.dp),
+                    Modifier.zIndex(2f).offset(y = (-10).dp).padding(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 12.dp),
                     separacion = 14.dp,
                 ) {
                     datos.recientes.forEachIndexed { i, j ->
