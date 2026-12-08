@@ -123,6 +123,10 @@ fun Avatar(
     tamano: Dp = 20.dp,
     borde: Color? = AioColores.Fondo,
     encimar: Boolean = true,
+    /** En las ilustraciones que usan <i class="av"> la letra sale inclinada (cursiva hecha por el navegador). */
+    cursiva: Boolean = false,
+    /** Dentro de una portada («.cov», line-height 1.2) la letra va con interlineado de 10.8. */
+    enPortada: Boolean = false,
 ) {
     CajaCss(
         modifier
@@ -131,7 +135,8 @@ fun Avatar(
             .cajaCss(fondo = color, radio = tamano / 2, borde = if (borde != null) 2.dp else 0.dp, colorBorde = borde ?: Color.Transparent),
         alineacion = androidx.compose.ui.Alignment.Center,
     ) {
-        Texto(letra, texto(9.sp, FontWeight.ExtraBold, Color.White), sinCorte = true)
+        val estilo = texto(9.sp, FontWeight.ExtraBold, Color.White, interlineado = if (enPortada) 10.8.sp else androidx.compose.ui.unit.TextUnit.Unspecified)
+        Texto(letra, if (cursiva) estilo.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic) else estilo, sinCorte = true)
     }
 }
 

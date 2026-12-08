@@ -263,3 +263,37 @@ fun Modifier.fondoMovilCss(
         }
     }
 }
+
+/**
+ * -webkit-box-reflect: below [separacion] linear-gradient(transparent [corte], rgba(255,255,255,[alfa])) y, si
+ * [brillo] ≠ 1, filter: brightness(brillo) para el elemento y su reflejo. El reflejo es la parte de abajo del
+ * elemento volteada, justo debajo, que se desvanece hacia el elemento.
+ */
+fun Modifier.reflejoCss(separacion: Dp, corte: Float, alfa: Float, brillo: Float = 1f): Modifier = this.drawWithContent {
+    val h = size.height
+    val gap = separacion.toPx()
+    val capa = androidx.compose.ui.graphics.Paint().apply {
+        if (brillo != 1f) {
+            colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(
+                androidx.compose.ui.graphics.ColorMatrix(
+                    floatArrayOf(brillo, 0f, 0f, 0f, 0f, 0f, brillo, 0f, 0f, 0f, 0f, 0f, brillo, 0f, 0f, 0f, 0f, 0f, 1f, 0f),
+                ),
+            )
+        }
+    }
+    drawIntoCanvas { it.saveLayer(androidx.compose.ui.geometry.Rect(-h, -h, size.width + h, 2 * h + gap + h), capa) }
+    drawContent()
+    drawIntoCanvas { it.saveLayer(androidx.compose.ui.geometry.Rect(0f, h + gap, size.width, 2 * h + gap), androidx.compose.ui.graphics.Paint()) }
+    withTransform({
+        translate(0f, 2 * h + gap)
+        scale(1f, -1f, pivot = Offset.Zero)
+    }) {
+        this@drawWithContent.drawContent()
+        drawRect(
+            Brush.verticalGradient(0f to Color.Transparent, corte to Color.Transparent, 1f to Color.White.copy(alpha = alfa), startY = 0f, endY = h),
+            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+        )
+    }
+    drawIntoCanvas { it.restore() }
+    drawIntoCanvas { it.restore() }
+}

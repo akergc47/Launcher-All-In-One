@@ -56,6 +56,13 @@ fun Vidrio(
     nivel: NivelVidrio = NivelVidrio.Normal,
     /** Otro fondo en lugar del degradado blanco de 135° (p. ej. las columnas con su color arriba). */
     fondoPropio: Brush? = null,
+    /** background-color debajo del degradado (p. ej. rgba(20,24,33,.45) en el Carrusel). */
+    colorFondo: Color = Color.Transparent,
+    /**
+     * Con los brillos ::before/::after y los bordes de luz a los lados (la mayoría de las ilustraciones). Sin ellos
+     * (Carrusel): solo el degradado, la luz de arriba (inset 0 1px), la de abajo (inset 0 -1px 1px) y la sombra.
+     */
+    capas: Boolean = true,
     contenido: @Composable () -> Unit,
 ) {
     val forma = RoundedCornerShape(radio)
@@ -88,13 +95,17 @@ fun Vidrio(
                             p.place(-posicion.x.roundToInt(), -posicion.y.roundToInt())
                         }
                     },
-                ) { fondo.dibujar() }
+                ) {
+                    // la copia del fondo no se anota para la revisión (ya se anotó el de verdad)
+                    CompositionLocalProvider(LocalRegistroMedidas provides null) { fondo.dibujar() }
+                }
             }
         }
         // fondo de 135°, las sombras «inset» del propio .glass (dentro del borde de 1 px) y el borde
         Box(
             Modifier
                 .absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp)
+                .background(colorFondo)
                 .background(
                     fondoPropio ?: degradadoLinealCss(
                         135f,
@@ -106,38 +117,54 @@ fun Vidrio(
                 .border(1.dp, Color.White.copy(alpha = 0.32f), forma)
                 .sombrasInteriores(
                     r - 1f,
-                    Sombra(Color.White.copy(alpha = 0.70f), y = 1f, interior = true),
-                    Sombra(Color.White.copy(alpha = 0.20f), y = -1f, desenfoque = 1f, interior = true),
-                    Sombra(Color.White.copy(alpha = 0.14f), x = 1f, interior = true),
-                    Sombra(Color.White.copy(alpha = 0.10f), x = -1f, interior = true),
+                    *(
+                        listOf(
+                            Sombra(Color.White.copy(alpha = 0.70f), y = 1f, interior = true),
+                            Sombra(Color.White.copy(alpha = 0.20f), y = -1f, desenfoque = 1f, interior = true),
+                        ) + if (capas) {
+                            listOf(
+                                Sombra(Color.White.copy(alpha = 0.14f), x = 1f, interior = true),
+                                Sombra(Color.White.copy(alpha = 0.10f), x = -1f, interior = true),
+                            )
+                        } else {
+                            emptyList()
+                        }
+                        ).toTypedArray(),
                     margen = 1f,
                 ),
         )
-        // ::before: ocupa el interior del borde (radio 18) con dos brillos radiales
-        Box(
-            Modifier
-                .absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp)
-                .padding(1.dp)
-                .clip(forma)
-                .drawBehind {
-                    degradadoRadialElipse(1.4f, 0.7f, 0.12f, -0.12f, Color.White.copy(alpha = 0.42f), 0.46f)
-                    degradadoRadialElipse(0.9f, 0.6f, 1f, 1.25f, Color.White.copy(alpha = 0.16f), 0.52f)
-                },
-        )
-        // ::after: 1 px más adentro (radio 18), brillo arriba y sombra abajo
-        Box(
-            Modifier
-                .absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp)
-                .padding(2.dp)
-                .sombrasInteriores(
-                    r,
-                    Sombra(Color.White.copy(alpha = 0.35f), y = 10f, desenfoque = 18f, extension = -10f, interior = true),
-                    Sombra(Color.Black.copy(alpha = 0.30f), y = -12f, desenfoque = 20f, extension = -12f, interior = true),
-                ),
-        )
+        if (capas) CapasVidrio(forma, r)
         // el contenido va dentro del borde y hereda el text-shadow 0 1px 2px rgba(0,0,0,.3) del .glass
         CompositionLocalProvider(LocalSombraTexto provides sombraTextoCss(Color.Black.copy(alpha = 0.3f), 0f, 1f, 2f)) {
             CajaCss(Modifier.padding(1.dp), contenido = contenido)
         }
     }
 }
+
+/** ::before (dos brillos radiales) y ::after (brillo arriba, sombra abajo) del «.glass». */
+@Composable
+private fun CapasVidrio(forma: RoundedCornerShape, r: Float) {
+    // ::before: ocupa el interior del borde (radio 18) con dos brillos radiales
+    Box(
+        Modifier
+            .absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp)
+            .padding(1.dp)
+            .clip(forma)
+            .drawBehind {
+                degradadoRadialElipse(1.4f, 0.7f, 0.12f, -0.12f, Color.White.copy(alpha = 0.42f), 0.46f)
+                degradadoRadialElipse(0.9f, 0.6f, 1f, 1.25f, Color.White.copy(alpha = 0.16f), 0.52f)
+            },
+    )
+    // ::after: 1 px más adentro (radio 18), brillo arriba y sombra abajo
+    Box(
+        Modifier
+            .absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp)
+            .padding(2.dp)
+            .sombrasInteriores(
+                r,
+                Sombra(Color.White.copy(alpha = 0.35f), y = 10f, desenfoque = 18f, extension = -10f, interior = true),
+                Sombra(Color.Black.copy(alpha = 0.30f), y = -12f, desenfoque = 20f, extension = -12f, interior = true),
+            ),
+    )
+}
+

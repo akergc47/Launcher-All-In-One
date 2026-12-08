@@ -25,7 +25,9 @@
       if (r.width === 0 && r.height === 0) continue;
       const cs = getComputedStyle(n.parentElement);
       if (parseFloat(cs.opacity) === 0) continue;
-      out.textos.push({ txt: t, lineas: rg.getClientRects().length, fs: parseFloat(cs.fontSize), ff: cs.fontFamily.split(',')[0].replace(/["']/g, '').trim(), ...caja(r) });
+      const tt = cs.textTransform;
+      const t2 = tt === 'uppercase' ? t.toUpperCase() : tt === 'lowercase' ? t.toLowerCase() : t;
+      out.textos.push({ txt: t2, lineas: rg.getClientRects().length, fs: parseFloat(cs.fontSize), lh: parseFloat(cs.lineHeight) || 0, ff: cs.fontFamily.split(',')[0].replace(/["']/g, '').trim(), ...caja(r) });
     } else {
       const r = n.getBoundingClientRect();
       if (n.localName === 'svg') {

@@ -119,13 +119,24 @@ def main():
                     continue
                 # El navegador pinta cada caja de redondear(x) a redondear(x + w): eso es lo que se compara.
                 # (Lo que está escalado —la portada enfocada— se compara con decimales.)
-                exacto = m['x'] != int(m['x']) or m['y'] != int(m['y'])
+                # ¿está escalado (transform: scale)? En un texto de un renglón se nota en su alto; en lo demás, en
+                # medidas con decimales.
+                k = 1.0
+                if tipo == 'texto':
+                    asc, desc = (0.984, 0.292) if r.get('ff') == 'Space Grotesk' else (1984 / 2048, 494 / 2048)
+                    A, D = round(r['fs'] * asc), round(r['fs'] * desc)
+                    n = r.get('lineas', 1)
+                    esperado = (A + D) if n == 1 else (n - 1) * (r.get('lh') or (A + D)) + A + D
+                    if esperado > 0 and abs(r['h'] / esperado - 1) > 0.02:
+                        k = r['h'] / esperado
+                    exacto = k != 1.0
+                else:
+                    exacto = m['x'] != int(m['x']) or m['y'] != int(m['y']) or r['w'] != int(r['w']) or r['h'] != int(r['h'])
                 rd = (lambda v: v) if exacto else px
                 dx = m['x'] - rd(r['x'])
                 if tipo == 'texto':
                     # el texto se compara por su línea base: arriba del texto + ascendente redondeado de la fuente
-                    asc = 0.984 if r.get('ff') == 'Space Grotesk' else 1984 / 2048
-                    dy = m.get('b', m['y']) - rd(r['y'] + round(r['fs'] * asc))
+                    dy = m.get('b', m['y']) - rd(r['y'] + A * k)
                 else:
                     dy = m['y'] - rd(r['y'])
                 if tipo == 'caja':

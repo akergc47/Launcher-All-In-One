@@ -199,10 +199,12 @@ fun Boton(
     relleno: PaddingValues = PaddingValues(vertical = 10.dp, horizontal = 16.dp),
     separacion: Dp = 8.dp,
     justificar: Justificar = Justificar.Inicio,
+    /** Clase de la ilustración para la revisión con medir.py («btn», «chip»…). */
+    clase: String = "btn",
     contenido: @Composable () -> Unit,
 ) {
     FilaCss(
-        modifier.medida("caja", "btn").clip(forma).background(fondo).padding(relleno),
+        modifier.medida("caja", clase).clip(forma).background(fondo).padding(relleno),
         separacion = separacion,
         justificar = justificar,
         contenido = contenido,

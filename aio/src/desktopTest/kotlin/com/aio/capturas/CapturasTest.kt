@@ -5,7 +5,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
 import com.aio.datos.Muestra
+import com.aio.datos.MuestraCarrusel
 import com.aio.datos.MuestraPanel
+import com.aio.inicio.InicioCarrusel
 import com.aio.inicio.InicioColumnas
 import com.aio.inicio.InicioConsola
 import com.aio.inicio.InicioEscritorio
@@ -38,8 +40,10 @@ class CapturasTest {
         try {
             // Primer cuadro y luego 740 ms después: las animaciones de enfoque ya terminaron y las que no paran
             // (fondos que se mueven) quedan en el mismo momento que en las referencias (Chrome a ~740 ms de cargar).
+            // (las animaciones arrancan en el primer cuadro después de componer: por eso el cuadro de 1 ms)
             escena.render(0)
-            val imagen = escena.render(740_000_000L)
+            escena.render(1_000_000L)
+            val imagen = escena.render(741_000_000L)
             val png = imagen.encodeToData(EncodedImageFormat.PNG) ?: error("No se pudo codificar $nombre")
             File(salida, "$nombre.png").writeBytes(png.bytes)
             File(salida, "$nombre.medidas.json").writeText(registro.json())
@@ -59,4 +63,8 @@ class CapturasTest {
     @Test fun inicioColumnas() = capturar("InicioColumnas", 1440, 810) { InicioColumnas(Muestra.inicio) }
 
     @Test fun inicioPanel() = capturar("InicioPanel", 1440, 810) { InicioPanel(MuestraPanel.panel) }
+
+    @Test fun inicioCarrusel() = capturar("InicioCarrusel", 1440, 810) {
+        InicioCarrusel(Muestra.inicio, MuestraCarrusel.juegos, MuestraCarrusel.enfocado, MuestraCarrusel.filtros)
+    }
 }

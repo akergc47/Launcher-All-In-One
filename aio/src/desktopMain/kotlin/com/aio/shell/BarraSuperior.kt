@@ -69,11 +69,14 @@ fun BarraSuperior(
     enConfiguracion: Boolean = false,
     mostrarNavegador: Boolean = true,
     estado: EstadoSistema = EstadoSistema(),
+    /** «minmax(0,1fr) auto minmax(0,1fr)» (algunas ilustraciones): los lados miden igual aunque la derecha no quepa. */
+    ladosIguales: Boolean = false,
 ) {
     val acento = LocalAioTema.current.acento
     RejillaTresColumnas(
         modifier.fillMaxWidth().padding(vertical = 14.dp, horizontal = 32.dp),
         separacion = 18.dp,
+        ladosIguales = ladosIguales,
         izquierda = {
             CajaCss(
                 Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(acento),
@@ -169,6 +172,7 @@ private fun IconoBateria(nivel: Float) {
 fun RejillaTresColumnas(
     modifier: Modifier,
     separacion: androidx.compose.ui.unit.Dp,
+    ladosIguales: Boolean = false,
     izquierda: @Composable () -> Unit,
     centro: @Composable () -> Unit,
     derecha: @Composable () -> Unit,
@@ -184,7 +188,7 @@ fun RejillaTresColumnas(
         val lado = max(0f, (total - anchoC - 2 * sep) / 2f)
         val pr = r.map { it.measure(libre) }
         val anchoR = r.indices.maxOfOrNull { exacto(r[it], pr[it]) } ?: 0f
-        val izq = if (anchoR > lado) max(0f, total - anchoC - 2 * sep - anchoR) else lado
+        val izq = if (anchoR > lado && !ladosIguales) max(0f, total - anchoC - 2 * sep - anchoR) else lado
         val pl = l.map { it.measure(Constraints(maxWidth = floor(izq).toInt(), maxHeight = restr.maxHeight)) }
         val alto = listOf(pl, pc, pr).flatten().maxOfOrNull { it.height } ?: 0
         fun px(v: Float) = floor(v + 0.5f).toInt()

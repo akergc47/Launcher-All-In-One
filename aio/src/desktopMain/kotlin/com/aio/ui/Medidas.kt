@@ -43,6 +43,8 @@ fun Modifier.medida(tipo: String, valor: String, base: (() -> Float)? = null): M
         // sin recortar (como getBoundingClientRect): lo que queda fuera de un contenedor que recorta también cuenta
         val a = c.localToRoot(androidx.compose.ui.geometry.Offset.Zero)
         val z = c.localToRoot(androidx.compose.ui.geometry.Offset(c.size.width.toFloat(), c.size.height.toFloat()))
-        registro.anotar(clave, RegistroMedidas.Medida(tipo, valor, a.x, a.y, z.x - a.x, z.y - a.y, base?.let { a.y + it() }))
+        // la línea base también pasa por la escala de lo que esté escalado
+        val b = base?.let { c.localToRoot(androidx.compose.ui.geometry.Offset(0f, it())).y }
+        registro.anotar(clave, RegistroMedidas.Medida(tipo, valor, a.x, a.y, z.x - a.x, z.y - a.y, b))
     }
 }
