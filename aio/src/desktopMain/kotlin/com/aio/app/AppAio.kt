@@ -42,6 +42,9 @@ import com.aio.entrada.TipoEvento
 import com.aio.entrada.rememberMapaEnfoque
 import com.aio.inicio.EstiloInicio
 import com.aio.juegos.EstadoJuegos
+import com.aio.juegos.aBiblioteca
+import com.aio.datos.LocalAbrirJuego
+import com.aio.ui.CajaCss
 import com.aio.juegos.MotorJuegos
 import com.aio.inicio.InicioCarrusel
 import com.aio.inicio.InicioColumnas
@@ -134,7 +137,13 @@ fun AppAio(
                     }
                 }
                 when (estado.encima) {
-                    Encima.Nada -> SeccionActual(estado, motor, juegos, cine, densidadOriginal)
+                    Encima.Nada -> CajaCss(Modifier.fillMaxSize()) {
+                        // un clic (o A) en una portada del Inicio abre la página del juego
+                        CompositionLocalProvider(LocalAbrirJuego provides { j -> j.id?.let { juegos.ficha = it } }) {
+                            SeccionActual(estado, motor, juegos, cine, densidadOriginal)
+                        }
+                        CapasDeJuegos(motor, juegos)
+                    }
                     Encima.Configuracion -> PantallaConfiguracion(estado, abrirEnlace)
                     Encima.Temas -> PantallaTemas(estado)
                     Encima.Editor -> PantallaEditor(estado)
@@ -147,7 +156,7 @@ fun AppAio(
 @Composable
 private fun SeccionActual(estado: EstadoAio, motor: MotorJuegos, juegos: EstadoJuegos, cine: @Composable () -> Unit, densidadOriginal: Density) {
     when (estado.seccion) {
-        Seccion.Inicio -> InicioActual(estado)
+        Seccion.Inicio -> InicioActual(estado, motor, juegos)
         Seccion.Juegos -> PantallaJuegos(estado, motor, juegos)
         Seccion.Cine -> ColumnaCss(Modifier.fillMaxSize()) {
             BarraSuperior(Seccion.Cine)
@@ -177,11 +186,15 @@ private fun Pendiente(texto: String) {
 
 /** El Inicio: el tema puesto en el Inicio o, si no hay, el estilo elegido. Izquierda/derecha mueven el enfoque. */
 @Composable
-private fun InicioActual(estado: EstadoAio) {
-    val datos = Muestra.inicio
+private fun InicioActual(estado: EstadoAio, motor: MotorJuegos, juegos: EstadoJuegos) {
+    val todos = remember(motor.juegos) { motor.juegos.filter { !it.hidden }.map { it.aBiblioteca() } }
+    val reales = todos.isNotEmpty()
+    val datos = remember(todos) { if (reales) datosInicioReales(todos) else Muestra.inicio }
+    val panel = remember(todos) { if (reales) panelReal(todos) else MuestraPanel.panel }
+    val carrusel = remember(todos) { if (reales) carruselReal(todos) else MuestraCarrusel.juegos }
     val tema = estado.temaInicio
     val total = when {
-        tema == null && estado.estiloInicio == EstiloInicio.Carrusel -> MuestraCarrusel.juegos.size
+        tema == null && estado.estiloInicio == EstiloInicio.Carrusel -> carrusel.size
         else -> datos.recientes.size
     }
     ManejarEntrada { e ->
@@ -202,6 +215,16 @@ private fun InicioActual(estado: EstadoAio) {
         when (e.boton) {
             Boton.Izquierda -> { estado.enfocadoInicio = (estado.enfocadoInicio - 1).coerceAtLeast(0); true }
             Boton.Derecha -> { estado.enfocadoInicio = (estado.enfocadoInicio + 1).coerceAtMost(total - 1); true }
+            // A: la página del juego enfocado
+            Boton.A -> {
+                if (e.tipo != TipoEvento.Pulsar) return@ManejarEntrada true
+                val f = estado.enfocadoInicio.coerceIn(0, (total - 1).coerceAtLeast(0))
+                val id = if (tema == null && estado.estiloInicio == EstiloInicio.Carrusel) carrusel.getOrNull(f)?.id
+                else if (tema == null && estado.estiloInicio == EstiloInicio.Mosaico) datos.recientes.firstOrNull()?.id
+                else datos.recientes.getOrNull(f)?.id
+                id?.let { juegos.ficha = it }
+                true
+            }
             else -> false
         }
     }
@@ -213,8 +236,8 @@ private fun InicioActual(estado: EstadoAio) {
             EstiloInicio.Consola -> InicioConsola(datos, enfocado = f)
             EstiloInicio.Escritorio -> InicioEscritorio(datos, enfocado = f)
             EstiloInicio.Mosaico -> InicioMosaico(datos)
-            EstiloInicio.Panel -> InicioPanel(MuestraPanel.panel)
-            EstiloInicio.Carrusel -> InicioCarrusel(datos, MuestraCarrusel.juegos, f, MuestraCarrusel.filtros)
+            EstiloInicio.Panel -> InicioPanel(panel)
+            EstiloInicio.Carrusel -> InicioCarrusel(datos, carrusel, f, MuestraCarrusel.filtros)
             EstiloInicio.Minimal -> InicioMinimal(datos, enfocado = f)
             EstiloInicio.Columnas -> InicioColumnas(datos, columna = estado.columnaInicio, renglon = estado.enfocadoInicio)
         }

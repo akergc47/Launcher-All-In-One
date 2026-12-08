@@ -12,6 +12,10 @@ data class JuegoCarrusel(
     val modos: String = "",
     /** Portada que se mueve (degradado de 135°) en lugar del color liso. */
     val fondoMovil: List<Pair<Float, Color>>? = null,
+    /** Archivo o dirección de la portada (si no, se ve [color]). */
+    val portada: String? = null,
+    /** Id del juego en la biblioteca (null en los datos de ejemplo). */
+    val id: String? = null,
 )
 
 /** Cómo se ve lo elegido en un grupo de filtros: con el color principal, con ✓ o solo resaltado. */

@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aio.datos.DatosPanel
+import com.aio.datos.LocalAbrirJuego
 import com.aio.shell.BarraSuperior
 import com.aio.shell.FilaPistas
 import com.aio.shell.Pista
@@ -115,7 +116,10 @@ fun InicioPanel(p: DatosPanel, modifier: Modifier = Modifier) {
                         // overflow:hidden: lo que no cabe se corta
                         FilaCss(Modifier.clipToBounds(), separacion = 10.dp) {
                             p.fijados.forEach { j ->
-                                Portada(j.nombre, null, j.color, j.tienda.insignia, j.tienda.color, false, ancho = 150.dp, alto = 84.dp)
+                                Portada(
+                                    j.nombre, null, j.color, j.tienda.insignia, j.tienda.color, false, ancho = 150.dp, alto = 84.dp,
+                                    imagen = j.portada, alTocar = LocalAbrirJuego.current?.let { abrir -> { abrir(j) } },
+                                )
                             }
                         }
                     }
@@ -171,6 +175,8 @@ private fun SeguirJugando(p: DatosPanel) {
             j.color, false, ancho = 124.dp, alto = 174.dp,
             insignia = j.tienda.insignia, colorInsignia = j.tienda.color,
             fondoMovil = listOf(0f to Color(0xFF2E4A7A), 0.55f to Color(0xFF7A5A2E), 1f to Color(0xFF2E4A7A)),
+            imagen = j.portada,
+            alTocar = LocalAbrirJuego.current?.let { abrir -> { abrir(j) } },
         ) {
             CajaCss(Modifier.fillMaxSize().padding(10.dp), alineacion = Alignment.BottomStart) {
                 Texto(j.nombre, texto(13.sp, FontWeight.Bold, Color.White, interlineado = 15.6.sp))

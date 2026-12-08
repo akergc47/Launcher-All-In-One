@@ -119,8 +119,8 @@ fun PortadaJuego(
         insignia = if (conTienda) j.tienda.insignia else null,
         colorInsignia = j.tienda.color,
         fondoMovil = if (enfocada && j.portada == null) degradadoPortada(j.color) else null,
+        imagen = j.portada,
     ) {
-        if (j.portada != null) ImagenPortada(j.portada, Modifier.fillMaxSize())
         CajaCss(Modifier.fillMaxSize().padding(10.dp), alineacion = Alignment.BottomStart) {
             val resto = if (circulos.isEmpty()) 0.dp else (14 + 13 * circulos.size).dp
             ColumnaCss(Modifier.anchoContenidoFlex(resto)) {

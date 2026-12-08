@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
@@ -276,6 +277,10 @@ fun PortadaBase(
     colorInsignia: Color = Color.Black.copy(alpha = 0.72f),
     /** «.anim-cov»: degradado de 135° que se mueve en lugar del color liso. */
     fondoMovil: List<Pair<Float, Color>>? = null,
+    /** Imagen de la portada (archivo o dirección); mientras carga (o si no hay) se ve el color. */
+    imagen: String? = null,
+    /** Clic en la portada (con el ratón). */
+    alTocar: (() -> Unit)? = null,
     contenido: @Composable () -> Unit,
 ) {
     val escala by animateFloatAsState(if (enfocada) 1.1f else 1f, tween(DuracionEnfoque, easing = CurvaEnfoque))
@@ -299,8 +304,10 @@ fun PortadaBase(
                 Sombra(Color.Black.copy(alpha = 0.55f * brillo), y = 18f, desenfoque = 34f),
             )
             .clip(forma)
-            .let { if (fondoMovil != null) it.fondoMovilCss(135f, *fondoMovil.toTypedArray()) else it.background(color) },
+            .let { if (fondoMovil != null && imagen == null) it.fondoMovilCss(135f, *fondoMovil.toTypedArray()) else it.background(color) }
+            .let { m -> if (alTocar != null) m.clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onClick = alTocar) else m },
     ) {
+        if (imagen != null) ImagenPortada(imagen, Modifier.fillMaxSize())
         // .cov: text-shadow 0 1px 3px rgba(0,0,0,.6) para todo el texto de adentro
         CompositionLocalProvider(LocalSombraTexto provides sombraTextoCss(Color.Black.copy(alpha = 0.6f), 0f, 1f, 3f)) {
             contenido()
@@ -326,8 +333,10 @@ fun Portada(
     ancho: Dp = 132.dp,
     alto: Dp = 186.dp,
     radio: Dp = 12.dp,
+    imagen: String? = null,
+    alTocar: (() -> Unit)? = null,
 ) {
-    PortadaBase(color, enfocada, modifier, ancho, alto, radio, insignia, colorInsignia) {
+    PortadaBase(color, enfocada, modifier, ancho, alto, radio, insignia, colorInsignia, imagen = imagen, alTocar = alTocar) {
         CajaCss(Modifier.fillMaxSize().padding(10.dp), alineacion = Alignment.BottomStart) {
             ColumnaCss {
                 Texto(nombre, texto(13.sp, FontWeight.Bold, Color.White, interlineado = 15.6.sp))

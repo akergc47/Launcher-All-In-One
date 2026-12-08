@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.aio.datos.DatosInicio
+import com.aio.datos.LocalAbrirJuego
 import com.aio.datos.JuegoReciente
 import com.aio.shell.BarraSuperior
 import com.aio.shell.FilaPistas
@@ -72,6 +73,7 @@ fun InicioMosaico(datos: DatosInicio, modifier: Modifier = Modifier) {
                                 nombre = j.nombre, detalle = j.horas, color = j.color,
                                 insignia = j.tienda.insignia, colorInsignia = j.tienda.color,
                                 enfocada = false, ancho = 150.dp, alto = 150.dp,
+                                imagen = j.portada, alTocar = LocalAbrirJuego.current?.let { abrir -> { abrir(j) } },
                             )
                         }
                         MosaicoBiblioteca("Biblioteca", "${datos.totalBiblioteca} juegos", ancho = 150.dp, alto = 150.dp, separacion = 8.dp, tamanoIcono = 26.dp)
@@ -114,7 +116,10 @@ fun InicioMosaico(datos: DatosInicio, modifier: Modifier = Modifier) {
 @Composable
 private fun PortadaGrande(j: JuegoReciente) {
     val acento = LocalAioTema.current.acento
-    PortadaBase(j.color, enfocada = true, ancho = 316.dp, alto = 316.dp, insignia = j.tienda.insignia, colorInsignia = j.tienda.color) {
+    PortadaBase(
+        j.color, enfocada = true, ancho = 316.dp, alto = 316.dp, insignia = j.tienda.insignia, colorInsignia = j.tienda.color,
+        imagen = j.portada, alTocar = LocalAbrirJuego.current?.let { abrir -> { abrir(j) } },
+    ) {
         ColumnaCss(
             Modifier.fillMaxSize().padding(18.dp),
             separacion = 8.dp,

@@ -1,6 +1,7 @@
 package com.aio.inicio
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -24,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.aio.datos.DatosInicio
+import com.aio.datos.LocalAbrirJuego
 import com.aio.datos.JuegoReciente
 import com.aio.shell.FilaPistas
 import com.aio.shell.PistasInicio
@@ -189,6 +192,8 @@ private fun Cuadro(j: JuegoReciente, enfocado: Boolean) {
     val lado: Dp = if (enfocado) 118.dp else 96.dp
     var m = Modifier.medida("caja", "sq").size(lado)
     if (enfocado) m = m.sombras(14f, Sombra(Color.White, extension = 3f), Sombra(Color.Black.copy(alpha = 0.45f), y = 16f, desenfoque = 30f))
+    val abrir = LocalAbrirJuego.current
+    if (abrir != null) m = m.clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { abrir(j) }
     CajaCss(m.clip(RoundedCornerShape(14.dp)).background(j.color)) {
         j.portada?.let { ImagenPortada(it, Modifier.fillMaxSize()) }
         CajaCss(Modifier.fillMaxSize().padding(6.dp), alineacion = Alignment.TopEnd) { Insignia(j.tienda.insignia, j.tienda.color) }

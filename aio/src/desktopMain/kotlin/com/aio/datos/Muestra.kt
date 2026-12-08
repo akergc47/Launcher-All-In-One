@@ -87,6 +87,9 @@ data class DatosInicio(
     val columnas: ColumnasInicio? = null,
 )
 
+/** Qué hace un clic (o A) en una portada del Inicio: abre la página del juego. null = no hace nada (capturas). */
+val LocalAbrirJuego = androidx.compose.runtime.staticCompositionLocalOf<((JuegoReciente) -> Unit)?> { null }
+
 /** Datos de ejemplo de las ilustraciones (portadas, horas y nombres de muestra). */
 object Muestra {
     val inicio = DatosInicio(

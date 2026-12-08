@@ -204,9 +204,10 @@ private fun PortadaCarrusel(j: JuegoCarrusel, escala: Float, enfocada: Boolean, 
             .sombras(16f, Sombra(Color.Black.copy(alpha = 0.6f), y = 30f, desenfoque = 60f))
     }
     m = m.reflejoCss(8.dp, 0.7f, 0.18f, brillo = if (enfocada) 1f else 0.6f).clip(forma)
-    m = if (j.fondoMovil != null && enfocada) m.fondoMovilCss(135f, *j.fondoMovil.toTypedArray()) else m.background(j.color)
+    m = if (j.fondoMovil != null && enfocada && j.portada == null) m.fondoMovilCss(135f, *j.fondoMovil.toTypedArray()) else m.background(j.color)
     CompositionLocalProvider(LocalSombraTexto provides sombraTextoCss(Color.Black.copy(alpha = 0.6f), 0f, 1f, 3f)) {
         CajaCss(m) {
+            j.portada?.let { com.aio.ui.ImagenPortada(it, Modifier.fillMaxSize()) }
             if (!enfocada) {
                 CajaCss(Modifier.fillMaxSize().padding(10.dp), alineacion = Alignment.BottomStart) {
                     Texto(j.nombre, texto(13.sp, FontWeight.Bold, Color.White, interlineado = 15.6.sp))

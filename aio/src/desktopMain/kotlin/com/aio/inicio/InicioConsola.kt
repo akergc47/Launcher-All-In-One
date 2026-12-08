@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.aio.datos.DatosInicio
+import com.aio.datos.LocalAbrirJuego
 import com.aio.datos.JuegoReciente
 import com.aio.datos.SeguirViendo
 import com.aio.datos.UltimaCancion
@@ -88,6 +89,8 @@ fun InicioConsola(datos: DatosInicio, enfocado: Int = 0, modifier: Modifier = Mo
                             insignia = j.tienda.insignia,
                             colorInsignia = j.tienda.color,
                             enfocada = i == enfocado,
+                            imagen = j.portada,
+                            alTocar = LocalAbrirJuego.current?.let { abrir -> { abrir(j) } },
                         )
                     }
                     MosaicoBiblioteca("Biblioteca", "Ver los ${datos.totalBiblioteca}")

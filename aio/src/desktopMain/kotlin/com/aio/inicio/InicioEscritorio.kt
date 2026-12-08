@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.aio.datos.DatosInicio
+import com.aio.datos.LocalAbrirJuego
 import com.aio.shell.BarraSuperior
 import com.aio.shell.FilaPistas
 import com.aio.shell.PistasInicio
@@ -89,6 +90,7 @@ fun InicioEscritorio(datos: DatosInicio, enfocado: Int = 1, modifier: Modifier =
                     nombre = j.nombre, detalle = j.horas, color = j.color,
                     insignia = j.tienda.insignia, colorInsignia = j.tienda.color,
                     enfocada = i == enfocado, ancho = 118.dp, alto = 166.dp,
+                    imagen = j.portada, alTocar = LocalAbrirJuego.current?.let { abrir -> { abrir(j) } },
                 )
             }
             MosaicoBiblioteca("Ver todos", "${datos.totalBiblioteca} juegos", ancho = 118.dp, alto = 166.dp, separacion = 8.dp, tamanoIcono = 26.dp)

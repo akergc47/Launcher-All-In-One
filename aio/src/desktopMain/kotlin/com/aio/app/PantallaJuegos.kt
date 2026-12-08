@@ -54,15 +54,20 @@ val LocalFocoRaiz = staticCompositionLocalOf<FocusRequester?> { null }
 @Composable
 internal fun PantallaJuegos(app: EstadoAio, motor: MotorJuegos, estado: EstadoJuegos) {
     val todos = remember(motor.juegos) { motor.juegos.filter { !it.hidden }.map { it.aBiblioteca() } }
-    CajaCss(Modifier.fillMaxSize()) {
-        when (estado.vista) {
-            VistaJuegos.Inicio -> InicioDeJuegos(app, motor, estado, todos)
-            VistaJuegos.Pestanas -> PestanasDeJuegos(motor, estado, todos)
-        }
-        // la página del juego va encima (lo de atrás sigue ahí para volver con B al mismo lugar)
-        motor.juego(estado.ficha)?.let { g -> PantallaFicha(motor, estado, g) }
-        motor.error?.let { AvisoError(it) { motor.error = null } }
+    when (estado.vista) {
+        VistaJuegos.Inicio -> InicioDeJuegos(app, motor, estado, todos)
+        VistaJuegos.Pestanas -> PestanasDeJuegos(motor, estado, todos)
     }
+}
+
+/**
+ * Encima de cualquier sección: la página del juego abierto (lo de atrás sigue ahí para volver con B al mismo lugar) y
+ * el aviso de algo que falló.
+ */
+@Composable
+internal fun CapasDeJuegos(motor: MotorJuegos, estado: EstadoJuegos) {
+    motor.juego(estado.ficha)?.let { g -> PantallaFicha(motor, estado, g) }
+    motor.error?.let { AvisoError(it) { motor.error = null } }
 }
 
 /** La página de un juego con sus acciones de verdad. */
