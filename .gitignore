@@ -39,3 +39,7 @@ iosApp/Configuration/DeviceSigning.local.json
 # Local MPVKit iOS build environment (sparse APFS image, see MPVKit docs)
 .mpvkit-build.sparseimage
 __pycache__/
+
+# AIO: binarios de Nuvio que van en Git LFS (libmpv se baja en la compilación; macOS no se usa)
+composeApp/src/desktopMain/native/windows/runtime/libmpv-2.dll
+composeApp/src/desktopMain/native/macos/runtime/

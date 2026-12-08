@@ -22,7 +22,7 @@ jobs:
     runs-on: windows-2022
     env:
       WEBVIEW2_VERSION: 1.0.4078.44
-      # libmpv de Windows: Nuvio la guarda en Git LFS; se baja fija del commit base de Nuvio.
+      # libmpv de Windows: Nuvio la guarda en Git LFS y este repo no la trae; se baja fija del commit base de Nuvio.
       LIBMPV_URL: https://media.githubusercontent.com/media/NuvioMedia/NuvioDesktop/61ffbf9fe212bd64c37b58e6b60d891076bd3d21/composeApp/src/desktopMain/native/windows/runtime/libmpv-2.dll
       LIBMPV_SHA256: 07c68bb211f23a218ded0a36eb12207dc3aeb44e5318ffca6ce9dcc7c3173906
       TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
@@ -38,6 +38,7 @@ jobs:
         shell: pwsh
         run: |
           $dest = "composeApp/src/desktopMain/native/windows/runtime/libmpv-2.dll"
+          New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null
           Invoke-WebRequest -Uri $env:LIBMPV_URL -OutFile $dest
           $hash = (Get-FileHash $dest -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($hash -ne $env:LIBMPV_SHA256) { throw "libmpv-2.dll no coincide (sha256 $hash)" }

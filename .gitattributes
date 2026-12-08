@@ -2,4 +2,3 @@
 # - libmpv-2.dll (Windows) se baja en la compilación desde el commit base de Nuvio y se revisa su sha256
 #   (ver .github/workflows/aio-windows.yml).
 # - Las .dylib de macOS no hacen falta para la versión de Windows.
-# Aquí quedan solo los apuntadores de LFS como texto, sin el filtro, para que clonar no falle.
