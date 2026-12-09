@@ -1,0 +1,616 @@
+package com.aio.juegos
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import com.aio.datos.Rutas
+import com.aio.juegos.motor.AlmacenArchivo
+import com.aio.juegos.motor.DataFolders
+import com.aio.juegos.motor.DownloadSource
+import com.aio.juegos.motor.DownloadSourceParser
+import com.aio.juegos.motor.DownloadSourceStore
+import com.aio.juegos.motor.EntryTag
+import com.aio.juegos.motor.FuentesDatos
+import com.aio.juegos.motor.InfoSteam
+import com.aio.juegos.motor.KeyValueStore
+import com.aio.juegos.motor.bool
+import com.aio.juegos.motor.LecturaCatalogo
+import com.aio.juegos.motor.PrecioMasBajo
+import com.aio.juegos.motor.PreciosJuego
+import com.aio.juegos.motor.SourceEntry
+import com.aio.juegos.motor.SourceFetcher
+import com.aio.juegos.motor.SourceIndex
+import com.aio.juegos.motor.SourceTrust
+import com.aio.juegos.motor.tiendas.SteamLibrary
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.nio.file.Files
+import java.nio.file.Path
+import java.time.LocalDate
+import java.util.Locale
+
+/** Un juego del catálogo: todas las entradas de tus fuentes que son el mismo juego. */
+internal data class JuegoCatalogo(
+    val clave: String,
+    val nombre: String,
+    val entradas: List<SourceEntry>,
+    /** Las fuentes donde aparece, la favorita y las más confiables primero. */
+    val fuentes: List<DownloadSource>,
+    val bytes: Long?,
+    val agregadoMs: Long,
+)
+
+/**
+ * Descubrir de verdad: lee tus fuentes (listas JSON como las de Hydra, que agregas en Configuración › Juegos),
+ * junta las entradas que son el mismo juego y, poco a poco y sin pasarse del ritmo de cada servicio, busca en
+ * Steam su género, cómo se juega, su fecha, sus reseñas y su precio en pesos, y en CheapShark el de GOG, Humble y
+ * Fanatical (en dólares, pasado a pesos con el tipo de cambio del día). Lo que encuentra se guarda en la carpeta
+ * de datos (Juegos\Manifiestos) y no se vuelve a pedir hasta que tenga unos días. El estado cambia en la interfaz.
+ */
+internal class MotorDescubrir(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) {
+    private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val carpetas = DataFolders(raiz)
+    val almacen: KeyValueStore = AlmacenArchivo(raiz.resolve("Ajustes.json"))
+    val guardadas = DownloadSourceStore(almacen) { carpetas.downloads.resolve("Fuentes") }
+    private val archivoSteam: Path get() = carpetas.manifests.resolve("descubrir-steam.json")
+    private val archivoPrecios: Path get() = carpetas.manifests.resolve("descubrir-precios.json")
+
+    var fuentes by mutableStateOf<List<DownloadSource>>(emptyList())
+        private set
+    var juegos by mutableStateOf<List<JuegoCatalogo>>(emptyList())
+        private set
+    /** Ya se leyeron las fuentes guardadas (aunque no haya). */
+    var cargado by mutableStateOf(false)
+        private set
+    /** «Actualizando Mi fuente 1…» mientras se descarga una fuente. */
+    var actualizando by mutableStateOf<String?>(null)
+        private set
+    /** Todas las entradas de tus fuentes (con actualizaciones sueltas), para buscar en Descargas. */
+    var indice by mutableStateOf(SourceIndex(emptyList()))
+        private set
+    /** Lo que pasó al leer cada fuente que falló (para «Ver detalle»). */
+    var informes by mutableStateOf<Map<String, String>>(emptyMap())
+        private set
+    /** Datos de Steam por clave de juego. */
+    var datos by mutableStateOf<Map<String, InfoSteam>>(emptyMap())
+        private set
+    /** Precios de otras tiendas por app de Steam. */
+    var precios by mutableStateOf<Map<String, PreciosJuego>>(emptyMap())
+        private set
+    var tipoCambio by mutableStateOf<Double?>(null)
+        private set
+    /** Juegos del catálogo marcados con «Favorito» en su página de descarga. */
+    var favoritos by mutableStateOf<Set<String>>(emptySet())
+        private set
+
+    private var iniciado = false
+    private val pedidos = LinkedHashSet<String>()
+    private val candado = Any()
+    private var tiendas: Map<String, String> = emptyMap()
+
+    /** [enLinea]: false en las pruebas (no pide nada a internet). */
+    fun iniciar(enLinea: Boolean = true) {
+        if (iniciado) return
+        iniciado = true
+        favoritos = almacen.getString("descubrir_favoritos")?.let { t ->
+            runCatching { org.json.JSONArray(t).let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } }.getOrNull()
+        }.orEmpty()
+        alcance.launch {
+            val steam = leerMapa(archivoSteam) { InfoSteam.fromJson(it) }
+            val prec = leerMapa(archivoPrecios) { PreciosJuego.fromJson(it) }
+            val cambio = almacen.getString("tipo_cambio")?.let { runCatching { JSONObject(it) }.getOrNull() }
+            withContext(Dispatchers.Main) {
+                datos = steam
+                precios = prec
+                tipoCambio = cambio?.optDouble("mxn")?.takeIf { !it.isNaN() }
+            }
+            reconstruir()
+            withContext(Dispatchers.Main) { cargado = true }
+            if (!enLinea) return@launch
+            actualizarTipoCambio(cambio?.optLong("ms") ?: 0L)
+            delay(5_000)
+            sincronizar(soloViejas = true)
+        }
+        if (enLinea) alcance.launch { trabajar() }
+    }
+
+    fun alternarFavorito(clave: String) {
+        favoritos = if (clave in favoritos) favoritos - clave else favoritos + clave
+        almacen.putString("descubrir_favoritos", org.json.JSONArray(favoritos.toList()).toString())
+    }
+
+    fun detener() {
+        guardarDatos()
+        alcance.cancel()
+    }
+
+    /**
+     * Vuelve a leer las fuentes (las de internet se descargan; las de un archivo de tu PC se leen de nuevo).
+     * [soloViejas]: solo las que tienen más de 6 horas. [solo]: solo esa fuente.
+     */
+    fun sincronizar(soloViejas: Boolean = false, solo: String? = null) {
+        alcance.launch {
+            var cambio = false
+            for (f in guardadas.sources().filter { it.enabled && it.url != null && (solo == null || it.id == solo) }) {
+                if (soloViejas && (f.lastSyncMs ?: 0L) > System.currentTimeMillis() - 6 * 3_600_000L) continue
+                withContext(Dispatchers.Main) { actualizando = "Actualizando ${f.name}…" }
+                guardadas.upsert(leerFuente(f))
+                cambio = true
+            }
+            withContext(Dispatchers.Main) { actualizando = null }
+            if (cambio) reconstruir()
+        }
+    }
+
+    /**
+     * Agrega una fuente: un enlace (https://…) o un archivo JSON de tu PC. Se lee enseguida; si no se pudo leer, queda
+     * en la lista con el problema (y «Ver detalle»). [alTerminar] recibe la fuente como quedó.
+     */
+    fun agregarFuente(direccion: String, alTerminar: (DownloadSource) -> Unit = {}) {
+        val d = direccion.trim().removeSurrounding("\"").trim()
+        if (d.isEmpty()) return
+        alcance.launch {
+            val ya = guardadas.sources().firstOrNull { it.url.equals(d, ignoreCase = true) }
+            val nueva = ya ?: DownloadSource(id = guardadas.newId(), name = nombreDeDireccion(d), url = d)
+            withContext(Dispatchers.Main) { actualizando = "Leyendo ${nueva.name}…" }
+            val leida = leerFuente(nueva)
+            guardadas.upsert(leida)
+            withContext(Dispatchers.Main) { actualizando = null }
+            reconstruir()
+            withContext(Dispatchers.Main) { alTerminar(leida) }
+        }
+    }
+
+    fun quitarFuente(id: String) {
+        alcance.launch {
+            guardadas.remove(id)
+            reconstruir()
+        }
+    }
+
+    fun cambiarConfianza(id: String, confianza: SourceTrust) = cambiarFuente(id) { it.copy(trust = confianza) }
+
+    /** Una sola fuente favorita: la que va primero en cada juego. */
+    fun alternarFavorita(id: String) {
+        alcance.launch {
+            val lista = guardadas.sources()
+            val era = lista.firstOrNull { it.id == id }?.favorite == true
+            lista.forEach { f -> guardadas.upsert(f.copy(favorite = !era && f.id == id)) }
+            reconstruir()
+        }
+    }
+
+    fun activarFuente(id: String, activa: Boolean) = cambiarFuente(id) { it.copy(enabled = activa) }
+
+    private fun cambiarFuente(id: String, cambio: (DownloadSource) -> DownloadSource) {
+        alcance.launch {
+            guardadas.sources().firstOrNull { it.id == id }?.let { guardadas.upsert(cambio(it)) }
+            reconstruir()
+        }
+    }
+
+    /** Lee una fuente y devuelve cómo quedó (con su nombre del JSON, cuántos juegos o el problema). */
+    private suspend fun leerFuente(f: DownloadSource): DownloadSource {
+        val url = f.url ?: return f
+        return runCatching {
+            val texto = if (esArchivo(url)) Files.readString(if (url.startsWith("file:", true)) Path.of(java.net.URI(url)) else Path.of(url))
+            else SourceFetcher.fetch(url).text
+            val leida = DownloadSourceParser.parse(texto, f.id)
+            require(leida.entries.isNotEmpty()) { "La lista no tiene juegos con enlaces que AIO pueda usar." }
+            guardadas.writeCache(f.id, texto)
+            withContext(Dispatchers.Main) { informes = informes - f.id }
+            f.copy(
+                name = if (f.name == nombreDeDireccion(url)) leida.name ?: f.name else f.name,
+                lastSyncMs = System.currentTimeMillis(), count = leida.entries.size, error = null,
+            )
+        }.getOrElse { e ->
+            val informe = (e as? com.aio.juegos.motor.SourceFetchException)?.report ?: (e.message ?: e.javaClass.simpleName)
+            withContext(Dispatchers.Main) { informes = informes + (f.id to informe) }
+            f.copy(error = (e as? com.aio.juegos.motor.SourceFetchException)?.message ?: e.message ?: "No se pudo leer")
+        }
+    }
+
+    private fun esArchivo(d: String): Boolean =
+        d.startsWith("file:", ignoreCase = true) || Regex("""^[A-Za-z]:[\\/]""").containsMatchIn(d) || d.startsWith("/") || d.startsWith("\\\\")
+
+    /** «fuente-1» de «https://ejemplo.com/fuente-1.json» (hasta que la fuente diga su nombre). */
+    private fun nombreDeDireccion(d: String): String =
+        d.substringBefore('?').trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\').removeSuffix(".json").ifBlank { "Fuente" }.take(60)
+
+    /** Busca en todas tus fuentes (para Descargas). [soloConfianza]: solo las marcadas «Confiable». */
+    fun buscar(texto: String, etiquetas: Set<EntryTag>, masReciente: Boolean, soloConfianza: Boolean, limite: Int = 60): List<SourceEntry> {
+        val porId = fuentes.associateBy { it.id }
+        val filtros = SourceIndex.Filters(hideUntrusted = almacen.bool("dl_hide_untrusted", true), requiredTags = etiquetas)
+        val orden = if (masReciente) SourceIndex.Sort.NEWEST else SourceIndex.Sort.RELEVANCE
+        return indice.search(texto, porId, filtros, orden, limit = if (soloConfianza) 600 else limite)
+            .filter { !soloConfianza || porId[it.sourceId]?.trust == SourceTrust.TRUSTED }
+            .take(limite)
+    }
+
+    /** Pide los datos de estos juegos antes que los demás (los que se ven en pantalla). */
+    fun pedir(claves: List<String>) {
+        synchronized(candado) {
+            val resto = pedidos.toList()
+            pedidos.clear()
+            claves.forEach { if (necesita(it)) pedidos += it }
+            pedidos += resto
+        }
+    }
+
+    fun juego(clave: String?): JuegoCatalogo? = clave?.let { c -> juegos.firstOrNull { it.clave == c } }
+
+    /** El precio más bajo de un juego (o null si no se sabe todavía o no se vende). */
+    fun precio(clave: String): PrecioMasBajo? {
+        val info = datos[clave]?.takeIf { !it.sinSteam } ?: return null
+        return LecturaCatalogo.masBajo(info, precios[info.appId], tipoCambio)
+    }
+
+    // ---- por dentro ----
+
+    private fun necesita(clave: String): Boolean {
+        val info = datos[clave] ?: return true
+        val viejo = System.currentTimeMillis() - info.revisadoMs > 3 * 86_400_000L
+        if (info.sinSteam) return System.currentTimeMillis() - info.revisadoMs > 14 * 86_400_000L
+        val p = precios[info.appId]
+        return viejo || p == null || System.currentTimeMillis() - p.revisadoMs > 86_400_000L
+    }
+
+    /** Lee las fuentes guardadas y arma el catálogo. */
+    private suspend fun reconstruir() {
+        val lista = guardadas.sources()
+        val porId = lista.associateBy { it.id }
+        val entradas = ArrayList<SourceEntry>()
+        // las fuentes «No confiable» no entran si así está en los ajustes de descargas (de fábrica, no entran)
+        val ocultar = almacen.bool("dl_hide_untrusted", true)
+        for (f in lista.filter { it.enabled && !(ocultar && it.trust == SourceTrust.UNTRUSTED) }) {
+            val texto = guardadas.readCache(f.id) ?: continue
+            runCatching { DownloadSourceParser.parse(texto, f.id).entries }.getOrNull()?.let { entradas += it }
+        }
+        val catalogo = agrupar(entradas, porId)
+        val todo = SourceIndex(entradas)
+        withContext(Dispatchers.Main) {
+            fuentes = lista
+            juegos = catalogo
+            indice = todo
+        }
+        // en el fondo, los más nuevos primero
+        synchronized(candado) { catalogo.sortedByDescending { it.agregadoMs }.forEach { if (necesita(it.clave)) pedidos += it.clave } }
+    }
+
+    private suspend fun trabajar() {
+        var sinGuardar = 0
+        while (alcance.isActive) {
+            val clave = synchronized(candado) { pedidos.firstOrNull()?.also { pedidos.remove(it) } }
+            if (clave == null) {
+                if (sinGuardar > 0) { guardarDatos(); sinGuardar = 0 }
+                delay(1_000)
+                continue
+            }
+            val j = juego(clave) ?: continue
+            if (!necesita(clave)) continue
+            val info = runCatching { buscarInfo(j) }.getOrNull()
+            if (info != null) withContext(Dispatchers.Main) { datos = datos + (clave to info) }
+            val app = info?.takeIf { !it.sinSteam }?.appId
+            if (app != null) {
+                val p = runCatching {
+                    if (tiendas.isEmpty()) tiendas = FuentesDatos.tiendasCheapShark()
+                    FuentesDatos.ofertas(app, tiendas)
+                }.getOrNull()
+                if (p != null) withContext(Dispatchers.Main) { precios = precios + (app to p) }
+            }
+            if (++sinGuardar >= 10) { guardarDatos(); sinGuardar = 0 }
+        }
+    }
+
+    private fun buscarInfo(j: JuegoCatalogo): InfoSteam? {
+        val previa = datos[j.clave]
+        val app = previa?.appId?.takeIf { it.isNotBlank() && !previa.sinSteam } ?: FuentesDatos.buscarEnSteam(j.nombre)?.first
+            ?: return InfoSteam(appId = "", nombre = j.nombre, sinSteam = true)
+        val d = FuentesDatos.detallesSteam(app) ?: return InfoSteam(appId = "", nombre = j.nombre, sinSteam = true)
+        val (etiquetas, pos, neg) = runCatching { FuentesDatos.steamSpy(app) }.getOrDefault(Triple(previa?.etiquetas.orEmpty(), previa?.positivas, previa?.negativas))
+        return d.copy(etiquetas = etiquetas, positivas = pos, negativas = neg)
+    }
+
+    private suspend fun actualizarTipoCambio(ultimoMs: Long) {
+        if (tipoCambio != null && System.currentTimeMillis() - ultimoMs < 12 * 3_600_000L) return
+        val t = FuentesDatos.tipoCambio() ?: return
+        almacen.putString("tipo_cambio", JSONObject().put("mxn", t).put("ms", System.currentTimeMillis()).toString())
+        withContext(Dispatchers.Main) { tipoCambio = t }
+    }
+
+    private fun guardarDatos() {
+        val d = datos
+        val p = precios
+        runCatching {
+            escribir(archivoSteam, JSONObject().also { o -> d.forEach { (k, v) -> o.put(k, v.toJson()) } })
+            escribir(archivoPrecios, JSONObject().also { o -> p.forEach { (k, v) -> o.put(k, v.toJson()) } })
+        }
+    }
+
+    private fun escribir(archivo: Path, o: JSONObject) {
+        Files.createDirectories(archivo.parent)
+        val temp = archivo.resolveSibling(archivo.fileName.toString() + ".tmp")
+        Files.writeString(temp, o.toString())
+        Files.move(temp, archivo, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+    }
+
+    private fun <T> leerMapa(archivo: Path, leer: (JSONObject) -> T): Map<String, T> = runCatching {
+        val o = JSONObject(Files.readString(archivo))
+        o.keySet().mapNotNull { k -> o.optJSONObject(k)?.let { v -> runCatching { k to leer(v) }.getOrNull() } }.toMap()
+    }.getOrDefault(emptyMap())
+
+    companion object {
+        /** Junta las entradas por juego (sin actualizaciones sueltas), la fuente favorita y la más confiable primero. */
+        fun agrupar(entradas: List<SourceEntry>, fuentes: Map<String, DownloadSource>): List<JuegoCatalogo> =
+            entradas.asSequence()
+                .filter { EntryTag.UPDATE !in it.tags }
+                .groupBy { NombresCatalogo.clave(it.title) }
+                .filterKeys { it.length >= 2 }
+                .map { (clave, lista) ->
+                    val orden = lista.sortedWith(
+                        compareByDescending<SourceEntry> { fuentes[it.sourceId]?.favorite == true }
+                            .thenBy { fuentes[it.sourceId]?.trust?.ordinal ?: 1 }
+                            .thenByDescending { it.uploadMs ?: 0L },
+                    )
+                    JuegoCatalogo(
+                        clave = clave,
+                        nombre = orden.map { NombresCatalogo.nombre(it.title) }.minByOrNull { it.length } ?: clave,
+                        entradas = orden,
+                        fuentes = orden.mapNotNull { fuentes[it.sourceId] }.distinctBy { it.id },
+                        bytes = orden.firstNotNullOfOrNull { it.sizeBytes },
+                        agregadoMs = lista.maxOf { it.uploadMs ?: 0L },
+                    )
+                }
+                .toList()
+    }
+}
+
+/** Nombres de juego a partir de los títulos de las fuentes. */
+internal object NombresCatalogo {
+    // ediciones que son el mismo juego («Deluxe Edition»); las que suelen ser otro producto (Remastered,
+    // Definitive, Legendary…) no se juntan
+    private val edicion = Regex(
+        """\b(digital deluxe|super deluxe|deluxe|goty|game of the year)( edition| ed| bundle)?\b|\b(ultimate|gold|complete|premium|collectors?|special|standard|launch)( edition| bundle)\b""",
+    )
+    // grupos y etiquetas de la versión, solo al final («… fitgirl», «… rune»), para no tocar nombres como «Rune II»
+    private val grupos = Regex("""( (repack|fitgirl|dodi|elamigos|kaoskrew|gog|steamrip|rune|tenoke|flt|codex|skidrow|empress|razor1911|portable|multi ?\d*|build \d+))+$""")
+
+    /** La clave con que se juntan las entradas del mismo juego. */
+    fun clave(titulo: String): String =
+        DownloadSourceParser.normalize(titulo).replace(edicion, " ").replace(grupos, " ").replace(Regex("""\s+"""), " ").trim()
+
+    /** El nombre para mostrar: sin [grupo], (notas), versión, «+ DLC» ni «Repack». */
+    fun nombre(titulo: String): String {
+        var t = titulo.replace(Regex("""\[[^\]]*]|\([^)]*\)|\{[^}]*}"""), " ")
+        t = t.replace(Regex("""(?i)\s[-–—]\s*(fitgirl|dodi|elamigos|kaoskrew|repack).*$"""), " ")
+        t = t.replace(Regex("""(?i)\b(v|ver\.?|version|build)\s?\d[\w.\-]*"""), " ")
+        t = t.replace(Regex("""(?i)\s*\+\s*\d*\s*(dlcs?|bonus|updates?|ost|soundtracks?)\b.*$"""), " ")
+        t = t.replace(Regex("""(?i)\b(repack|multi\s?\d+)\b"""), " ")
+        t = t.replace(Regex("""\s+"""), " ").trim().trimEnd('-', '–', '—', ',', ':', '.').trim()
+        return t.ifEmpty { titulo.trim() }
+    }
+
+    /** «46 GB», «7 GB», «0.3 GB». */
+    fun peso(bytes: Long?): String? {
+        val gb = (bytes ?: return null) / (1024.0 * 1024 * 1024)
+        return when {
+            gb >= 10 -> "${Math.round(gb)} GB"
+            else -> "%.1f".format(Locale.US, gb).removeSuffix(".0") + " GB"
+        }
+    }
+
+    fun gb(bytes: Long?): Double? = bytes?.let { it / (1024.0 * 1024 * 1024) }
+}
+
+/** Cómo se ve cada juego del catálogo (lo que necesitan Descubrir, el destacado y la página de descarga). */
+internal object VistaCatalogo {
+    private val colores = listOf(
+        0xFF7A2E2E, 0xFF2E4A7A, 0xFF3D2E7A, 0xFF2E6B5A, 0xFF7A5A2E, 0xFF4A4F5C,
+        0xFF2E5F7A, 0xFF6B2E5A, 0xFF5A6B2E, 0xFF7A3D2E, 0xFF2F6E3B, 0xFF6B4F2E,
+    ).map { Color(it) }
+
+    fun color(clave: String): Color = colores[Math.floorMod(clave.hashCode(), colores.size)]
+
+    /** Géneros de Steam (por id) a los del filtro. */
+    private val generosSteam = mapOf(
+        1 to GeneroJuego.Accion, 25 to GeneroJuego.Aventura, 3 to GeneroJuego.RPG, 2 to GeneroJuego.Estrategia,
+        9 to GeneroJuego.Carreras, 18 to GeneroJuego.Deportes, 23 to GeneroJuego.Indie,
+    )
+
+    /** Etiquetas de la comunidad, en español, para el detalle («RPG · Mundo abierto · 98 GB»). */
+    private val etiquetas = linkedMapOf(
+        "Action" to "Acción", "Adventure" to "Aventura", "RPG" to "RPG", "JRPG" to "JRPG", "Action RPG" to "RPG de acción",
+        "Metroidvania" to "Metroidvania", "Roguelike" to "Roguelike", "Roguelite" to "Roguelite", "Souls-like" to "Soulslike",
+        "Open World" to "Mundo abierto", "Horror" to "Terror", "Survival Horror" to "Terror", "Psychological Horror" to "Terror",
+        "Card Game" to "Cartas", "Deckbuilding" to "Cartas", "Simulation" to "Simulación", "Farming Sim" to "Granja",
+        "Racing" to "Carreras", "Sports" to "Deportes", "Strategy" to "Estrategia", "Turn-Based Strategy" to "Estrategia por turnos",
+        "Turn-Based Combat" to "Por turnos", "Turn-Based Tactics" to "Táctica por turnos", "FPS" to "Shooter", "Shooter" to "Shooter",
+        "Third-Person Shooter" to "Shooter", "Platformer" to "Plataformas", "2D Platformer" to "Plataformas", "Puzzle" to "Puzles",
+        "Survival" to "Supervivencia", "Sandbox" to "Sandbox", "Fighting" to "Peleas", "Stealth" to "Sigilo",
+        "Hack and Slash" to "Hack and slash", "Visual Novel" to "Novela visual", "City Builder" to "Construcción",
+        "Battle Royale" to "Battle royale", "MMORPG" to "MMO", "Party Game" to "Fiesta", "Indie" to "Indie",
+    )
+    private val etiquetasTirador = setOf("FPS", "Shooter", "Third-Person Shooter", "First-Person", "Looter Shooter")
+    private val etiquetasTerror = setOf("Horror", "Survival Horror", "Psychological Horror")
+
+    fun generos(info: InfoSteam?): Set<GeneroJuego> {
+        info ?: return emptySet()
+        val r = info.generos.mapNotNull { generosSteam[it] }.toMutableSet()
+        if (info.etiquetas.any { it in etiquetasTirador }) r += GeneroJuego.Shooter
+        if (info.etiquetas.any { it in etiquetasTerror }) r += GeneroJuego.Terror
+        return r
+    }
+
+    fun tipos(info: InfoSteam?): Set<TipoJuego> {
+        info ?: return emptySet()
+        val r = HashSet<TipoJuego>()
+        for ((id, nombre) in info.categorias) {
+            val n = nombre.lowercase(Locale.ROOT)
+            when {
+                id == 2 || "un jugador" in n || "single" in n -> r += TipoJuego.UnJugador
+                id == 39 || (("cooperativo" in n || "co-op" in n) && ("pantalla" in n || "split" in n || "shared" in n)) -> {
+                    r += TipoJuego.CoopLocal; r += TipoJuego.Cooperativo
+                }
+                id == 9 || id == 38 || id == 48 || "cooperativo" in n || "co-op" in n -> r += TipoJuego.Cooperativo
+                id == 1 || id == 20 || id == 24 || id == 36 || id == 49 || "multijugador" in n || "multi-player" in n || "jcj" in n || "pvp" in n -> r += TipoJuego.Multijugador
+            }
+            if (Regex("""\b(vr|rv)\b""").containsMatchIn(n)) r += TipoJuego.VR
+        }
+        return r
+    }
+
+    /** «RPG · Mundo abierto» (hasta dos descriptores) para el detalle de la tarjeta. */
+    fun descriptores(info: InfoSteam?, cuantos: Int = 2): List<String> {
+        info ?: return emptyList()
+        val r = LinkedHashSet<String>()
+        info.etiquetas.forEach { e -> etiquetas[e]?.let { if (r.size < cuantos) r += it } }
+        if (r.isEmpty()) generos(info).forEach { if (r.size < cuantos) r += it.titulo }
+        if (r.size < cuantos) when {
+            TipoJuego.CoopLocal in tipos(info) -> r += "Coop. local"
+            TipoJuego.Cooperativo in tipos(info) -> r += "Coop."
+        }
+        return r.toList()
+    }
+
+    fun tarjeta(j: JuegoCatalogo, info: InfoSteam?, precio: PrecioMasBajo?): TarjetaDescubrir {
+        val i = info?.takeIf { !it.sinSteam }
+        val peso = NombresCatalogo.peso(j.bytes)
+        return TarjetaDescubrir(
+            id = j.clave,
+            nombre = i?.nombre?.takeIf { it.isNotBlank() } ?: j.nombre,
+            detalle = (descriptores(i) + listOfNotNull(peso)).joinToString(" · ").ifEmpty { "${j.entradas.size} versiones" },
+            color = color(j.clave),
+            fuentes = j.fuentes.map { FuenteJuego(it.name) },
+            precio = precio?.let { "${LecturaCatalogo.pesos(it.pesos)} · ${it.tienda}" },
+            portada = i?.appId?.let { SteamLibrary.coverUrlSmall(it) },
+            generos = generos(i),
+            tipos = tipos(i),
+            pesoGb = NombresCatalogo.gb(j.bytes),
+            steam = i?.porcentaje,
+            lanzamiento = i?.lanzamiento ?: i?.anio?.let { LocalDate.of(it, 1, 1) },
+            precioMxn = precio?.pesos,
+            enOferta = precio?.enOferta == true,
+            agregado = j.agregadoMs,
+        )
+    }
+
+    /** Los más nuevos de tus fuentes que ya tienen sus datos de Steam (hasta 5), para el destacado. */
+    fun destacados(juegos: List<JuegoCatalogo>, datos: Map<String, InfoSteam>, precio: (String) -> PrecioMasBajo?): List<DestacadoDescubrir> {
+        val elegidos = juegos.asSequence().filter { datos[it.clave]?.let { d -> !d.sinSteam } == true }
+            .sortedByDescending { it.agregadoMs }.take(5).toList()
+        return elegidos.mapIndexed { n, j ->
+            val i = datos.getValue(j.clave)
+            val fuentes = j.fuentes.size
+            DestacadoDescubrir(
+                etiqueta = "NUEVO EN TUS FUENTES",
+                titulo = i.nombre.ifBlank { j.nombre },
+                datos = listOfNotNull(
+                    descriptores(i, 1).firstOrNull(),
+                    NombresCatalogo.peso(j.bytes),
+                    j.fuentes.firstOrNull()?.let { if (fuentes > 1) "${it.name} +${fuentes - 1}" else it.name },
+                    i.porcentaje?.let { "Steam $it %" },
+                ),
+                precio = precio(j.clave)?.let { "Desde ${LecturaCatalogo.pesos(it.pesos)} MXN · ${it.tienda}" },
+                degradado = listOf(0f to color(j.clave), 0.55f to Color(0xFF3D2E7A), 1f to Color(0xFF0B0D12)),
+                fondo = SteamLibrary.heroUrl(i.appId),
+                total = elegidos.size,
+                actual = n,
+                id = j.clave,
+            )
+        }
+    }
+
+    /** La página de descarga de un juego. */
+    fun descarga(j: JuegoCatalogo, info: InfoSteam?, carpetaJuegos: String, ahora: Long = System.currentTimeMillis()): DatosDescarga {
+        val i = info?.takeIf { !it.sinSteam }
+        val nombre = i?.nombre?.takeIf { it.isNotBlank() } ?: j.nombre
+        val fuentes = j.fuentes.associateBy { it.id }
+        val opciones = j.entradas.mapIndexed { n, e ->
+            val f = fuentes[e.sourceId]
+            val idiomas = buildList {
+                if (EntryTag.SPANISH in e.tags) add("Español")
+                if (EntryTag.MULTILANG in e.tags) add("Varios idiomas")
+            }
+            val confiable = f?.trust == SourceTrust.TRUSTED
+            OpcionDescarga(
+                id = "${e.sourceId}:$n",
+                fuente = f?.name ?: "Fuente",
+                titulo = tituloVersion(e.title),
+                detalle = listOfNotNull(
+                    NombresCatalogo.peso(e.sizeBytes),
+                    idiomas.joinToString(", ").ifEmpty { null },
+                    if (confiable) "Confiable" else f?.trust?.label?.let { if (f.trust == SourceTrust.UNKNOWN) "Sin verificar" else it },
+                    e.uploadMs?.let { "Actualizado ${haceCuanto(ahora - it)}" },
+                ).joinToString(" · "),
+                estado = when {
+                    f?.favorite == true -> EstadoFuente.Favorita
+                    confiable -> EstadoFuente.Disponible
+                    else -> EstadoFuente.SinVerificar
+                },
+                pesoGb = NombresCatalogo.gb(e.sizeBytes),
+                espanol = EntryTag.SPANISH in e.tags,
+                preinstalada = EntryTag.PREINSTALLED in e.tags || EntryTag.PORTABLE in e.tags,
+                rapida = e.uris.any { !it.startsWith("magnet:", ignoreCase = true) },
+                confianza = (if (f?.favorite == true) 10 else 0) + (3 - (f?.trust?.ordinal ?: 1)),
+                enlaces = e.uris,
+            )
+        }
+        return DatosDescarga(
+            id = j.clave,
+            nombre = nombre,
+            etiqueta = if (ahora - j.agregadoMs < 14 * 86_400_000L) "NUEVO EN TUS FUENTES" else "EN TUS FUENTES",
+            datos = listOfNotNull(
+                descriptores(i, 1).firstOrNull(),
+                i?.porcentaje?.let { "Steam $it %" },
+                (i?.lanzamiento?.year ?: i?.anio)?.let { "Lanzamiento $it" },
+            ),
+            descripcion = i?.descripcion,
+            carpeta = "Carpeta: $carpetaJuegos\\${nombre.replace(Regex("""[\\/:*?"<>|]"""), "")}",
+            degradadoPortada = listOf(0f to color(j.clave), 0.55f to Color(0xFF7A5A2E), 1f to color(j.clave)),
+            portada = i?.appId?.let { SteamLibrary.coverUrlSmall(it) },
+            degradadoFondo = listOf(0f to color(j.clave), 0.55f to Color(0xFF3D2E7A), 1f to Color(0xFF0B0D12)),
+            fondo = i?.appId?.let { SteamLibrary.heroUrl(it) },
+            opciones = opciones,
+        )
+    }
+
+    /** «Versión completa · v1.0.4» a partir del título de la fuente. */
+    fun tituloVersion(titulo: String): String {
+        val t = titulo.lowercase(Locale.ROOT)
+        val tipo = when {
+            Regex("""\bportable\b""").containsMatchIn(t) -> "Versión portable"
+            Regex("""\bpre[\s\-_]?(installed|instalado|install)\b""").containsMatchIn(t) -> "Versión preinstalada"
+            Regex("""\b(compact|compacta|lite)\b""").containsMatchIn(t) -> "Versión compacta"
+            Regex("""\bgoty\b|game of the year""").containsMatchIn(t) -> "Edición GOTY"
+            Regex("""\bdeluxe\b""").containsMatchIn(t) -> "Edición Deluxe"
+            Regex("""\bultimate\b""").containsMatchIn(t) -> "Edición Ultimate"
+            else -> "Versión completa"
+        }
+        val version = Regex("""(?i)\b(v\d[\w.\-]*|build\s?\d[\w.\-]*)""").find(titulo)?.value
+        return listOfNotNull(tipo, version).joinToString(" · ")
+    }
+
+    /** «hace 2 días», «hace 3 h», «hace 5 min». */
+    fun haceCuanto(ms: Long): String {
+        val min = ms / 60_000
+        return when {
+            min < 1 -> "hace un momento"
+            min < 60 -> "hace $min min"
+            min < 24 * 60 -> "hace ${min / 60} h"
+            min < 2 * 24 * 60 -> "hace 1 día"
+            min < 30L * 24 * 60 -> "hace ${min / (24 * 60)} días"
+            min < 60L * 24 * 60 -> "hace 1 mes"
+            min < 365L * 24 * 60 -> "hace ${min / (30 * 24 * 60)} meses"
+            min < 730L * 24 * 60 -> "hace 1 año"
+            else -> "hace ${min / (365 * 24 * 60)} años"
+        }
+    }
+}

@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.Density
 import com.aio.configuracion.SeccionAjustes
 import com.aio.juegos.EstadoJuegos
 import com.aio.juegos.PestanaJuegos
-import com.aio.juegos.VistaJuegos
+import com.aio.juegos.OrdenDescubrir
 import com.aio.shell.Seccion
 import com.aio.temas.IdTema
 import com.aio.ui.LocalRegistroMedidas
@@ -91,24 +91,31 @@ class AppAioTest {
             e.render(0)
             tecla(e, Key.E)
             assertEquals(Seccion.Juegos, estado.seccion)
-            assertEquals(VistaJuegos.Inicio, juegos.vista, "Juegos abre en su inicio (con el tema de Juegos)")
-            e.render(500_000_000L)
-            guardar(e, "App_JuegosInicio")
-            // sin juegos: A en el cuadro de la biblioteca la abre
-            tecla(e, Key.Enter)
-            assertEquals(VistaJuegos.Pestanas, juegos.vista)
-            assertEquals(PestanaJuegos.Biblioteca, juegos.pestana)
+            assertEquals(PestanaJuegos.Biblioteca, juegos.pestana, "Juegos abre directo en la biblioteca (sin pantalla de tema)")
             tecla(e, Key.F)
             assertEquals(true, juegos.biblioteca.panelAbierto, "Y abre y cierra «Filtrar y ordenar»")
             e.render(500_000_000L)
             guardar(e, "App_JuegosBiblioteca")
             tecla(e, Key.PageDown)
             assertEquals(PestanaJuegos.Descubrir, juegos.pestana, "RT: pestaña siguiente")
-            tecla(e, Key.PageUp)
+            e.render(500_000_000L)
+            guardar(e, "App_JuegosDescubrir")
+            // en Descubrir LT/RT ordenan (como dicen sus pistas) y Y abre «Filtrar y ordenar»
+            tecla(e, Key.PageDown)
+            assertEquals(PestanaJuegos.Descubrir, juegos.pestana)
+            assertEquals(OrdenDescubrir.NombreZA, juegos.descubrir.orden, "RT en Descubrir: siguiente orden")
+            tecla(e, Key.F)
+            assertEquals(true, juegos.descubrir.panelFiltros)
+            e.render(500_000_000L)
+            guardar(e, "App_JuegosDescubrirFiltros")
+            tecla(e, Key.Escape)
+            assertEquals(false, juegos.descubrir.panelFiltros, "B cierra el panel")
+            juegos.abrirPestana(PestanaJuegos.Biblioteca)
+            e.render(0)
             tecla(e, Key.Escape)
             assertEquals(false, juegos.biblioteca.panelAbierto, "B primero cierra el panel")
             tecla(e, Key.Escape)
-            assertEquals(VistaJuegos.Inicio, juegos.vista, "B regresa al inicio de Juegos")
+            assertEquals(Seccion.Inicio, estado.seccion, "B sin nada abierto regresa al Inicio")
         } finally { e.close() }
     }
 
@@ -120,6 +127,5 @@ class AppAioTest {
         val e2 = escena(conTema)
         try { e2.render(0); guardar(e2, "App_InicioVerde") } finally { e2.close() }
         assertEquals(IdTema.Verde, conTema.temaInicio)
-        assertEquals(IdTema.Verde, conTema.temaJuegos)
     }
 }

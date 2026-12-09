@@ -93,10 +93,8 @@ fun InicioTema(
     modifier: Modifier = Modifier,
     enfocado: Int = 0,
     nombreTema: String = "Aurora",
-    /** La sección que se marca en la barra (el tema también es el inicio de Juegos). */
-    seccion: Seccion = Seccion.Inicio,
-    /** «Multimedia» (Seguir viendo y Última canción) solo en el Inicio general. */
-    conMultimedia: Boolean = true,
+    /** El cuadro de la biblioteca (al final de la fila): abre Juegos › Biblioteca. */
+    alAbrirBiblioteca: (() -> Unit)? = null,
 ) {
     // el último cuadro (biblioteca) también se enfoca: entonces la ficha habla de la biblioteca
     val enBiblioteca = enfocado == datos.recientes.size
@@ -104,13 +102,14 @@ fun InicioTema(
     CajaCss(modifier.fillMaxSize().background(AioColores.Fondo)) {
         FondoAurora(juego?.color ?: Color(0xFF7A2E2E))
         ColumnaCss(Modifier.fillMaxSize()) {
-            BarraAurora(seccion)
+            BarraAurora(Seccion.Inicio)
             // portadas cuadradas: la enfocada de 118 con anillo blanco, las demás de 96
             FilaCss(Modifier.zIndex(2f).padding(start = 48.dp, end = 48.dp, top = 34.dp), separacion = 12.dp) {
                 datos.recientes.forEachIndexed { i, j -> Cuadro(j, i == enfocado) }
                 val lado: Dp = if (enBiblioteca) 118.dp else 96.dp
                 var m = Modifier.medida("caja", "sq").size(lado)
                 if (enBiblioteca) m = m.sombras(14f, Sombra(Color.White, extension = 3f), Sombra(Color.Black.copy(alpha = 0.45f), y = 16f, desenfoque = 30f))
+                if (alAbrirBiblioteca != null) m = m.clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onClick = alAbrirBiblioteca)
                 CajaCss(m.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.1f)), alineacion = Alignment.Center) {
                     AioIcono(AioIconos.Biblioteca, TextoAuroraClaro, 30.dp)
                 }
@@ -118,7 +117,7 @@ fun InicioTema(
             if (juego != null) FichaAurora(juego)
             else if (enBiblioteca) FichaBibliotecaAurora(datos.totalBiblioteca, datos.instalados)
             Spacer(Modifier.pesoCss())
-            if (conMultimedia) ColumnaCss(Modifier.padding(start = 48.dp, end = 48.dp, bottom = 14.dp), separacion = 10.dp) {
+            ColumnaCss(Modifier.padding(start = 48.dp, end = 48.dp, bottom = 14.dp), separacion = 10.dp) {
                 Texto("Multimedia", texto(12.sp, FontWeight.Medium, TextoAurora, espaciado = 0.3.sp), sinCorte = true)
                 FilaCss(separacion = 14.dp, envolver = true) {
                     datos.seguirViendo?.let { s ->

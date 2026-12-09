@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.sp
 import com.aio.ui.AioColores
 import com.aio.ui.FilaCss
 import com.aio.ui.pesoCss
+import com.aio.ui.Justificar
 import com.aio.ui.Kbd
 import com.aio.ui.Texto
 import com.aio.ui.texto
@@ -32,6 +33,8 @@ fun FilaPistas(
     llenar: Boolean = true,
     color: Color = AioColores.TextoSecundario,
     relleno: PaddingValues = PaddingValues(vertical = 10.dp, horizontal = 32.dp),
+    /** justify-content (centradas en las páginas de un juego). */
+    justificar: Justificar = Justificar.Inicio,
     /** Algo al final de la fila, empujado a la derecha (un span con flex:1 antes). */
     final: (@Composable () -> Unit)? = null,
 ) {
@@ -39,6 +42,7 @@ fun FilaPistas(
         modifier.let { if (llenar) it.fillMaxWidth() else it }.padding(relleno),
         separacion = 18.dp,
         envolver = true,
+        justificar = justificar,
     ) {
         pistas.forEach { p ->
             FilaCss(separacion = 6.dp) {

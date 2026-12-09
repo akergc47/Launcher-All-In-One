@@ -225,34 +225,10 @@ internal fun PaginaFicha(d: FichaDatos, estado: EstadoFicha, acciones: AccionesF
 private fun FondoGrande(d: FichaDatos, modifier: Modifier) {
     val densidad = LocalDensity.current.density
     CajaCss(modifier.clip(RoundedCornerShape(0.dp))) {
-        @Composable
-        fun Arte(m: Modifier) {
+        FondoHeroe(Modifier.absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp)) { m ->
             if (d.fondo != null) Box(m.background(d.degradadoFondo.first().second)) { ImagenPortada(d.fondo, Modifier.fillMaxSize()) }
             else Box(m.fondoMovilCss(120f, *d.degradadoFondo.toTypedArray(), duracionMs = 9000))
         }
-        Arte(Modifier.absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp))
-        // backdrop-filter con máscara: el mismo arte desenfocado, visible a la izquierda y desvanecido a la derecha
-        Box(
-            Modifier.absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp)
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    drawRect(
-                        Brush.horizontalGradient(
-                            0f to Color.Black, 0.28f to Color.Black, 0.6f to Color.Black.copy(alpha = 0.55f), 1f to Color.Transparent,
-                        ),
-                        blendMode = BlendMode.DstIn,
-                    )
-                },
-        ) {
-            Box(Modifier.fillMaxSize().graphicsLayer { renderEffect = filtroFondo(18f, 1.15f, 1f, densidad); clip = true }) {
-                Arte(Modifier.fillMaxSize())
-            }
-        }
-        Box(
-            Modifier.absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp)
-                .background(Brush.verticalGradient(0.38f to AioColores.Fondo.copy(alpha = 0f), 1f to AioColores.Fondo)),
-        )
         d.etiquetaFondo?.let { e ->
             CajaCss(
                 Modifier.absolutoCss(derecha = 32.dp, arriba = 12.dp)

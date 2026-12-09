@@ -46,6 +46,7 @@ import com.aio.juegos.aBiblioteca
 import com.aio.datos.LocalAbrirJuego
 import com.aio.ui.CajaCss
 import com.aio.juegos.MotorJuegos
+import com.aio.juegos.PestanaJuegos
 import com.aio.inicio.InicioCarrusel
 import com.aio.inicio.InicioColumnas
 import com.aio.inicio.InicioConsola
@@ -96,10 +97,8 @@ fun AppAio(
     val foco = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { foco.requestFocus() } }
     // la biblioteca de juegos (en las pruebas, en una carpeta temporal y sin buscar en las tiendas)
-    val motor = remember {
-        if (estado.persistir) MotorJuegos() else MotorJuegos(java.nio.file.Files.createTempDirectory("aio-prueba-juegos"))
-    }
-    DisposableEffect(motor) { motor.iniciar(buscarAlEmpezar = estado.persistir); onDispose { motor.detener() } }
+    val motores = remember { MotoresJuegos.crear(estado.persistir) }
+    DisposableEffect(motores) { motores.iniciar(); onDispose { motores.detener() } }
     val densidadOriginal = LocalDensity.current
     BoxWithConstraints(
         Modifier.fillMaxSize().background(AioColores.Fondo).onKeyEvent { despachador.tecla(it) }.focusRequester(foco).focusable(),
@@ -140,11 +139,11 @@ fun AppAio(
                     Encima.Nada -> CajaCss(Modifier.fillMaxSize()) {
                         // un clic (o A) en una portada del Inicio abre la página del juego
                         CompositionLocalProvider(LocalAbrirJuego provides { j -> j.id?.let { juegos.ficha = it } }) {
-                            SeccionActual(estado, motor, juegos, cine, densidadOriginal)
+                            SeccionActual(estado, motores, juegos, cine, densidadOriginal, abrirEnlace)
                         }
-                        CapasDeJuegos(motor, juegos)
+                        CapasDeJuegos(motores, juegos, abrirEnlace)
                     }
-                    Encima.Configuracion -> PantallaConfiguracion(estado, abrirEnlace)
+                    Encima.Configuracion -> PantallaConfiguracion(estado, abrirEnlace, motores)
                     Encima.Temas -> PantallaTemas(estado)
                     Encima.Editor -> PantallaEditor(estado)
                 }
@@ -154,10 +153,17 @@ fun AppAio(
 }
 
 @Composable
-private fun SeccionActual(estado: EstadoAio, motor: MotorJuegos, juegos: EstadoJuegos, cine: @Composable () -> Unit, densidadOriginal: Density) {
+private fun SeccionActual(
+    estado: EstadoAio,
+    motores: MotoresJuegos,
+    juegos: EstadoJuegos,
+    cine: @Composable () -> Unit,
+    densidadOriginal: Density,
+    abrirEnlace: (String) -> Unit,
+) {
     when (estado.seccion) {
-        Seccion.Inicio -> InicioActual(estado, motor, juegos)
-        Seccion.Juegos -> PantallaJuegos(estado, motor, juegos)
+        Seccion.Inicio -> InicioActual(estado, motores.biblioteca, juegos)
+        Seccion.Juegos -> PantallaJuegos(estado, motores, juegos, abrirEnlace)
         Seccion.Cine -> ColumnaCss(Modifier.fillMaxSize()) {
             BarraSuperior(Seccion.Cine)
             // Nuvio con su propia escala
@@ -195,8 +201,11 @@ private fun InicioActual(estado: EstadoAio, motor: MotorJuegos, juegos: EstadoJu
     val tema = estado.temaInicio
     val total = when {
         tema == null && estado.estiloInicio == EstiloInicio.Carrusel -> carrusel.size
+        // en Aurora el último cuadro es la biblioteca
+        tema == IdTema.Aurora -> datos.recientes.size + 1
         else -> datos.recientes.size
     }
+    val abrirBiblioteca = { juegos.abrirPestana(PestanaJuegos.Biblioteca); estado.seccion = Seccion.Juegos }
     ManejarEntrada { e ->
         if (!e.baja) return@ManejarEntrada false
         if (tema == null && estado.estiloInicio == EstiloInicio.Columnas) {
@@ -219,6 +228,7 @@ private fun InicioActual(estado: EstadoAio, motor: MotorJuegos, juegos: EstadoJu
             Boton.A -> {
                 if (e.tipo != TipoEvento.Pulsar) return@ManejarEntrada true
                 val f = estado.enfocadoInicio.coerceIn(0, (total - 1).coerceAtLeast(0))
+                if (tema == IdTema.Aurora && f == datos.recientes.size) { abrirBiblioteca(); return@ManejarEntrada true }
                 val id = if (tema == null && estado.estiloInicio == EstiloInicio.Carrusel) carrusel.getOrNull(f)?.id
                 else if (tema == null && estado.estiloInicio == EstiloInicio.Mosaico) datos.recientes.firstOrNull()?.id
                 else datos.recientes.getOrNull(f)?.id
@@ -230,7 +240,7 @@ private fun InicioActual(estado: EstadoAio, motor: MotorJuegos, juegos: EstadoJu
     }
     val f = estado.enfocadoInicio.coerceIn(0, (total - 1).coerceAtLeast(0))
     when {
-        tema == IdTema.Aurora -> InicioTema(datos, enfocado = f, nombreTema = tema.nombre)
+        tema == IdTema.Aurora -> InicioTema(datos, enfocado = f, nombreTema = tema.nombre, alAbrirBiblioteca = abrirBiblioteca)
         tema != null -> InicioMiniEnPantalla(tema)
         else -> when (estado.estiloInicio) {
             EstiloInicio.Consola -> InicioConsola(datos, enfocado = f)
@@ -246,7 +256,7 @@ private fun InicioActual(estado: EstadoAio, motor: MotorJuegos, juegos: EstadoJu
 
 /** Configuración con su enfoque: B cierra; LT/RT cambian de sección de Configuración. */
 @Composable
-private fun PantallaConfiguracion(estado: EstadoAio, abrirEnlace: (String) -> Unit) {
+private fun PantallaConfiguracion(estado: EstadoAio, abrirEnlace: (String) -> Unit, motores: MotoresJuegos) {
     val mapa = rememberMapaEnfoque()
     ManejarMapa(mapa) { e ->
         if (e.tipo != TipoEvento.Pulsar) return@ManejarMapa false
@@ -266,12 +276,14 @@ private fun PantallaConfiguracion(estado: EstadoAio, abrirEnlace: (String) -> Un
         MarcoConfiguracion(
             estado.seccionAjustes, estado.entradaAjustes,
             alElegirSeccion = { estado.seccionAjustes = it; estado.entradaAjustes = 0 },
-            alElegirEntrada = { estado.entradaAjustes = it },
+            alElegirEntrada = { estado.entradaAjustes = it; estado.claveAbierta = null },
         ) {
             when {
                 estado.seccionAjustes == SeccionAjustes.General && estado.entradaAjustes == 0 ->
                     PaginaApariencia(estado.apariencia) { estado.apariencia = it; estado.guardar() }
-                estado.seccionAjustes == SeccionAjustes.General && estado.entradaAjustes == 11 -> PaginaClavesViva(abrirEnlace)
+                estado.seccionAjustes == SeccionAjustes.General && estado.entradaAjustes == 11 ->
+                    PaginaClavesViva(abrirEnlace, estado.claveAbierta ?: com.aio.configuracion.ServicioClave.SteamGridDB)
+                estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 4 -> PaginaFuentesViva(estado, motores)
                 estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 2 -> PaginaTemaDelInicio(
                     estado,
                     alVerTemas = { estado.encima = Encima.Temas },

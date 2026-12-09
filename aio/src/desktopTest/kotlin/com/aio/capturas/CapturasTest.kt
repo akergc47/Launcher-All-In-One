@@ -5,10 +5,17 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
 import com.aio.datos.Muestra
+import com.aio.datos.MuestraDescarga
+import com.aio.datos.MuestraDescargas
 import com.aio.datos.MuestraDescubrir
 import com.aio.datos.MuestraJuegos
 import com.aio.datos.MuestraFicha
+import com.aio.juegos.DescargaDescubrir
+import com.aio.juegos.DescargasJuegos
+import com.aio.juegos.EstadoDescargas
+import com.aio.juegos.FiltroBusqueda
 import com.aio.juegos.DescubrirJuegos
+import com.aio.juegos.EstadoDescarga
 import com.aio.juegos.EstadoDescubrir
 import com.aio.juegos.GeneroJuego
 import com.aio.juegos.PanelFiltrosDescubrir
@@ -43,6 +50,10 @@ import com.aio.configuracion.EstadoClaves
 import com.aio.configuracion.MarcoConfiguracion
 import com.aio.configuracion.PaginaApariencia
 import com.aio.configuracion.PaginaClaves
+import com.aio.configuracion.PaginaFuentes
+import com.aio.configuracion.FuenteAjuste
+import com.aio.configuracion.ServicioDescarga
+import com.aio.configuracion.AjustesAlDescargar
 import com.aio.configuracion.SeccionAjustes
 import com.aio.configuracion.ServicioClave
 import com.aio.temas.AjustesDeTema
@@ -131,6 +142,24 @@ class CapturasTest {
         apariencia("AjustesApariencia__tinte2", AjustesApariencia(tinte = TinteCapas.Oscuro))
     }
 
+    @Test fun ajustesFuentes() = capturar("AjustesFuentes", 1440, 900) {
+        MarcoConfiguracion(SeccionAjustes.Juegos, 4) {
+            PaginaFuentes(
+                listOf(
+                    FuenteAjuste("1", "Mi fuente 1", "https://ejemplo.com/fuente-1.json", "2 431 juegos · hace 3 h"),
+                    FuenteAjuste("2", "Mi fuente 2", "D:\\AIO\\Juegos\\fuentes\\mi-lista.json", "812 juegos · hace 1 día"),
+                    FuenteAjuste("3", "Fuente de prueba", "https://ejemplo.org/lista.json", "No se pudo leer", error = true, activa = false),
+                ),
+                listOf(
+                    ServicioDescarga(ServicioClave.TorBox, "TO", "TorBox", true, "descargas en la nube"),
+                    ServicioDescarga(ServicioClave.RealDebrid, "RE", "Real-Debrid", false, ""),
+                    ServicioDescarga(ServicioClave.AllDebrid, "AL", "AllDebrid", false, ""),
+                ),
+                AjustesAlDescargar("D:\\AIO\\Juegos", 2, true),
+            )
+        }
+    }
+
     @Test fun ajustesClaves() = capturar("AjustesClaves", 1440, 1360) {
         val claves = mapOf(
             ServicioClave.SteamGridDB to Clave("d41d8cd98f00b204e9800998ec3f9a", EstadoClave.Funciona),
@@ -168,6 +197,17 @@ class CapturasTest {
             ) { m ->
                 DescubrirJuegos(e, MuestraDescubrir.tarjetas, MuestraDescubrir.destacado, m, enfocadoSinMapa = 3)
             }
+        }
+    }
+
+    @Test fun juegosDescargaDescubrir() = capturar("JuegosDescargaDescubrir", 1440, 900) {
+        DescargaDescubrir(MuestraDescarga.datos, EstadoDescarga().apply { panelFiltro = true }, seleccionSinMapa = 0)
+    }
+
+    @Test fun juegosDescargas() = capturar("JuegosDescargas", 1440, 810) {
+        val e = EstadoDescargas().apply { busqueda = "Bodycam"; filtros = setOf(FiltroBusqueda.SoloConfianza) }
+        PaginaJuegos(PestanaJuegos.Descargas) { m ->
+            DescargasJuegos(e, MuestraDescargas.resultados, MuestraDescargas.enCurso, "TorBox · 48 MB/s", MuestraDescargas.fuentes, m, enfocadoSinMapa = 0)
         }
     }
 

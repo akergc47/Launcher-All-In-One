@@ -366,8 +366,8 @@ private fun FilaClaveAbierta(
  * pegarla («AIO la prueba sola»). [abrirPagina] abre la dirección (en el navegador de AIO).
  */
 @Composable
-fun PaginaClavesViva(abrirPagina: (String) -> Unit) {
-    var estado by remember { mutableStateOf(EstadoClaves(AlmacenClaves.cargar())) }
+fun PaginaClavesViva(abrirPagina: (String) -> Unit, abierta: ServicioClave? = ServicioClave.SteamGridDB) {
+    var estado by remember(abierta) { mutableStateOf(EstadoClaves(AlmacenClaves.cargar(), abierta = abierta)) }
     val alcance = rememberCoroutineScope()
     fun cambiar(s: ServicioClave, c: Clave) {
         estado = estado.copy(claves = estado.claves + (s to c))

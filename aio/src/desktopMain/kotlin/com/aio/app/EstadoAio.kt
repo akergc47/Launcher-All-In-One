@@ -14,7 +14,6 @@ import com.aio.datos.Rutas
 import com.aio.inicio.EstiloInicio
 import com.aio.shell.Seccion
 import com.aio.temas.AjustesDeTema
-import com.aio.temas.AplicaEn
 import com.aio.temas.ElementoVista
 import com.aio.temas.Esquinas
 import com.aio.temas.FondoTema
@@ -35,9 +34,8 @@ enum class Encima { Nada, Configuracion, Temas, Editor }
 /**
  * Estado de AIO y lo que se guarda entre sesiones (aio.properties en la carpeta de datos).
  *
- * El Inicio muestra un estilo (A–G) o un tema; el inicio de Juegos, un tema. De fábrica: estilo A en el Inicio y
- * Aurora en Juegos. Al elegir un tema, su «Se aplica en» decide si cambia el Inicio, Juegos o los dos; al elegir un
- * estilo, el Inicio vuelve a ese estilo.
+ * El Inicio muestra un estilo (A–G) o un tema (de fábrica, el estilo A). Al elegir un tema, el Inicio cambia a ese
+ * tema; al elegir un estilo, vuelve a ese estilo. Juegos abre directo en su biblioteca (no tiene pantalla de tema).
  */
 /** [persistir]: false en las pruebas (no toca la carpeta de datos). */
 class EstadoAio(val persistir: Boolean = true) {
@@ -45,12 +43,13 @@ class EstadoAio(val persistir: Boolean = true) {
     var encima by mutableStateOf(Encima.Nada)
     var seccionAjustes by mutableStateOf(SeccionAjustes.General)
     var entradaAjustes by mutableIntStateOf(0)
+    /** El servicio que se abre en Claves de servicios (al tocar «Conectar» en Descargas de otras fuentes). */
+    var claveAbierta by mutableStateOf<com.aio.configuracion.ServicioClave?>(null)
 
     var acento by mutableStateOf(AioColores.AcentoDeFabrica)
     var estiloInicio by mutableStateOf(EstiloInicio.Consola)
     /** Tema que se ve en el Inicio (null = el estilo). */
     var temaInicio by mutableStateOf<IdTema?>(null)
-    var temaJuegos by mutableStateOf(IdTema.Aurora)
     /** El tema que se está viendo o editando en las páginas de temas. */
     var temaElegido by mutableStateOf(IdTema.Aurora)
     val ajustesTemas = mutableStateMapOf<IdTema, AjustesDeTema>()
@@ -68,18 +67,13 @@ class EstadoAio(val persistir: Boolean = true) {
 
     fun elegirTema(t: IdTema) {
         temaElegido = t
-        when (ajustesDe(t).aplicaEn) {
-            AplicaEn.InicioYJuegos -> { temaInicio = t; temaJuegos = t }
-            AplicaEn.SoloInicio -> temaInicio = t
-            AplicaEn.SoloJuegos -> { temaJuegos = t; if (temaInicio == t) temaInicio = null }
-        }
+        temaInicio = t
         guardar()
     }
 
     fun cambiarAjustesTema(t: IdTema, a: AjustesDeTema) {
         ajustesTemas[t] = a
-        // si el tema está puesto, se vuelve a aplicar con su nuevo «Se aplica en»
-        if (temaInicio == t || temaJuegos == t) elegirTema(t) else guardar()
+        guardar()
     }
 
     // ───────────── Guardado ─────────────
@@ -93,7 +87,6 @@ class EstadoAio(val persistir: Boolean = true) {
         p.getProperty("acento")?.toLongOrNull(16)?.let { acento = Color(it.toInt()) }
         p.getProperty("estiloInicio")?.let { v -> EstiloInicio.entries.find { it.name == v } }?.let { estiloInicio = it }
         temaInicio = p.getProperty("temaInicio")?.let { v -> IdTema.entries.find { it.name == v } }
-        p.getProperty("temaJuegos")?.let { v -> IdTema.entries.find { it.name == v } }?.let { temaJuegos = it }
         for (t in IdTema.entries) {
             p.getProperty("ajustes.${t.name}")?.let { ajustesTemas[t] = leerAjustes(it) }
             p.getProperty("personalizacion.${t.name}")?.let { runCatching { personalizaciones[t] = leerPersonalizacion(it) } }
@@ -107,7 +100,6 @@ class EstadoAio(val persistir: Boolean = true) {
         p.setProperty("acento", Integer.toHexString(acento.toArgb()))
         p.setProperty("estiloInicio", estiloInicio.name)
         temaInicio?.let { p.setProperty("temaInicio", it.name) }
-        p.setProperty("temaJuegos", temaJuegos.name)
         for ((t, a) in ajustesTemas) p.setProperty("ajustes.${t.name}", escribirAjustes(a))
         for ((t, x) in personalizaciones) p.setProperty("personalizacion.${t.name}", escribirPersonalizacion(x))
         p.setProperty("apariencia", escribirApariencia(apariencia))
@@ -121,14 +113,13 @@ private fun esc(s: String) = s.replace("%", "%25").replace(";", "%3B").replace("
 private fun desc(s: String) = s.replace("%2C", ",").replace("%7C", "|").replace("%3B", ";").replace("%25", "%")
 private inline fun <reified E : Enum<E>> enumO(v: String): E? = enumValues<E>().find { it.name == v }
 
+// (el primer campo era «Se aplica en», que ya no existe: se deja vacío para que los ajustes guardados se sigan leyendo)
 private fun escribirAjustes(a: AjustesDeTema) =
-    listOf(a.aplicaEn.name, a.portadas?.name ?: "", a.esquinas?.name ?: "", a.fondo?.name ?: "", a.sonidos?.name ?: "").joinToString(";")
+    listOf("", a.portadas?.name ?: "", a.esquinas?.name ?: "", a.fondo?.name ?: "", a.sonidos?.name ?: "").joinToString(";")
 
 private fun leerAjustes(s: String): AjustesDeTema {
     val c = s.split(";") + List(5) { "" }
-    return AjustesDeTema(
-        enumO<AplicaEn>(c[0]) ?: AplicaEn.InicioYJuegos, enumO<FormaPortadas>(c[1]), enumO<Esquinas>(c[2]), enumO<FondoTema>(c[3]), enumO<SonidosTema>(c[4]),
-    )
+    return AjustesDeTema(enumO<FormaPortadas>(c[1]), enumO<Esquinas>(c[2]), enumO<FondoTema>(c[3]), enumO<SonidosTema>(c[4]))
 }
 
 private fun escribirElemento(e: ElementoVista) =

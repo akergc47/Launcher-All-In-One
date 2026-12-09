@@ -31,7 +31,7 @@ fun PaginaTemaDelInicio(estado: EstadoAio, alVerTemas: () -> Unit, alEditar: () 
     ColumnaCss(separacion = 4.dp) {
         Texto("Tema del inicio", titulo(22.sp, FontWeight.Normal), sinCorte = true)
         val inicio = estado.temaInicio?.let { "tema ${it.nombre}" } ?: "${estado.estiloInicio.letra} · ${estado.estiloInicio.nombre}"
-        Texto("En el Inicio: $inicio. En Juegos: tema ${estado.temaJuegos.nombre}.", texto(12.sp, color = AioColores.Apagado))
+        Texto("En el Inicio: $inicio.", texto(12.sp, color = AioColores.Apagado))
     }
     EtiquetaGrupo("Elige tu inicio")
     RejillaEstilosInicio(
@@ -40,7 +40,7 @@ fun PaginaTemaDelInicio(estado: EstadoAio, alVerTemas: () -> Unit, alEditar: () 
         alElegir = { estado.elegirEstilo(it) },
         columnas = 3,
     )
-    AvisoTemaDeConsola("Aurora, Verde, Toque y los demás temas también cambian el Inicio y el de Juegos.")
+    AvisoTemaDeConsola("Aurora, Verde, Toque y los demás temas también cambian el Inicio.")
     FilaCss(separacion = 10.dp) {
         Boton(Modifier.accion("verTemas", 12.dp, alElegir = alVerTemas), fondo = acento) {
             AioIcono(AioIconos.Capas, androidx.compose.ui.graphics.Color.White, 17.dp)

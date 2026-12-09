@@ -57,7 +57,7 @@ fun TemasJuegos(
 ) {
     PaginaDeTemas(
         "Temas de AIO",
-        "Cada tema cambia el Inicio general y el inicio de Juegos: la forma de navegar, el tamaño y la forma de las portadas, el fondo y los sonidos; luego puedes ajustar cada parte.",
+        "Cada tema cambia el Inicio: la forma de navegar, el tamaño y la forma de las portadas, el fondo y los sonidos; luego puedes ajustar cada parte.",
         IdTema.Principales, enfocado, alto, alElegir, modifier,
     ) { TarjetaAjustesDeTema(ajustes, alCambiarAjustes) }
 }
@@ -150,7 +150,7 @@ private fun TarjetaTema(id: IdTema, enfocada: Boolean, alElegir: () -> Unit) {
 }
 
 /**
- * «Ajustes de cada tema · se guardan por tema»: cinco grupos de opciones en una rejilla de 1.25fr 1fr .8fr 1.4fr 1fr.
+ * «Ajustes de cada tema · se guardan por tema»: cuatro grupos de opciones en una rejilla de 1fr .8fr 1.4fr 1fr.
  * Lo elegido va con el color principal; lo que está como lo trae el tema no se marca.
  */
 @Composable
@@ -163,8 +163,7 @@ fun TarjetaAjustesDeTema(ajustes: AjustesDeTema, alCambiar: (AjustesDeTema) -> U
             },
             texto(14.sp, FontWeight.Bold),
         )
-        RejillaCss(5, separacion = 20.dp, fracciones = listOf(1.25f, 1f, 0.8f, 1.4f, 1f)) {
-            GrupoOpciones("Se aplica en", AplicaEn.entries, ajustes.aplicaEn, { it.etiqueta }) { alCambiar(ajustes.copy(aplicaEn = it)) }
+        RejillaCss(4, separacion = 20.dp, fracciones = listOf(1f, 0.8f, 1.4f, 1f)) {
             GrupoOpciones("Portadas", FormaPortadas.entries, ajustes.portadas, { it.etiqueta }) {
                 alCambiar(ajustes.copy(portadas = if (ajustes.portadas == it) null else it))
             }

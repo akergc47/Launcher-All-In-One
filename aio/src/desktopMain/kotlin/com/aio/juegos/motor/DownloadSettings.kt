@@ -18,7 +18,7 @@ internal class DownloadSettings(private val store: KeyValueStore, private val se
         get() = store.getString("dl_folder")?.takeIf { it.isNotBlank() }
         set(value) = store.putString("dl_folder", value)
     var maxConcurrent: Int
-        get() = store.int("dl_concurrent", 1).coerceIn(1, 4)
+        get() = store.int("dl_concurrent", 2).coerceIn(1, 4)
         set(value) = store.putInt("dl_concurrent", value.coerceIn(1, 4))
     var magnetHandling: MagnetHandling
         get() = MagnetHandling.fromName(store.getString("dl_magnet"))

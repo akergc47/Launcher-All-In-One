@@ -249,7 +249,8 @@ fun FilaAjuste(
         IconoFila(icono)
         ColumnaCss(Modifier.pesoCss(), separacion = 2.dp) {
             Texto(titulo, texto(14.sp, FontWeight.SemiBold))
-            Texto(explicacion, texto(12.sp, color = AioColores.Apagado))
+            // (sin explicación, la fila solo lleva el título, como «Descargas a la vez»)
+            if (explicacion.isNotEmpty()) Texto(explicacion, texto(12.sp, color = AioColores.Apagado))
             extra?.invoke()
         }
         derecha()

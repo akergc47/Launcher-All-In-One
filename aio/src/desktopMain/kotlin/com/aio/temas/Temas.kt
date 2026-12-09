@@ -4,8 +4,8 @@ import androidx.compose.runtime.Immutable
 
 /**
  * Los 13 temas de AIO (diseno/ilustraciones/TemasJuegos.dc.html y TemasMas.dc.html). Cada tema cambia el Inicio
- * general y el inicio de Juegos; en «Ajustes de cada tema» se elige dónde se aplica y algunos detalles, que se
- * guardan por tema.
+ * (Juegos abre directo en su biblioteca, sin pantalla de tema); en «Ajustes de cada tema» se eligen algunos
+ * detalles, que se guardan por tema.
  */
 enum class IdTema(val nombre: String, val inspirado: String, val etiquetas: List<String>) {
     Aurora("Aurora", "Inspirado en PlayStation 5", listOf("Íconos cuadrados arriba", "Fondo grande del juego", "Letra delgada", "Sonido: tono suave")),
@@ -32,9 +32,6 @@ enum class IdTema(val nombre: String, val inspirado: String, val etiquetas: List
     }
 }
 
-/** «Se aplica en»: dónde cambia el tema. */
-enum class AplicaEn(val etiqueta: String) { InicioYJuegos("Inicio y Juegos"), SoloInicio("Solo Inicio"), SoloJuegos("Solo Juegos") }
-
 /** Opciones rápidas de «Ajustes de cada tema» (las mismas que el editor ajusta con más detalle). */
 enum class FormaPortadas(val etiqueta: String) { Verticales("Verticales"), Horizontales("Horizontales"), Cuadradas("Cuadradas") }
 
@@ -44,13 +41,9 @@ enum class FondoTema(val etiqueta: String) { Grande("Grande"), Difuminado("Difum
 
 enum class SonidosTema(val etiqueta: String) { DelTema("Del tema"), MisArchivos("Mis archivos"), Apagados("Apagados") }
 
-/**
- * Lo que se guarda por tema en «Ajustes de cada tema». Lo que es null usa lo que trae el tema (por eso en la
- * ilustración solo «Inicio y Juegos» sale marcado: lo demás está como viene en el tema).
- */
+/** Lo que se guarda por tema en «Ajustes de cada tema». Lo que es null usa lo que trae el tema. */
 @Immutable
 data class AjustesDeTema(
-    val aplicaEn: AplicaEn = AplicaEn.InicioYJuegos,
     val portadas: FormaPortadas? = null,
     val esquinas: Esquinas? = null,
     val fondo: FondoTema? = null,

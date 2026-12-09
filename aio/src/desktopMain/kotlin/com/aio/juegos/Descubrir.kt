@@ -109,7 +109,8 @@ fun DescubrirJuegos(
         ) {
             BarraDescubrir(estado)
             destacado?.let { Destacado(it, acciones) }
-            FilaCss(Modifier.fillMaxWidth(), separacion = 8.dp, justificar = Justificar.Entre, envolver = true) {
+            // la leyenda solo cuando hay tarjetas que la usen
+            if (tarjetas.isNotEmpty()) FilaCss(Modifier.fillMaxWidth(), separacion = 8.dp, justificar = Justificar.Entre, envolver = true) {
                 Box(Modifier)
                 FilaCss(separacion = 8.dp) {
                     val ejemplo = tarjetas.firstOrNull { it.fuentes.size > 1 }?.fuentes?.first()?.nombre
