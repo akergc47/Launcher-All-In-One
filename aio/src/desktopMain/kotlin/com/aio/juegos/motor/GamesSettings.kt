@@ -211,6 +211,14 @@ internal class GamesSettings(private val store: KeyValueStore, private val secre
     var quickMenuBackStart: Boolean
         get() = store.bool("pad_qm_backstart", true)
         set(value) = store.putBool("pad_qm_backstart", value)
+    /** El atajo de Lossless Scaling («ctrl+alt+s»): el mismo que tengas en Lossless Scaling. */
+    var losslessHotkey: String
+        get() = store.getString("ls_hotkey")?.takeIf { HotkeySender.parse(it) != null } ?: "ctrl+alt+s"
+        set(value) = store.putString("ls_hotkey", value)
+    /** Hasta cuánto pueden ocupar las portadas e imágenes guardadas (MB). */
+    var coverCacheMb: Int
+        get() = store.int("cache_portadas_mb", 200).coerceIn(50, 5_000)
+        set(value) = store.putInt("cache_portadas_mb", value)
     var quickMenuHotkey: Boolean
         get() = store.bool("qm_hotkey", true)
         set(value) = store.putBool("qm_hotkey", value)

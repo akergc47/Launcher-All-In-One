@@ -1,5 +1,9 @@
 package com.aio.capturas
 
+import com.aio.juegos.LosslessJuego
+import com.aio.datos.MuestraAgregar
+import com.aio.juegos.EstadoAgregar
+import com.aio.juegos.AgregarJuegos
 import com.aio.juegos.estadisticasDe
 import com.aio.datos.MuestraEstadisticas
 import com.aio.juegos.EstadoEstadisticas
@@ -224,6 +228,13 @@ class CapturasTest {
         val e = EstadoEstadisticas()
         PaginaJuegos(PestanaJuegos.Estadisticas) { m -> EstadisticasJuegos(estadisticasDe(emptyList(), emptyList(), e), e, m) }
     }
+
+    // la ilustración tiene la barra de arriba de antes, 6 px más baja: se captura 6 px más alta (ver medir.py)
+    @Test fun juegosAgregarEditar() = capturar("JuegosAgregarEditar", 1440, 816) {
+        PaginaJuegos(PestanaJuegos.Agregar, conAgregar = true) { m -> AgregarJuegos(MuestraAgregar.datos, EstadoAgregar(), m) }
+    }
+
+    @Test fun juegosLossless() = capturar("JuegosLossless", 1440, 1000) { LosslessJuego(activo = true) }
 
     private fun ficha(nombre: String, cambio: EstadoFicha.() -> Unit = {}) = capturar(nombre, 1440, 810) {
         FichaJuego(MuestraFicha.ficha, EstadoFicha(calificacion = 4).apply(cambio))

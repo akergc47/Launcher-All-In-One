@@ -77,6 +77,11 @@ REPINTAR = {'JuegosFicha'}
 # solo lo que está dentro de esa parte, y lo de la app que cae dentro de su rectángulo; no se buscan elementos de más.
 SOLO = {'JuegosDescubrirFiltros': 'aside'}
 
+# Ilustraciones dibujadas con la barra de arriba de antes (menos íconos y [1] px menos alta que la de la app, que es la
+# misma en todas las pantallas). No se compara la barra: lo de la ilustración que empieza debajo de ella (en y >= [0])
+# se compara bajado [1] px. La captura de la app se toma [1] px más alta, así lo de abajo tiene el mismo espacio.
+BARRA_VIEJA = {'JuegosAgregarEditar': (64, 6)}
+
 
 def medir_ilustracion(nombre, salida):
     from playwright.sync_api import sync_playwright
@@ -143,6 +148,14 @@ def main():
         ruta_ref = os.path.join(RAIZ, 'build/aio-medidas', nombre + '.ref.json')
         ref = json.load(open(ruta_ref)) if os.path.exists(ruta_ref) and not a.rehacer else medir_ilustracion(nombre, ruta_ref)
         app = json.load(open(os.path.join(RAIZ, 'build/aio-capturas', nombre + '.medidas.json')))
+        nota = None
+        if nombre in BARRA_VIEJA:
+            fin, baja = BARRA_VIEJA[nombre]
+            ref = dict(ref)
+            for k in ('textos', 'iconos', 'cajas'):
+                ref[k] = [dict(r, y=r['y'] + baja) for r in ref[k] if r['y'] >= fin]
+            app = [m for m in app if m['y'] >= fin + baja - 0.5]
+            nota = f'   (sin la barra de arriba: la ilustración tiene la de antes; lo demás se compara {baja} px más abajo)'
         zona = ref.get('zona')
         if zona:
             app = [m for m in app if zona['x'] - 1 <= m['x'] <= zona['x'] + zona['w'] and zona['y'] - 1 <= m['y'] <= zona['y'] + zona['h']]
@@ -158,6 +171,8 @@ def main():
             ('caja', emparejar(ref['cajas'], app_caja, lambda r: r['c'].replace(' foc', ''), lambda m: m['valor']), lambda r: f"{r['c']} «{r['txt'][:24]}»", lambda r: True),
         ]
         print(f'== {nombre}')
+        if nota:
+            print(nota)
         filas = []
         for tipo, pares, etiqueta, ancho_cuenta in grupos:
             for r, m in pares:

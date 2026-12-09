@@ -288,10 +288,44 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
         }
     }
 
+    /** El atajo que AIO envía a Lossless Scaling («ctrl+alt+s»; lo pone Configuración). */
+    var atajoLossless: () -> String = { "ctrl+alt+s" }
+
+    /**
+     * Con «Activar al abrir el juego»: abre Lossless Scaling si no está abierto (solo si está instalado), espera a que
+     * el juego esté al frente y le manda el atajo. Si no está instalado, lo avisa.
+     */
+    private fun activarLossless(g: Game) {
+        if (!com.aio.juegos.motor.WinEnv.isWindows) return
+        alcance.launch {
+            val app = com.aio.juegos.motor.ExternalApps.lossless
+            val abierto = com.aio.juegos.motor.ExternalApps.isRunning(app)
+            if (!abierto && com.aio.juegos.motor.ExternalApps.find(app, null) == null) {
+                withContext(Dispatchers.Main) { error = "Lossless Scaling no está instalado: AIO solo lo activa si ya lo tienes." }
+                return@launch
+            }
+            if (!abierto) {
+                com.aio.juegos.motor.ExternalApps.launch(app, null)
+                var espera = 0
+                while (espera < 30 && !com.aio.juegos.motor.ExternalApps.isRunning(app)) { delay(500); espera++ }
+                delay(2_000)
+            }
+            // que la ventana del juego ya esté lista y al frente
+            delay(4_000)
+            if (g.id !in abiertos) return@launch
+            SystemActions.focusProcessWindow(monitor.pidsOf(g.id))
+            delay(400)
+            if (!com.aio.juegos.motor.HotkeySender.send(atajoLossless())) {
+                withContext(Dispatchers.Main) { error = "No se pudo enviar el atajo de Lossless Scaling." }
+            }
+        }
+    }
+
     private fun alEmpezar(g: Game) {
         abiertos = abiertos + g.id
         if (abriendo == g.id) abriendo = null
         val actual = juego(g.id) ?: return
+        if (actual.losslessOnLaunch) activarLossless(actual)
         val estado = if (actual.status == CompletionStatus.NOT_PLAYED || actual.status == CompletionStatus.PLAN_TO_PLAY) CompletionStatus.PLAYING else actual.status
         actualizar(actual.copy(lastPlayedMs = System.currentTimeMillis(), status = estado))
     }

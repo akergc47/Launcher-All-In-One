@@ -26,6 +26,9 @@ internal object ExeHeuristics {
 
     private val gameFolders = listOf("engine", "content", "data", "paks", "binaries", "mono", "managed")
 
+    /** Instaladores, desinstaladores, actualizadores y demás herramientas que no son el programa. */
+    fun isTool(fileName: String): Boolean = excluded.containsMatchIn(fileName.substringBeforeLast('.'))
+
     fun candidateExes(dir: Path, maxDepth: Int = 3): List<Path> = runCatching {
         Files.walk(dir, maxDepth).use { stream ->
             stream.filter { path ->

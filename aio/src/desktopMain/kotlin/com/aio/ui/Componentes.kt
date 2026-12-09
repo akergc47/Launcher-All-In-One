@@ -242,7 +242,14 @@ fun Boton(
 
 /** «.bdg»: insignia de tienda (20 de alto, mínimo 22 de ancho, relleno 0 5, radio 6, 10 px ExtraBold). */
 @Composable
-fun Insignia(etiqueta: String, fondo: Color, modifier: Modifier = Modifier) {
+fun Insignia(
+    etiqueta: String,
+    fondo: Color,
+    modifier: Modifier = Modifier,
+    /** letter-spacing: .3 en las portadas; 0 en las opciones de imágenes de Agregar. */
+    espaciado: TextUnit = 0.3.sp,
+    interlineado: TextUnit = 12.sp,
+) {
     CajaCss(
         modifier
             .medida("caja", "bdg")
@@ -255,7 +262,7 @@ fun Insignia(etiqueta: String, fondo: Color, modifier: Modifier = Modifier) {
     ) {
         // «.bdg» lleva text-shadow:none aunque la portada tenga sombra
         CompositionLocalProvider(LocalSombraTexto provides null) {
-            Texto(etiqueta, texto(10.sp, FontWeight.ExtraBold, Color.White, espaciado = 0.3.sp, interlineado = 12.sp), sinCorte = true)
+            Texto(etiqueta, texto(10.sp, FontWeight.ExtraBold, Color.White, espaciado = espaciado, interlineado = interlineado), sinCorte = true)
         }
     }
 }

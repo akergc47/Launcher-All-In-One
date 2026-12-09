@@ -23,6 +23,7 @@ import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import com.aio.prueba.enHiloUi
 
 /** La app entera sin ventana: navegación con teclas y que el Inicio se dibuje igual que su ilustración. */
@@ -118,6 +119,21 @@ class AppAioTest {
             guardar(e, "App_JuegosEstadisticas")
             tecla(e, Key.PageDown)
             assertEquals(PestanaJuegos.Biblioteca, juegos.pestana, "RT en la última pestaña vuelve a la primera")
+            // con una edición abierta aparece «Agregar» al final; Y cambia la vista; B regresa sin cerrarla
+            juegos.agregar = com.aio.juegos.EdicionAgregar({ "" }, enLinea = false)
+            juegos.pestana = PestanaJuegos.Estadisticas
+            e.render(0)
+            tecla(e, Key.PageDown)
+            assertEquals(PestanaJuegos.Agregar, juegos.pestana, "RT: Agregar después de Estadísticas")
+            e.render(500_000_000L)
+            guardar(e, "App_JuegosAgregar")
+            tecla(e, Key.F)
+            assertEquals(com.aio.juegos.VistaImagenes.Mosaico, juegos.agregar?.ui?.vista, "Y: siguiente vista")
+            tecla(e, Key.Escape)
+            assertEquals(PestanaJuegos.Biblioteca, juegos.pestana, "B regresa a la Biblioteca")
+            assertNotNull(juegos.agregar, "la edición sigue abierta")
+            cerrarAgregar(juegos)
+            assertEquals(null, juegos.agregar)
             juegos.abrirPestana(PestanaJuegos.Biblioteca)
             e.render(0)
             tecla(e, Key.Escape)

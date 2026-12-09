@@ -202,6 +202,8 @@ internal data class Game(
     /** Share of positive Steam reviews (0–100) and how many there are: the community's rating. */
     val communityPercent: Int? = null,
     val communityReviews: Int? = null,
+    /** AIO activa Lossless Scaling (envía su atajo) al abrir el juego. */
+    val losslessOnLaunch: Boolean = false,
 ) {
     /** Total time played: the store's figure or Aio's own, whichever is bigger, so nothing is counted twice. */
     val playtimeMinutes: Long get() = maxOf(trackedMinutes, importedMinutes)
@@ -275,6 +277,7 @@ internal data class Game(
         put("userEdited", JSONArray(userEdited.sorted()))
         putOpt("communityPercent", communityPercent)
         putOpt("communityReviews", communityReviews)
+        if (losslessOnLaunch) put("losslessOnLaunch", true)
     }
 
     companion object {
@@ -346,6 +349,7 @@ internal data class Game(
                 userEdited = obj.optStringList("userEdited").toSet(),
                 communityPercent = obj.optIntOrNull("communityPercent"),
                 communityReviews = obj.optIntOrNull("communityReviews"),
+                losslessOnLaunch = obj.optBoolean("losslessOnLaunch", false),
             )
         }
     }

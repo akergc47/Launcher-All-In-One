@@ -12,12 +12,15 @@ import java.nio.file.Path
  * Los motores de Juegos, todos sobre la misma carpeta de datos (Juegos): la biblioteca, el catálogo de Descubrir
  * y la cola de descargas. [enLinea]: false en las pruebas (carpeta temporal, sin buscar en tiendas ni en internet).
  */
-internal class MotoresJuegos(raiz: Path, private val enLinea: Boolean) {
+internal class MotoresJuegos(raiz: Path, val enLinea: Boolean) {
     val biblioteca = MotorJuegos(raiz)
     val descubrir = MotorDescubrir(raiz)
     val descargas = MotorDescargas(raiz, descubrir.almacen)
+    /** Ajustes de Juegos (en el mismo Ajustes.json de la carpeta de datos). */
+    val ajustes = com.aio.juegos.motor.GamesSettings(descubrir.almacen)
 
     init {
+        biblioteca.atajoLossless = { ajustes.losslessHotkey }
         // una descarga sin instalador (portable o preinstalada) se agrega sola a la biblioteca con su .exe
         descargas.alTerminar = { j ->
             if (j.installer == null && descargas.ajustes.addToLibrary) {
@@ -52,6 +55,10 @@ internal class MotoresJuegos(raiz: Path, private val enLinea: Boolean) {
             else MotoresJuegos(Files.createTempDirectory("aio-prueba-juegos"), enLinea = false)
     }
 }
+
+/** Lo que ocupan las portadas guardadas y las imágenes bajadas (bytes). */
+internal fun MotoresJuegos.tamanoImagenes(): Long =
+    listOf(biblioteca.carpetas.artwork, biblioteca.carpetas.manifests.resolve("imagenes")).sumOf { if (Files.isDirectory(it)) tamanoCarpeta(it) ?: 0L else 0L }
 
 /** Bytes de todos los archivos de [carpeta] (null si no se puede leer). */
 internal fun tamanoCarpeta(carpeta: Path): Long? = runCatching {

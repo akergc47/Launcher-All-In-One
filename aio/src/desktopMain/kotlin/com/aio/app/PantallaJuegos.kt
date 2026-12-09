@@ -96,6 +96,7 @@ internal fun PantallaJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJueg
 internal fun CapasDeJuegos(m: MotoresJuegos, estado: EstadoJuegos, abrirEnlace: (String) -> Unit) {
     m.descubrir.juego(estado.descarga)?.let { j -> PantallaDescarga(m, estado, j, abrirEnlace) }
     m.biblioteca.juego(estado.ficha)?.let { g -> PantallaFicha(m.biblioteca, estado, g) }
+    estado.agregar?.takeIf { estado.lossless }?.let { e -> PantallaLossless(m, estado, e) }
     estado.aviso?.let { Aviso(it, AioColores.Verde) { estado.aviso = null } }
     m.biblioteca.error?.let { Aviso(it, AioColores.Naranja) { m.biblioteca.error = null } }
 }
@@ -165,7 +166,8 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
     val enDescubrir = estado.pestana == PestanaJuegos.Descubrir
     val panelDescubrir = enDescubrir && d.panelFiltros
     // con la página de un juego o de descarga encima, las pestañas no reciben botones
-    val libre = estado.ficha == null && estado.descarga == null
+    val libre = estado.ficha == null && estado.descarga == null && !estado.lossless
+    val enAgregar = estado.pestana == PestanaJuegos.Agregar
     val catalogo = rememberCatalogo(m, d)
     ManejarMapa(mapa, activa = libre && !panelDescubrir) { e ->
         if (e.tipo != TipoEvento.Pulsar) return@ManejarMapa false
@@ -182,6 +184,8 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
                         mapa.enfocado = "buscarDescargas"
                         runCatching { estado.descargas.pedirBusqueda.requestFocus() }
                     }
+                    // Agregar: Y cambia la vista de las imágenes (lista, cuadrícula, mosaico)
+                    PestanaJuegos.Agregar -> estado.agregar?.ui?.moverVista()
                     else -> {}
                 }
                 true
@@ -197,6 +201,8 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
                         val id = k.removePrefix("resultado:").substringBefore(':')
                         estado.descargas.detalle = if (estado.descargas.detalle == id) null else id
                     }
+                    // Agregar: X omite las imágenes del programa en curso
+                    PestanaJuegos.Agregar -> estado.agregar?.takeIf { it.enCurso != null }?.omitir() ?: return@ManejarMapa false
                     else -> return@ManejarMapa false
                 }
                 true
@@ -205,6 +211,8 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
                 runCatching { focoRaiz?.requestFocus() }
                 when {
                     estado.pestana == PestanaJuegos.Biblioteca && b.panelAbierto -> b.panelAbierto = false
+                    // la edición sigue abierta: B solo regresa a la Biblioteca
+                    enAgregar -> estado.pestana = PestanaJuegos.Biblioteca
                     else -> app.seccion = Seccion.Inicio
                 }
                 true
@@ -228,7 +236,7 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
         }
     } else null
     CompositionLocalProvider(LocalMapaEnfoque provides mapa) {
-        PaginaJuegos(estado.pestana, alElegirPestana = { estado.pestana = it }, encima = encima) { mod ->
+        PaginaJuegos(estado.pestana, alElegirPestana = { estado.pestana = it }, encima = encima, conAgregar = estado.agregar != null) { mod ->
             when (estado.pestana) {
                 PestanaJuegos.Biblioteca -> {
                     val visibles = remember(todos, b.busqueda, b.mostrar, b.tiendas, b.categorias, b.tiempos, b.calificaciones, b.orden) { b.aplicar(todos) }
@@ -242,7 +250,7 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
                     }
                     BibliotecaJuegos(
                         b, visibles, visibles.size, mod,
-                        acciones = AccionesBiblioteca(alAbrir = { estado.ficha = it.id }),
+                        acciones = AccionesBiblioteca(alAbrir = { estado.ficha = it.id }, alAgregarApp = { abrirAgregar(m, estado) }),
                         aviso = aviso,
                     )
                 }
@@ -283,6 +291,8 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
                 }
                 PestanaJuegos.Descargas -> PestanaDescargas(app, m, estado, mod)
                 PestanaJuegos.Estadisticas -> PestanaEstadisticas(m, estado.estadisticas, mod)
+                PestanaJuegos.Agregar -> estado.agregar?.let { PestanaAgregar(app, m, estado, it, mod) }
+                    ?: androidx.compose.runtime.SideEffect { estado.pestana = PestanaJuegos.Biblioteca }
             }
         }
     }

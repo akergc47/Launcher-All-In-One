@@ -16,6 +16,13 @@ enum class PestanaJuegos(val titulo: String) {
     Descubrir("Descubrir"),
     Descargas("Descargas"),
     Estadisticas("Estadísticas"),
+    /** Solo mientras hay una edición abierta («Agregar apps y elegir imágenes»). */
+    Agregar("Agregar"),
+    ;
+
+    companion object {
+        fun visibles(conAgregar: Boolean): List<PestanaJuegos> = entries.filter { it != Agregar || conAgregar }
+    }
 }
 
 /** Un amigo que tiene el juego (su inicial va en la portada). */

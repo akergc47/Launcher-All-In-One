@@ -84,12 +84,12 @@ fun ImagenPortada(ubicacion: String, modifier: Modifier = Modifier) {
 
 /** Imagen (archivo o dirección) completa dentro de su caja, a la izquierda (logos con fondo transparente). */
 @Composable
-fun ImagenAjustada(ubicacion: String, modifier: Modifier = Modifier) {
+fun ImagenAjustada(ubicacion: String, modifier: Modifier = Modifier, alineacion: androidx.compose.ui.Alignment = androidx.compose.ui.Alignment.CenterStart) {
     var imagen by remember(ubicacion) { mutableStateOf(cacheImagenes[ubicacion]) }
     LaunchedEffect(ubicacion) {
         if (imagen == null) imagen = cargarImagen(ubicacion)
     }
     imagen?.let {
-        Image(it, contentDescription = null, modifier = modifier, contentScale = ContentScale.Fit, alignment = androidx.compose.ui.Alignment.CenterStart)
+        Image(it, contentDescription = null, modifier = modifier, contentScale = ContentScale.Fit, alignment = alineacion)
     }
 }

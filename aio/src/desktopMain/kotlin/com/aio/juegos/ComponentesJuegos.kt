@@ -52,17 +52,24 @@ fun ChipJuegos(
     relleno: PaddingValues = PaddingValues(vertical = 7.dp, horizontal = 13.dp),
     /** 13; 12 en los paneles de filtros de Descubrir. */
     tamano: TextUnit = 13.sp,
+    /** Fondo y letra propios (p. ej. «Cancelar» rojizo o «+ Subir GIF» con el color principal); null: los del chip. */
+    fondo: Color? = null,
+    color: Color? = null,
+    peso: FontWeight? = null,
 ) {
     Boton(
         modifier,
         clase = "chip",
-        fondo = if (elegido) AioColores.Texto else AioColores.Boton,
+        fondo = fondo ?: if (elegido) AioColores.Texto else AioColores.Boton,
         forma = RoundedCornerShape(999.dp),
         relleno = relleno,
     ) {
         Texto(
             texto,
-            texto(tamano, if (elegido) FontWeight.Bold else FontWeight.Normal, if (elegido) AioColores.Fondo else AioColores.TextoSecundario),
+            texto(
+                tamano, peso ?: if (elegido) FontWeight.Bold else FontWeight.Normal,
+                color ?: if (elegido) AioColores.Fondo else AioColores.TextoSecundario,
+            ),
             sinCorte = true,
         )
     }
@@ -74,9 +81,11 @@ fun PestanasJuegos(
     activa: PestanaJuegos,
     modifier: Modifier = Modifier,
     alElegir: (PestanaJuegos) -> Unit = {},
+    /** «Agregar» aparece al final mientras hay una edición abierta (se queda hasta Guardar o Cancelar). */
+    conAgregar: Boolean = false,
 ) {
     FilaCss(modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, bottom = 10.dp), separacion = 8.dp, envolver = true) {
-        PestanaJuegos.entries.forEach { p ->
+        PestanaJuegos.visibles(conAgregar).forEach { p ->
             ChipJuegos(p.titulo, p == activa, Modifier.accion("pestana:${p.name}", 999.dp) { alElegir(p) })
         }
     }

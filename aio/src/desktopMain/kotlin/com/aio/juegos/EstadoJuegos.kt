@@ -11,6 +11,10 @@ class EstadoJuegos {
     val descubrir = EstadoDescubrir()
     val descargas = EstadoDescargas()
     val estadisticas = EstadoEstadisticas()
+    /** La edición abierta de «Agregar» (null: no hay; la pestaña no se ve). */
+    internal var agregar by mutableStateOf<EdicionAgregar?>(null)
+    /** «Lossless Scaling para este juego» abierto encima (para el programa en edición). */
+    var lossless by mutableStateOf(false)
     /** La página del juego abierta (id), encima de lo demás. */
     var ficha by mutableStateOf<String?>(null)
     /** La página de descarga abierta (juego del catálogo de Descubrir), encima de las pestañas. */
@@ -24,7 +28,8 @@ class EstadoJuegos {
 
     /** LT / RT: pestaña anterior o siguiente. */
     fun moverPestana(d: Int) {
-        val t = PestanaJuegos.entries
-        pestana = t[(pestana.ordinal + d + t.size) % t.size]
+        val t = PestanaJuegos.visibles(agregar != null)
+        val i = t.indexOf(pestana).coerceAtLeast(0)
+        pestana = t[(i + d + t.size) % t.size]
     }
 }

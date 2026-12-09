@@ -33,12 +33,14 @@ fun PaginaJuegos(
     modifier: Modifier = Modifier,
     alElegirPestana: (PestanaJuegos) -> Unit = {},
     encima: (@Composable () -> Unit)? = null,
+    /** Con una edición abierta, la pestaña «Agregar» al final. */
+    conAgregar: Boolean = false,
     contenido: @Composable (Modifier) -> Unit,
 ) {
     val pagina: @Composable () -> Unit = {
         ColumnaCss(Modifier.fillMaxSize().background(AioColores.Fondo).clipToBounds()) {
             BarraSuperior(activa = Seccion.Juegos)
-            PestanasJuegos(pestana, alElegir = alElegirPestana)
+            PestanasJuegos(pestana, alElegir = alElegirPestana, conAgregar = conAgregar)
             contenido(Modifier.pesoCss(1f).fillMaxWidth())
         }
     }
