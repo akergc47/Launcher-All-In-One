@@ -14,6 +14,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aio.entrada.accion
@@ -41,6 +42,8 @@ fun ChipJuegos(
     elegido: Boolean,
     modifier: Modifier = Modifier,
     relleno: PaddingValues = PaddingValues(vertical = 7.dp, horizontal = 13.dp),
+    /** 13; 12 en los paneles de filtros de Descubrir. */
+    tamano: TextUnit = 13.sp,
 ) {
     Boton(
         modifier,
@@ -51,7 +54,7 @@ fun ChipJuegos(
     ) {
         Texto(
             texto,
-            texto(13.sp, if (elegido) FontWeight.Bold else FontWeight.Normal, if (elegido) AioColores.Fondo else AioColores.TextoSecundario),
+            texto(tamano, if (elegido) FontWeight.Bold else FontWeight.Normal, if (elegido) AioColores.Fondo else AioColores.TextoSecundario),
             sinCorte = true,
         )
     }

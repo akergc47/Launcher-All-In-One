@@ -5,8 +5,16 @@
   const out = { textos: [], iconos: [], cajas: [] };
   const caja = r => ({ x: +r.x.toFixed(2), y: +r.y.toFixed(2), w: +r.width.toFixed(2), h: +r.height.toFixed(2) });
   const clases = ['kbd', 'btn', 'ib', 'cov', 'bdg', 'glass', 'chip', 'card', 'sq', 'mc'];
+  // window.__medirSolo: selector de la única parte que se mide (p. ej. el panel «aside»); lo demás no se ve en la
+  // revisión de esa pantalla (lo revisa otra).
+  const solo = window.__medirSolo ? document.querySelector(window.__medirSolo) : null;
+  if (solo) out.zona = caja(solo.getBoundingClientRect());
   const filtro = {
     acceptNode(n) {
+      if (solo) {
+        const el = n.nodeType === 3 ? n.parentElement : n;
+        if (!el || !(el === solo || solo.contains(el))) return n.nodeType !== 3 && n.contains(solo) ? NodeFilter.FILTER_SKIP : NodeFilter.FILTER_REJECT;
+      }
       if (n.nodeType === 3) return NodeFilter.FILTER_ACCEPT;
       if (n.ownerSVGElement) return NodeFilter.FILTER_REJECT; // dentro de un ícono
       const cs = getComputedStyle(n);
@@ -27,7 +35,7 @@
       if (parseFloat(cs.opacity) === 0) continue;
       const tt = cs.textTransform;
       const t2 = tt === 'uppercase' ? t.toUpperCase() : tt === 'lowercase' ? t.toLowerCase() : t;
-      out.textos.push({ txt: t2, lineas: rg.getClientRects().length, fs: parseFloat(cs.fontSize), lh: parseFloat(cs.lineHeight) || 0, ff: cs.fontFamily.split(',')[0].replace(/["']/g, '').trim(), ...caja(r) });
+      out.textos.push({ txt: t2, lineas: new Set([...rg.getClientRects()].map(q => Math.round(q.top))).size, fs: parseFloat(cs.fontSize), lh: parseFloat(cs.lineHeight) || 0, ff: cs.fontFamily.split(',')[0].replace(/["']/g, '').trim(), ...caja(r) });
     } else {
       const r = n.getBoundingClientRect();
       if (n.localName === 'svg') {

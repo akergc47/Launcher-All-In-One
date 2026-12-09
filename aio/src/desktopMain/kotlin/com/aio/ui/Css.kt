@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.IntrinsicMeasureScope
@@ -135,6 +136,28 @@ fun Modifier.pesoCss(peso: Float = 1f): Modifier = this.then(
  * hijo (si no hay espacio libre, nada; el hijo no se aprieta).
  */
 fun Modifier.margenAutoCss(): Modifier = this.then(ModificadorDatosCss(null) { it.margenAuto = true })
+
+/**
+ * width:100% con aspect-ratio [anchoSobreAlto] (p. ej. 3/4): el alto exacto suele tener decimales (157 × 4/3 =
+ * 209.33). Se mide con el entero más cercano y se avisa del resto al contenedor (sobraAlto: coloca lo que sigue
+ * con el alto exacto) y a la caja (deltaAlto: lo de adentro que va abajo, p. ej. bottom:8, queda en su lugar
+ * exacto), como en el navegador. Solo en una [CajaCss] (o algo que publique sus [DatosCss]).
+ */
+fun Modifier.proporcionCss(anchoSobreAlto: Float): Modifier = composed {
+    val ref = remember { arrayOfNulls<DatosCss>(1) }
+    val guardar = remember { { d: DatosCss -> ref[0] = d } }
+    this.layout { m, c ->
+        val d = ref[0]
+        val w = c.maxWidth
+        val wExacto = w + (d?.deltaAncho?.takeIf { !it.isNaN() } ?: 0f)
+        val hExacto = wExacto / anchoSobreAlto
+        val h = kotlin.math.round(hExacto).toInt()
+        d?.deltaAlto = hExacto - h
+        val p = m.measure(Constraints.fixed(w, h))
+        d?.sobraAlto = h - hExacto
+        layout(w, h) { p.place(0, 0) }
+    }.then(ModificadorDatosCss(null, guardar))
+}
 
 /** align-self. */
 fun Modifier.alinearCss(a: AlinearCss): Modifier = this.then(ModificadorDatosCss(null) { it.alinear = a })

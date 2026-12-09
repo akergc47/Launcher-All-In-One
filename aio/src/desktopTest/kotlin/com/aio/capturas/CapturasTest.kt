@@ -5,8 +5,15 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
 import com.aio.datos.Muestra
+import com.aio.datos.MuestraDescubrir
 import com.aio.datos.MuestraJuegos
 import com.aio.datos.MuestraFicha
+import com.aio.juegos.DescubrirJuegos
+import com.aio.juegos.EstadoDescubrir
+import com.aio.juegos.GeneroJuego
+import com.aio.juegos.PanelFiltrosDescubrir
+import com.aio.juegos.PesoJuego
+import java.time.LocalDate
 import com.aio.juegos.EstadoFicha
 import com.aio.juegos.FichaJuego
 import com.aio.juegos.PanelFicha
@@ -137,6 +144,31 @@ class CapturasTest {
     @Test fun juegosBiblioteca() = capturar("JuegosBiblioteca", 1440, 900) {
         val estado = EstadoBiblioteca(mostrar = Mostrar.Instalados, orden = OrdenBiblioteca.MasJugados, panelAbierto = true).apply { tiendas = setOf(FiltroTienda.Steam, FiltroTienda.Epic) }
         PaginaJuegos(PestanaJuegos.Biblioteca) { m -> BibliotecaJuegos(estado, MuestraJuegos.biblioteca, 26, m, enfocadoSinMapa = 9) }
+    }
+
+    /** Lo elegido en las ilustraciones de Descubrir: dos fuentes, Acción y RPG, y hasta 100 GB (3 filtros). */
+    private fun estadoDescubrir(panel: Boolean = false) = EstadoDescubrir().apply {
+        fuentes = setOf("Mi fuente 1", "Mi fuente 2")
+        generos = setOf(GeneroJuego.Accion, GeneroJuego.RPG)
+        pesos = setOf(PesoJuego.Menos10, PesoJuego.De10a30, PesoJuego.De30a60, PesoJuego.De60a100)
+        panelFiltros = panel
+    }
+
+    @Test fun juegosDescubrir() {
+        capturar("JuegosDescubrir", 1440, 900) {
+            PaginaJuegos(PestanaJuegos.Descubrir) { m ->
+                DescubrirJuegos(estadoDescubrir(), MuestraDescubrir.tarjetas, MuestraDescubrir.destacado, m, enfocadoSinMapa = 3)
+            }
+        }
+        capturar("JuegosDescubrirFiltros", 1440, 900) {
+            val e = estadoDescubrir(panel = true)
+            PaginaJuegos(
+                PestanaJuegos.Descubrir,
+                encima = { PanelFiltrosDescubrir(e, listOf("Mi fuente 1", "Mi fuente 2"), 9870, {}, LocalDate.of(2026, 6, 1)) },
+            ) { m ->
+                DescubrirJuegos(e, MuestraDescubrir.tarjetas, MuestraDescubrir.destacado, m, enfocadoSinMapa = 3)
+            }
+        }
     }
 
     private fun ficha(nombre: String, cambio: EstadoFicha.() -> Unit = {}) = capturar(nombre, 1440, 810) {

@@ -19,6 +19,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -172,8 +174,16 @@ internal fun FondoDesenfocado(fondo: FondoCompartido?, posicion: Offset, desenfo
                         }
                     },
                 ) {
-                    // la copia del fondo no se anota para la revisión (ya se anotó el de verdad)
-                    CompositionLocalProvider(LocalRegistroMedidas provides null) { fondo.dibujar() }
+                    // La copia del fondo solo se ve: no se anota para la revisión (ya se anotó la de verdad), no entra
+                    // al mapa de enfoque ni recibe botones del control, y el ratón no la toca (un clic en un hueco
+                    // del panel no debe apretar lo que está detrás).
+                    CompositionLocalProvider(
+                        LocalRegistroMedidas provides null,
+                        com.aio.entrada.LocalMapaEnfoque provides null,
+                        com.aio.entrada.LocalDespachador provides null,
+                    ) {
+                        Box(Modifier.soloDibujo(), propagateMinConstraints = true) { fondo.dibujar() }
+                    }
                 }
             }
 }
@@ -238,5 +248,12 @@ fun CapaFlotante(
         CompositionLocalProvider(LocalSombraTexto provides null) {
             CajaCss(Modifier.padding(1.dp), contenido = contenido)
         }
+    }
+}
+
+/** Lo de adentro solo se dibuja: los eventos del ratón se gastan antes de llegarle (paso Initial). */
+private fun Modifier.soloDibujo(): Modifier = this.pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
     }
 }

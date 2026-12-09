@@ -72,6 +72,11 @@ ESTADOS = {
 # Ilustraciones que se vuelven a pintar solas al poco de abrir (ver medir_ilustracion).
 REPINTAR = {'JuegosFicha'}
 
+# Pantallas en las que solo se revisa una parte (selector CSS de la ilustración): lo de atrás lo revisa otra pantalla
+# (JuegosDescubrirFiltros dibuja su página con otra versión de los datos de ejemplo que JuegosDescubrir). Se compara
+# solo lo que está dentro de esa parte, y lo de la app que cae dentro de su rectángulo; no se buscan elementos de más.
+SOLO = {'JuegosDescubrirFiltros': 'aside'}
+
 
 def medir_ilustracion(nombre, salida):
     from playwright.sync_api import sync_playwright
@@ -93,6 +98,8 @@ def medir_ilustracion(nombre, salida):
             p.wait_for_timeout(int(os.environ.get('MEDIR_ESPERA', '741')))
         else:
             p.wait_for_timeout(700)
+        if nombre in SOLO:
+            p.evaluate(f'window.__medirSolo = {json.dumps(SOLO[nombre])}')
         d = p.evaluate(open(os.path.join(AQUI, 'cajas.js'), encoding='utf-8').read())
         b.close()
     os.remove(tmp)
@@ -136,9 +143,15 @@ def main():
         ruta_ref = os.path.join(RAIZ, 'build/aio-medidas', nombre + '.ref.json')
         ref = json.load(open(ruta_ref)) if os.path.exists(ruta_ref) and not a.rehacer else medir_ilustracion(nombre, ruta_ref)
         app = json.load(open(os.path.join(RAIZ, 'build/aio-capturas', nombre + '.medidas.json')))
+        zona = ref.get('zona')
+        if zona:
+            app = [m for m in app if zona['x'] - 1 <= m['x'] <= zona['x'] + zona['w'] and zona['y'] - 1 <= m['y'] <= zona['y'] + zona['h']]
         app_txt = [m for m in app if m['tipo'] == 'txt']
         app_ico = [m for m in app if m['tipo'] == 'icon']
-        app_caja = [m for m in app if m['tipo'] == 'caja']
+        # solo las clases de componente que cajas.js sabe medir en la ilustración (otras anotaciones de la app, como
+        # «estrella» o «fav», no tienen con qué compararse)
+        clases_ref = set(re.findall(r"'(\w+)'", re.search(r'const clases = \[([^\]]*)\]', open(os.path.join(AQUI, 'cajas.js'), encoding='utf-8').read()).group(1)))
+        app_caja = [m for m in app if m['tipo'] == 'caja' and m['valor'] in clases_ref]
         grupos = [
             ('texto', emparejar(ref['textos'], app_txt, lambda r: r['txt'], lambda m: re.sub(r'\s+', ' ', m['valor']).strip()), lambda r: r['txt'], lambda r: r.get('lineas', 1) == 1),
             ('ícono', emparejar(ref['iconos'], app_ico, lambda r: r['id'], lambda m: m['valor'].replace('-relleno', '')), lambda r: r['id'], lambda r: True),
@@ -192,7 +205,7 @@ def main():
                     peor = max(0.0, peor - 0.5)
                 filas.append((peor, tipo, etiqueta(r), f'dx {dx:+.1f}  dy {dy:+.1f}  dw {dw:+.1f}  dh {dh:+.1f}', r))
         usados = {id(m) for _, pares, _, _ in grupos for _, m in pares if m is not None}
-        sobran = [m for m in app if id(m) not in usados]
+        sobran = [m for m in app_txt + app_ico + app_caja if id(m) not in usados] if not zona else []
         for peor, tipo, et, txt, r in sorted(filas, key=lambda f: -f[0]):
             if peor > a.umbral or a.todo:
                 print(f'  {"✗" if peor > a.umbral else "·"} {tipo:5} {et[:46]:46} {txt}   (ilustración x {r["x"]:.1f} y {r["y"]:.1f} w {r["w"]:.1f} h {r["h"]:.1f})')

@@ -281,6 +281,8 @@ fun PortadaBase(
     imagen: String? = null,
     /** Clic en la portada (con el ratón). */
     alTocar: (() -> Unit)? = null,
+    /** transform-origin: 50% 0 (crece desde arriba, como en Descubrir) en vez del centro. */
+    origenArriba: Boolean = false,
     contenido: @Composable () -> Unit,
 ) {
     val escala by animateFloatAsState(if (enfocada) 1.1f else 1f, tween(DuracionEnfoque, easing = CurvaEnfoque))
@@ -292,10 +294,11 @@ fun PortadaBase(
         modifier
             .flexCss(encoger = 0f) // «.cov»: flex:none
             .zIndex(if (enfocada) 2f else 0f)
-            .size(ancho, alto)
+            .let { if (ancho.isSpecified && alto.isSpecified) it.size(ancho, alto) else it }
             .graphicsLayer {
                 scaleX = escala; scaleY = escala
                 translationY = subida * density
+                if (origenArriba) transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
             }
             .medida("caja", "cov")
             .sombras(

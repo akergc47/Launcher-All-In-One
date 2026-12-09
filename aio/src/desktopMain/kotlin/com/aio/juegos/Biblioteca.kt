@@ -25,6 +25,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aio.entrada.LocalMapaEnfoque
@@ -169,11 +170,18 @@ private fun BarraBiblioteca(estado: EstadoBiblioteca, acciones: AccionesBibliote
  * Con la cruceta y A se empieza a escribir.
  */
 @Composable
-fun CampoBusqueda(valor: String, indicacion: String, alCambiar: (String) -> Unit, modifier: Modifier = Modifier) {
+fun CampoBusqueda(
+    valor: String,
+    indicacion: String,
+    alCambiar: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    /** 42 en la Biblioteca; 44 en Descubrir y Descargas. */
+    alto: Dp = 42.dp,
+) {
     val pedir = remember { FocusRequester() }
     FilaCss(
         modifier.accion("buscar", 12.dp) { runCatching { pedir.requestFocus() } }
-            .height(42.dp).clip(RoundedCornerShape(12.dp)).background(AioColores.Tarjeta).padding(horizontal = 14.dp),
+            .height(alto).clip(RoundedCornerShape(12.dp)).background(AioColores.Tarjeta).padding(horizontal = 14.dp),
         separacion = 8.dp,
     ) {
         AioIcono(AioIconos.Buscar, AioColores.Apagado, 18.dp)
