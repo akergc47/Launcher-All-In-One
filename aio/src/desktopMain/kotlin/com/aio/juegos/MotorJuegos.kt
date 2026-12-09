@@ -197,7 +197,8 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
     }
 
     /** Agrega un programa o juego a mano (Agregar app). */
-    fun agregar(nombre: String, exe: Path, argumentos: String = ""): Game {
+    /** Agrega un programa a mano; [esJuego] marca los juegos (los descargados con AIO) para que no salgan como «App». */
+    fun agregar(nombre: String, exe: Path, argumentos: String = "", esJuego: Boolean = false): Game {
         val ahora = System.currentTimeMillis()
         val g = Game(
             id = Game.idFor(GameSource.MANUAL, "${exe.toString().lowercase()}"),
@@ -208,6 +209,7 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
             installDir = exe.parent?.toString(),
             exePath = exe.toString(),
             launchArgs = argumentos,
+            tags = if (esJuego) listOf(ETIQUETA_JUEGO) else emptyList(),
             addedMs = ahora,
             userEdited = setOf(Game.FIELD_TITLE, Game.FIELD_EXE, Game.FIELD_ARGS),
         )
@@ -388,13 +390,19 @@ internal fun categoriasDe(g: Game): Set<Categoria> {
     }
 }
 
+/** Etiqueta de los juegos agregados por AIO (los descargados): cuentan como juegos, no como apps. */
+internal const val ETIQUETA_JUEGO = "aio:juego"
+
+/** Programas agregados a mano o instalados que no son juegos: la portada dice «App» y no cuentan en las estadísticas. */
+internal val Game.esApp: Boolean get() = (source == GameSource.MANUAL || source == GameSource.INSTALLED) && ETIQUETA_JUEGO !in tags
+
 internal fun Game.aBiblioteca(): JuegoBiblioteca = JuegoBiblioteca(
     id = id,
     nombre = title,
     tienda = tiendaDe(source),
     color = colorDe(id),
     minutos = playtimeMinutes,
-    esApp = source == GameSource.MANUAL || source == GameSource.INSTALLED,
+    esApp = esApp,
     instalado = installed,
     favorito = favorite,
     categorias = categoriasDe(this),

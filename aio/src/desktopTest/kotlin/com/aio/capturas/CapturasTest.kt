@@ -1,5 +1,9 @@
 package com.aio.capturas
 
+import com.aio.juegos.estadisticasDe
+import com.aio.datos.MuestraEstadisticas
+import com.aio.juegos.EstadoEstadisticas
+import com.aio.juegos.EstadisticasJuegos
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
@@ -209,6 +213,16 @@ class CapturasTest {
         PaginaJuegos(PestanaJuegos.Descargas) { m ->
             DescargasJuegos(e, MuestraDescargas.resultados, MuestraDescargas.enCurso, "TorBox · 48 MB/s", MuestraDescargas.fuentes, m, enfocadoSinMapa = 0)
         }
+    }
+
+    @Test fun juegosEstadisticas() = capturar("JuegosEstadisticas", 1440, 900) {
+        PaginaJuegos(PestanaJuegos.Estadisticas) { m -> EstadisticasJuegos(MuestraEstadisticas.datos, EstadoEstadisticas(), m) }
+    }
+
+    /** Sin juegos todavía (no hay ilustración: se revisa a ojo). */
+    @Test fun juegosEstadisticasVacia() = capturar("App_JuegosEstadisticasVacia", 1440, 900) {
+        val e = EstadoEstadisticas()
+        PaginaJuegos(PestanaJuegos.Estadisticas) { m -> EstadisticasJuegos(estadisticasDe(emptyList(), emptyList(), e), e, m) }
     }
 
     private fun ficha(nombre: String, cambio: EstadoFicha.() -> Unit = {}) = capturar(nombre, 1440, 810) {

@@ -361,6 +361,15 @@ private fun MeasureScope.flex(
             Justificar.Fin -> sobrante
         }
         val extra = if (autos == 0 && justificar == Justificar.Entre && linea.count() > 1) sobrante / (linea.count() - 1) else 0f
+        // flex-wrap con align-items: stretch y sin tamaño fijo en el otro eje: la línea mide lo que su hijo más
+        // grande (con el tamaño que le tocó) y los que se miden aquí se estiran a eso (null: no aplica o no se pudo
+        // saber, p. ej. un hijo que no da sus medidas intrínsecas)
+        val cruzLineaEstirada: Int? = if (!envolver || alinear != AlinearCss.Estirar || cruzFija) null else runCatching {
+            linea.maxOf { i ->
+                placeables[i]?.let { kotlin.math.ceil(cruz(it, medibles[i].css) - 0.001f).toInt() }
+                    ?: if (horizontal) medibles[i].maxIntrinsicHeight(max(0, px(tam[i]))) else medibles[i].maxIntrinsicWidth(max(0, px(tam[i])))
+            }.coerceAtMost(maxCruz)
+        }.getOrNull()
         for (i in linea) {
             if (medibles[i].css?.margenAuto == true) x += porAuto
             posPrin[i] = x
@@ -369,8 +378,11 @@ private fun MeasureScope.flex(
                 val d = medibles[i].css
                 val cz = px(cruzDiferidos)
                 asignar(d, tam[i] - t, if (estira(d)) cruzExacta - maxCruz else if (diferido(d)) cruzDiferidos - cz else Float.NaN)
+                val estirado = cruzLineaEstirada != null && (d?.alinear ?: alinear) == AlinearCss.Estirar
                 placeables[i] = medibles[i].measure(
-                    if (diferido(d)) restr(t, t, cz, cz) else restr(t, t, if (estira(d)) maxCruz else 0, maxCruz),
+                    if (diferido(d)) restr(t, t, cz, cz)
+                    else if (estirado) restr(t, t, cruzLineaEstirada!!, cruzLineaEstirada)
+                    else restr(t, t, if (estira(d)) maxCruz else 0, maxCruz),
                 )
                 // su tamaño en el eje principal es el exacto que le tocó
                 if (d != null) {
@@ -430,9 +442,7 @@ fun FilaCss(
     contenido: @Composable () -> Unit,
 ) {
     val datos = remember { DatosCss() }
-    Layout(contenido, modifier.datosCss(datos)) { medibles, c ->
-        flex(datos, true, medibles, c, separacion, separacionFilas, alinear, justificar, envolver)
-    }
+    Layout(contenido, modifier.datosCss(datos), PoliticaFlex(datos, true, separacion, separacionFilas, alinear, justificar, envolver))
 }
 
 /**
@@ -448,9 +458,127 @@ fun ColumnaCss(
     contenido: @Composable () -> Unit,
 ) {
     val datos = remember { DatosCss() }
-    Layout(contenido, modifier.datosCss(datos)) { medibles, c ->
-        flex(datos, false, medibles, c, separacion, 0.dp, alinear, justificar, false)
+    Layout(contenido, modifier.datosCss(datos), PoliticaFlex(datos, false, separacion, 0.dp, alinear, justificar, false))
+}
+
+/**
+ * FilaCss y ColumnaCss: miden con [flex] y dan sus medidas intrínsecas con la misma lógica (p. ej. el alto de una
+ * fila que se envuelve con el ancho que le tocaría a cada hijo), para quien las pide (la rejilla que estira sus filas,
+ * una fila envuelta que estira sus líneas).
+ */
+private class PoliticaFlex(
+    val datos: DatosCss,
+    val horizontal: Boolean,
+    val separacion: Dp,
+    val separacionLineas: Dp,
+    val alinear: AlinearCss,
+    val justificar: Justificar,
+    val envolver: Boolean,
+) : MeasurePolicy {
+    override fun MeasureScope.measure(medibles: List<Measurable>, c: Constraints): MeasureResult =
+        flex(datos, horizontal, medibles, c, separacion, separacionLineas, alinear, justificar, envolver)
+
+    private fun List<IntrinsicMeasurable>.normales() = filter { (it.parentData as? DatosCss)?.absoluto == null }
+
+    /** A lo largo (el ancho de una fila, el alto de una columna): uno tras otro, con su separación. */
+    private fun IntrinsicMeasureScope.largo(medibles: List<IntrinsicMeasurable>, otro: Int, minimo: Boolean): Int {
+        val m = medibles.normales()
+        if (m.isEmpty()) return 0
+        fun de(x: IntrinsicMeasurable) =
+            if (horizontal) (if (minimo) x.minIntrinsicWidth(otro) else x.maxIntrinsicWidth(otro))
+            else (if (minimo) x.minIntrinsicHeight(otro) else x.maxIntrinsicHeight(otro))
+        // lo más angosto de una fila que se envuelve: su hijo más ancho (cada uno puede ir en su propia línea)
+        if (horizontal && envolver && minimo) return m.maxOf { de(it) }
+        return kotlin.math.ceil(m.sumOf { de(it).toDouble() }.toFloat() + separacion.toPx() * (m.size - 1) - 0.001f).toInt()
     }
+
+    /** A lo ancho (el alto de una fila, el ancho de una columna). */
+    private fun IntrinsicMeasureScope.ancho(medibles: List<IntrinsicMeasurable>, otro: Int, minimo: Boolean): Int {
+        val m = medibles.normales()
+        if (m.isEmpty()) return 0
+        fun cruzDe(x: IntrinsicMeasurable, t: Int) =
+            if (horizontal) (if (minimo) x.minIntrinsicHeight(t) else x.maxIntrinsicHeight(t))
+            else (if (minimo) x.minIntrinsicWidth(t) else x.maxIntrinsicWidth(t))
+        // columna: lo que mide su hijo más ancho
+        if (!horizontal) return m.maxOf { cruzDe(it, otro) }
+        // fila: el ancho se reparte como al medir (sin tope: cada uno con su ancho propio, en una sola línea) y cada
+        // línea mide lo que su hijo más alto con el ancho que le tocó
+        val acotado = otro != Constraints.Infinity
+        val disponible = if (acotado) otro.toFloat() else Float.POSITIVE_INFINITY
+        val gap = separacion.toPx()
+        val n = m.size
+        val d = m.map { it.parentData as? DatosCss }
+        fun flexible(k: Int) = d[k]?.flexible == true && !(d[k]!!.basePorcentaje && !acotado)
+        val hip = FloatArray(n)
+        var usado = 0f
+        for (k in 0 until n) {
+            if (flexible(k)) {
+                hip[k] = d[k]!!.base.takeIf { !it.isNaN() }?.times(density) ?: 0f
+            } else {
+                val resto = if (!acotado || d[k]?.encoger == 0f) Float.POSITIVE_INFINITY
+                else if (envolver) disponible else max(0f, kotlin.math.ceil(disponible - usado - 0.001f))
+                hip[k] = min(m[k].maxIntrinsicWidth(Constraints.Infinity).toFloat(), resto)
+                usado += hip[k] + gap
+            }
+        }
+        val lineas = mutableListOf<List<Int>>()
+        if (!envolver || !acotado) {
+            lineas += (0 until n).toList()
+        } else {
+            var actual = mutableListOf<Int>()
+            var pos = 0f
+            for (k in 0 until n) {
+                if (actual.isNotEmpty() && pos + hip[k] > disponible + 0.01f) {
+                    lineas += actual; actual = mutableListOf(); pos = 0f
+                }
+                actual += k
+                pos += hip[k] + gap
+            }
+            if (actual.isNotEmpty()) lineas += actual
+        }
+        val tam = hip.copyOf()
+        var total = 0f
+        for ((j, linea) in lineas.withIndex()) {
+            val gaps = gap * (linea.size - 1).coerceAtLeast(0)
+            var libre = if (acotado) disponible - linea.sumOf { tam[it].toDouble() }.toFloat() - gaps else 0f
+            if (libre > 0f) {
+                val suma = linea.sumOf { (d[it]?.crecer ?: 0f).toDouble() }.toFloat()
+                if (suma > 0f) for (k in linea) if (flexible(k)) tam[k] += libre * (d[k]?.crecer ?: 0f) / suma
+            } else if (libre < 0f) {
+                val congelado = BooleanArray(n) { k -> !flexible(k) || (d[k]?.encoger ?: 0f) <= 0f }
+                var vueltas = 0
+                while (libre < -0.001f && vueltas++ < n) {
+                    val peso = linea.filter { !congelado[it] }.sumOf { (d[it]!!.encoger * hip[it]).toDouble() }.toFloat()
+                    if (peso <= 0f) break
+                    var nuevoLibre = libre
+                    for (k in linea) {
+                        if (congelado[k]) continue
+                        val minimoK = d[k]!!.minimo.let { if (it.isNaN()) 0f else it * density }
+                        val quita = -libre * d[k]!!.encoger * hip[k] / peso
+                        val nuevo = tam[k] - quita
+                        if (nuevo <= minimoK) {
+                            nuevoLibre += tam[k] - minimoK; tam[k] = minimoK; congelado[k] = true
+                        } else {
+                            nuevoLibre += quita; tam[k] = nuevo
+                        }
+                    }
+                    libre = nuevoLibre
+                }
+            }
+            total += linea.maxOf { k -> cruzDe(m[k], if (tam[k].isInfinite()) Constraints.Infinity else max(0, px(tam[k]))) }
+            if (j < lineas.lastIndex) total += separacionLineas.toPx()
+        }
+        return kotlin.math.ceil(total - 0.001f).toInt()
+    }
+
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int) =
+        if (horizontal) largo(measurables, height, true) else ancho(measurables, height, true)
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int) =
+        if (horizontal) largo(measurables, height, false) else ancho(measurables, height, false)
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int) =
+        if (horizontal) ancho(measurables, width, true) else largo(measurables, width, true)
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int) =
+        if (horizontal) ancho(measurables, width, false) else largo(measurables, width, false)
 }
 
 /**

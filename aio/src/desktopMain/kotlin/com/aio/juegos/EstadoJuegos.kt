@@ -10,6 +10,7 @@ class EstadoJuegos {
     val biblioteca = EstadoBiblioteca()
     val descubrir = EstadoDescubrir()
     val descargas = EstadoDescargas()
+    val estadisticas = EstadoEstadisticas()
     /** La página del juego abierta (id), encima de lo demás. */
     var ficha by mutableStateOf<String?>(null)
     /** La página de descarga abierta (juego del catálogo de Descubrir), encima de las pestañas. */

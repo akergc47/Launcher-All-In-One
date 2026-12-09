@@ -1,5 +1,10 @@
 package com.aio.app
 
+import com.aio.juegos.tiendaDe
+import com.aio.juegos.esApp
+import com.aio.juegos.estadisticasDe
+import com.aio.juegos.EstadoEstadisticas
+import com.aio.juegos.EstadisticasJuegos
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -277,12 +282,30 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
                     )
                 }
                 PestanaJuegos.Descargas -> PestanaDescargas(app, m, estado, mod)
-                else -> Box(mod.padding(48.dp), contentAlignment = Alignment.Center) {
-                    Texto("${estado.pestana.titulo} llega en este mismo bloque (Juegos).", texto(16.sp, color = AioColores.Apagado))
-                }
+                PestanaJuegos.Estadisticas -> PestanaEstadisticas(m, estado.estadisticas, mod)
             }
         }
     }
+}
+
+/** Estadísticas con tu biblioteca y lo que AIO midió al jugar (se recalcula al cambiar algo). */
+@Composable
+private fun PestanaEstadisticas(m: MotoresJuegos, e: EstadoEstadisticas, mod: Modifier) {
+    val mb = m.biblioteca
+    if (!mb.cargado) {
+        Box(mod.padding(48.dp), contentAlignment = Alignment.Center) {
+            Texto("Leyendo tu biblioteca…", texto(16.sp, color = AioColores.Apagado))
+        }
+        return
+    }
+    val datos = remember(mb.juegos, mb.sesiones, e.periodo, e.tienda, e.orden, e.sesiones, e.menosJugados, e.masFalta, e.comunidad, e.peorTuyos, e.porJuego) {
+        estadisticasDe(mb.juegos, mb.sesiones, e)
+    }
+    // las tiendas de tus juegos, en el orden de siempre (el chip pasa por cada una)
+    val tiendas = remember(mb.juegos) {
+        mb.juegos.filter { !it.hidden && !it.esApp }.map { tiendaDe(it.source) }.distinct().sortedBy { it.ordinal }.map { it.nombre }
+    }
+    EstadisticasJuegos(datos, e, mod, tiendas)
 }
 
 /** El catálogo de Descubrir ya armado: tarjetas con lo que se sabe, las que se ven y los destacados. */

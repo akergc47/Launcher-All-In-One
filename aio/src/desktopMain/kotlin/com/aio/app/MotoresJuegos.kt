@@ -23,7 +23,9 @@ internal class MotoresJuegos(raiz: Path, private val enLinea: Boolean) {
             if (j.installer == null && descargas.ajustes.addToLibrary) {
                 val exe = EjecutableJuego.buscar(java.nio.file.Paths.get(j.folder))
                 if (exe != null) {
-                    biblioteca.agregar(descargas.nombreJuego(j.title), exe)
+                    val g = biblioteca.agregar(descargas.nombreJuego(j.title), exe, esJuego = true)
+                    // lo que ocupa la carpeta (para «Espacio usado» en Estadísticas)
+                    tamanoCarpeta(java.nio.file.Paths.get(j.folder))?.let { t -> biblioteca.juego(g.id)?.let { biblioteca.actualizar(it.copy(sizeBytes = t)) } }
                     descargas.anotar(j.id, "Listo · instalado en ${carpetaCorta(j.folder)}")
                 }
             } else if (j.installer != null) {
@@ -50,6 +52,11 @@ internal class MotoresJuegos(raiz: Path, private val enLinea: Boolean) {
             else MotoresJuegos(Files.createTempDirectory("aio-prueba-juegos"), enLinea = false)
     }
 }
+
+/** Bytes de todos los archivos de [carpeta] (null si no se puede leer). */
+internal fun tamanoCarpeta(carpeta: Path): Long? = runCatching {
+    Files.walk(carpeta).use { s -> s.filter { Files.isRegularFile(it) }.mapToLong { runCatching { Files.size(it) }.getOrDefault(0L) }.sum() }
+}.getOrNull()
 
 /** «Juegos\Hades II»: las dos últimas partes de la carpeta. */
 internal fun carpetaCorta(carpeta: String): String {
