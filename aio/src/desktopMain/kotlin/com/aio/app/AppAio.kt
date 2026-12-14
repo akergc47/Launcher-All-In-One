@@ -1,5 +1,16 @@
 package com.aio.app
 
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.nativeKeyCode
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import com.aio.juegos.activo
+import com.aio.juegos.tiendaVisible
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
@@ -122,6 +133,32 @@ fun AppAio(
         }
         onDispose { com.aio.ui.SonidosNavegacion.ajustes = null }
     }
+    // «Rendimiento en juego»: AIO se minimiza al abrir un juego desde AIO y vuelve al cerrarse el último
+    DisposableEffect(motores) {
+        if (estado.persistir) {
+            var minimizadoPorJuego = false
+            motores.biblioteca.alAbrirJuego = { desdeAio ->
+                if (desdeAio && motores.preferencias.minimizarAlJugar) ventanaAio()?.let { v ->
+                    v.extendedState = v.extendedState or java.awt.Frame.ICONIFIED
+                    minimizadoPorJuego = true
+                }
+            }
+            motores.biblioteca.alCerrarJuego = { ninguno ->
+                if (ninguno && minimizadoPorJuego) {
+                    minimizadoPorJuego = false
+                    if (motores.preferencias.volverAlSalir) ventanaAio()?.let { v ->
+                        v.extendedState = v.extendedState and java.awt.Frame.ICONIFIED.inv()
+                        v.toFront()
+                        runCatching { com.aio.juegos.motor.SystemActions.focusAwtWindow(v) }
+                    }
+                }
+            }
+        }
+        onDispose {
+            motores.biblioteca.alAbrirJuego = {}
+            motores.biblioteca.alCerrarJuego = {}
+        }
+    }
     // la Biblioteca abre con el filtro, el orden y el tamaño de Configuración › Juegos
     remember(motores) {
         juegos.biblioteca.mostrar = motores.preferencias.filtroAlAbrir
@@ -135,7 +172,8 @@ fun AppAio(
         // 1440 de diseño = el ancho de la ventana (en Big Picture y en escritorio)
         val anchoPx = with(densidadOriginal) { maxWidth.toPx() }
         val escala = Density((anchoPx / AnchoDiseno).coerceAtLeast(0.5f), 1f)
-        val escritorio = !despachador.hayControl
+        // «Modo Big Picture» (Configuración › Juegos › Menú rápido y Big Picture): al conectar un control, siempre o nunca
+        val escritorio = !motores.preferencias.modoBigPicture.activo(despachador.hayControl)
         val acciones = AccionesBarra(
             alElegirSeccion = { estado.seccion = it; estado.encima = Encima.Nada },
             alAbrirConfiguracion = { estado.encima = if (estado.encima == Encima.Configuracion) Encima.Nada else Encima.Configuracion },
@@ -223,7 +261,11 @@ private fun Pendiente(texto: String) {
 /** El Inicio: el tema puesto en el Inicio o, si no hay, el estilo elegido. Izquierda/derecha mueven el enfoque. */
 @Composable
 private fun InicioActual(estado: EstadoAio, motor: MotorJuegos, juegos: EstadoJuegos) {
-    val todos = remember(motor.juegos) { motor.juegos.filter { !it.hidden }.map { it.aBiblioteca() } }
+    // como en la Biblioteca: sin ocultos ni juegos de tiendas apagadas, con las horas de Configuración › Juegos
+    val p = motor.preferencias
+    val todos = remember(motor.juegos, p?.tiendasApagadas, p?.appsComoJuegos, p?.horas) {
+        motor.juegos.filter { !it.hidden && (p?.tiendaVisible(it) ?: true) }.map { it.aBiblioteca(p?.horas ?: com.aio.juegos.HorasJugadas.Combinar) }
+    }
     val reales = todos.isNotEmpty()
     val datos = remember(todos) { if (reales) datosInicioReales(todos) else Muestra.inicio }
     val panel = remember(todos) { if (reales) panelReal(todos) else MuestraPanel.panel }
@@ -310,7 +352,17 @@ private fun PantallaConfiguracion(estado: EstadoAio, abrirEnlace: (String) -> Un
                 estado.seccionAjustes == SeccionAjustes.General && estado.entradaAjustes == 11 ->
                     PaginaClavesViva(abrirEnlace, estado.claveAbierta ?: com.aio.configuracion.ServicioClave.SteamGridDB)
                 estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 0 -> PaginaBibliotecaPortadas(motores.preferencias)
+                estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 1 -> PaginaTiendasViva(estado, motores)
                 estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 3 -> PaginaSonidosViva(estado, motores)
+                estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 5 ->
+                    com.aio.configuracion.PaginaMenuRapido(motores.preferencias, enBigPicture = !com.aio.shell.LocalModoEscritorio.current)
+                estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 6 -> PaginaRendimientoViva(motores)
+                estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 7 ->
+                    com.aio.configuracion.PaginaEstadisticasCalificaciones(
+                        motores.preferencias,
+                        conOpenCritic = remember(estado.entradaAjustes) { clavesPuestas() }.contains(com.aio.configuracion.ServicioClave.OpenCritic),
+                        acciones = com.aio.configuracion.AccionesMasJuegos(alAbrirClave = { abrirClave(estado, it) }),
+                    )
                 estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 4 -> PaginaFuentesViva(estado, motores)
                 estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 2 -> PaginaTemaDelInicio(
                     estado,
@@ -384,6 +436,94 @@ private fun PaginaSonidosViva(estado: EstadoAio, motores: MotoresJuegos) {
     )
 }
 
+/** Las claves de servicios que ya pusiste. */
+private fun clavesPuestas(): Set<com.aio.configuracion.ServicioClave> =
+    runCatching { com.aio.configuracion.AlmacenClaves.cargar().filterValues { it.valor.isNotBlank() }.keys }.getOrDefault(emptySet())
+
+/** Va a General › Claves de servicios con [servicio] abierta. */
+private fun abrirClave(estado: EstadoAio, servicio: com.aio.configuracion.ServicioClave) {
+    estado.claveAbierta = servicio
+    estado.seccionAjustes = SeccionAjustes.General
+    estado.entradaAjustes = SeccionAjustes.General.menu.indexOfFirst { it.nombre == "Claves de servicios" }
+}
+
+/** Las tiendas en el orden del primer inicio, con lo que sabe la biblioteca (cuántos juegos, si se encontró). */
+private val OrdenTiendas = listOf(
+    Triple(com.aio.juegos.motor.GameSource.STEAM, com.aio.datos.Tienda.Steam, "Horas desde tu PC, sin iniciar sesión"),
+    Triple(com.aio.juegos.motor.GameSource.EPIC, com.aio.datos.Tienda.Epic, "AIO cuenta las horas que juegues desde aquí"),
+    Triple(com.aio.juegos.motor.GameSource.XBOX, com.aio.datos.Tienda.Xbox, "Horas no disponibles; AIO cuenta las suyas"),
+    Triple(com.aio.juegos.motor.GameSource.GOG, com.aio.datos.Tienda.Gog, "Horas desde GOG Galaxy"),
+    Triple(com.aio.juegos.motor.GameSource.EA, com.aio.datos.Tienda.Ea, ""),
+    Triple(com.aio.juegos.motor.GameSource.UBISOFT, com.aio.datos.Tienda.Ubisoft, ""),
+    Triple(com.aio.juegos.motor.GameSource.AMAZON, com.aio.datos.Tienda.Amazon, ""),
+    Triple(com.aio.juegos.motor.GameSource.BATTLENET, com.aio.datos.Tienda.BattleNet, ""),
+)
+
+/** Los nombres como en el primer inicio («Xbox (PC)»). */
+private val com.aio.juegos.motor.GameSource.nombreTienda: String
+    get() = if (this == com.aio.juegos.motor.GameSource.XBOX) "Xbox (PC)" else label
+
+@Composable
+private fun PaginaTiendasViva(estado: EstadoAio, motores: MotoresJuegos) {
+    val b = motores.biblioteca
+    val tiendas = remember(b.juegos, b.tiendasEncontradas) {
+        val cuantos = b.juegos.groupingBy { it.source }.eachCount()
+        OrdenTiendas.map { (origen, tienda, explicacion) ->
+            val n = cuantos[origen] ?: 0
+            val instalada = b.tiendasEncontradas[origen.name] ?: (n > 0)
+            com.aio.configuracion.InfoTienda(
+                origen.name, tienda, origen.nombreTienda,
+                if (instalada || n > 0) explicacion else "Se agregará cuando lo instales", n, instalada,
+            )
+        }
+    }
+    com.aio.configuracion.PaginaTiendas(
+        motores.preferencias, tiendas, b.estadoBusqueda ?: if (b.buscando) "Buscando…" else null,
+        remember(estado.entradaAjustes) { clavesPuestas() },
+        com.aio.configuracion.AccionesMasJuegos(
+            alAbrirClave = { abrirClave(estado, it) },
+            alBuscarAhora = { if (motores.enLinea) b.buscarEnTiendas() },
+        ),
+    )
+}
+
+/** Rendimiento en juego; «Atajo de Lossless Scaling» espera la combinación nueva (Esc o B cancelan). */
+@Composable
+private fun PaginaRendimientoViva(motores: MotoresJuegos) {
+    val p = motores.preferencias
+    var capturando by remember { mutableStateOf(false) }
+    val foco = remember { androidx.compose.ui.focus.FocusRequester() }
+    val focoRaiz = LocalFocoRaiz.current
+    fun terminar() {
+        capturando = false
+        runCatching { focoRaiz?.requestFocus() }
+    }
+    if (capturando) {
+        com.aio.entrada.ManejarEntrada { e ->
+            if (e.tipo == TipoEvento.Pulsar && e.boton == Boton.B) { terminar(); true } else false
+        }
+        Box(
+            Modifier.size(0.dp).focusRequester(foco).focusable().onPreviewKeyEvent { ev ->
+                if (ev.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) {
+                    val codigo = ev.key.nativeKeyCode // el VK de Java
+                    when (codigo) {
+                        java.awt.event.KeyEvent.VK_ESCAPE -> terminar()
+                        java.awt.event.KeyEvent.VK_BACK_SPACE -> { p.atajoLossless = "ctrl+alt+s"; terminar() }
+                        else -> com.aio.configuracion.combinacionDe(ev.isCtrlPressed, ev.isAltPressed, ev.isShiftPressed, ev.isMetaPressed, codigo)
+                            ?.let { p.atajoLossless = it; terminar() }
+                    }
+                }
+                true // mientras espera, ninguna tecla mueve AIO
+            },
+        )
+        LaunchedEffect(Unit) { runCatching { foco.requestFocus() } }
+    }
+    com.aio.configuracion.PaginaRendimiento(
+        p, textoAtajo(p.atajoLossless), capturando,
+        com.aio.configuracion.AccionesMasJuegos(alCambiarAtajo = { capturando = true }),
+    )
+}
+
 /** Animación al iniciar un juego (página completa): B regresa a Configuración. */
 @Composable
 private fun PantallaAnimacionInicio(estado: EstadoAio, motores: MotoresJuegos) {
@@ -453,3 +593,7 @@ private fun megasOGigas(bytes: Long): String {
     val mb = bytes / 1_048_576.0
     return if (mb >= 1024) "%.1f GB".format(java.util.Locale.US, mb / 1024) else "${Math.round(mb)} MB"
 }
+
+/** La ventana de AIO (la que se llama «AIO»; si no, la primera ventana visible). */
+private fun ventanaAio(): java.awt.Frame? =
+    java.awt.Frame.getFrames().filter { it.isDisplayable && it.isVisible }.let { v -> v.firstOrNull { it.title == "AIO" } ?: v.firstOrNull() }

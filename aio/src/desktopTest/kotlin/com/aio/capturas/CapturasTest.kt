@@ -181,6 +181,41 @@ class CapturasTest {
 
     @Test fun ajustesAnimInicio() = capturar("AjustesAnimInicio", 1440, 1240) { PaginaAnimacionInicio(elegida = 1) }
 
+    /** Sin ilustración: se revisan a ojo (Tiendas y cuentas, Menú rápido y Big Picture, Rendimiento, Estadísticas). */
+    @Test fun ajustesTiendas() = capturar("App_AjustesTiendas", 1440, 1160) {
+        val p = com.aio.juegos.PreferenciasJuegos().apply { tiendasApagadas = setOf("UBISOFT", "BATTLENET") }
+        MarcoConfiguracion(SeccionAjustes.Juegos, 1) {
+            com.aio.configuracion.PaginaTiendas(
+                p,
+                listOf(
+                    com.aio.configuracion.InfoTienda("STEAM", com.aio.datos.Tienda.Steam, "Steam", "Horas desde tu PC, sin iniciar sesión", 84, true),
+                    com.aio.configuracion.InfoTienda("EPIC", com.aio.datos.Tienda.Epic, "Epic Games", "AIO cuenta las horas que juegues desde aquí", 23, true),
+                    com.aio.configuracion.InfoTienda("XBOX", com.aio.datos.Tienda.Xbox, "Xbox (PC)", "Horas no disponibles; AIO cuenta las suyas", 11, true),
+                    com.aio.configuracion.InfoTienda("GOG", com.aio.datos.Tienda.Gog, "GOG Galaxy", "Horas desde GOG Galaxy", 7, true),
+                    com.aio.configuracion.InfoTienda("EA", com.aio.datos.Tienda.Ea, "EA app", "", 4, true),
+                    com.aio.configuracion.InfoTienda("UBISOFT", com.aio.datos.Tienda.Ubisoft, "Ubisoft Connect", "Se agregará cuando lo instales", 0, false),
+                    com.aio.configuracion.InfoTienda("AMAZON", com.aio.datos.Tienda.Amazon, "Amazon Games", "", 2, true),
+                    com.aio.configuracion.InfoTienda("BATTLENET", com.aio.datos.Tienda.BattleNet, "Battle.net", "Se agregará cuando lo instales", 0, false),
+                ),
+                busqueda = null, claves = setOf(com.aio.configuracion.ServicioClave.SteamGridDB),
+            )
+        }
+    }
+
+    @Test fun ajustesMenuRapido() = capturar("App_AjustesMenuRapido", 1440, 810) {
+        MarcoConfiguracion(SeccionAjustes.Juegos, 5) { com.aio.configuracion.PaginaMenuRapido(com.aio.juegos.PreferenciasJuegos(), enBigPicture = true) }
+    }
+
+    @Test fun ajustesRendimiento() = capturar("App_AjustesRendimiento", 1440, 810) {
+        MarcoConfiguracion(SeccionAjustes.Juegos, 6) { com.aio.configuracion.PaginaRendimiento(com.aio.juegos.PreferenciasJuegos(), "Ctrl+Alt+S", capturando = false) }
+    }
+
+    @Test fun ajustesEstadisticasCalificaciones() = capturar("App_AjustesEstadisticas", 1440, 810) {
+        MarcoConfiguracion(SeccionAjustes.Juegos, 7) {
+            com.aio.configuracion.PaginaEstadisticasCalificaciones(com.aio.juegos.PreferenciasJuegos(), conOpenCritic = false)
+        }
+    }
+
     /** Sin ilustración: se revisa a ojo. */
     @Test fun ajustesCarpetas() = capturar("App_AjustesCarpetas", 1440, 810) {
         MarcoConfiguracion(SeccionAjustes.General, 4) {

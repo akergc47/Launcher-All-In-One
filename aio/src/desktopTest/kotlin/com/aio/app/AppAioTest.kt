@@ -143,6 +143,40 @@ class AppAioTest {
         } finally { e.close() }
     }
 
+    /** Rendimiento en juego: «Atajo de Lossless Scaling» espera la combinación y la guarda; Esc cancela. */
+    @Test fun atajoDeLosslessConElTeclado() = enHiloUi {
+        val estado = EstadoAio(persistir = false).apply { encima = Encima.Configuracion; seccionAjustes = SeccionAjustes.Juegos; entradaAjustes = 6 }
+        val registro = RegistroMedidas()
+        val e = escena(estado, registro)
+        try {
+            e.render(0)
+            // la primera tecla enciende el enfoque (en «General»); bajar al menú hasta «Rendimiento en juego» y a la
+            // derecha queda la fila más cercana: el atajo
+            tecla(e, Key.DirectionRight)
+            repeat(7) { tecla(e, Key.DirectionDown) }
+            tecla(e, Key.DirectionRight)
+            guardar(e, "App_AtajoEnfocado")
+            tecla(e, Key.Enter)
+            guardar(e, "App_AtajoEsperando", registro)
+            assert("Presiona el atajo…" in registro.json()) { "A en la fila espera el atajo" }
+            e.sendKeyEvent(KeyEvent(Key.L, KeyEventType.KeyDown, isCtrlPressed = true, isAltPressed = true))
+            e.sendKeyEvent(KeyEvent(Key.L, KeyEventType.KeyUp, isCtrlPressed = true, isAltPressed = true))
+            e.render(0)
+            guardar(e, "App_AtajoNuevo", registro)
+            assert("Ctrl+Alt+L" in registro.json()) { "el atajo nuevo se ve en la fila" }
+            assertEquals(Encima.Configuracion, estado.encima, "la combinación no cierra Configuración")
+            // otra vez: Esc cancela sin cerrar Configuración y deja el atajo como estaba
+            tecla(e, Key.Enter)
+            tecla(e, Key.Escape)
+            assertEquals(Encima.Configuracion, estado.encima, "Esc solo cancela la espera")
+            guardar(e, "App_AtajoCancelado", registro)
+            assert("Ctrl+Alt+L" in registro.json() && "Presiona el atajo…" !in registro.json()) { "cancelado: el atajo sigue" }
+            // y el teclado vuelve a mover AIO: Esc ahora cierra Configuración
+            tecla(e, Key.Escape)
+            assertEquals(Encima.Nada, estado.encima, "después de esperar el atajo, B vuelve a cerrar Configuración")
+        } finally { e.close() }
+    }
+
     @Test fun paginasDeTemas() = enHiloUi {
         val estado = EstadoAio(persistir = false).apply { encima = Encima.Configuracion; seccionAjustes = SeccionAjustes.Juegos; entradaAjustes = 2 }
         val e = escena(estado)

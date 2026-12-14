@@ -151,7 +151,7 @@ internal fun PantallaLossless(m: MotoresJuegos, estado: EstadoJuegos, e: Edicion
         LosslessJuego(
             activo = ruta in e.lossless,
             modifier = Modifier.fillMaxSize(),
-            atajo = textoAtajo(m.ajustes.losslessHotkey),
+            atajo = textoAtajo(m.preferencias.atajoLossless),
             alCambiar = { si -> e.lossless = if (si) e.lossless + ruta else e.lossless - ruta },
             alVolver = { cerrar() },
             alListo = { cerrar() },

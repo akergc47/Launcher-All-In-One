@@ -202,6 +202,11 @@ internal data class Game(
     /** Share of positive Steam reviews (0–100) and how many there are: the community's rating. */
     val communityPercent: Int? = null,
     val communityReviews: Int? = null,
+    /** Stars on GOG (0–5) and OpenCritic's top-critic score (0–100). */
+    val gogRating: Float? = null,
+    val openCriticScore: Int? = null,
+    /** When AIO last looked the ratings up (so games without any are not asked about on every start). */
+    val ratingsCheckedMs: Long? = null,
     /** AIO activa Lossless Scaling (envía su atajo) al abrir el juego. */
     val losslessOnLaunch: Boolean = false,
 ) {
@@ -277,6 +282,9 @@ internal data class Game(
         put("userEdited", JSONArray(userEdited.sorted()))
         putOpt("communityPercent", communityPercent)
         putOpt("communityReviews", communityReviews)
+        gogRating?.let { put("gogRating", it.toDouble()) }
+        putOpt("openCriticScore", openCriticScore)
+        putOpt("ratingsCheckedMs", ratingsCheckedMs)
         if (losslessOnLaunch) put("losslessOnLaunch", true)
     }
 
@@ -349,6 +357,9 @@ internal data class Game(
                 userEdited = obj.optStringList("userEdited").toSet(),
                 communityPercent = obj.optIntOrNull("communityPercent"),
                 communityReviews = obj.optIntOrNull("communityReviews"),
+                gogRating = obj.optDoubleOrNull("gogRating")?.toFloat(),
+                openCriticScore = obj.optIntOrNull("openCriticScore"),
+                ratingsCheckedMs = obj.optLongOrNull("ratingsCheckedMs"),
                 losslessOnLaunch = obj.optBoolean("losslessOnLaunch", false),
             )
         }

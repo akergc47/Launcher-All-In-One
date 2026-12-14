@@ -1,5 +1,6 @@
 package com.aio.app
 
+import com.aio.juegos.tiendaVisible
 import com.aio.juegos.tiendaDe
 import com.aio.juegos.esApp
 import com.aio.juegos.estadisticasDe
@@ -85,8 +86,8 @@ val LocalFocoRaiz = staticCompositionLocalOf<FocusRequester?> { null }
 @Composable
 internal fun PantallaJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuegos, abrirEnlace: (String) -> Unit) {
     val p = m.preferencias
-    val todos = remember(m.biblioteca.juegos, p.mostrarOcultos, p.horas) {
-        m.biblioteca.juegos.filter { p.mostrarOcultos || !it.hidden }.map { it.aBiblioteca(p.horas) }
+    val todos = remember(m.biblioteca.juegos, p.mostrarOcultos, p.horas, p.tiendasApagadas, p.appsComoJuegos) {
+        m.biblioteca.juegos.filter { (p.mostrarOcultos || !it.hidden) && p.tiendaVisible(it) }.map { it.aBiblioteca(p.horas) }
     }
     // lo de Configuración › Juegos que se ve en la Biblioteca; el tamaño se guarda al cambiarlo en cualquiera de los dos
     val b = estado.biblioteca
@@ -142,6 +143,8 @@ private fun PantallaFicha(m: MotoresJuegos, estado: EstadoJuegos, g: Game) {
     ManejarEntrada { e ->
         if (e.tipo == TipoEvento.Pulsar && e.boton == Boton.Menu) { iniciarConStart(m, estado, g.id); true } else false
     }
+    // calificaciones (con OpenCritic si tienes su clave) y cuánto dura, si aún no se saben
+    LaunchedEffect(g.id) { if (m.enLinea) motor.completarFicha(g.id) }
     val datos = remember(g, motor.juegos, motor.sesiones) { fichaDe(g, motor.juegos, motor.sesiones) }
     FichaJuego(
         datos, ficha, Modifier.fillMaxSize(),

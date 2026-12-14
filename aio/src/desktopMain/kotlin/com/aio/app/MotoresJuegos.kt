@@ -22,7 +22,7 @@ internal class MotoresJuegos(raiz: Path, val enLinea: Boolean) {
     val preferencias = com.aio.juegos.PreferenciasJuegos(descubrir.almacen)
 
     init {
-        biblioteca.atajoLossless = { ajustes.losslessHotkey }
+        biblioteca.atajoLossless = { preferencias.atajoLossless }
         biblioteca.preferencias = preferencias
         // una descarga sin instalador (portable o preinstalada) se agrega sola a la biblioteca con su .exe
         descargas.alTerminar = { j ->
@@ -41,7 +41,8 @@ internal class MotoresJuegos(raiz: Path, val enLinea: Boolean) {
     }
 
     fun iniciar() {
-        biblioteca.iniciar(buscarAlEmpezar = enLinea)
+        // «Buscar juegos nuevos al iniciar» (Configuración › Juegos › Tiendas y cuentas); si no, solo las calificaciones
+        biblioteca.iniciar(buscarAlEmpezar = enLinea && preferencias.buscarAlIniciar, calificarAlEmpezar = enLinea)
         descubrir.iniciar(enLinea)
         descargas.iniciar()
         // la caché de imágenes no pasa de su límite (Configuración › General › Carpetas y almacenamiento)

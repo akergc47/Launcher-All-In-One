@@ -19,6 +19,20 @@ enum class HorasJugadas(val titulo: String) {
 /** «Transiciones entre páginas». */
 enum class Transiciones(val titulo: String) { Completas("Completas"), Sencillas("Sencillas"), Ninguna("Ninguna") }
 
+/** «Modo Big Picture»: cuándo AIO se maneja con control (pistas de botones, sin Navegador). */
+enum class ModoBigPicture(val titulo: String) {
+    Automatico("Al conectar un control"),
+    Siempre("Siempre"),
+    Nunca("Nunca"),
+}
+
+/** Si AIO está en Big Picture con [hayControl]. */
+fun ModoBigPicture.activo(hayControl: Boolean): Boolean = when (this) {
+    ModoBigPicture.Automatico -> hayControl
+    ModoBigPicture.Siempre -> true
+    ModoBigPicture.Nunca -> false
+}
+
 /** «Fundido al cambiar de juego» (segundos). */
 val FundidosMusica = listOf(0, 1, 2, 3, 5)
 
@@ -48,6 +62,14 @@ class PreferenciasJuegos internal constructor(private val almacen: KeyValueStore
 
     private fun numero(clave: String, defecto: Int, rango: IntRange) =
         Guardado(almacen, clave, (almacen.getString(clave)?.toIntOrNull() ?: defecto).coerceIn(rango)) { it.toString() }
+
+    private fun conjunto(clave: String) =
+        Guardado(almacen, clave, almacen.getString(clave).orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()) {
+            it.sorted().joinToString(",")
+        }
+
+    private fun texto(clave: String, defecto: String, valido: (String) -> Boolean) =
+        Guardado(almacen, clave, almacen.getString(clave)?.takeIf(valido) ?: defecto) { it }
 
     private inline fun <reified E : Enum<E>> opcion(clave: String, defecto: E) =
         Guardado(almacen, clave, enumValues<E>().firstOrNull { it.name == almacen.getString(clave) } ?: defecto) { it.name }
@@ -79,4 +101,32 @@ class PreferenciasJuegos internal constructor(private val almacen: KeyValueStore
     var reducirSinCargador by si("aio_reducir_sin_cargador", true)
     /** «Animación al iniciar un juego» (1 a 9; 1 es «CD a consola»). */
     var animacionInicio by numero("aio_animacion_inicio", 1, 1..9)
+
+    // ── Tiendas y cuentas
+    /** Tiendas apagadas (nombres de GameSource): no se buscan y sus juegos no se ven. */
+    var tiendasApagadas by conjunto("aio_tiendas_apagadas")
+    var buscarAlIniciar by si("aio_buscar_al_iniciar", true)
+    /** «Agregar mis apps como juegos»: programas instalados que parecen juegos (fuera de las tiendas). */
+    var appsComoJuegos by si("aio_apps_como_juegos", false)
+
+    // ── Menú rápido y Big Picture
+    var modoBigPicture by opcion("aio_modo_big_picture", ModoBigPicture.Automatico)
+
+    // ── Rendimiento en juego
+    var minimizarAlJugar by si("aio_minimizar_al_jugar", true)
+    var volverAlSalir by si("aio_volver_al_salir", true)
+    /** El atajo que AIO manda a Lossless Scaling (el mismo clave «ls_hotkey» de los ajustes del motor). */
+    var atajoLossless by texto("ls_hotkey", "ctrl+alt+s") { com.aio.juegos.motor.HotkeySender.parse(it) != null }
+
+    // ── Estadísticas y calificaciones
+    var contarHoras by si("aio_contar_horas", true)
+    var calificacionesComunidad by si("aio_calificaciones", true)
+    var cuantoDura by si("aio_cuanto_dura", true)
+}
+
+/** Si un juego se ve en la Biblioteca y el Inicio por su tienda (las apps agregadas a mano siempre se ven). */
+internal fun PreferenciasJuegos.tiendaVisible(g: com.aio.juegos.motor.Game): Boolean = when (g.source) {
+    com.aio.juegos.motor.GameSource.MANUAL -> true
+    com.aio.juegos.motor.GameSource.INSTALLED -> appsComoJuegos
+    else -> g.source.name !in tiendasApagadas
 }

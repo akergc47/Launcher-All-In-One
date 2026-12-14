@@ -25,6 +25,9 @@ import com.aio.juegos.motor.PlaySession
 import com.aio.juegos.motor.PlaytimeMonitor
 import com.aio.juegos.motor.ScanResult
 import com.aio.juegos.motor.SteamGridDb
+import com.aio.juegos.motor.SteamReviews
+import com.aio.juegos.motor.GogRatings
+import com.aio.juegos.motor.OpenCriticRatings
 import com.aio.juegos.motor.SteamStoreArtwork
 import com.aio.juegos.motor.SystemActions
 import com.aio.juegos.motor.GameArtwork
@@ -72,6 +75,9 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
     /** Avisos de la última búsqueda (p. ej. «Steam no está instalado»). */
     var avisos by mutableStateOf<List<String>>(emptyList())
         private set
+    /** Qué tiendas se encontraron en esta PC en la última búsqueda (nombre de GameSource → encontrada). */
+    var tiendasEncontradas by mutableStateOf<Map<String, Boolean>>(emptyMap())
+        private set
     /** Juegos abiertos ahora (los ve el monitor de procesos). */
     var abiertos by mutableStateOf<Set<String>>(emptySet())
         private set
@@ -92,7 +98,7 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
     )
 
     /** Lee la biblioteca guardada, empieza a contar horas y, unos segundos después, busca en las tiendas. */
-    fun iniciar(buscarAlEmpezar: Boolean = true) {
+    fun iniciar(buscarAlEmpezar: Boolean = true, calificarAlEmpezar: Boolean = false) {
         if (iniciado) return
         iniciado = true
         alcance.launch {
@@ -110,6 +116,9 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
             if (buscarAlEmpezar) {
                 delay(3_000) // primero que termine de abrir AIO
                 buscarEnTiendas()
+            } else if (calificarAlEmpezar) {
+                delay(3_000)
+                withContext(Dispatchers.Main) { buscarCalificaciones() }
             }
         }
     }
@@ -169,7 +178,10 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
             val claveSteam = claves[ServicioClave.SteamWeb]?.valor.orEmpty()
             val resultados = ArrayList<ScanResult>()
             val mensajes = ArrayList<String>()
+            val apagadas = preferencias?.tiendasApagadas.orEmpty()
             suspend fun paso(origen: GameSource, nombre: String, bloque: () -> ScanResult) {
+                // «Tiendas y cuentas»: una tienda apagada no se busca (sus juegos se quedan, pero no se ven)
+                if (origen.name in apagadas) return
                 withContext(Dispatchers.Main) { estadoBusqueda = "Buscando en $nombre…" }
                 val r = runCatching(bloque).getOrElse { ScanResult(origen, emptyList(), false, "$nombre: ${it.message}") }
                 resultados += r
@@ -183,18 +195,91 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
             paso(GameSource.EA, "EA app") { PublisherLibraries.scanEa() }
             paso(GameSource.BATTLENET, "Battle.net") { PublisherLibraries.scanBattleNet() }
             paso(GameSource.XBOX, "Xbox") { XboxPcLibrary.scan() }
+            // «Agregar mis apps como juegos»: programas instalados que parecen juegos y no son de una tienda
+            if (preferencias?.appsComoJuegos == true) {
+                val deTiendas = (juegos.mapNotNull { it.installDir } + resultados.flatMap { r -> r.games.mapNotNull { it.installDir } })
+                    .map { it.lowercase().trimEnd('\\', '/') }.toSet()
+                paso(GameSource.INSTALLED, "tus programas") { InstalledProgramsScanner.scan(deTiendas) }
+            }
             withContext(Dispatchers.Main) {
                 val antes = juegos.associateBy { it.id }
                 val juntos = LibraryMerger.merge(juegos, resultados)
                 juegos = juntos
+                tiendasEncontradas = tiendasEncontradas + resultados.associate { it.source.name to (it.complete || it.games.isNotEmpty()) }
                 estadoBusqueda = null
                 buscando = false
                 avisos = mensajes
                 guardar()
                 // portadas de lo nuevo y de lo que aún no tiene (de 60 en 60 para no saturar)
                 juntos.filter { it.artwork.cover == null || it.id !in antes }.take(60).forEach { buscarPortadaSiFalta(it) }
+                buscarCalificaciones()
             }
         }
+    }
+
+    // ───────────── Calificaciones ─────────────
+
+    private var calificando = false
+
+    /**
+     * «Traer calificaciones de la comunidad»: Steam (reseñas positivas) y GOG (estrellas) de los juegos que aún no
+     * las tienen o que no se revisan hace un mes, de [cuantos] en [cuantos] y sin prisa. Las apps no se califican.
+     */
+    fun buscarCalificaciones(cuantos: Int = 60) {
+        if (calificando || preferencias?.calificacionesComunidad == false) return
+        val mes = 30L * 24 * 3_600_000
+        val ahora = System.currentTimeMillis()
+        val pendientes = juegos.filter { !it.esApp && (it.ratingsCheckedMs ?: 0L) < ahora - mes }
+            .sortedByDescending { it.lastPlayedMs ?: 0L }.take(cuantos)
+        if (pendientes.isEmpty()) return
+        calificando = true
+        alcance.launch {
+            try {
+                for (g in pendientes) {
+                    val nuevo = calificacionesDe(g) ?: break // sin internet: se intenta en la próxima búsqueda
+                    withContext(Dispatchers.Main) { juego(g.id)?.let { actualizar(it.conCalificaciones(nuevo)) } }
+                    delay(300)
+                }
+            } finally {
+                calificando = false
+            }
+        }
+    }
+
+    /** Al abrir la página de un juego: sus calificaciones (con OpenCritic si hay clave) y cuánto dura, si faltan. */
+    fun completarFicha(id: String) {
+        val g = juego(id) ?: return
+        val p = preferencias
+        if (p?.cuantoDura != false && g.hltbMainHours == null && g.estimatedHours == null && !g.esApp) buscarCuantoDura(id)
+        if (p?.calificacionesComunidad == false || g.esApp) return
+        val claveOc = AlmacenClaves.cargar()[ServicioClave.OpenCritic]?.valor.orEmpty()
+        val faltaOc = claveOc.isNotBlank() && g.openCriticScore == null
+        if (g.ratingsCheckedMs != null && !faltaOc) return
+        alcance.launch {
+            val nuevo = calificacionesDe(g, if (faltaOc) claveOc else "") ?: return@launch
+            withContext(Dispatchers.Main) { juego(id)?.let { actualizar(it.conCalificaciones(nuevo)) } }
+        }
+    }
+
+    /** Lo que se supo de [g] (null si no hubo internet). OpenCritic solo con [claveOpenCritic]. */
+    private fun calificacionesDe(g: Game, claveOpenCritic: String = ""): Calificaciones? {
+        var sinRed = false
+        fun <T> intentar(bloque: () -> T?): T? = try {
+            bloque()
+        } catch (e: java.io.IOException) {
+            sinRed = true
+            null
+        } catch (e: Exception) {
+            null // una respuesta rara: no hay dato de esa fuente
+        }
+        val idSteam = g.steamAppId?.takeIf { it.isNotBlank() }
+            ?: g.sourceId.takeIf { g.source == GameSource.STEAM && it.isNotEmpty() && it.all(Char::isDigit) }
+            ?: intentar { SteamStoreArtwork.search(g.title).firstOrNull { HowLongToBeat.similarity(it.name, g.title) >= 0.8 }?.id }
+        val steam = idSteam?.let { id -> intentar { SteamReviews.fetch(id) } }
+        val gog = intentar { GogRatings.fetch(g.title) }
+        val oc = if (claveOpenCritic.isNotBlank()) intentar { OpenCriticRatings.fetch(g.title, claveOpenCritic) } else null
+        if (sinRed && steam == null && gog == null && oc == null) return null
+        return Calificaciones(steam?.percent, steam?.total, gog, oc, idSteam)
     }
 
     /** Agrega un programa o juego a mano (Agregar app). */
@@ -308,6 +393,15 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
     /** Configuración › Juegos (la pone quien crea el motor; sin ella, lo de fábrica). */
     var preferencias: PreferenciasJuegos? = null
 
+    /**
+     * Al aparecer el proceso de un juego (para minimizar AIO, según «Rendimiento en juego»). [desdeAio]: se abrió con
+     * Jugar en AIO (no desde otra tienda).
+     */
+    var alAbrirJuego: (desdeAio: Boolean) -> Unit = {}
+
+    /** Al cerrarse un juego; [ninguno]: ya no queda ningún juego abierto (para volver a AIO). */
+    var alCerrarJuego: (ninguno: Boolean) -> Unit = {}
+
     /** El atajo que AIO envía a Lossless Scaling («ctrl+alt+s»; lo pone Configuración). */
     var atajoLossless: () -> String = { "ctrl+alt+s" }
 
@@ -343,7 +437,9 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
 
     private fun alEmpezar(g: Game) {
         abiertos = abiertos + g.id
+        val desdeAio = abriendo == g.id
         if (abriendo == g.id) abriendo = null
+        alAbrirJuego(desdeAio)
         val actual = juego(g.id) ?: return
         if (actual.losslessOnLaunch) activarLossless(actual)
         val estado = if (actual.status == CompletionStatus.NOT_PLAYED || actual.status == CompletionStatus.PLAN_TO_PLAY) CompletionStatus.PLAYING else actual.status
@@ -353,10 +449,12 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
     private fun alTerminar(g: Game, s: PlaySession) {
         abiertos = abiertos - g.id
         val actual = juego(g.id) ?: return
-        if (s.minutes >= 1) {
+        alCerrarJuego(abiertos.isEmpty())
+        // «Contar horas al jugar desde AIO» apagado: la sesión no se guarda
+        if (s.minutes >= 1 && preferencias?.contarHoras != false) {
             sesiones = sesiones + s
             actualizar(actual.copy(trackedMinutes = actual.trackedMinutes + s.minutes, lastPlayedMs = s.endMs))
-            if (actual.hltbMainHours == null && actual.estimatedHours == null) buscarCuantoDura(actual.id)
+            if (actual.hltbMainHours == null && actual.estimatedHours == null && preferencias?.cuantoDura != false) buscarCuantoDura(actual.id)
         } else {
             guardar()
         }
@@ -444,11 +542,24 @@ internal fun categoriasDe(g: Game): Set<Categoria> {
     }
 }
 
+/** Calificaciones encontradas para un juego (null: no hay de esa fuente). */
+internal data class Calificaciones(val steam: Int?, val resenas: Int?, val gog: Float?, val openCritic: Int?, val idSteam: String? = null)
+
+/** El juego con las calificaciones nuevas; lo que no se encontró esta vez se conserva. */
+internal fun Game.conCalificaciones(c: Calificaciones, ahora: Long = System.currentTimeMillis()): Game = copy(
+    communityPercent = c.steam ?: communityPercent,
+    communityReviews = c.resenas ?: communityReviews,
+    gogRating = c.gog ?: gogRating,
+    openCriticScore = c.openCritic ?: openCriticScore,
+    steamAppId = steamAppId ?: c.idSteam,
+    ratingsCheckedMs = ahora,
+)
+
 /** Etiqueta de los juegos agregados por AIO (los descargados): cuentan como juegos, no como apps. */
 internal const val ETIQUETA_JUEGO = "aio:juego"
 
 /** Programas agregados a mano o instalados que no son juegos: la portada dice «App» y no cuentan en las estadísticas. */
-internal val Game.esApp: Boolean get() = (source == GameSource.MANUAL || source == GameSource.INSTALLED) && ETIQUETA_JUEGO !in tags
+internal val Game.esApp: Boolean get() = source == GameSource.MANUAL && ETIQUETA_JUEGO !in tags
 
 /** [horas]: de dónde salen las horas («Horas jugadas» en Configuración › Juegos). */
 internal fun Game.aBiblioteca(horas: HorasJugadas = HorasJugadas.Combinar): JuegoBiblioteca = JuegoBiblioteca(
@@ -466,6 +577,8 @@ internal fun Game.aBiblioteca(horas: HorasJugadas = HorasJugadas.Combinar): Jueg
     favorito = favorite,
     categorias = categoriasDe(this),
     calificacionSteam = communityPercent,
+    calificacionGog = gogRating,
+    calificacionOpenCritic = openCriticScore,
     miCalificacion = userRating,
     agregado = addedMs,
     ultimaVez = lastPlayedMs,

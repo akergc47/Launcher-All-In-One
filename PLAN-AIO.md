@@ -21,6 +21,13 @@ Este archivo es la referencia para construir AIO sin perder nada entre conversac
 
 Extra: en Música, «Liberar espacio» también borra solo las letras.
 
+**Páginas de Configuración sin ilustración (diciembre de 2026).** Se hacen con las mismas filas que las páginas dibujadas y solo con ajustes que ya funcionan:
+- General › Carpetas y almacenamiento: abrir cada carpeta, límite de la caché de portadas (100 MB a 2 GB) y Liberar espacio (las portadas elegidas nunca se borran).
+- Juegos › Tiendas y cuentas: las tiendas como en el paso 5 del primer inicio; una apagada no se busca y sus juegos se esconden. Buscar al iniciar, «Agregar mis apps como juegos» (programas instalados que parecen juegos) y Buscar ahora. Claves de Steam y SteamGridDB.
+- Juegos › Menú rápido y Big Picture: «Modo Big Picture» (al conectar un control, siempre o nunca). El menú rápido llega con el bloque 3.
+- Juegos › Rendimiento en juego: minimizar AIO al abrir un juego desde AIO, volver al cerrar el último, y el atajo de Lossless Scaling (se presiona la combinación; Esc cancela, Retroceso vuelve a Ctrl+Alt+S).
+- Juegos › Estadísticas y calificaciones: contar horas, calificaciones de la comunidad (Steam y GOG en segundo plano; OpenCritic con clave al abrir cada juego) y cuánto dura cada juego (HowLongToBeat).
+
 ## Cómo se garantiza que la app sea igual a las ilustraciones
 
 1. **Referencias medidas.** `diseno/referencias/` tiene la captura de cada pantalla a 1440 px de ancho (y de cada estado interactivo). `diseno/medidas/` tiene, por pantalla, cada elemento con su posición, tamaño, color, fondo, degradado, redondeo, sombra, letra (familia, tamaño, peso, interlineado, espaciado), opacidad, transformación, desenfoque y animación. Se construye con esos números, no a ojo.

@@ -85,11 +85,13 @@ internal fun fichaDe(g: Game, todos: List<Game>, sesiones: List<PlaySession>): F
             g.sizeBytes?.takeIf { it > 0 }?.let { tamanoLegible(it) } ?: "—",
             g.installDir?.takeIf { it.length >= 2 && it[1] == ':' }?.let { "en ${it.substring(0, 2)}" } ?: if (g.installed) "instalado" else "no instalado",
         ),
-        DatoFicha(
-            "Comunidad",
-            g.communityPercent?.let { "Steam $it %" } ?: "—",
-            g.communityPercent?.let { etiquetaSteam(it) } ?: "sin calificación",
-        ),
+        // Steam primero; sin Steam, la crítica (OpenCritic) o GOG
+        when {
+            g.communityPercent != null -> DatoFicha("Comunidad", "Steam ${g.communityPercent} %", etiquetaSteam(g.communityPercent))
+            g.openCriticScore != null -> DatoFicha("Comunidad", "Crítica ${g.openCriticScore}", "OpenCritic")
+            g.gogRating != null -> DatoFicha("Comunidad", "GOG ${"%.1f".format(java.util.Locale.US, g.gogRating)} ★", "en GOG")
+            else -> DatoFicha("Comunidad", "—", "sin calificación")
+        },
     )
     val duracion = g.hltbMainHours?.let { h ->
         DuracionFicha(

@@ -56,11 +56,11 @@ class AccionesAjustesJuegos(
 /** «Mostrar» como se dice en «Filtro al abrir». */
 private val Mostrar.enAjustes: String get() = titulo
 
-private fun <E : Enum<E>> siguiente(e: E, todos: List<E>): E = todos[(todos.indexOf(e) + 1) % todos.size]
+internal fun <E : Enum<E>> siguiente(e: E, todos: List<E>): E = todos[(todos.indexOf(e) + 1) % todos.size]
 
 /** Valor a la derecha (12 px, #C9D0DD) y la flecha de 18 (#9AA3B5). */
 @Composable
-private fun ValorYFlecha(valor: String) {
+internal fun ValorYFlecha(valor: String) {
     Texto(valor, texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
     AioIcono(AioIconos.i043, AioColores.Apagado, 18.dp)
 }
@@ -80,7 +80,7 @@ private fun ValorVolumen(v: Int) {
 
 /** Un grupo: su título y la tarjeta (relleno 4) con sus filas. */
 @Composable
-private fun Grupo(titulo: String, filas: @Composable () -> Unit) {
+internal fun Grupo(titulo: String, filas: @Composable () -> Unit) {
     ColumnaCss(separacion = 8.dp) {
         EtiquetaGrupo(titulo)
         ColumnaCss(Modifier.fillMaxWidth().tarjeta().padding(4.dp)) { filas() }
@@ -88,12 +88,12 @@ private fun Grupo(titulo: String, filas: @Composable () -> Unit) {
 }
 
 @Composable
-private fun FilaSi(clave: String, icono: ImageVector, titulo: String, explicacion: String, valor: Boolean, cambiar: (Boolean) -> Unit) {
+internal fun FilaSi(clave: String, icono: ImageVector, titulo: String, explicacion: String, valor: Boolean, cambiar: (Boolean) -> Unit) {
     FilaAjuste(icono, titulo, explicacion, linea = true, Modifier.accion(clave, 12.dp) { cambiar(!valor) }) { Interruptor(valor) }
 }
 
 @Composable
-private fun FilaValor(clave: String, icono: ImageVector, titulo: String, explicacion: String, valor: String, elegir: () -> Unit) {
+internal fun FilaValor(clave: String, icono: ImageVector, titulo: String, explicacion: String, valor: String, elegir: () -> Unit) {
     FilaAjuste(icono, titulo, explicacion, linea = true, Modifier.accion(clave, 12.dp, alElegir = elegir)) { ValorYFlecha(valor) }
 }
 
