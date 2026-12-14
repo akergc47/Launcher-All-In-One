@@ -40,6 +40,10 @@ data class TituloCine(
     val duracion: String? = null,
     /** Portada apaisada (16:9) en lugar de póster. */
     val apaisado: Boolean = false,
+    /** De qué complemento viene (el «Destacado · Cinemeta» del Inicio). */
+    val complemento: String? = null,
+    /** Color (ARGB) mientras no hay imagen; null: uno estable por id. */
+    val color: Long? = null,
 ) {
     val esSerie: Boolean get() = tipo == "series" || tipo == "tv" || tipo == "anime"
     /** Clave única (tipo:id), como la de Nuvio. */
@@ -87,6 +91,8 @@ data class VistaInicioCine(
     val mensaje: String? = null,
     /** Sin complementos instalados: la primera vez se ofrece Cinemeta. */
     val ofrecerCinemeta: Boolean = false,
+    /** Los títulos (id) que ya están en tu biblioteca (botón «Biblioteca» del destacado y «Más acciones»). */
+    val bibliotecaIds: Set<String> = emptySet(),
 )
 
 /** Filtro de Buscar (chips de la ilustración). */
@@ -100,20 +106,38 @@ data class VistaBuscarCine(
     val filas: List<FilaCine> = emptyList(),
     val recientes: List<String> = emptyList(),
     val mensaje: String? = null,
+    /** Personas que coinciden (reparto, dirección…); vacío si el motor no las busca. */
+    val personas: List<PersonaCine> = emptyList(),
+    /** Los títulos de la persona elegida (A en una persona), si ya se pidieron. */
+    val dePersona: FilaCine? = null,
 )
 
 /** De dónde sale la Biblioteca: la de este equipo o una lista de Trakt (opcional). */
 enum class OrigenBiblioteca(val titulo: String) { Local("Biblioteca Nuvio"), Trakt("Lista de Trakt") }
+
+/** En qué va cada título de tu biblioteca (chips de la Biblioteca; X lo cambia). */
+enum class EstadoBiblioteca(val titulo: String) {
+    Viendo("Viendo"), Pendiente("Pendiente de ver"), EnPausa("En pausa"), Completado("Completado"), Abandonado("Abandonado");
+
+    /** El que sigue al cambiarlo con X. */
+    val siguiente: EstadoBiblioteca get() = entries[(ordinal + 1) % entries.size]
+}
 
 data class VistaBibliotecaCine(
     val carga: EstadoCarga,
     val origen: OrigenBiblioteca = OrigenBiblioteca.Local,
     /** ¿Hay sesión de Trakt? (si no, la opción de Trakt invita a conectarlo en Configuración › Cine). */
     val traktConectado: Boolean = false,
-    /** Secciones (Películas, Series… o las listas de Trakt: Viendo, Pendiente de ver…). */
+    /** Secciones (Películas, Series… o las listas de Trakt: Viendo, Pendiente de ver…), los más recientes primero. */
     val secciones: List<FilaCine> = emptyList(),
     val total: Int = secciones.sumOf { it.titulos.size },
     val mensaje: String? = null,
+    /** En qué va cada título (por [TituloCine.clave]); el que no está, pendiente de ver. */
+    val estados: Map<String, EstadoBiblioteca> = emptyMap(),
+    /** Cuántos hay de cada estado (si no se da, se cuentan los de [estados]). */
+    val cuentas: Map<EstadoBiblioteca, Int>? = null,
+    /** Todos, los añadidos más recientes primero (la cuadrícula). */
+    val titulos: List<TituloCine> = secciones.flatMap { it.titulos }.distinctBy { it.clave },
 )
 
 /** Una colección (JSON de Nuvio): carpetas con fuentes de complementos o de TMDB. */
@@ -127,6 +151,10 @@ data class ColeccionCine(
     /** «Póster», «Panorámico», «Pestañas»… */
     val forma: String = "",
     val fijadaArriba: Boolean = false,
+    /** Lo que va en lugar de «N carpetas» (p. ej. «Cadena 213» si es una sola fuente de TMDB). */
+    val detalle: String? = null,
+    /** Color (ARGB) mientras no hay imagen; null: uno estable por id. */
+    val color: Long? = null,
 )
 
 data class VistaColeccionesCine(
@@ -152,12 +180,17 @@ data class DescargaCine(
     val tipo: String,
     val idPadre: String,
     val error: String? = null,
+    /** Color (ARGB) mientras no hay imagen; null: uno estable por id. */
+    val color: Long? = null,
 )
 
 data class VistaDescargasCine(
     val descargas: List<DescargaCine> = emptyList(),
-    /** La carpeta de las descargas de Cine (se cambia en Configuración › Carpetas y almacenamiento). */
+    /** La carpeta de las descargas de Cine. */
     val carpeta: String? = null,
+    /** Lo que ocupan las descargas (bytes) y el espacio que tienen: lo que ocupan más lo libre del disco. */
+    val usadoBytes: Long? = null,
+    val totalBytes: Long? = null,
 ) {
     val activas: Int get() = descargas.count { it.estado == EstadoDescargaCine.Bajando }
 }
@@ -177,6 +210,8 @@ data class ComplementoCine(
     val configurable: Boolean = false,
     val actualizando: Boolean = false,
     val error: String? = null,
+    /** Complemento oficial de Stremio (Cinemeta). */
+    val oficial: Boolean = false,
 )
 
 /** Un repositorio de plugins (proveedores de streams). */
@@ -186,7 +221,15 @@ data class RepositorioPluginsCine(
     val proveedores: Int,
     val actualizando: Boolean = false,
     val error: String? = null,
+    /** «actualizado hoy», «actualizado hace 2 días». */
+    val actualizado: String? = null,
 )
+
+/** Un proveedor (plugin) de un repositorio, para probarlo. */
+data class ProveedorCine(val id: String, val nombre: String, val repositorio: String, val activo: Boolean = true)
+
+/** Una fuente de etiquetas de streams (JSON estilo Fusion) importada por URL. */
+data class EtiquetasStreamsCine(val url: String, val nombre: String, val activa: Boolean = false)
 
 data class VistaComplementosCine(
     /** En orden de prioridad. */
@@ -194,14 +237,30 @@ data class VistaComplementosCine(
     val repositorios: List<RepositorioPluginsCine> = emptyList(),
     val pluginsActivos: Boolean = true,
     val agruparPorRepositorio: Boolean = false,
+    /** Los proveedores de todos los repositorios (para «Probar un proveedor»). */
+    val listaProveedores: List<ProveedorCine> = emptyList(),
+    /** Las etiquetas de streams importadas. */
+    val etiquetas: List<EtiquetasStreamsCine> = emptyList(),
+    /** Cuántas tipografías de subtítulos propias hay. */
+    val tipografias: Int = 0,
+    /** Cuántos catálogos dan tus complementos (si no se da, los de los activos). */
+    val totalCatalogos: Int? = null,
 ) {
     val activos: Int get() = complementos.count { it.activo }
-    val catalogos: Int get() = complementos.filter { it.activo }.sumOf { it.catalogos }
+    val catalogos: Int get() = totalCatalogos ?: complementos.filter { it.activo }.sumOf { it.catalogos }
     val proveedores: Int get() = repositorios.sumOf { it.proveedores }
 }
 
 /** Una persona del reparto. */
-data class PersonaCine(val nombre: String, val papel: String? = null, val foto: String? = null)
+data class PersonaCine(
+    val nombre: String,
+    val papel: String? = null,
+    val foto: String? = null,
+    /** Color (ARGB) del círculo mientras no hay foto; null: uno estable por nombre. */
+    val color: Long? = null,
+    /** Para pedir sus títulos (el id de TMDB, si lo hay). */
+    val id: String? = null,
+)
 
 /** Un episodio de una serie. */
 data class EpisodioCine(
@@ -217,6 +276,8 @@ data class EpisodioCine(
     val visto: Boolean = false,
     /** Lo visto si quedó a medias (0 a 1). */
     val progreso: Float? = null,
+    /** Color (ARGB) mientras no hay miniatura; null: uno estable por id. */
+    val color: Long? = null,
 )
 
 /** Todo lo de la ficha de un título. */
@@ -234,9 +295,24 @@ data class FichaCine(
     val visto: Boolean = false,
     /** Dónde te quedaste (botón «Reanudar»). */
     val reanudar: SeguirViendoCine? = null,
+    val trailers: List<TrailerCine> = emptyList(),
     /** Hay tráiler para ver. */
-    val conTrailer: Boolean = false,
+    val conTrailer: Boolean = trailers.isNotEmpty(),
+    /** De dónde salen las calificaciones de más («MDBList»), si no son solo las del catálogo. */
+    val fuenteCalificaciones: String? = null,
+    /** Cuántos episodios tiene cada temporada, si el catálogo aún no los trae todos (si no, los de [episodios]). */
+    val episodiosEnTemporada: Map<Int, Int> = emptyMap(),
+    /** Cuántas personas hay en el reparto (si la lista trae solo las primeras). */
+    val totalReparto: Int = reparto.size,
+    /** Datos para «Detalles» («Géneros» a «Drama, Acción»…), en orden. */
+    val detalles: List<Pair<String, String>> = emptyList(),
 )
+
+/** Un tráiler (o avance) de un título. */
+data class TrailerCine(val nombre: String, val url: String, val tipo: String = "Tráiler")
+
+/** Un comentario de Trakt. */
+data class ComentarioCine(val autor: String, val texto: String, val spoiler: Boolean = false, val calificacion: Int? = null, val meGusta: Int = 0)
 
 data class VistaFichaCine(
     val carga: EstadoCarga,
@@ -273,6 +349,16 @@ data class FuenteCine(
     val etiquetas: List<String> = emptyList(),
     /** Hay enlace directo para copiar. */
     val conEnlace: Boolean = false,
+    /** El grupo (complemento, plugins, servidor…) al que pertenece: da su color. */
+    val grupo: String? = null,
+    /** La línea principal (el archivo o el nombre del stream). */
+    val archivo: String? = null,
+    /** «18,4 GB». */
+    val tamano: String? = null,
+    /** «412 semillas». */
+    val semillas: String? = null,
+    /** Etiquetas en verde (en caché del Debrid, HTTP directo, tu servidor, Usenet). */
+    val destacadas: List<String> = emptyList(),
 )
 
 /** La pantalla de fuentes de un título o episodio. */
@@ -292,4 +378,13 @@ data class VistaFuentesCine(
     val preparando: Boolean = false,
     val mensajePreparando: String? = null,
     val mensaje: String? = null,
+    /** «1 h 0 min». */
+    val duracion: String? = null,
+    /** Reproducir la mejor fuente (automática) y reutilizar el último enlace (se cambian en Configuración › Cine). */
+    val reproduccionAutomatica: Boolean? = null,
+    val reutilizarEnlace: Boolean? = null,
+    /** En qué se busca: «4 complementos · 1 repositorio de plugins · 1 servidor». */
+    val buscandoEn: String? = null,
+    /** Cuántos complementos faltan de responder. */
+    val pendientes: Int = grupos.count { it.cargando },
 )

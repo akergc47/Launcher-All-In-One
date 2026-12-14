@@ -141,6 +141,8 @@ def main():
     ap.add_argument('--umbral', type=float, default=0.5)
     ap.add_argument('--todo', action='store_true', help='muestra también lo que está dentro del umbral')
     ap.add_argument('--rehacer', action='store_true', help='vuelve a medir la ilustración aunque ya esté guardada')
+    ap.add_argument('--sin-barra', action='store_true',
+                    help='no compara la barra de arriba (las ilustraciones aún tienen TV en vivo y Navegador, pospuestos)')
     a = ap.parse_args()
     os.makedirs(os.path.join(RAIZ, 'build/aio-medidas'), exist_ok=True)
     fallas = 0
@@ -156,6 +158,13 @@ def main():
                 ref[k] = [dict(r, y=r['y'] + baja) for r in ref[k] if r['y'] >= fin]
             app = [m for m in app if m['y'] >= fin + baja - 0.5]
             nota = f'   (sin la barra de arriba: la ilustración tiene la de antes; lo demás se compara {baja} px más abajo)'
+        if a.sin_barra:
+            # la barra de arriba ocupa hasta y 60 en todas las pantallas (relleno 14 + 42 + 14)
+            ref = dict(ref)
+            for k in ('textos', 'iconos', 'cajas'):
+                ref[k] = [r for r in ref[k] if r['y'] >= 60]
+            app = [m for m in app if m['y'] >= 60]
+            nota = (nota + '\n' if nota else '') + '   (sin la barra de arriba)'
         zona = ref.get('zona')
         if zona:
             app = [m for m in app if zona['x'] - 1 <= m['x'] <= zona['x'] + zona['w'] and zona['y'] - 1 <= m['y'] <= zona['y'] + zona['h']]

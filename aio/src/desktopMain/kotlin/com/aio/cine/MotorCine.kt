@@ -14,8 +14,11 @@ interface MotorCine {
 
     @Composable fun vistaInicio(): VistaInicioCine
 
-    /** Busca [texto] en los catálogos de búsqueda de tus complementos (vacío: nada). */
-    @Composable fun vistaBuscar(texto: String): VistaBuscarCine
+    /**
+     * Busca [texto] en los catálogos de búsqueda de tus complementos (vacío: nada) y, si se eligió una persona
+     * ([persona]), trae sus títulos en [VistaBuscarCine.dePersona].
+     */
+    @Composable fun vistaBuscar(texto: String, persona: PersonaCine? = null): VistaBuscarCine
 
     @Composable fun vistaBiblioteca(): VistaBibliotecaCine
 
@@ -27,6 +30,9 @@ interface MotorCine {
 
     @Composable fun vistaFicha(tipo: String, id: String): VistaFichaCine
 
+    /** Comentarios de Trakt del título; null si Trakt no está conectado. */
+    @Composable fun comentarios(tipo: String, id: String): List<ComentarioCine>?
+
     /** El nombre del perfil local («Sala»): Cine no usa cuentas. */
     @Composable fun perfil(): String
 
@@ -34,9 +40,18 @@ interface MotorCine {
 
     fun instalarCinemeta()
 
+    /** Guarda [texto] en las búsquedas recientes. */
+    fun guardarBusqueda(texto: String)
+
     fun alternarBiblioteca(titulo: TituloCine)
 
+    /** Reproduce un tráiler (en Windows, en el navegador del sistema). */
+    fun reproducirTrailer(trailer: TrailerCine)
+
     fun cambiarOrigenBiblioteca(origen: OrigenBiblioteca)
+
+    /** Cambia en qué va un título de tu biblioteca (Viendo, Pendiente de ver, En pausa, Completado, Abandonado). */
+    fun cambiarEstadoBiblioteca(titulo: TituloCine, estado: EstadoBiblioteca)
 
     /** Marca (o desmarca) como visto la película o el episodio. */
     fun alternarVisto(titulo: TituloCine, episodio: EpisodioCine? = null)
@@ -67,7 +82,21 @@ interface MotorCine {
 
     suspend fun instalarRepositorioPlugins(url: String): String?
     fun quitarRepositorioPlugins(url: String)
+    fun actualizarRepositorioPlugins(url: String)
     fun activarPlugins(activos: Boolean)
+    /** En Fuentes, un grupo por repositorio de plugins. */
+    fun agruparPorRepositorio(activo: Boolean)
+    /** Prueba un proveedor con un título conocido; dice qué encontró (o el error). */
+    suspend fun probarProveedor(id: String): String
+
+    /** Importa etiquetas de streams (JSON estilo Fusion) de una URL; null si salió bien, si no el error. */
+    suspend fun importarEtiquetas(url: String): String?
+    fun quitarEtiquetas(url: String)
+    /** Usa estas etiquetas (solo una a la vez). */
+    fun activarEtiquetas(url: String)
+
+    /** Agrega una tipografía de subtítulos (.ttf u .otf de hasta 10 MB); null si salió bien, si no el error. */
+    fun importarTipografia(nombre: String, bytes: ByteArray): String?
 
     // ───────────── Fuentes y reproductor ─────────────
 
@@ -161,7 +190,8 @@ class ServiciosCine(
 
 /** Lo que está encima de las pestañas de Cine (la pila: B regresa a la anterior). */
 sealed interface PantallaCine {
-    data class Ficha(val tipo: String, val id: String, val nombre: String? = null) : PantallaCine
+    /** [desde]: de dónde se abrió («Inicio › Seguir viendo»), para la ruta de arriba. */
+    data class Ficha(val tipo: String, val id: String, val nombre: String? = null, val desde: String? = null) : PantallaCine
     data class Fuentes(val clave: Long) : PantallaCine
     data class Reproductor(val clave: Long) : PantallaCine
 }

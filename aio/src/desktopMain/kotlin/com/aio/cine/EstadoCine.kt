@@ -18,6 +18,12 @@ class EstadoCine {
     val temporadas = mutableMapOf<String, Int>()
     /** Un aviso de Cine (abajo al centro). */
     var aviso by mutableStateOf<String?>(null)
+    /** La ventana «Importar colecciones»: null cerrada; si no, el JSON escrito. */
+    var importarColecciones by mutableStateOf<String?>(null)
+    /** El complemento que se está moviendo con ↑↓ (Complementos). */
+    var moviendo by mutableStateOf<MovimientoComplemento?>(null)
+    /** Filtros, orden y vista de la Biblioteca (se quedan al cambiar de pestaña). */
+    val biblioteca = FiltrosBiblioteca()
 
     /** Se llama al quitar de la pila una pantalla de Fuentes o del reproductor (el motor libera lo suyo). */
     var alSoltar: (PantallaCine) -> Unit = {}
@@ -45,7 +51,8 @@ class EstadoCine {
         pila.add(p)
     }
 
-    fun abrirFicha(titulo: TituloCine) = abrir(PantallaCine.Ficha(titulo.tipo, titulo.id, titulo.nombre))
+    fun abrirFicha(titulo: TituloCine, desde: String? = null) =
+        abrir(PantallaCine.Ficha(titulo.tipo, titulo.id, titulo.nombre, desde ?: (arriba as? PantallaCine.Ficha)?.nombre ?: pestana.titulo))
 
     /** Cambia lo de arriba por [p] (p. ej. Fuentes por el reproductor con la reproducción automática). */
     fun reemplazar(p: PantallaCine) {
@@ -93,3 +100,20 @@ class EstadoCine {
         }
     }
 }
+
+/** Orden de la Biblioteca. */
+enum class OrdenBibliotecaCine(val titulo: String) { Recientes("Añadidos recientes"), Nombre("Nombre"), Anio("Año") }
+
+/** Lo elegido en la Biblioteca de Cine. */
+class FiltrosBiblioteca {
+    /** «movie», «series»…; null: todos los tipos. */
+    var tipo by mutableStateOf<String?>(null)
+    var orden by mutableStateOf(OrdenBibliotecaCine.Recientes)
+    /** Filas por tipo en lugar de la cuadrícula. */
+    var enFilas by mutableStateOf(false)
+    /** null: todo. */
+    var estado by mutableStateOf<EstadoBiblioteca?>(null)
+}
+
+/** Un complemento que se mueve con ↑↓: de dónde salió y dónde va (A lo suelta ahí, B lo regresa). */
+data class MovimientoComplemento(val url: String, val desde: Int, val hasta: Int)

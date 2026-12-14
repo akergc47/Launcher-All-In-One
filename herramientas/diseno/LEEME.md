@@ -20,7 +20,7 @@ Requisitos: Python 3 con Playwright, NumPy y Pillow, y Google Chrome. `medir.py`
 ## Cómo se revisa una pantalla
 
 1. `./gradlew :aio:desktopTest` captura cada pantalla de la app a densidad 1 (`build/aio-capturas/<Pantalla>.png`) y anota dónde quedó cada elemento.
-2. `python3 herramientas/diseno/medir.py <Pantalla>` debe terminar en «0 fuera de 0.5 px · 0 de más».
+2. `python3 herramientas/diseno/medir.py <Pantalla>` debe terminar en «0 fuera de 0.5 px · 0 de más». Mientras TV en vivo y Navegador estén pospuestos, las ilustraciones tienen dos íconos de más en la barra de arriba: `--sin-barra` deja la barra fuera de la comparación.
 3. `python3 herramientas/diseno/comparar.py <Pantalla>` y revisar el mapa de diferencias: lo que queda debe ser solo el suavizado de las letras.
 
 `./gradlew :aio:desktopTest -Paio.depurar=1` muestra en la consola lo que la app imprima para depurar.

@@ -22,6 +22,8 @@
       return NodeFilter.FILTER_ACCEPT;
     },
   };
+  // dónde quedó cada texto en out.textos (para juntar los trozos de un mismo bloque más abajo)
+  const indiceDe = new Map();
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, filtro);
   let n;
   while ((n = walker.nextNode())) {
@@ -35,7 +37,9 @@
       if (parseFloat(cs.opacity) === 0) continue;
       const tt = cs.textTransform;
       const t2 = tt === 'uppercase' ? t.toUpperCase() : tt === 'lowercase' ? t.toLowerCase() : t;
-      out.textos.push({ txt: t2, lineas: new Set([...rg.getClientRects()].map(q => Math.round(q.top))).size, fs: parseFloat(cs.fontSize), lh: parseFloat(cs.lineHeight) || 0, ff: cs.fontFamily.split(',')[0].replace(/["']/g, '').trim(), ...caja(r) });
+      const obj = { txt: t2, lineas: new Set([...rg.getClientRects()].map(q => Math.round(q.top))).size, fs: parseFloat(cs.fontSize), lh: parseFloat(cs.lineHeight) || 0, ff: cs.fontFamily.split(',')[0].replace(/["']/g, '').trim(), ...caja(r) };
+      indiceDe.set(n, { obj });
+      out.textos.push(obj);
     } else {
       const r = n.getBoundingClientRect();
       if (n.localName === 'svg') {
@@ -60,21 +64,26 @@
   for (const [b, nodos] of grupos) {
     if (nodos.length < 2 || !nodos.some(x => x.parentElement !== b)) continue;
     const textos = nodos.map(x => x.nodeValue.replace(/\s+/g, ' ').trim());
-    const i0 = out.textos.findIndex(x => x.txt === textos[0]);
+    // el primer trozo de este bloque (no otro texto igual de antes, p. ej. la tecla «2» antes de «2 de 8»)
+    const primero = indiceDe.get(nodos[0]);
+    const i0 = primero === undefined ? -1 : out.textos.indexOf(primero.obj);
     if (i0 < 0) continue;
     // unión de las cajas de cada trozo de texto (un rango que abarca los <span> contaría su relleno y su borde)
     let l = Infinity, t = Infinity, rr = -Infinity, bb = -Infinity;
-    const renglones = new Set();
+    // un renglón por cada grupo de trozos a la misma altura (con letras de distinto tamaño en el mismo renglón,
+    // sus cajas no terminan en el mismo píxel: se juntan si sus centros están a menos de la mitad del más bajo)
+    const renglones = [];
     for (const x of nodos) {
       const q = document.createRange(); q.selectNodeContents(x);
       for (const c of q.getClientRects()) {
         l = Math.min(l, c.left); t = Math.min(t, c.top); rr = Math.max(rr, c.right); bb = Math.max(bb, c.bottom);
-        renglones.add(Math.round(c.bottom));
+        const centro = (c.top + c.bottom) / 2;
+        if (!renglones.some(g => Math.abs(g.centro - centro) < Math.min(g.alto, c.height) / 2)) renglones.push({ centro, alto: c.height });
       }
     }
     const r = { x: l, y: t, width: rr - l, height: bb - t };
     const junto = (b.textContent || '').replace(/\s+/g, ' ').trim();
-    out.textos.splice(i0, nodos.length, { ...out.textos[i0], txt: junto, lineas: renglones.size, ...caja(r) });
+    out.textos.splice(i0, nodos.length, { ...out.textos[i0], txt: junto, lineas: renglones.length, ...caja(r) });
   }
   return out;
 }

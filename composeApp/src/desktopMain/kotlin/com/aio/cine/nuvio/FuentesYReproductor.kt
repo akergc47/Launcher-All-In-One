@@ -186,6 +186,7 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
         val guardado = if (l.startFromBeginning) null else progreso.progressForVideo(f.videoId, l.parentMetaId, l.seasonNumber, l.episodeNumber)
         val reanudar = resolveStreamResumeState(guardado, l.resumePositionMs, l.resumeProgressFraction, l.startFromBeginning)
         val streams = ui.allStreams
+        val ajustesFuentes by remember { PlayerSettingsRepository.ensureLoaded(); PlayerSettingsRepository.uiState }.collectAsState()
         val vista = VistaFuentesCine(
             titulo = l.title,
             episodio = if (l.seasonNumber != null && l.episodeNumber != null) listOfNotNull("T${l.seasonNumber} E${l.episodeNumber}", l.episodeTitle).joinToString(" · ") else null,
@@ -204,6 +205,13 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
             preparando = f.preparando,
             mensajePreparando = f.mensajePreparando,
             mensaje = ui.emptyStateReason?.let { motivoFuentes(it) },
+            duracion = com.nuvio.app.features.details.MetaDetailsRepository.uiState.value.meta
+                ?.takeIf { it.id == (l.parentMetaId ?: f.videoId) }
+                ?.let { m -> m.videos.firstOrNull { it.id == f.videoId }?.runtime?.let { min -> tiempoTexto(min * 60_000L) } ?: m.runtime },
+            reproduccionAutomatica = ajustesFuentes.streamAutoPlayMode != com.nuvio.app.features.streams.StreamAutoPlayMode.MANUAL,
+            reutilizarEnlace = ajustesFuentes.streamReuseLastLinkEnabled,
+            buscandoEn = resumenBusqueda(ui.groups),
+            pendientes = ui.groups.count { it.isLoading },
         )
         val acciones = AccionesFuentesCine(
             alElegir = { fu -> streams.getOrNull(fu.id)?.let { f.onStreamSelected(it, reanudar.positionMs, reanudar.progressFraction) } },
@@ -362,12 +370,31 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
 }
 
 private fun StreamItem.aFuente(i: Int): FuenteCine {
-    val etiquetas = buildList {
+    val texto = listOfNotNull(name, title, description, behaviorHints.filename).joinToString(" ")
+    val destacadas = buildList {
         debridCacheStatus?.let { d -> if (d.state == StreamDebridCacheState.CACHED) add("${d.providerName} en caché") }
         if (isUsenet) add("Usenet")
         if (serverTarget != null) add("Tu servidor")
+        if (!isTorrentStream && !isUsenet && serverTarget == null && playableDirectUrl != null) add("HTTP")
+    }
+    val etiquetas = buildList {
+        calidadDe(texto)?.let { add(it) }
+        if (Regex("""(?i)\b(DV|DoVi|Dolby ?Vision)\b""").containsMatchIn(texto)) add("DV")
+        if (Regex("""(?i)\bHDR10\+""").containsMatchIn(texto)) add("HDR10+") else if (Regex("""(?i)\bHDR(10)?\b""").containsMatchIn(texto)) add("HDR10")
+        if (Regex("""(?i)\bAtmos\b""").containsMatchIn(texto)) add("Atmos")
+        if (Regex("""(?i)\bREMUX\b""").containsMatchIn(texto)) add("REMUX")
+        if (Regex("""(?i)\b(HEVC|x265|H\.?265)\b""").containsMatchIn(texto)) add("HEVC")
+        if (Regex("""(?i)\bAV1\b""").containsMatchIn(texto)) add("AV1")
         if (isTorrentStream && debridCacheStatus == null) add("P2P")
     }
+    // el archivo (lo que da el complemento en su título o en las pistas) sin los renglones de tamaño y semillas
+    val archivo = behaviorHints.filename?.takeIf { it.isNotBlank() }
+        ?: (title ?: description)?.lines()?.firstOrNull { it.isNotBlank() }?.trim()
+        ?: streamLabel
+    val tamano = (behaviorHints.videoSize ?: debridCacheStatus?.cachedSize)?.takeIf { it > 0 }
+        ?.let { String.format(java.util.Locale.ROOT, "%.1f GB", it / 1_073_741_824.0).replace('.', ',') }
+        ?: Regex("""(?i)(\d+(?:[.,]\d+)?)\s*(GB|MB)""").find(texto)?.let { "${it.groupValues[1].replace('.', ',')} ${it.groupValues[2].uppercase()}" }
+    val semillas = Regex("""👤\s*(\d+)""").find(texto)?.groupValues?.get(1)?.let { "$it semillas" }
     return FuenteCine(
         id = i,
         origen = addonName,
@@ -375,7 +402,29 @@ private fun StreamItem.aFuente(i: Int): FuenteCine {
         descripcion = (title?.takeIf { it.isNotBlank() && it != name } ?: description)?.trim(),
         etiquetas = etiquetas,
         conEnlace = playableDirectUrl != null,
+        grupo = addonId,
+        archivo = archivo,
+        tamano = tamano,
+        semillas = semillas,
+        destacadas = destacadas,
     )
+}
+
+/** «4K», «1080p», «720p»… si el texto lo dice. */
+private fun calidadDe(t: String): String? = when {
+    Regex("""(?i)\b(2160p|4k|uhd)\b""").containsMatchIn(t) -> "4K"
+    Regex("""(?i)\b1440p\b""").containsMatchIn(t) -> "1440p"
+    Regex("""(?i)\b1080p\b""").containsMatchIn(t) -> "1080p"
+    Regex("""(?i)\b720p\b""").containsMatchIn(t) -> "720p"
+    Regex("""(?i)\b(480p|sd)\b""").containsMatchIn(t) -> "480p"
+    else -> null
+}
+
+/** «4 complementos · 1 repositorio de plugins · 1 servidor» (en qué se están buscando las fuentes). */
+private fun resumenBusqueda(grupos: List<com.nuvio.app.features.streams.AddonStreamGroup>): String? {
+    if (grupos.isEmpty()) return null
+    val n = grupos.size
+    return "$n fuente${if (n == 1) "" else "s"} consultada${if (n == 1) "" else "s"}"
 }
 
 private fun motivoFuentes(m: com.nuvio.app.features.streams.StreamsEmptyStateReason): String = when (m) {

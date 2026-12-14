@@ -153,21 +153,4 @@ class CineTest {
             assertEquals(Seccion.Inicio, estado.seccion, "B sin nada abierto regresa al Inicio de AIO")
         } finally { e.close() }
     }
-
-    @Test fun capturasMinimasDeCine() = enHiloUi {
-        val motor = MotorCineMuestra()
-        fun capturar(nombre: String, preparar: (EstadoCine) -> Unit) {
-            val cine = EstadoCine().also(preparar)
-            val escena = ImageComposeScene(1440, 900, Density(1f)) { ConEstiloBase { SeccionCine(motor, cine) } }
-            try {
-                escena.render(0)
-                escena.render(1_000_000L)
-                val img = escena.render(741_000_000L)
-                File(salida, "App_Cine_$nombre.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes)
-            } finally { escena.close() }
-        }
-        PestanaCine.entries.forEach { p -> capturar(p.name) { it.pestana = p } }
-        capturar("Ficha") { it.abrirFicha(MuestraCine.tlou) }
-        capturar("Fuentes") { it.abrir(PantallaCine.Fuentes(1)) }
-    }
 }

@@ -44,12 +44,16 @@ import com.aio.cine.VistaInicioCine
  * y las pruebas: en la app real Cine siempre muestra lo de Nuvio (MotorCineNuvio), aunque esté vacío.
  */
 object MuestraCine {
-    private fun t(nombre: String, anio: String = "2024", tipo: String = "movie", cal: String? = null) =
-        TituloCine(id = "tt" + nombre.hashCode().toUInt().toString(), tipo = tipo, nombre = nombre, anio = anio, calificacion = cal)
+    private fun t(nombre: String, anio: String = "2024", tipo: String = "movie", cal: String? = null, color: Long? = null) =
+        TituloCine(id = "tt" + nombre.hashCode().toUInt().toString(), tipo = tipo, nombre = nombre, anio = anio, calificacion = cal, color = color)
+
+    /** Títulos con su color (el de la ilustración). */
+    private fun lista(nombres: List<String>, colores: List<Long>, anio: String = "2024", tipo: String = "movie") =
+        nombres.mapIndexed { i, n -> t(n, anio, tipo, color = colores[i % colores.size]) }
 
     val dune = TituloCine(
         id = "tt15239678", tipo = "movie", nombre = "Dune: Parte Dos", anio = "2024", duracion = "2 h 46 min",
-        generos = listOf("Ciencia ficción"), calificacion = "8.5",
+        generos = listOf("Ciencia ficción"), calificacion = "8.5", complemento = "Cinemeta",
         descripcion = "Paul Atreides se une a Chani y los Fremen en su guerra de venganza contra quienes destruyeron a su familia.",
     )
 
@@ -57,106 +61,180 @@ object MuestraCine {
         descripcion = "Joel y Ellie, un dúo conectado por la dureza del mundo en el que viven, se ven obligados a soportar circunstancias brutales y asesinos despiadados en un viaje por Estados Unidos.")
 
     val seguirViendo = listOf(
-        SeguirViendoCine(tlou, "tt3581920:2:3", 2, 3, null, "T2 E3 · faltan 24 min", 0.6f, 36 * 60_000L, 60 * 60_000L),
-        SeguirViendoCine(t("Oppenheimer", "2023"), "oppenheimer", null, null, null, "Faltan 1 h 12 min", 0.4f, 0, 0),
-        SeguirViendoCine(t("Shōgun", tipo = "series"), "shogun:1:6", 1, 6, null, "T1 E6 · faltan 41 min", 0.15f, 0, 0),
-        SeguirViendoCine(t("Arcane", tipo = "series"), "arcane:2:1", 2, 1, null, "T2 E1 · siguiente", 0f, 0, 0),
-        SeguirViendoCine(t("Interestelar", "2014"), "interestelar", null, null, null, "Faltan 18 min", 0.88f, 0, 0),
-        SeguirViendoCine(t("Severance", tipo = "series"), "severance:2:2", 2, 2, null, "T2 E2", 0.05f, 0, 0),
+        SeguirViendoCine(tlou.copy(color = 0xFF2E4A3A), "tt3581920:2:3", 2, 3, null, "T2 E3 · faltan 24 min", 0.58f, 36 * 60_000L, 60 * 60_000L),
+        SeguirViendoCine(t("Oppenheimer", "2023", color = 0xFF5A3A2E), "oppenheimer", null, null, null, "Faltan 1 h 12 min", 0.4f, 0, 0),
+        SeguirViendoCine(t("Shōgun", tipo = "series", color = 0xFF6B2E2E), "shogun:1:6", 1, 6, null, "T1 E6 · faltan 41 min", 0.22f, 0, 0),
+        SeguirViendoCine(t("Arcane", tipo = "series", color = 0xFF2E3F6B), "arcane:2:1", 2, 1, null, "T2 E1 · siguiente", 0f, 0, 0),
+        SeguirViendoCine(t("Interestelar", "2014", color = 0xFF1E2A3A), "interestelar", null, null, null, "Faltan 18 min", 0.88f, 0, 0),
+        SeguirViendoCine(t("Severance", tipo = "series", color = 0xFF3A4A5A), "severance:2:2", 2, 2, null, "T2 E2", 0.1f, 0, 0),
     )
 
     val populares = FilaCine(
         "cinemeta:movie:top", "Populares · Películas", "Películas", "Cinemeta",
-        listOf("Gladiator II", "Wicked", "Deadpool y Wolverine", "Alien: Romulus", "Furiosa", "Civil War", "Godzilla x Kong", "Kung Fu Panda 4", "Twisters", "Inside Out 2")
-            .map { t(it, cal = if (it == "Deadpool y Wolverine") "7.7" else null) },
+        lista(
+            listOf("Gladiator II", "Wicked", "Deadpool y Wolverine", "Alien: Romulus", "Furiosa", "Civil War", "Godzilla x Kong", "Kung Fu Panda 4", "Twisters", "Inside Out 2"),
+            listOf(0xFF7A2E2E, 0xFF2E4A7A, 0xFF3D2E7A, 0xFF2E6B5A, 0xFF7A5A2E, 0xFF4A4F5C, 0xFF2E5F7A, 0xFF5A2E6B, 0xFF6B3A2E, 0xFF2E3F6B),
+        ).map { if (it.nombre == "Deadpool y Wolverine") it.copy(calificacion = "7.7") else it },
         total = 20,
     )
 
     val ghibli = FilaCine(
         "coleccion:ghibli", "Colección · Studio Ghibli", "", "",
-        listOf("El viaje de Chihiro", "Mi vecino Totoro", "La princesa Mononoke", "El castillo ambulante", "Ponyo", "Nausicaä", "Kiki", "El niño y la garza", "Porco Rosso", "Arrietty")
-            .map { t(it, "") },
+        lista(
+            listOf("El viaje de Chihiro", "Mi vecino Totoro", "La princesa Mononoke", "El castillo ambulante", "Ponyo", "Nausicaä", "Kiki", "El niño y la garza", "Porco Rosso", "Arrietty"),
+            listOf(0xFF2E6B5A, 0xFF3A6B2E, 0xFF6B3A2E, 0xFF5A2E6B, 0xFF2E5F7A, 0xFF7A5A2E, 0xFF2E3F6B, 0xFF4A4F5C, 0xFF7A2E2E, 0xFF2E4A7A), anio = "",
+        ),
         total = 12,
     )
 
-    val inicio = VistaInicioCine(EstadoCarga.Listo, listOf(dune), seguirViendo, listOf(populares, ghibli))
+    /** Más catálogos debajo (no se ven en la ilustración: la fila 3 de 7). */
+    private val masFilas = listOf(
+        FilaCine("cinemeta:series:top", "Populares · Series", "Series", "Cinemeta", lista(listOf("Arcane", "Shōgun", "Fallout", "The Bear"), listOf(0xFF2E3F6B), tipo = "series")),
+        FilaCine("cinemeta:movie:imdbRating", "Mejor valoradas · Películas", "Películas", "Cinemeta", lista(listOf("Parásitos", "Whiplash", "Her"), listOf(0xFF4A4F5C))),
+        FilaCine("coleccion:nolan", "Colección · Christopher Nolan", "", "", lista(listOf("Interestelar", "Oppenheimer", "Tenet"), listOf(0xFF1E2A3A))),
+    )
 
-    fun buscar(texto: String) = if (texto.isBlank()) VistaBuscarCine(texto, EstadoCarga.Vacio, recientes = listOf("arcane", "studio ghibli", "tom hanks", "severance"))
+    val inicio = VistaInicioCine(
+        EstadoCarga.Listo,
+        listOf(dune, t("Furiosa"), t("Civil War"), t("Twisters")),
+        seguirViendo, listOf(populares, ghibli) + masFilas,
+    )
+
+    fun buscar(texto: String) = if (texto.isBlank()) VistaBuscarCine(texto, EstadoCarga.Vacio, recientes = recientes)
     else VistaBuscarCine(
         texto, EstadoCarga.Listo,
         listOf(
-            FilaCine("buscar:movie", "Películas", "Películas", "Cinemeta", listOf(t("Dune", "2021"), dune, t("Dune (1984)", "1984"), t("Dunkerque", "2017"), t("Duna de Jodorowsky", "2013")), total = 8),
-            FilaCine("buscar:series", "Series", "Series", "Cinemeta", listOf(t("Dune: Prophecy", tipo = "series"), t("Frank Herbert's Dune", "2000", "series"), t("Children of Dune", "2003", "series"), t("Dune Drifter", "2020", "series"))),
+            FilaCine(
+                "buscar:movie", "Películas", "Películas", "Cinemeta",
+                listOf(t("Dune", "2021", color = 0xFF7A2E2E), dune.copy(color = 0xFF2E4A7A), t("Dune (1984)", "1984", color = 0xFF3D2E7A), t("Dunkerque", "2017", color = 0xFF2E6B5A), t("Duna de Jodorowsky", "2013", color = 0xFF7A5A2E), t("Dune: Prophecy", tipo = "series", color = 0xFF4A4F5C)),
+                total = 8,
+            ),
+            FilaCine(
+                "buscar:series", "Series", "Series", "Cinemeta",
+                listOf(t("Dune: Prophecy", tipo = "series", color = 0xFF4A4F5C), t("Frank Herbert's Dune", "2000", "series", color = 0xFF2E5F7A), t("Children of Dune", "2003", "series", color = 0xFF5A2E6B), t("Dune Drifter", "2020", "series", color = 0xFF6B3A2E)),
+            ),
+        ),
+        recientes = recientes,
+        personas = listOf(
+            PersonaCine("Denis Villeneuve", "Director", color = 0xFF4A3A2E, id = "137427"), PersonaCine("Timothée Chalamet", "Actor", color = 0xFF3A4A5A, id = "1190668"),
+            PersonaCine("Zendaya", "Actriz", color = 0xFF5A3A4A, id = "505710"), PersonaCine("Frank Herbert", "Autor", color = 0xFF2E4A3A, id = "11444"),
         ),
     )
 
-    val biblioteca = VistaBibliotecaCine(
-        EstadoCarga.Listo,
-        secciones = listOf(
-            FilaCine("lib:series", "Series", "", "", listOf("Arcane", "Shōgun", "The Last of Us", "Severance", "Fallout", "Andor", "Chernobyl", "The Bear", "Dark").map { t(it, "", "series") }),
-            FilaCine("lib:movie", "Películas", "", "", listOf("Interestelar" to "2014", "Oppenheimer" to "2023", "Blade Runner 2049" to "2017", "Parásitos" to "2019", "Her" to "2013", "Whiplash" to "2014").map { (n, a) -> t(n, a) }),
-        ),
-    )
+    private val recientes = listOf("arcane", "studio ghibli", "tom hanks", "severance")
+
+    /** La ilustración: 30 de 34 (la última fila no se ve), Arcane, The Last of Us y Severance «Viendo». */
+    val biblioteca: VistaBibliotecaCine = run {
+        val datos = listOf(
+            "Arcane" to "S", "Shōgun" to "S", "Interestelar" to "2014", "The Last of Us" to "S", "Oppenheimer" to "2023",
+            "Severance" to "S", "Blade Runner 2049" to "2017", "Spider-Verse" to "2023", "Parásitos" to "2019", "Fallout" to "S",
+            "Pobres criaturas" to "2023", "Andor" to "S", "Past Lives" to "2023", "Chernobyl" to "S", "Her" to "2013",
+            "The Bear" to "S", "Whiplash" to "2014", "Dark" to "S", "Coco" to "2017", "Mad Max: Fury Road" to "2015",
+            "Amélie" to "2001", "Succession" to "S", "Up" to "2009", "Fargo" to "S", "Roma" to "2018",
+            "Atlanta" to "S", "Akira" to "1988", "Ted Lasso" to "S", "Alien" to "1979", "Mindhunter" to "S",
+        )
+        val colores = listOf(0xFF7A2E2E, 0xFF2E4A7A, 0xFF3D2E7A, 0xFF2E6B5A, 0xFF7A5A2E, 0xFF4A4F5C, 0xFF2E5F7A, 0xFF5A2E6B, 0xFF6B3A2E, 0xFF2E3F6B, 0xFF3A6B2E)
+        val titulos = datos.mapIndexed { i, (n, a) -> if (a == "S") t(n, "", "series", color = colores[i % 11]) else t(n, a, color = colores[i % 11]) }
+        VistaBibliotecaCine(
+            EstadoCarga.Listo,
+            secciones = listOf(FilaCine("lib:todo", "Todo", titulos = titulos)),
+            total = 34,
+            estados = titulos.filter { it.nombre in setOf("Arcane", "The Last of Us", "Severance") }.associate { it.clave to com.aio.cine.EstadoBiblioteca.Viendo },
+            cuentas = mapOf(
+                com.aio.cine.EstadoBiblioteca.Viendo to 6, com.aio.cine.EstadoBiblioteca.Pendiente to 14, com.aio.cine.EstadoBiblioteca.EnPausa to 3,
+                com.aio.cine.EstadoBiblioteca.Completado to 9, com.aio.cine.EstadoBiblioteca.Abandonado to 2,
+            ),
+        )
+    }
 
     val colecciones = VistaColeccionesCine(
         listOf(
-            ColeccionCine("ghibli", "Studio Ghibli", 12, "🌿", forma = "Póster"),
-            ColeccionCine("marvel", "Marvel", 4, "🦸", forma = "Panorámico"),
-            ColeccionCine("terror", "Noches de terror", 3, "🎃", forma = "Póster"),
-            ColeccionCine("nolan", "Christopher Nolan", 1, "🎬", forma = "TMDB Director"),
-            ColeccionCine("netflix", "Originales de Netflix", 1, "📺", forma = "Pestañas"),
+            ColeccionCine("ghibli", "Studio Ghibli", 12, "🌿", forma = "Póster", color = 0xFF2E6B5A),
+            ColeccionCine("marvel", "Marvel", 4, "🦸", forma = "Panorámico", color = 0xFF7A2E2E),
+            ColeccionCine("terror", "Noches de terror", 3, "🎃", forma = "Póster", color = 0xFF5A2E6B),
+            ColeccionCine("nolan", "Christopher Nolan", 1, "🎬", forma = "TMDB Director", color = 0xFF2E3F6B),
+            ColeccionCine("netflix", "Originales de Netflix", 1, "📺", forma = "Pestañas", detalle = "Cadena 213", color = 0xFF6B3A2E),
         ),
     )
 
+    /** El JSON de la ventana «Importar colecciones» de la ilustración. */
+    val jsonColecciones = """[
+  { "id": "ghibli", "title": "Studio Ghibli",
+    "folders": [ { "id": "peliculas", "title": "Películas", "coverEmoji": "🌿",
+      "sources": [ { "provider": "tmdb", "tmdbSourceType": "COMPANY",
+                     "tmdbId": 10342 } ] } ] },
+  { "id": "nolan", "title": "Christopher Nolan", "folders": [ … ] }
+]"""
+
     val descargas = VistaDescargasCine(
         listOf(
-            DescargaCine("d1", "Oppenheimer", "1080p · 6,2 GB · Lista para ver sin internet", EstadoDescargaCine.Completa, 1f, tipo = "movie", idPadre = "oppenheimer"),
-            DescargaCine("d2", "The Last of Us · T1 E4", "4K · 9,8 GB · 64 % · 12,4 MB/s · quedan 6 min", EstadoDescargaCine.Bajando, 0.64f, tipo = "series", idPadre = tlou.id),
-            DescargaCine("d3", "The Last of Us · T1 E5", "4K · 9,1 GB · En cola", EstadoDescargaCine.Pausada, 0f, tipo = "series", idPadre = tlou.id),
-            DescargaCine("d4", "Arcane · T2 E1", "1080p · 1,9 GB · En pausa", EstadoDescargaCine.Pausada, 0.3f, tipo = "series", idPadre = "arcane"),
+            DescargaCine("d1", "Oppenheimer", "1080p · 6,2 GB · Lista para ver sin internet", EstadoDescargaCine.Completa, 1f, tipo = "movie", idPadre = "oppenheimer", color = 0xFF5A3A2E),
+            DescargaCine("d2", "The Last of Us · T1 E4", "4K · 9,8 GB · 64 % · 12,4 MB/s · quedan 6 min", EstadoDescargaCine.Bajando, 0.64f, tipo = "series", idPadre = tlou.id, color = 0xFF2E4A3A),
+            DescargaCine("d3", "The Last of Us · T1 E5", "4K · 9,1 GB · En cola", EstadoDescargaCine.Pausada, 0f, tipo = "series", idPadre = tlou.id, color = 0xFF2E4A3A),
+            DescargaCine("d4", "Arcane · T2 E1", "1080p · 1,9 GB · En pausa", EstadoDescargaCine.Pausada, 0f, tipo = "series", idPadre = "arcane", color = 0xFF2E3F6B),
         ),
         carpeta = "D:\\AIO\\Cine",
+        usadoBytes = 27L * 1_073_741_824L,
+        totalBytes = 70L * 1_073_741_824L,
     )
 
     val complementos = VistaComplementosCine(
         listOf(
-            ComplementoCine("https://v3-cinemeta.strem.io/manifest.json", "Cinemeta", "3.0.13", activo = true, catalogos = 6, recursos = listOf("Catálogos", "Metadatos")),
+            ComplementoCine("https://v3-cinemeta.strem.io/manifest.json", "Cinemeta", "3.0.13", activo = true, catalogos = 6, recursos = listOf("Catálogos", "Metadatos"), oficial = true),
             ComplementoCine("https://torrentio.strem.fun/manifest.json", "Torrentio", "0.0.15", activo = true, recursos = listOf("Streams"), configurable = true),
             ComplementoCine("https://opensubtitles-v3.strem.io/manifest.json", "OpenSubtitles v3", "1.0.4", activo = true, recursos = listOf("Subtítulos")),
-            ComplementoCine("https://comet.elfhosted.com/manifest.json", "Comet", "2.1.0", activo = true, recursos = listOf("Streams"), configurable = true),
+            ComplementoCine("https://comet.elfhosted.com/manifest.json", "Comet", "2.1.0", activo = true, configurable = true),
             ComplementoCine("https://anime-kitsu.strem.fun/manifest.json", "Anime Kitsu", "0.0.9", activo = false, catalogos = 4, recursos = listOf("Catálogos")),
         ),
         listOf(
-            RepositorioPluginsCine("https://ejemplo.invalid/a/manifest.json", "Repositorio A", 8),
-            RepositorioPluginsCine("https://ejemplo.invalid/b/manifest.json", "Repositorio B", 3),
+            RepositorioPluginsCine("https://ejemplo.invalid/a/manifest.json", "Repositorio A", 8, actualizado = "actualizado hoy"),
+            RepositorioPluginsCine("https://ejemplo.invalid/b/manifest.json", "Repositorio B", 3, actualizado = "actualizado hace 2 días"),
         ),
+        totalCatalogos = 16,
+        etiquetas = listOf(com.aio.cine.EtiquetasStreamsCine("https://ejemplo.invalid/fusion-1.json", "Fusion 1", true), com.aio.cine.EtiquetasStreamsCine("https://ejemplo.invalid/fusion-2.json", "Fusion 2")),
     )
 
+    /** Los 7 que se ven de la temporada 1 (tiene 9). */
     val episodios = listOf(
-        "Futuro días" to 52, "Por la noche" to 58, "El camino" to 60, "Día uno" to 55, "Pantano" to 49, "El precio" to 63,
-        "Convergencia" to 61, "Cuando estamos necesitados" to 52, "Busca la luz" to 43,
-    ).mapIndexed { i, (n, m) -> EpisodioCine("${tlou.id}:1:${i + 1}", 1, i + 1, n, duracion = m, visto = i < 2, progreso = if (i == 2) 0.6f else null) }
+        "Futuro días" to 52, "Por la noche" to 58, "El camino" to 60, "Día uno" to 55, "Pantano" to 49, "El precio" to 63, "Convergencia" to 61,
+    ).mapIndexed { i, (n, m) ->
+        val colores = listOf(0xFF2E4A3A, 0xFF3A4A2E, 0xFF2E3A4A, 0xFF4A3A2E, 0xFF2E4A4A, 0xFF3A2E4A, 0xFF4A2E3A)
+        EpisodioCine("${tlou.id}:1:${i + 1}", 1, i + 1, n, duracion = m, visto = i < 2, progreso = if (i == 2) 0.6f else null, color = colores[i])
+    }
 
     val ficha = FichaCine(
         tlou, "Serie · 2023 · HBO · 2 temporadas",
         listOf("IMDb" to "8.6", "TMDB" to "86 %", "RT" to "96 %"),
-        listOf("Pedro Pascal" to "Joel", "Bella Ramsey" to "Ellie", "Gabriel Luna" to "Tommy", "Anna Torv" to "Tess", "Nick Offerman" to "Bill").map { (n, p) -> PersonaCine(n, p) },
+        listOf(
+            Triple("Pedro Pascal", "Joel", 0xFF4A3A2E), Triple("Bella Ramsey", "Ellie", 0xFF3A4A5A), Triple("Gabriel Luna", "Tommy", 0xFF2E4A3A),
+            Triple("Anna Torv", "Tess", 0xFF5A3A4A), Triple("Nick Offerman", "Bill", 0xFF3A3A5A), Triple("Murray Bartlett", "Frank", 0xFF4A4A2E),
+            Triple("Merle Dandridge", "Marlene", 0xFF2E3A4A),
+        ).map { (n, p, c) -> PersonaCine(n, p, color = c) },
         listOf(1, 2), episodios, enBiblioteca = true,
         reanudar = SeguirViendoCine(tlou, "${tlou.id}:1:3", 1, 3, "El camino", "T1 E3 · faltan 24 min", 0.6f, 36 * 60_000L, 60 * 60_000L),
-        conTrailer = true,
+        trailers = listOf(com.aio.cine.TrailerCine("Tráiler oficial", "https://www.youtube.com/watch?v=uLtkt8BonwM")),
+        fuenteCalificaciones = "MDBList",
+        episodiosEnTemporada = mapOf(1 to 9, 2 to 7),
+        totalReparto = 14,
+        masComoEsto = listOf(t("Chernobyl", "2019", "series"), t("Fallout", tipo = "series"), t("Station Eleven", "2021", "series")),
     )
 
     val fuentes = VistaFuentesCine(
         "The Last of Us", "T1 E3 · El camino", "Reanudar desde 36 min", carga = EstadoCarga.Listo,
         grupos = listOf(GrupoFuentesCine("torrentio", "Torrentio", 12), GrupoFuentesCine("comet", "Comet", 5), GrupoFuentesCine("plugins", "Plugins", 4), GrupoFuentesCine("jellyfin", "Jellyfin", 1), GrupoFuentesCine("usenet", "Usenet", 2)),
         fuentes = listOf(
-            FuenteCine(0, "Torrentio", "Torrentio 4K", "The.Last.of.Us.S01E03.2160p.WEB-DL.DV.HDR.DDP5.1.Atmos\n18,4 GB · 412 semillas", listOf("4K", "DV", "HDR10", "Atmos", "RD+ en caché")),
-            FuenteCine(1, "Torrentio", "Torrentio 1080p", "The.Last.of.Us.S01E03.1080p.WEB-DL.x265.10bit\n2,1 GB · 1 280 semillas", listOf("1080p", "HEVC", "RD+ en caché")),
-            FuenteCine(2, "Comet", "Comet 4K", "The Last of Us S01E03 2160p REMUX\n41,8 GB · 96 semillas", listOf("4K", "HDR10", "REMUX")),
-            FuenteCine(3, "Plugin · Repositorio A", "Fuente directa · 1080p", null, listOf("1080p", "HTTP"), conEnlace = true),
-            FuenteCine(4, "Jellyfin · Casa", "Servidor local · 1080p · H.264", "3,0 GB", listOf("1080p", "Local")),
-            FuenteCine(5, "Usenet", "The.Last.of.Us.S01E03.720p.WEB", "1,2 GB", listOf("720p", "Usenet")),
+            FuenteCine(0, "Torrentio", "Torrentio 4K", null, listOf("4K", "DV", "HDR10", "Atmos"), grupo = "torrentio", archivo = "The.Last.of.Us.S01E03.2160p.WEB-DL.DV.HDR.DDP5.1.Atmos", tamano = "18,4 GB", semillas = "412 semillas", destacadas = listOf("RD+ en caché")),
+            FuenteCine(1, "Torrentio", "Torrentio 1080p", null, listOf("1080p", "HEVC"), grupo = "torrentio", archivo = "The.Last.of.Us.S01E03.1080p.WEB-DL.x265.10bit", tamano = "2,1 GB", semillas = "1 280 semillas", destacadas = listOf("RD+ en caché")),
+            FuenteCine(2, "Comet", "Comet 4K", null, listOf("4K", "HDR10", "REMUX"), grupo = "comet", archivo = "The Last of Us S01E03 2160p REMUX", tamano = "41,8 GB", semillas = "96 semillas"),
+            FuenteCine(3, "Plugin · Repositorio A", "Fuente directa · 1080p", null, listOf("1080p"), conEnlace = true, grupo = "plugins", archivo = "Fuente directa · 1080p", destacadas = listOf("HTTP")),
+            FuenteCine(4, "Jellyfin · Casa", "Servidor local · 1080p · H.264", null, listOf("1080p", "Local"), grupo = "jellyfin", archivo = "Servidor local · 1080p · H.264", tamano = "3,0 GB", destacadas = listOf("Tu servidor")),
+            FuenteCine(5, "Usenet", "The.Last.of.Us.S01E03.720p.WEB", null, listOf("720p"), grupo = "usenet", archivo = "The.Last.of.Us.S01E03.720p.WEB", tamano = "1,2 GB", destacadas = listOf("Usenet")),
         ),
+        duracion = "1 h 0 min",
+        reproduccionAutomatica = false,
+        reutilizarEnlace = true,
+        buscandoEn = "4 complementos · 1 repositorio de plugins · 1 servidor",
+        pendientes = 2,
     )
 }
 
@@ -173,7 +251,7 @@ class MotorCineMuestra : MotorCine {
     private val pendientes = mutableSetOf<Long>()
 
     @Composable override fun vistaInicio() = MuestraCine.inicio
-    @Composable override fun vistaBuscar(texto: String) = MuestraCine.buscar(texto)
+    @Composable override fun vistaBuscar(texto: String, persona: com.aio.cine.PersonaCine?) = MuestraCine.buscar(texto)
     @Composable override fun vistaBiblioteca() = MuestraCine.biblioteca
     @Composable override fun vistaColecciones() = MuestraCine.colecciones
     @Composable override fun vistaDescargas() = MuestraCine.descargas
@@ -182,10 +260,16 @@ class MotorCineMuestra : MotorCine {
     @Composable override fun perfil() = "Sala"
 
     override fun instalarCinemeta() { pedidos += "cinemeta" }
+    override fun guardarBusqueda(texto: String) { pedidos += "guardar:$texto" }
     override fun alternarBiblioteca(titulo: TituloCine) { pedidos += "biblioteca:${titulo.id}" }
+    override fun reproducirTrailer(trailer: com.aio.cine.TrailerCine) { pedidos += "trailer:${trailer.url}" }
+    @Composable override fun comentarios(tipo: String, id: String): List<com.aio.cine.ComentarioCine>? = null
     override fun cambiarOrigenBiblioteca(origen: OrigenBiblioteca) { pedidos += "origen:$origen" }
+    override fun cambiarEstadoBiblioteca(titulo: TituloCine, estado: com.aio.cine.EstadoBiblioteca) { pedidos += "estado:${titulo.id}:$estado" }
     override fun alternarVisto(titulo: TituloCine, episodio: EpisodioCine?) { pedidos += "visto:${titulo.id}" }
-    override fun revisarColecciones(json: String) = RevisionColecciones(json.isNotBlank(), 1, 1, if (json.isBlank()) "Vacío" else null)
+    // la de la ilustración: válido y, de ejemplo, cómo se ve un aviso
+    override fun revisarColecciones(json: String) = if (json.isBlank()) RevisionColecciones(false, error = "Vacío")
+    else RevisionColecciones(true, 2, 3, "Ejemplo de aviso: «La colección \"nolan\" tiene el título vacío.» El aviso dice qué colección o carpeta corregir antes de importar.")
     override fun importarColecciones(json: String): String? { pedidos += "importar"; return null }
     override fun exportarColecciones() = "[]"
     override fun quitarColeccion(id: String) { pedidos += "quitarColeccion:$id" }
@@ -200,7 +284,14 @@ class MotorCineMuestra : MotorCine {
     override fun paginaConfiguracion(url: String): String? = null
     override suspend fun instalarRepositorioPlugins(url: String): String? = null
     override fun quitarRepositorioPlugins(url: String) {}
+    override fun actualizarRepositorioPlugins(url: String) { pedidos += "actualizarRepo:$url" }
     override fun activarPlugins(activos: Boolean) {}
+    override fun agruparPorRepositorio(activo: Boolean) { pedidos += "agrupar:$activo" }
+    override suspend fun probarProveedor(id: String) = "Encontró 3 streams."
+    override suspend fun importarEtiquetas(url: String): String? { pedidos += "etiquetas:$url"; return null }
+    override fun quitarEtiquetas(url: String) {}
+    override fun activarEtiquetas(url: String) {}
+    override fun importarTipografia(nombre: String, bytes: ByteArray): String? = null
 
     override fun pedirFuentes(pedido: PedidoReproduccion): Long {
         val c = siguiente++

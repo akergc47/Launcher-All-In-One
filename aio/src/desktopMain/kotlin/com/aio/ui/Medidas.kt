@@ -26,7 +26,7 @@ class RegistroMedidas {
     fun todas(): List<Medida> = medidas.values.toList()
 
     fun json(): String = todas().joinToString(",\n", "[\n", "\n]") { m ->
-        val valor = m.valor.replace("\\", "\\\\").replace("\"", "\\\"")
+        val valor = m.valor.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
         val base = m.base?.let { ""","b":$it""" } ?: ""
         """{"tipo":"${m.tipo}","valor":"$valor","x":${m.x},"y":${m.y},"w":${m.ancho},"h":${m.alto}$base}"""
     }
