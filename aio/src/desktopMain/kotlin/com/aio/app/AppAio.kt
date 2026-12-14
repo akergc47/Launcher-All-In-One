@@ -1,6 +1,7 @@
 package com.aio.app
 
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.nativeKeyCode
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.input.key.type
@@ -99,15 +100,16 @@ private const val AnchoDiseno = 1440f
 
 /**
  * AIO: las secciones (Inicio, Juegos, Música, Cine), Configuración, los temas y el editor,
- * con control (XInput) y teclado. [cine] es Nuvio (se dibuja con su propia escala). [abrirEnlace] abre una página
- * (en el navegador del sistema).
+ * con control (XInput) y teclado. [cine] es el motor de Cine (Nuvio por dentro; null: Cine no está disponible).
+ * [abrirEnlace] abre una página (en el navegador del sistema).
  */
 @Composable
 fun AppAio(
-    cine: @Composable () -> Unit,
+    cine: com.aio.cine.MotorCine?,
     abrirEnlace: (String) -> Unit,
     estado: EstadoAio = remember { EstadoAio().apply { cargar() } },
     juegos: EstadoJuegos = remember { EstadoJuegos() },
+    estadoCine: com.aio.cine.EstadoCine = remember { com.aio.cine.EstadoCine() },
 ) {
     val despachador = remember { Despachador() }
     val alcance = rememberCoroutineScope()
@@ -133,24 +135,53 @@ fun AppAio(
         }
         onDispose { com.aio.ui.SonidosNavegacion.ajustes = null }
     }
-    // «Rendimiento en juego»: AIO se minimiza al abrir un juego desde AIO y vuelve al cerrarse el último
+    // Reglas de reproducción (PLAN-AIO.md): Cine, Juegos y (en el bloque 5) Música
+    val reglas = remember { com.aio.reproduccion.ReglasReproduccion() }
+    DisposableEffect(reglas, estadoCine) {
+        reglas.cine = object : com.aio.reproduccion.ControlCine {
+            override val reproduciendo get() = estadoCine.reproduciendo
+            override fun cerrarReproduccion() = estadoCine.cerrarReproduccion()
+        }
+        onDispose { reglas.cine = null }
+    }
+    // Cine: lo que AIO le da (atajo de Lossless Scaling, color, Configuración › Cine, avisos)
+    DisposableEffect(cine, estadoCine) {
+        cine?.conectar(
+            com.aio.cine.ServiciosCine(
+                atajoLossless = { motores.preferencias.atajoLossless },
+                acento = { estado.acento.toArgb() },
+                abrirAjustesCine = {
+                    estadoCine.cerrarReproduccion()
+                    estado.seccionAjustes = SeccionAjustes.Cine
+                    estado.entradaAjustes = 0
+                    estado.encima = Encima.Configuracion
+                },
+                aviso = { estadoCine.aviso = it },
+                abrirEnlace = abrirEnlace,
+                alEmpezarReproduccion = { reglas.alEmpezarCine() },
+            ),
+        )
+        estadoCine.alSoltar = { cine?.soltar(it) }
+        onDispose { estadoCine.alSoltar = {} }
+    }
+    // «Rendimiento en juego»: AIO se minimiza al abrir un juego desde AIO y vuelve al cerrarse el último.
+    // Reglas de reproducción: al abrir un juego (desde AIO o desde otra tienda) se cierra la película o serie.
     DisposableEffect(motores) {
-        if (estado.persistir) {
-            var minimizadoPorJuego = false
-            motores.biblioteca.alAbrirJuego = { desdeAio ->
-                if (desdeAio && motores.preferencias.minimizarAlJugar) ventanaAio()?.let { v ->
-                    v.extendedState = v.extendedState or java.awt.Frame.ICONIFIED
-                    minimizadoPorJuego = true
-                }
+        var minimizadoPorJuego = false
+        motores.biblioteca.alAbrirJuego = { desdeAio ->
+            alcance.launch { reglas.alAbrirJuego() }
+            if (estado.persistir && desdeAio && motores.preferencias.minimizarAlJugar) ventanaAio()?.let { v ->
+                v.extendedState = v.extendedState or java.awt.Frame.ICONIFIED
+                minimizadoPorJuego = true
             }
-            motores.biblioteca.alCerrarJuego = { ninguno ->
-                if (ninguno && minimizadoPorJuego) {
-                    minimizadoPorJuego = false
-                    if (motores.preferencias.volverAlSalir) ventanaAio()?.let { v ->
-                        v.extendedState = v.extendedState and java.awt.Frame.ICONIFIED.inv()
-                        v.toFront()
-                        runCatching { com.aio.juegos.motor.SystemActions.focusAwtWindow(v) }
-                    }
+        }
+        motores.biblioteca.alCerrarJuego = { ninguno ->
+            if (estado.persistir && ninguno && minimizadoPorJuego) {
+                minimizadoPorJuego = false
+                if (motores.preferencias.volverAlSalir) ventanaAio()?.let { v ->
+                    v.extendedState = v.extendedState and java.awt.Frame.ICONIFIED.inv()
+                    v.toFront()
+                    runCatching { com.aio.juegos.motor.SystemActions.focusAwtWindow(v) }
                 }
             }
         }
@@ -210,7 +241,7 @@ fun AppAio(
                             // una sugerencia del Inicio abre su página de Descubrir encima
                             com.aio.datos.LocalAbrirSugerencia provides { id -> juegos.descarga = id },
                         ) {
-                            SeccionActual(estado, motores, juegos, cine, densidadOriginal, abrirEnlace)
+                            SeccionActual(estado, motores, juegos, cine, estadoCine, densidadOriginal, abrirEnlace)
                         }
                         CapasDeJuegos(motores, juegos, abrirEnlace)
                     }
@@ -229,17 +260,20 @@ private fun SeccionActual(
     estado: EstadoAio,
     motores: MotoresJuegos,
     juegos: EstadoJuegos,
-    cine: @Composable () -> Unit,
+    cine: com.aio.cine.MotorCine?,
+    estadoCine: com.aio.cine.EstadoCine,
     densidadOriginal: Density,
     abrirEnlace: (String) -> Unit,
 ) {
     when (estado.seccion) {
         Seccion.Inicio -> InicioActual(estado, motores, juegos)
         Seccion.Juegos -> PantallaJuegos(estado, motores, juegos, abrirEnlace)
-        Seccion.Cine -> ColumnaCss(Modifier.fillMaxSize()) {
+        // Cine con el diseño de AIO; lo que dibuja Nuvio (el reproductor) usa la densidad de la ventana
+        Seccion.Cine -> if (cine != null) CompositionLocalProvider(com.aio.cine.LocalDensidadVentana provides densidadOriginal) {
+            com.aio.cine.SeccionCine(cine, estadoCine, alSalir = { estado.seccion = Seccion.Inicio })
+        } else ColumnaCss(Modifier.fillMaxSize()) {
             BarraSuperior(Seccion.Cine)
-            // Nuvio con su propia escala
-            Box(Modifier.pesoCss().fillMaxWidth()) { CompositionLocalProvider(LocalDensity provides densidadOriginal) { cine() } }
+            Pendiente("Cine no está disponible en esta compilación.")
         }
         else -> ColumnaCss(Modifier.fillMaxSize()) {
             BarraSuperior(estado.seccion)

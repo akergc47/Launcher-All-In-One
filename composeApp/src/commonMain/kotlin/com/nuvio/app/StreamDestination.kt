@@ -74,6 +74,24 @@ private data class PendingP2pStreamOpen(
     val isAutoPlay: Boolean,
 )
 
+/**
+ * AIO: lo que necesita la pantalla de fuentes de AIO para dibujarse en lugar de [StreamsScreen] (la lógica de
+ * abrir un stream —Debrid, Usenet, servidores, P2P, último enlace, reproducción automática— sigue siendo la de aquí).
+ */
+internal class AioFuentes(
+    val launch: com.nuvio.app.features.streams.StreamLaunch,
+    /** El video de verdad (en una serie se resuelve el del episodio antes de pedir streams). */
+    val videoId: String,
+    /** false mientras se resuelve el video del episodio: aún no se deben pedir streams. */
+    val videoResuelto: Boolean,
+    /** Preparando la reproducción (automática, Debrid, Usenet, servidor…). */
+    val preparando: Boolean,
+    val mensajePreparando: String?,
+    val onStreamSelected: (stream: StreamItem, resumePositionMs: Long?, resumeProgressFraction: Float?) -> Unit,
+    val onStreamActionOpen: (stream: StreamItem, openExternally: Boolean, resumePositionMs: Long?, resumeProgressFraction: Float?) -> Unit,
+    val onBack: () -> Unit,
+)
+
 @Composable
 internal fun StreamDestination(
     route: StreamRoute,
@@ -82,6 +100,8 @@ internal fun StreamDestination(
     openExternalPlayback: suspend (PlayerLaunch) -> Boolean,
     openExternalStreamUrl: (String) -> Boolean,
     onLandscapeLoadingChanged: (Boolean) -> Unit,
+    /** AIO: dibuja la lista con el diseño de AIO (null: la de Nuvio). */
+    aioContenido: (@Composable (AioFuentes) -> Unit)? = null,
 ) {
     val onBack = rememberGuardedPopBackStack(navController, route)
     val launch = remember(route.launchId) {
@@ -708,6 +728,21 @@ internal fun StreamDestination(
         }
     }
 
+    if (!hasResolvedVideoId && aioContenido != null) {
+        aioContenido(
+            AioFuentes(
+                launch = launch,
+                videoId = effectiveVideoId,
+                videoResuelto = false,
+                preparando = showLoadingScreen,
+                mensajePreparando = null,
+                onStreamSelected = { _, _, _ -> },
+                onStreamActionOpen = { _, _, _, _ -> },
+                onBack = onBack,
+            ),
+        )
+        return
+    }
     if (!hasResolvedVideoId) {
         if (showLoadingScreen) {
             StreamLoadingScreen(
@@ -989,7 +1024,34 @@ internal fun StreamDestination(
             LocalStreamHighlight provides streamHighlight,
             LocalSharedStream provides sharedStream,
         ) {
-            StreamsScreen(
+            if (aioContenido != null) aioContenido(
+                AioFuentes(
+                    launch = launch,
+                    videoId = effectiveVideoId,
+                    videoResuelto = true,
+                    preparando = showLoadingScreen,
+                    mensajePreparando = usenetFallbackMessage ?: streamsUiState.overlayMessage,
+                    onStreamSelected = { stream, resolvedResumePositionMs, resolvedResumeProgressFraction ->
+                        openSelectedStream(
+                            stream = stream,
+                            resolvedResumePositionMs = resolvedResumePositionMs,
+                            resolvedResumeProgressFraction = resolvedResumeProgressFraction,
+                            forceExternal = false,
+                            forceInternal = false,
+                        )
+                    },
+                    onStreamActionOpen = { stream, openExternally, resolvedResumePositionMs, resolvedResumeProgressFraction ->
+                        openSelectedStream(
+                            stream = stream,
+                            resolvedResumePositionMs = resolvedResumePositionMs,
+                            resolvedResumeProgressFraction = resolvedResumeProgressFraction,
+                            forceExternal = openExternally,
+                            forceInternal = !openExternally,
+                        )
+                    },
+                    onBack = onBack,
+                ),
+            ) else StreamsScreen(
                 showLoadingScreen = showLoadingScreen,
                 type = launch.type,
                 videoId = effectiveVideoId,
@@ -1051,7 +1113,7 @@ internal fun StreamDestination(
                 },
             )
         }
-        if (showLoadingScreen) {
+        if (showLoadingScreen && aioContenido == null) {
             StreamLoadingScreen(
                 launch = launch,
                 state = streamsUiState.takeIf { it.requestToken == expectedStreamsRequestToken } ?: StreamsUiState(),

@@ -1,0 +1,145 @@
+/*
+ * AIO: el reproductor con el diseño de CineReproductor.dc.html (diseno/ilustraciones), encima de controls.css de
+ * Nuvio. Título arriba a la izquierda, insignia de 60 FPS (Lossless Scaling), barra de progreso con los tiempos a los
+ * lados, botones cuadrados de 44 (retroceder, pausa, adelantar · subtítulos, audio, episodios, fuentes, velocidad),
+ * pistas del control abajo y el menú rápido a la derecha. Sin Watch Party.
+ */
+:root {
+  --aio-accent: #7C5CFF;
+  --aio-texto: #F2F4F8;
+  --aio-secundario: #C9D0DD;
+  --aio-vidrio: #E6E9F0;
+  --aio-verde: #3FCF8E;
+}
+
+body, .player { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
+
+/* sin Watch Party */
+#partyButton, #partyPill, #partyPanel, .party-pill, .party-confirm, [id^="party"] { display: none !important; }
+/* lo que la ilustración no tiene arriba (se queda cerrar) */
+#submitIntroButton, #videoSettingsButton, #pipLockButton, #pipButton { display: none !important; }
+
+/* título y episodio arriba a la izquierda (32, 26) */
+#playerRoot .progress .metadata {
+  position: fixed; left: 32px; top: 26px; padding: 0; gap: 0;
+}
+#playerRoot .title { font-family: "Space Grotesk", Inter, sans-serif; font-size: 22px; font-weight: 500; line-height: 1.25; }
+#playerRoot .episode, #playerRoot .meta-row { font-size: 12px; color: var(--aio-vidrio); margin-top: 0; }
+#playerRoot .meta-row .provider::before { content: " · "; }
+
+/* abajo: 32 a los lados, 40 abajo; con el menú abierto deja libre el panel (480) */
+#playerRoot .progress { left: 32px; right: 32px; bottom: 40px; gap: 12px; }
+#playerRoot.aio-menu-abierto .progress { right: 480px; }
+
+.aio-tiempos { display: flex; align-items: center; gap: 12px; }
+.aio-tiempos .aio-t { font-size: 12px; font-weight: 700; color: var(--aio-texto); min-width: 36px; }
+.aio-tiempos .scrub { flex: 1; }
+#playerRoot #seek { height: 16px; }
+#playerRoot #seek::-webkit-slider-runnable-track {
+  height: 6px; border-radius: 3px;
+  background:
+    linear-gradient(var(--aio-accent), var(--aio-accent)) left center / var(--progress, 0%) 100% no-repeat,
+    linear-gradient(rgba(255,255,255,.4), rgba(255,255,255,.4)) left center / var(--bufferProgress, 0%) 100% no-repeat,
+    rgba(255, 255, 255, .25);
+}
+#playerRoot #seek::-webkit-slider-thumb {
+  appearance: none; width: 16px; height: 16px; margin-top: -5px; border-radius: 50%; background: #fff; opacity: 1;
+}
+
+/* botones: fila con hueco en medio, cuadrados de 44 con radio 12 y fondo blanco al 10 % */
+#playerRoot .action-row { margin-top: 0; }
+#playerRoot .playback-status { display: none; }
+#playerRoot .action-pill {
+  width: 100%; justify-content: flex-start; gap: 10px; padding: 0; border: 0; background: transparent; overflow: visible;
+}
+#playerRoot .action-pill .action {
+  width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 12px;
+  background: rgba(255, 255, 255, .1); color: #fff;
+}
+#playerRoot .action-pill .action:hover { background: rgba(255, 255, 255, .18); }
+#playerRoot .action-pill .action span { display: none; }
+#playerRoot .action-pill .action svg { width: 20px; height: 20px; }
+#playerRoot .action-pill .action.playback-action { background: rgba(255, 255, 255, .1); color: #fff; }
+#playerRoot .action-pill [data-command="resize"], #playerRoot .action-pill #streamInfoButton { display: none; }
+#playerRoot .action-pill [data-command="seekBack"] { order: 1; }
+#playerRoot .action-pill #toggle { order: 2; }
+#playerRoot .action-pill [data-command="seekForward"] { order: 3; }
+#playerRoot .action-pill #nextEpisodeButton { order: 4; }
+#playerRoot .action-pill .aio-hueco { order: 5; flex: 1; }
+#playerRoot .action-pill [data-command="subtitles"] { order: 10; }
+#playerRoot .action-pill [data-command="audio"] { order: 11; }
+#playerRoot .action-pill #episodesButton { order: 12; }
+#playerRoot .action-pill #sourcesButton { order: 13; }
+#playerRoot .action-pill [data-command="speed"] { order: 14; }
+#playerRoot .action-pill #chaptersButton { order: 15; }
+
+/* pistas del control (12 px, al 75 %) */
+.aio-pistas { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: var(--aio-secundario); opacity: .75; }
+.aio-pistas span { display: inline-flex; align-items: center; gap: 6px; }
+.aio-kbd {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 6px;
+  border-radius: 999px; border: 1.5px solid var(--aio-secundario); font-size: 11px; font-weight: 700; color: var(--aio-texto);
+  box-sizing: border-box;
+}
+
+/* 60 FPS · Lossless Scaling (32, 92) */
+.aio-ls {
+  position: fixed; left: 32px; top: 92px; display: none; align-items: center; gap: 8px; padding: 6px 12px;
+  border-radius: 999px; background: rgba(0, 0, 0, .55); border: 1px solid rgba(255, 255, 255, .18); font-size: 12px; color: #fff;
+  z-index: 40;
+}
+.aio-ls.visible { display: inline-flex; }
+.aio-ls i { width: 8px; height: 8px; border-radius: 50%; background: var(--aio-verde); }
+.aio-ls.pausa i { background: #F5A524; }
+.aio-ls em { font-style: normal; color: var(--aio-secundario); }
+
+/* menú rápido: vidrio a la derecha (12 de margen, 440 de ancho, radio 30) */
+.aio-menu {
+  position: fixed; right: 12px; top: 12px; bottom: 12px; width: 440px; box-sizing: border-box;
+  display: none; flex-direction: column; gap: 12px; padding: 16px 20px 0; border-radius: 30px; z-index: 60;
+  color: var(--aio-texto); text-shadow: 0 1px 2px rgba(0, 0, 0, .3);
+  background: linear-gradient(135deg, rgba(40, 46, 62, .62), rgba(14, 17, 24, .55));
+  -webkit-backdrop-filter: blur(24px) saturate(190%) brightness(1.06); backdrop-filter: blur(24px) saturate(190%) brightness(1.06);
+  border: 1px solid rgba(255, 255, 255, .32);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), inset 0 -1px 1px rgba(255, 255, 255, .2), 0 22px 50px rgba(0, 0, 0, .42);
+}
+.aio-menu.abierto { display: flex; }
+.aio-menu .fila { display: flex; align-items: center; }
+.aio-menu .entre { justify-content: space-between; }
+.aio-menu .col { display: flex; flex-direction: column; }
+.aio-menu .hora { font-size: 26px; font-weight: 800; }
+.aio-menu .sm { font-size: 12px; }
+.aio-menu .viendo { padding: 12px; gap: 10px; border-radius: 18px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .1); }
+.aio-menu .poster { width: 44px; height: 62px; border-radius: 6px; background: #2E4A3A center / cover no-repeat; flex: none; }
+.aio-menu .verde { color: var(--aio-verde); font-weight: 700; }
+.aio-menu .mut { color: #9AA3B5; }
+.aio-menu .btn {
+  font: inherit; font-size: 14px; border: 0; border-radius: 12px; padding: 8px 12px; color: var(--aio-texto);
+  cursor: pointer; white-space: nowrap; outline: none;
+}
+.aio-menu .btn.principal { flex: 1; background: var(--aio-accent); font-weight: 700; }
+.aio-menu .btn.salir { background: #3A1F24; }
+.aio-menu .seccion { font-size: 12px; font-weight: 700; color: var(--aio-secundario); }
+.aio-menu .rejilla { display: flex; justify-content: space-between; }
+.aio-menu .op { width: 86px; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.aio-menu .op button {
+  width: 56px; height: 56px; border-radius: 16px; border: 0; background: rgba(255, 255, 255, .12); color: #fff;
+  display: flex; align-items: center; justify-content: center; cursor: pointer; outline: none; margin-bottom: 0;
+  transition: transform .15s ease;
+}
+.aio-menu .op button.on { background: var(--aio-accent); }
+.aio-menu .op svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.aio-menu .op .nombre { font-size: 11px; color: var(--aio-vidrio); text-align: center; line-height: 1.2; }
+.aio-menu .op .estado { font-size: 10px; color: var(--aio-verde); text-align: center; line-height: 1.2; }
+.aio-menu .foco { outline: 3px solid #fff !important; outline-offset: 3px; transform: scale(1.08); }
+.aio-menu .btn.foco { outline-offset: 2px; transform: none; }
+.aio-menu .info { padding: 10px 12px; gap: 4px; border-radius: 14px; background: rgba(0, 0, 0, .3); }
+.aio-menu .energia { display: none; gap: 8px; flex-wrap: wrap; }
+.aio-menu .energia.visible { display: flex; }
+.aio-menu .energia .btn { background: rgba(255, 255, 255, .12); }
+.aio-menu .pie { margin: auto -20px 0; display: flex; flex-wrap: wrap; gap: 18px; padding: 10px 24px; font-size: 12px; color: var(--aio-secundario); }
+.aio-menu .pie span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* íconos de trazo (los de la ilustración), aunque controls.css rellene los svg de los botones */
+#playerRoot svg.aio-trazo, .aio-menu svg.aio-trazo { fill: none !important; stroke: currentColor; }
+.aio-menu .op button.foco { margin-bottom: 6px; }

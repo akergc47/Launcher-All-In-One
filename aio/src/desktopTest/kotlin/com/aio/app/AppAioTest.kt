@@ -39,7 +39,7 @@ class AppAioTest {
     private fun escena(estado: EstadoAio, registro: RegistroMedidas? = null, juegos: EstadoJuegos = EstadoJuegos()) =
         ImageComposeScene(1440, 810, Density(1f)) {
             CompositionLocalProvider(LocalRegistroMedidas provides registro) {
-                AppAio(cine = { Box(Modifier.fillMaxSize()) }, abrirEnlace = {}, estado = estado, juegos = juegos)
+                AppAio(cine = com.aio.datos.MotorCineMuestra(), abrirEnlace = {}, estado = estado, juegos = juegos)
             }
         }
 

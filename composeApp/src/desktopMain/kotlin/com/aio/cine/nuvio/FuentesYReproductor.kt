@@ -1,0 +1,390 @@
+package com.aio.cine.nuvio
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalDensity
+import androidx.navigation3.runtime.rememberNavBackStack
+import com.aio.cine.AccionesFuentesCine
+import com.aio.cine.EstadoCarga
+import com.aio.cine.FuenteCine
+import com.aio.cine.GrupoFuentesCine
+import com.aio.cine.NavegacionCine
+import com.aio.cine.OrdenReproductor
+import com.aio.cine.PantallaCine
+import com.aio.cine.PedidoReproduccion
+import com.aio.cine.VistaFuentesCine
+import com.aio.reproduccion.LosslessCine
+import com.aio.reproduccion.LosslessScaling
+import com.aio.reproduccion.SistemaAio
+import com.nuvio.app.AioFuentes
+import com.nuvio.app.PlayerDestination
+import com.nuvio.app.StreamDestination
+import com.nuvio.app.disposeRouteResources
+import com.nuvio.app.navigationSavedStateConfiguration
+import com.nuvio.app.toExternalPlayerPlaybackRequest
+import com.nuvio.app.features.downloads.DownloadSubtitles
+import com.nuvio.app.features.downloads.DownloadsRepository
+import com.nuvio.app.features.p2p.P2pSettingsRepository
+import com.nuvio.app.features.player.ExternalPlayerIntentResult
+import com.nuvio.app.features.player.ExternalPlayerPlatform
+import com.nuvio.app.features.player.PlayerCommand
+import com.nuvio.app.features.player.PlayerControllerBridge
+import com.nuvio.app.features.player.PlayerLaunch
+import com.nuvio.app.features.player.PlayerLaunchStore
+import com.nuvio.app.features.player.PlayerSettingsRepository
+import com.nuvio.app.features.player.skip.AutoSkipSegmentType
+import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.streams.StreamDebridCacheState
+import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.streams.StreamLaunch
+import com.nuvio.app.features.streams.StreamLaunchStore
+import com.nuvio.app.features.streams.StreamsRepository
+import com.nuvio.app.features.streams.resolveStreamResumeState
+import com.nuvio.app.features.watchprogress.WatchProgressRepository
+import com.nuvio.app.navigation.AppRoute
+import com.nuvio.app.navigation.NuvioNavigator
+import com.nuvio.app.navigation.PlayerRoute
+import com.nuvio.app.navigation.StreamRoute
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Fuentes y reproductor de Cine con lo de Nuvio: la lógica de abrir un stream es la de StreamDestination (último
+ * enlace, reproducción automática, Debrid, Usenet, servidores, P2P) y el reproductor es PlayerDestination; AIO
+ * dibuja la lista y su navegación (cada uno vive en una pila de Nuvio de una sola pantalla, cuyo «atrás» y
+ * «reemplazar» van a la pila de Cine).
+ */
+internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
+    private val posters = mutableMapOf<Long, String?>()
+    private val lossless = LosslessCine(enviar = { LosslessScaling.enviarAtajo(it, ventanaAio()) })
+
+    fun pedir(p: PedidoReproduccion): Long {
+        val t = p.titulo
+        val ep = p.episodio
+        val clave = StreamLaunchStore.put(
+            StreamLaunch(
+                profileId = ProfileRepository.activeProfileId,
+                type = t.tipo,
+                videoId = ep?.videoId ?: t.id,
+                parentMetaId = t.id,
+                parentMetaType = t.tipo,
+                title = t.nombre,
+                logo = t.logo,
+                poster = t.poster,
+                background = t.fondo,
+                seasonNumber = ep?.temporada,
+                episodeNumber = ep?.episodio,
+                episodeTitle = ep?.titulo?.takeIf { it.isNotBlank() },
+                episodeThumbnail = ep?.miniatura,
+                resumePositionMs = p.reanudarMs?.takeIf { it > 0 },
+                manualSelection = p.elegirFuente,
+                startFromBeginning = p.desdeElPrincipio,
+            ),
+        )
+        posters[clave] = t.poster
+        return clave
+    }
+
+    fun reproducirDescarga(id: String): Long? {
+        val item = DownloadsRepository.uiState.value.items.firstOrNull { it.id == id } ?: return null
+        val url = DownloadsRepository.playableLocalFileUri(item) ?: return null
+        val guardado = item.videoId.takeIf { it.isNotBlank() }?.let(WatchProgressRepository::progressForVideo)?.takeIf { it.isResumable }
+        return PlayerLaunchStore.put(
+            PlayerLaunch(
+                profileId = ProfileRepository.activeProfileId,
+                title = item.title,
+                sourceUrl = url,
+                sourceHeaders = emptyMap(),
+                sourceResponseHeaders = emptyMap(),
+                externalSubtitles = DownloadSubtitles.localSubtitles(url),
+                streamType = null,
+                logo = item.logo,
+                poster = item.poster,
+                background = item.background,
+                seasonNumber = item.seasonNumber,
+                episodeNumber = item.episodeNumber,
+                episodeTitle = item.episodeTitle,
+                episodeThumbnail = item.episodeThumbnail,
+                streamTitle = item.streamTitle,
+                streamSubtitle = item.streamSubtitle,
+                providerName = item.providerName,
+                providerAddonId = item.providerAddonId,
+                contentType = item.contentType,
+                videoId = item.videoId,
+                parentMetaId = item.parentMetaId,
+                parentMetaType = item.parentMetaType,
+                initialPositionMs = guardado?.lastPositionMs?.takeIf { it > 0L } ?: 0L,
+                initialProgressFraction = guardado?.progressFraction?.takeIf { it > 0f },
+            ),
+        ).also { posters[it] = item.poster }
+    }
+
+    fun soltar(p: PantallaCine) {
+        when (p) {
+            is PantallaCine.Fuentes -> disposeRouteResources(StreamRoute(p.clave))
+            is PantallaCine.Reproductor -> disposeRouteResources(PlayerRoute(p.clave))
+            else -> {}
+        }
+    }
+
+    /** Una pila de Nuvio con [ruta] sola: su «atrás» y lo que abre van a la pila de Cine. */
+    @Composable
+    private fun navegador(ruta: AppRoute, nav: NavegacionCine): NuvioNavigator {
+        val pila = rememberNavBackStack(navigationSavedStateConfiguration, ruta)
+        return remember(pila, nav) {
+            NuvioNavigator(
+                backStack = pila,
+                onExternalNavigate = { r, _ -> (r as? PlayerRoute)?.let { nav.abrirReproductor(it.launchId) } },
+                onExternalBack = { nav.volver() },
+                onExternalReplace = { r -> (r as? PlayerRoute)?.let { nav.reemplazarPorReproductor(it.launchId) } },
+            )
+        }
+    }
+
+    @Composable
+    fun Fuentes(clave: Long, nav: NavegacionCine, contenido: @Composable (VistaFuentesCine, AccionesFuentesCine) -> Unit) {
+        val navegador = navegador(StreamRoute(clave), nav)
+        val p2p by remember { P2pSettingsRepository.ensureLoaded(); P2pSettingsRepository.uiState }.collectAsState()
+        val alcance = rememberCoroutineScope()
+        // lo de AIO se dibuja con la escala de AIO; lo de Nuvio (diálogo de P2P) con la de la ventana
+        val densidadAio = LocalDensity.current
+        EntornoNuvio {
+            StreamDestination(
+                route = StreamRoute(clave),
+                navController = navegador,
+                p2pEnabled = p2p.p2pEnabled,
+                openExternalPlayback = { abrirExterno(it) },
+                openExternalStreamUrl = { motor.servicios.abrirEnlace(it); true },
+                onLandscapeLoadingChanged = {},
+                aioContenido = { f ->
+                    CompositionLocalProvider(LocalDensity provides densidadAio) { ListaFuentes(f, contenido) }
+                },
+            )
+        }
+    }
+
+    @Composable
+    private fun ListaFuentes(f: AioFuentes, contenido: @Composable (VistaFuentesCine, AccionesFuentesCine) -> Unit) {
+        val l = f.launch
+        if (f.videoResuelto) {
+            LaunchedEffect(l.type, f.videoId, l.seasonNumber, l.episodeNumber, l.manualSelection) {
+                StreamsRepository.load(
+                    type = l.type, videoId = f.videoId, parentMetaId = l.parentMetaId ?: f.videoId,
+                    season = l.seasonNumber, episode = l.episodeNumber, manualSelection = l.manualSelection,
+                )
+            }
+        }
+        val ui by StreamsRepository.uiState.collectAsState()
+        val progreso by WatchProgressRepository.uiState.collectAsState()
+        val guardado = if (l.startFromBeginning) null else progreso.progressForVideo(f.videoId, l.parentMetaId, l.seasonNumber, l.episodeNumber)
+        val reanudar = resolveStreamResumeState(guardado, l.resumePositionMs, l.resumeProgressFraction, l.startFromBeginning)
+        val streams = ui.allStreams
+        val vista = VistaFuentesCine(
+            titulo = l.title,
+            episodio = if (l.seasonNumber != null && l.episodeNumber != null) listOfNotNull("T${l.seasonNumber} E${l.episodeNumber}", l.episodeTitle).joinToString(" · ") else null,
+            reanudar = reanudar.positionMs?.let { "Reanudar desde ${tiempoTexto(it)}" }
+                ?: reanudar.progressFraction?.let { "Reanudar desde el ${(it * 100).toInt()} %" },
+            fondo = l.background ?: l.poster,
+            carga = when {
+                !f.videoResuelto || ui.isAnyLoading && streams.isEmpty() -> EstadoCarga.Cargando
+                streams.isEmpty() && ui.emptyStateReason != null -> EstadoCarga.Vacio
+                streams.isEmpty() -> EstadoCarga.Cargando
+                else -> EstadoCarga.Listo
+            },
+            grupos = ui.groups.map { g -> GrupoFuentesCine(g.addonId, g.addonName, g.streams.size, g.isLoading, g.error) },
+            filtro = ui.selectedFilter,
+            fuentes = streams.mapIndexed { i, s -> s.aFuente(i) },
+            preparando = f.preparando,
+            mensajePreparando = f.mensajePreparando,
+            mensaje = ui.emptyStateReason?.let { motivoFuentes(it) },
+        )
+        val acciones = AccionesFuentesCine(
+            alElegir = { fu -> streams.getOrNull(fu.id)?.let { f.onStreamSelected(it, reanudar.positionMs, reanudar.progressFraction) } },
+            alAbrirExterno = { fu -> streams.getOrNull(fu.id)?.let { f.onStreamActionOpen(it, true, reanudar.positionMs, reanudar.progressFraction) } },
+            alCopiarEnlace = { fu ->
+                streams.getOrNull(fu.id)?.let { s -> s.playableDirectUrl ?: s.externalOpenUrl ?: s.torrentMagnetUri }?.let { url ->
+                    runCatching { java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(java.awt.datatransfer.StringSelection(url), null) }
+                    motor.servicios.aviso("Se copió el enlace del stream.")
+                } ?: motor.servicios.aviso("Esta fuente no tiene un enlace directo.")
+            },
+            alFiltrar = { StreamsRepository.selectFilter(it) },
+            alRecargar = {
+                StreamsRepository.reload(l.type, f.videoId, l.parentMetaId ?: f.videoId, l.seasonNumber, l.episodeNumber, l.manualSelection)
+            },
+            alVolver = f.onBack,
+        )
+        contenido(vista, acciones)
+    }
+
+    private suspend fun abrirExterno(launch: PlayerLaunch): Boolean {
+        val id = PlayerSettingsRepository.uiState.value.externalPlayerId
+        return when (val r = ExternalPlayerPlatform.buildIntent(launch.toExternalPlayerPlaybackRequest(), id)) {
+            is ExternalPlayerIntentResult.Success -> ExternalPlayerPlatform.launch(r.intent).also {
+                if (!it) motor.servicios.aviso("No se pudo abrir el reproductor externo.")
+            }
+            else -> { motor.servicios.aviso("Elige un reproductor externo en Configuración › Cine."); false }
+        }
+    }
+
+    @Composable
+    fun Reproductor(clave: Long, nav: NavegacionCine) {
+        val ruta = PlayerRoute(clave)
+        val navegador = navegador(ruta, nav)
+        val ajustes by remember { PlayerSettingsRepository.ensureLoaded(); PlayerSettingsRepository.uiState }.collectAsState()
+        val alcance = rememberCoroutineScope()
+        val s = motor.servicios
+        DisposableEffect(clave) {
+            ReproductorAio.poster = posters[clave]
+            ReproductorAio.acento = s.acento()
+            ReproductorAio.losslessPosible = LosslessScaling.compatible
+            ReproductorAio.alEvento = { tipo, valor -> alcance.launch { evento(tipo, valor, nav) } }
+            actualizarLossless()
+            s.alEmpezarReproduccion()
+            onDispose {
+                lossless.alSalir(s.atajoLossless())
+                actualizarLossless()
+                ReproductorAio.menuAbierto = false
+                ReproductorAio.alEvento = { _, _ -> }
+                s.alTerminarReproduccion()
+            }
+        }
+        LaunchedEffect(ajustes.autoSkipSegmentTypes) {
+            ReproductorAio.saltarIntro = AutoSkipSegmentType.INTRO in ajustes.autoSkipSegmentTypes
+            ReproductorAio.refrescar()
+        }
+        val externalPlayerLauncher = com.nuvio.app.features.player.rememberExternalPlayerLauncher { }
+        EntornoNuvio {
+            PlayerDestination(
+                route = ruta,
+                navController = navegador,
+                externalPlayerId = ajustes.externalPlayerId,
+                externalPlayerNotConfiguredText = "Elige un reproductor externo en Configuración › Cine.",
+                externalPlayerFailedText = "No se pudo abrir el reproductor externo.",
+                onExternalPlayerLaunch = {},
+                launchExternalPlayer = externalPlayerLauncher,
+                openExternalStreamUrl = { s.abrirEnlace(it); true },
+                onSystemBackHandlerChanged = { _, _ -> },
+                // sin Watch Party
+                onOpenPartyMedia = {},
+            )
+        }
+    }
+
+    private fun actualizarLossless() {
+        ReproductorAio.losslessActivo = lossless.activo
+        ReproductorAio.losslessEnPausa = lossless.enPausa
+        ReproductorAio.refrescar()
+    }
+
+    /** Los eventos del menú rápido de la página del reproductor. */
+    private suspend fun evento(tipo: String, valor: Double, nav: NavegacionCine) {
+        val s = motor.servicios
+        when (tipo) {
+            "aioMenu" -> {
+                if (valor != 0.0) {
+                    lossless.alAbrirMenu(s.atajoLossless())
+                    // la batería y el brillo, sin trabar la interfaz
+                    val (b, br) = withContext(Dispatchers.IO) { SistemaAio.bateria() to SistemaAio.brillo() }
+                    ReproductorAio.bateria = b
+                    ReproductorAio.brillo = br
+                } else {
+                    lossless.alCerrarMenu(s.atajoLossless())
+                }
+                actualizarLossless()
+            }
+            "aioLossless" -> {
+                lossless.alternar(s.atajoLossless(), ReproductorAio.menuAbierto)?.let(s.aviso)
+                actualizarLossless()
+            }
+            "aioExit" -> if (!PlayerControllerBridge.dispatch(PlayerCommand.Back)) nav.volver()
+            "aioCineSettings" -> s.abrirAjustesCine()
+            "aioCapture" -> {
+                val carpeta = java.nio.file.Paths.get(System.getProperty("user.home"), "Pictures", "AIO")
+                val f = withContext(Dispatchers.IO) { SistemaAio.captura(carpeta) }
+                s.aviso(if (f != null) "Captura guardada en ${f.parent}" else "No se pudo guardar la captura.")
+            }
+            "aioBrightness" -> {
+                val actual = ReproductorAio.brillo ?: return
+                val nuevo = (actual + valor.toInt()).coerceIn(0, 100)
+                if (withContext(Dispatchers.IO) { SistemaAio.ponerBrillo(nuevo) }) { ReproductorAio.brillo = nuevo; ReproductorAio.refrescar() }
+            }
+            "aioPower" -> {
+                val e = when (valor.toInt()) { 1 -> SistemaAio.Energia.Suspender; 2 -> SistemaAio.Energia.Reiniciar; 3 -> SistemaAio.Energia.Apagar; else -> return }
+                withContext(Dispatchers.IO) { SistemaAio.energia(e) }
+            }
+            "aioSkipIntro" -> {
+                val on = AutoSkipSegmentType.INTRO in PlayerSettingsRepository.uiState.value.autoSkipSegmentTypes
+                PlayerSettingsRepository.setAutoSkipSegmentTypeEnabled(AutoSkipSegmentType.INTRO, !on)
+            }
+        }
+    }
+
+    /** Un botón del control mientras se ve el reproductor. */
+    fun orden(o: OrdenReproductor): Boolean {
+        if (o == OrdenReproductor.MenuRapido) {
+            ReproductorAio.darFoco()
+            ReproductorAio.ordenar(if (ReproductorAio.menuAbierto) "cerrar" else "abrir")
+            return true
+        }
+        val menu = when (o) {
+            OrdenReproductor.MenuArriba -> "arriba"
+            OrdenReproductor.MenuAbajo -> "abajo"
+            OrdenReproductor.MenuIzquierda -> "izquierda"
+            OrdenReproductor.MenuDerecha -> "derecha"
+            OrdenReproductor.MenuElegir -> "elegir"
+            OrdenReproductor.MenuEditar -> "editar"
+            OrdenReproductor.MenuCerrar -> "cerrar"
+            else -> null
+        }
+        if (menu != null) { ReproductorAio.ordenar(menu); return true }
+        val c = when (o) {
+            OrdenReproductor.Pausa -> PlayerCommand.TogglePlayback
+            OrdenReproductor.Retroceder -> PlayerCommand.SeekBack
+            OrdenReproductor.Adelantar -> PlayerCommand.SeekForward
+            OrdenReproductor.SubirVolumen -> PlayerCommand.VolumeUp
+            OrdenReproductor.BajarVolumen -> PlayerCommand.VolumeDown
+            OrdenReproductor.Audio -> PlayerCommand.Audio
+            OrdenReproductor.Subtitulos -> PlayerCommand.Subtitles
+            OrdenReproductor.Episodios -> PlayerCommand.Episodes
+            OrdenReproductor.Fuentes -> PlayerCommand.Sources
+            OrdenReproductor.Salir -> PlayerCommand.Back
+            else -> return false
+        }
+        return PlayerControllerBridge.dispatch(c)
+    }
+}
+
+private fun StreamItem.aFuente(i: Int): FuenteCine {
+    val etiquetas = buildList {
+        debridCacheStatus?.let { d -> if (d.state == StreamDebridCacheState.CACHED) add("${d.providerName} en caché") }
+        if (isUsenet) add("Usenet")
+        if (serverTarget != null) add("Tu servidor")
+        if (isTorrentStream && debridCacheStatus == null) add("P2P")
+    }
+    return FuenteCine(
+        id = i,
+        origen = addonName,
+        nombre = streamLabel,
+        descripcion = (title?.takeIf { it.isNotBlank() && it != name } ?: description)?.trim(),
+        etiquetas = etiquetas,
+        conEnlace = playableDirectUrl != null,
+    )
+}
+
+private fun motivoFuentes(m: com.nuvio.app.features.streams.StreamsEmptyStateReason): String = when (m) {
+    com.nuvio.app.features.streams.StreamsEmptyStateReason.NoAddonsInstalled -> "No tienes complementos de streams. Instala uno en Complementos."
+    com.nuvio.app.features.streams.StreamsEmptyStateReason.NoCompatibleAddons -> "Ningún complemento tiene streams para esto."
+    com.nuvio.app.features.streams.StreamsEmptyStateReason.NoStreamsFound -> "No se encontraron fuentes."
+    com.nuvio.app.features.streams.StreamsEmptyStateReason.StreamFetchFailed -> "No se pudieron pedir las fuentes."
+}
+
+/** La ventana de AIO (Lossless Scaling escala la que está al frente). */
+private fun ventanaAio(): java.awt.Window? =
+    java.awt.Frame.getFrames().filter { it.isDisplayable && it.isVisible }.let { v -> v.firstOrNull { it.title == "AIO" } ?: v.firstOrNull() }

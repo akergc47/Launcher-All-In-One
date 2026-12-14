@@ -247,8 +247,9 @@ fun main(args: Array<String>) {
                         isFullscreen = windowState.placement == WindowPlacement.Fullscreen,
                     ) {
                         MiddleClickAutoscroll {
-                            // AIO es la ventana; Nuvio va dentro de Cine
-                            AppAio(cine = { App() }, abrirEnlace = ::abrirEnNavegador)
+                            // AIO es la ventana; Cine usa los repositorios y el reproductor de Nuvio con el diseño de AIO
+                            val cine = remember { com.aio.cine.nuvio.MotorCineNuvio() }
+                            AppAio(cine = cine, abrirEnlace = ::abrirEnNavegador)
                         }
                     }
                 }

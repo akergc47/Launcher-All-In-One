@@ -176,6 +176,20 @@ internal class NativePlayerController(
         nvidiaRtxHdrEnabled: Boolean = false,
         onError: (String?) -> Unit,
     ) {
+        // AIO: la interfaz HTML recibe lo de AIO (menú rápido, 60 FPS con Lossless Scaling) y le manda sus eventos
+        com.aio.cine.nuvio.ReproductorAio.conectar(
+            dueno = this,
+            reenviar = {
+                SwingUtilities.invokeLater {
+                    if (!releaseRequested) {
+                        lastSentControlsStructureKey = null
+                        updateControls(controlsState)
+                    }
+                }
+            },
+            fps = { handle.takeIf { it != 0L }?.let { h -> runCatching { NativePlayerBridge.stringProperty(h, "container-fps") }.getOrNull()?.toDoubleOrNull() } },
+            enfocar = { requestKeyboardFocus() },
+        )
         val requestedHeaders = DesktopPlaybackUserAgent.withDefaultUserAgent(sourceHeaders)
         val fallbackFromHostCache = DesktopPlaybackUserAgent.usesFallbackForHost(sourceUrl, requestedHeaders)
         val sentHeaders = if (fallbackFromHostCache) {
@@ -537,10 +551,12 @@ internal class NativePlayerController(
         currentVolumeLevel = stateWithVolume.volumeLevel ?: currentVolumeLevel
         controlsState = stateWithVolume
         val isFullscreen = isDesktopAppFullscreen(SwingUtilities.getWindowAncestor(host))
+        val aio = com.aio.cine.nuvio.ReproductorAio.json()
         val structureKey = NativeControlsStructureKey(
             state = stateWithVolume.nativeControlsStructureKey(),
             isFullscreen = isFullscreen,
             isInPip = DesktopPlayerPictureInPicture.isEnabled,
+            aio = aio,
         )
         if (structureKey == lastSentControlsStructureKey) return
         lastSentControlsStructureKey = structureKey
@@ -550,7 +566,10 @@ internal class NativePlayerController(
                 "speed=${stateWithVolume.playbackSpeedLabel} audioLabel=${stateWithVolume.audioLabel} " +
                 "subsLabel=${stateWithVolume.subtitlesLabel} fullscreen=$isFullscreen"
         }
-        NativePlayerBridge.updateControls(current, stateWithVolume.toControlsJson(isFullscreen, ::refreshControlsForImage))
+        NativePlayerBridge.updateControls(
+            current,
+            com.aio.cine.nuvio.ReproductorAio.agregarA(stateWithVolume.toControlsJson(isFullscreen, ::refreshControlsForImage), aio),
+        )
     }
 
     private fun refreshControlsForImage() {
@@ -652,6 +671,8 @@ internal class NativePlayerController(
     }
 
     private fun handlePlayerEvent(type: String, value: Double) {
+        // AIO: los eventos «aio…» son del menú rápido de AIO
+        if (com.aio.cine.nuvio.ReproductorAio.evento(type, value)) return
         if (type.shouldLogNativeControlEvent()) {
             log.d { "event received handle=$handle type=$type value=$value" }
         }
@@ -962,6 +983,7 @@ internal class NativePlayerController(
     }
 
     fun dispose() {
+        com.aio.cine.nuvio.ReproductorAio.desconectar(this)
         host.resetCursorVisibility()
         val accepted = synchronized(lifecycleLock) {
             if (releaseRequested) {
@@ -1485,6 +1507,8 @@ private data class NativeControlsStructureKey(
     val state: PlayerControlsState,
     val isFullscreen: Boolean,
     val isInPip: Boolean,
+    /** AIO: lo de AIO que va con los controles (cambia → se vuelven a mandar). */
+    val aio: String = "",
 )
 
 private fun PlayerControlsState.toControlsJson(isFullscreen: Boolean, onImageReady: () -> Unit): String =

@@ -459,27 +459,20 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
      * el juego esté al frente y le manda el atajo. Si no está instalado, lo avisa.
      */
     private fun activarLossless(g: Game) {
-        if (!com.aio.juegos.motor.WinEnv.isWindows) return
+        if (!com.aio.reproduccion.LosslessScaling.compatible) return
         alcance.launch {
-            val app = com.aio.juegos.motor.ExternalApps.lossless
-            val abierto = com.aio.juegos.motor.ExternalApps.isRunning(app)
-            if (!abierto && com.aio.juegos.motor.ExternalApps.find(app, null) == null) {
-                withContext(Dispatchers.Main) { error = "Lossless Scaling no está instalado: AIO solo lo activa si ya lo tienes." }
+            // el mismo Lossless Scaling que usa Cine (60 FPS desde el menú rápido del reproductor)
+            com.aio.reproduccion.LosslessScaling.asegurarAbierto()?.let { e ->
+                withContext(Dispatchers.Main) { error = e }
                 return@launch
-            }
-            if (!abierto) {
-                com.aio.juegos.motor.ExternalApps.launch(app, null)
-                var espera = 0
-                while (espera < 30 && !com.aio.juegos.motor.ExternalApps.isRunning(app)) { delay(500); espera++ }
-                delay(2_000)
             }
             // que la ventana del juego ya esté lista y al frente
             delay(4_000)
             if (g.id !in abiertos) return@launch
             SystemActions.focusProcessWindow(monitor.pidsOf(g.id))
             delay(400)
-            if (!com.aio.juegos.motor.HotkeySender.send(atajoLossless())) {
-                withContext(Dispatchers.Main) { error = "No se pudo enviar el atajo de Lossless Scaling." }
+            if (!com.aio.reproduccion.LosslessScaling.enviarAtajo(atajoLossless())) {
+                withContext(Dispatchers.Main) { error = com.aio.reproduccion.LosslessScaling.SinAtajo }
             }
         }
     }

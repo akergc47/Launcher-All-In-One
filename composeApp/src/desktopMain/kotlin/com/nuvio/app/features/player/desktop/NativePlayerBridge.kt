@@ -329,6 +329,9 @@ internal object NativePlayerBridge {
             "party.css" to readResourceBytes("/player-ui/party.css"),
             "party.js" to readResourceBytes("/player-ui/party.js"),
             "loading-indicator.js" to readResourceBytes("/player-ui/loading-indicator.js"),
+            // AIO: el diseño de CineReproductor y el menú rápido, encima de la interfaz de Nuvio
+            "aio.css" to readResourceBytes("/player-ui/aio.css"),
+            "aio.js" to readResourceBytes("/player-ui/aio.js"),
             "fonts/jetbrains_sans_regular.ttf" to readResourceBytes(
                 "/composeResources/nuvio.composeapp.generated.resources/font/jetbrains_sans_regular.ttf",
             ),
