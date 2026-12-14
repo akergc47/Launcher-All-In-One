@@ -633,4 +633,5 @@ internal fun Game.aBiblioteca(horas: HorasJugadas = HorasJugadas.Combinar, amigo
     agregado = addedMs,
     ultimaVez = lastPlayedMs,
     portada = artwork.cover?.location,
+    faltanHoras = remainingHours?.takeIf { it >= 1 },
 )

@@ -61,6 +61,8 @@ data class JuegoBiblioteca(
     val ultimaVez: Long? = null,
     /** Archivo de la portada (vertical) ya descargada, si hay. */
     val portada: String? = null,
+    /** Horas que faltan para terminar la historia (HowLongToBeat o tu estimado), si se sabe. */
+    val faltanHoras: Double? = null,
 ) {
     /** «2.6 h», «315 h», «Sin jugar» o «App». */
     val detalle: String get() = when {

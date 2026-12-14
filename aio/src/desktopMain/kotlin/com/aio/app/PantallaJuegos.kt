@@ -194,6 +194,9 @@ internal fun recientesDe(todos: List<JuegoBiblioteca>, cuantos: Int = 8): List<J
                 estrellas = j.miCalificacion ?: 0,
                 portada = j.portada,
                 id = j.id,
+                // «Te faltan ~48 h para la historia» (HowLongToBeat), solo si ya lo empezaste
+                faltan = j.faltanHoras?.takeIf { j.minutos > 0 }?.let { "Te faltan ~${Math.round(it)} h para la historia" },
+                faltanCorto = j.faltanHoras?.takeIf { j.minutos > 0 }?.let { "te faltan ~${Math.round(it)} h" },
             )
         }
 

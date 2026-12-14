@@ -103,6 +103,17 @@ class AjustesJuegosMasTest {
         assertEquals(88, b.calificacionOpenCritic)
     }
 
+    @Test fun cuantoLeFaltaEnElInicio() {
+        val g = juego(GameSource.STEAM).copy(hltbMainHours = 50.0, trackedMinutes = 120)
+        val j = g.aBiblioteca()
+        assertEquals(48.0, j.faltanHoras)
+        val r = com.aio.app.recientesDe(listOf(j)).single()
+        assertEquals("Te faltan ~48 h para la historia", r.faltan)
+        assertEquals("te faltan ~48 h", r.faltanCorto)
+        val sinEmpezar = com.aio.app.recientesDe(listOf(juego(GameSource.STEAM).copy(hltbMainHours = 50.0).aBiblioteca())).single()
+        assertNull(sinEmpezar.faltan, "sin jugarlo aún no se dice cuánto falta")
+    }
+
     @Test fun elModoBigPicture() {
         assertTrue(ModoBigPicture.Automatico.activo(hayControl = true))
         assertFalse(ModoBigPicture.Automatico.activo(hayControl = false))
