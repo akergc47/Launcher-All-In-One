@@ -1,5 +1,8 @@
 package com.aio.capturas
 
+import com.aio.juegos.PreferenciasJuegos
+import com.aio.configuracion.PaginaSonidos
+import com.aio.configuracion.PaginaBibliotecaPortadas
 import com.aio.juegos.LosslessJuego
 import com.aio.datos.MuestraAgregar
 import com.aio.juegos.EstadoAgregar
@@ -48,7 +51,6 @@ import com.aio.inicio.InicioEscritorio
 import com.aio.inicio.InicioMinimal
 import com.aio.inicio.InicioMosaico
 import com.aio.inicio.InicioPanel
-import com.aio.inicio.InicioTema
 import com.aio.inicio.EstiloInicio
 import com.aio.inicio.PrimerInicioInicio
 import com.aio.configuracion.AjustesApariencia
@@ -118,8 +120,6 @@ class CapturasTest {
 
     @Test fun inicioPanel() = capturar("InicioPanel", 1440, 810) { InicioPanel(MuestraPanel.panel) }
 
-    @Test fun inicioTema() = capturar("InicioTema", 1440, 810) { InicioTema(Muestra.inicio) }
-
     @Test fun inicioCarrusel() = capturar("InicioCarrusel", 1440, 810) {
         InicioCarrusel(Muestra.inicio, MuestraCarrusel.juegos, MuestraCarrusel.enfocado, MuestraCarrusel.filtros)
     }
@@ -165,6 +165,16 @@ class CapturasTest {
                 ),
                 AjustesAlDescargar("D:\\AIO\\Juegos", 2, true),
             )
+        }
+    }
+
+    @Test fun ajustesJuegos() = capturar("AjustesJuegos", 1440, 1130) {
+        MarcoConfiguracion(SeccionAjustes.Juegos, 0) { PaginaBibliotecaPortadas(PreferenciasJuegos()) }
+    }
+
+    @Test fun ajustesSonidos() = capturar("AjustesSonidos", 1440, 1130) {
+        MarcoConfiguracion(SeccionAjustes.Juegos, 3) {
+            PaginaSonidos(PreferenciasJuegos(), "Cristal", "Despegue", "D:\\AIO\\Juegos\\Sonidos", "CD a consola")
         }
     }
 

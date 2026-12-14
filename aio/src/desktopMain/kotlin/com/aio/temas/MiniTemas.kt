@@ -143,7 +143,6 @@ fun InicioMiniEnPantalla(id: IdTema, modifier: Modifier = Modifier) {
 @Composable
 fun MiniTema(id: IdTema, modifier: Modifier = Modifier) {
     when (id) {
-        IdTema.Aurora -> MiniAurora(modifier)
         IdTema.Verde -> MiniVerde(modifier)
         IdTema.Toque -> MiniToque(modifier)
         IdTema.GranPantalla -> MiniGranPantalla(modifier)
@@ -160,31 +159,6 @@ fun MiniTema(id: IdTema, modifier: Modifier = Modifier) {
 }
 
 // ───────────────────────────── Temas de AIO ─────────────────────────────
-
-/** Aurora (PS5): íconos cuadrados arriba, mitad derecha más clara, título en letra delgada y Jugar blanco. */
-@Composable
-private fun MiniAurora(modifier: Modifier) = with(ColoresMuestra) {
-    MarcoMini(Color(0xFF0E2A5C), modifier) {
-        Cuadro(Modifier.lleno(), Color(0xFF0E2A5C))
-        Cuadro(Modifier.absolutoCss(arriba = 0.dp, derecha = 0.dp, anchoPct = 0.6f, altoPct = 1f), Color(0xFF1B3F7A))
-        FilaCss(Modifier.en(22, 16), separacion = 14.dp, alinear = AlinearCss.Estirar) {
-            Texto("Juegos", estilo(11, 700, Color(0xFFE8EEF8)), sinCorte = true)
-            Texto("Multimedia", estilo(11, 400, Color(0xFFE8EEF8).copy(alpha = 0.7f)), sinCorte = true)
-        }
-        FilaCss(Modifier.en(22, 42), separacion = 8.dp) {
-            Cuadro(Modifier.fijo(62, 62).contornoCss(2.dp, Color.White, 9.dp, 2.dp), Rojo, 9.dp)
-            for (c in listOf(Azul, Morado, Verde, Cafe, Gris, Petroleo, Vino)) Cuadro(Modifier.fijo(46, 46), c, 9.dp)
-        }
-        Texto("HELLDIVERS 2", estilo(24, 300, espaciado = 0.3), Modifier.en(22, abajo = 70), sinCorte = true)
-        FilaCss(Modifier.en(22, abajo = 26), separacion = 8.dp, alinear = AlinearCss.Inicio) {
-            // align-items: stretch: el botón toma el alto del círculo (30); el texto queda arriba, después del relleno
-            CajaCss(Modifier.height(30.dp).clip(CircleShape).background(Color.White).padding(vertical = 6.dp, horizontal = 22.dp)) {
-                Texto("Jugar", estilo(12, 600, Color(0xFF111111)), sinCorte = true)
-            }
-            Cuadro(Modifier.fijo(30, 30), Color.White.copy(alpha = 0.2f), forma = CircleShape)
-        }
-    }
-}
 
 /** Verde (Xbox Series): mosaico grande enfocado, rejilla de mosaicos horizontales y fila de fijados. */
 @Composable

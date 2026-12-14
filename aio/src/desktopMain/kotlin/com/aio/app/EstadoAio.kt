@@ -51,7 +51,7 @@ class EstadoAio(val persistir: Boolean = true) {
     /** Tema que se ve en el Inicio (null = el estilo). */
     var temaInicio by mutableStateOf<IdTema?>(null)
     /** El tema que se está viendo o editando en las páginas de temas. */
-    var temaElegido by mutableStateOf(IdTema.Aurora)
+    var temaElegido by mutableStateOf(IdTema.Verde)
     val ajustesTemas = mutableStateMapOf<IdTema, AjustesDeTema>()
     val personalizaciones = mutableStateMapOf<IdTema, PersonalizacionTema>()
     var apariencia by mutableStateOf(AjustesApariencia())

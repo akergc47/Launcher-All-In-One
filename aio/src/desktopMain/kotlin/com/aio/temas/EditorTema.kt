@@ -135,7 +135,7 @@ private val IconoCorazonDeseos: ImageVector by lazy {
 fun EditorTema(
     estado: EstadoEditorTema,
     modifier: Modifier = Modifier,
-    nombre: String = "Aurora (mi versión)",
+    nombre: String = "Verde (mi versión)",
     seccion: Seccion = Seccion.Juegos,
     alCambiarTema: () -> Unit = {},
     alGuardarComoNuevo: (PersonalizacionTema) -> Unit = {},

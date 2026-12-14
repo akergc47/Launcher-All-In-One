@@ -54,7 +54,6 @@ import com.aio.inicio.InicioEscritorio
 import com.aio.inicio.InicioMinimal
 import com.aio.inicio.InicioMosaico
 import com.aio.inicio.InicioPanel
-import com.aio.inicio.InicioTema
 import com.aio.shell.AccionesBarra
 import com.aio.shell.BarraSuperior
 import com.aio.shell.LocalAccionesBarra
@@ -201,11 +200,8 @@ private fun InicioActual(estado: EstadoAio, motor: MotorJuegos, juegos: EstadoJu
     val tema = estado.temaInicio
     val total = when {
         tema == null && estado.estiloInicio == EstiloInicio.Carrusel -> carrusel.size
-        // en Aurora el último cuadro es la biblioteca
-        tema == IdTema.Aurora -> datos.recientes.size + 1
         else -> datos.recientes.size
     }
-    val abrirBiblioteca = { juegos.abrirPestana(PestanaJuegos.Biblioteca); estado.seccion = Seccion.Juegos }
     ManejarEntrada { e ->
         if (!e.baja) return@ManejarEntrada false
         if (tema == null && estado.estiloInicio == EstiloInicio.Columnas) {
@@ -228,7 +224,6 @@ private fun InicioActual(estado: EstadoAio, motor: MotorJuegos, juegos: EstadoJu
             Boton.A -> {
                 if (e.tipo != TipoEvento.Pulsar) return@ManejarEntrada true
                 val f = estado.enfocadoInicio.coerceIn(0, (total - 1).coerceAtLeast(0))
-                if (tema == IdTema.Aurora && f == datos.recientes.size) { abrirBiblioteca(); return@ManejarEntrada true }
                 val id = if (tema == null && estado.estiloInicio == EstiloInicio.Carrusel) carrusel.getOrNull(f)?.id
                 else if (tema == null && estado.estiloInicio == EstiloInicio.Mosaico) datos.recientes.firstOrNull()?.id
                 else datos.recientes.getOrNull(f)?.id
@@ -240,7 +235,6 @@ private fun InicioActual(estado: EstadoAio, motor: MotorJuegos, juegos: EstadoJu
     }
     val f = estado.enfocadoInicio.coerceIn(0, (total - 1).coerceAtLeast(0))
     when {
-        tema == IdTema.Aurora -> InicioTema(datos, enfocado = f, nombreTema = tema.nombre, alAbrirBiblioteca = abrirBiblioteca)
         tema != null -> InicioMiniEnPantalla(tema)
         else -> when (estado.estiloInicio) {
             EstiloInicio.Consola -> InicioConsola(datos, enfocado = f)

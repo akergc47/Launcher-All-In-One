@@ -131,7 +131,7 @@ fun PrimerInicioInicio(
                 Texto("Así se verá la primera pantalla de AIO. Si no eliges, se queda la A.", texto(15.sp, color = AioColores.Apagado))
             }
             RejillaEstilosInicio(elegido, enfocado, alElegir)
-            AvisoTemaDeConsola("Aurora, Verde, Toque y los demás temas también cambian el Inicio. Se eligen en el paso 4.")
+            AvisoTemaDeConsola("Verde, Toque, Gran Pantalla y los demás temas también cambian el Inicio. Se eligen en el paso 4.")
             Texto("Puedes cambiarlo cuando quieras en Configuración → General → Apariencia y efectos.", texto(12.sp, color = AioColores.Apagado))
             Box(Modifier.pesoCss())
             FilaCss(justificar = Justificar.Entre) {

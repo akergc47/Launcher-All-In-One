@@ -40,7 +40,7 @@ fun PaginaTemaDelInicio(estado: EstadoAio, alVerTemas: () -> Unit, alEditar: () 
         alElegir = { estado.elegirEstilo(it) },
         columnas = 3,
     )
-    AvisoTemaDeConsola("Aurora, Verde, Toque y los demás temas también cambian el Inicio.")
+    AvisoTemaDeConsola("Verde, Toque, Gran Pantalla y los demás temas también cambian el Inicio.")
     FilaCss(separacion = 10.dp) {
         Boton(Modifier.accion("verTemas", 12.dp, alElegir = alVerTemas), fondo = acento) {
             AioIcono(AioIconos.Capas, androidx.compose.ui.graphics.Color.White, 17.dp)

@@ -3,12 +3,11 @@ package com.aio.temas
 import androidx.compose.runtime.Immutable
 
 /**
- * Los 13 temas de AIO (diseno/ilustraciones/TemasJuegos.dc.html y TemasMas.dc.html). Cada tema cambia el Inicio
+ * Los 12 temas de AIO (diseno/ilustraciones/TemasJuegos.dc.html y TemasMas.dc.html; Aurora se quitó a pedido). Cada tema cambia el Inicio
  * (Juegos abre directo en su biblioteca, sin pantalla de tema); en «Ajustes de cada tema» se eligen algunos
  * detalles, que se guardan por tema.
  */
 enum class IdTema(val nombre: String, val inspirado: String, val etiquetas: List<String>) {
-    Aurora("Aurora", "Inspirado en PlayStation 5", listOf("Íconos cuadrados arriba", "Fondo grande del juego", "Letra delgada", "Sonido: tono suave")),
     Verde("Verde", "Inspirado en Xbox Series", listOf("Mosaicos horizontales", "Esquinas casi rectas", "Fila de fijados", "Sonido: clic seco")),
     Toque("Toque", "Inspirado en Nintendo Switch", listOf("Mosaicos cuadrados grandes", "Tema claro u oscuro", "Íconos redondos abajo", "Sonido: clic de juguete")),
     GranPantalla("Gran Pantalla", "Inspirado en Steam Big Picture", listOf("Portadas horizontales", "Pestañas de texto", "Fondo difuminado", "Sonido: deslizamiento")),
@@ -24,8 +23,8 @@ enum class IdTema(val nombre: String, val inspirado: String, val etiquetas: List
     ;
 
     companion object {
-        /** Los 6 de «Temas de AIO». */
-        val Principales = listOf(Aurora, Verde, Toque, GranPantalla, SoloLogo, Vitrina)
+        /** Los 5 de «Temas de AIO». */
+        val Principales = listOf(Verde, Toque, GranPantalla, SoloLogo, Vitrina)
 
         /** Los 7 de «Más temas». */
         val Mas = listOf(BibliotecaEscritorio, LateralOscuro, OlaAzul, SesentaYCuatro, Cubo, Canales, Cuchillas)
