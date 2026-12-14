@@ -13,6 +13,8 @@ class EstadoJuegos {
     val estadisticas = EstadoEstadisticas()
     /** La edición abierta de «Agregar» (null: no hay; la pestaña no se ve). */
     internal var agregar by mutableStateOf<EdicionAgregar?>(null)
+    /** El juego que se está abriendo con Start: su animación de inicio se ve encima (null: ninguno). */
+    var iniciandoConStart by mutableStateOf<String?>(null)
     /** «Lossless Scaling para este juego» abierto encima (para el programa en edición). */
     var lossless by mutableStateOf(false)
     /** La página del juego abierta (id), encima de lo demás. */

@@ -1,5 +1,14 @@
 package com.aio.app
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import com.aio.configuracion.PaginaSonidos
+import com.aio.configuracion.PaginaBibliotecaPortadas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
@@ -98,6 +107,27 @@ fun AppAio(
     // la biblioteca de juegos (en las pruebas, en una carpeta temporal y sin buscar en las tiendas)
     val motores = remember { MotoresJuegos.crear(estado.persistir) }
     DisposableEffect(motores) { motores.iniciar(); onDispose { motores.detener() } }
+    // sonidos al navegar: los del tema del Inicio (o tus archivos), con el volumen de Configuración › Juegos
+    DisposableEffect(motores) {
+        if (estado.persistir) com.aio.ui.SonidosNavegacion.ajustes = {
+            val t = estado.temaInicio ?: estado.temaElegido
+            val sonidos = com.aio.temas.OpcionesEditor.SonidosNavegar
+            val origen = estado.ajustesDe(t).sonidos ?: com.aio.temas.SonidosTema.DelTema
+            com.aio.ui.SonidosNavegacion.Ajustes(
+                sonido = sonidos[estado.personalizacionDe(t).sonido.coerceIn(sonidos.indices)],
+                volumen = motores.preferencias.sonidosVolumen,
+                misArchivos = if (origen == com.aio.temas.SonidosTema.MisArchivos) motores.carpetaSonidos.toFile() else null,
+                apagados = origen == com.aio.temas.SonidosTema.Apagados,
+            )
+        }
+        onDispose { com.aio.ui.SonidosNavegacion.ajustes = null }
+    }
+    // la Biblioteca abre con el filtro, el orden y el tamaño de Configuración › Juegos
+    remember(motores) {
+        juegos.biblioteca.mostrar = motores.preferencias.filtroAlAbrir
+        juegos.biblioteca.orden = motores.preferencias.ordenAlAbrir
+        juegos.biblioteca.tamano = motores.preferencias.tamano
+    }
     val densidadOriginal = LocalDensity.current
     BoxWithConstraints(
         Modifier.fillMaxSize().background(AioColores.Fondo).onKeyEvent { despachador.tecla(it) }.focusRequester(foco).focusable(),
@@ -145,6 +175,7 @@ fun AppAio(
                     Encima.Configuracion -> PantallaConfiguracion(estado, abrirEnlace, motores)
                     Encima.Temas -> PantallaTemas(estado)
                     Encima.Editor -> PantallaEditor(estado)
+                    Encima.AnimacionInicio -> PantallaAnimacionInicio(estado, motores)
                 }
             }
         }
@@ -275,8 +306,11 @@ private fun PantallaConfiguracion(estado: EstadoAio, abrirEnlace: (String) -> Un
             when {
                 estado.seccionAjustes == SeccionAjustes.General && estado.entradaAjustes == 0 ->
                     PaginaApariencia(estado.apariencia) { estado.apariencia = it; estado.guardar() }
+                estado.seccionAjustes == SeccionAjustes.General && estado.entradaAjustes == 4 -> PaginaCarpetasViva(motores)
                 estado.seccionAjustes == SeccionAjustes.General && estado.entradaAjustes == 11 ->
                     PaginaClavesViva(abrirEnlace, estado.claveAbierta ?: com.aio.configuracion.ServicioClave.SteamGridDB)
+                estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 0 -> PaginaBibliotecaPortadas(motores.preferencias)
+                estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 3 -> PaginaSonidosViva(estado, motores)
                 estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 4 -> PaginaFuentesViva(estado, motores)
                 estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 2 -> PaginaTemaDelInicio(
                     estado,
@@ -322,4 +356,100 @@ private fun PantallaEditor(estado: EstadoAio) {
         alGuardar = { estado.personalizaciones[t] = editor.guardada; estado.guardar(); salir() },
         alCancelar = { salir() },
     )
+}
+
+/** Sonidos, música y animaciones con lo de verdad: el sonido y la animación de Jugar son los del tema que usas. */
+@Composable
+private fun PaginaSonidosViva(estado: EstadoAio, motores: MotoresJuegos) {
+    val t = estado.temaInicio ?: estado.temaElegido
+    val p = estado.personalizacionDe(t)
+    val sonidos = com.aio.temas.OpcionesEditor.SonidosNavegar
+    val animaciones = com.aio.temas.OpcionesEditor.AnimacionesJugar
+    fun cambiar(nueva: com.aio.temas.PersonalizacionTema) {
+        estado.personalizaciones[t] = nueva
+        estado.guardar()
+    }
+    PaginaSonidos(
+        motores.preferencias,
+        sonidoTema = sonidos[p.sonido.coerceIn(sonidos.indices)],
+        animacionJugar = animaciones[p.animacion.coerceIn(animaciones.indices)],
+        carpetaSonidos = motores.carpetaSonidos.toString(),
+        animacionInicio = com.aio.juegos.AnimacionesInicio.first { it.n == motores.preferencias.animacionInicio }.nombre,
+        acciones = com.aio.configuracion.AccionesAjustesJuegos(
+            alSonidoTema = { cambiar(p.copy(sonido = (p.sonido + 1) % sonidos.size)) },
+            alAnimacionJugar = { cambiar(p.copy(animacion = (p.animacion + 1) % animaciones.size)) },
+            alAbrirSonidos = { runCatching { java.awt.Desktop.getDesktop().open(motores.carpetaSonidos.toFile()) } },
+            alAnimacionInicio = { estado.encima = Encima.AnimacionInicio },
+        ),
+    )
+}
+
+/** Animación al iniciar un juego (página completa): B regresa a Configuración. */
+@Composable
+private fun PantallaAnimacionInicio(estado: EstadoAio, motores: MotoresJuegos) {
+    val mapa = rememberMapaEnfoque()
+    ManejarMapa(mapa) { e ->
+        if (e.tipo == TipoEvento.Pulsar && e.boton == Boton.B) { estado.encima = Encima.Configuracion; true } else false
+    }
+    val p = motores.preferencias
+    CompositionLocalProvider(LocalMapaEnfoque provides mapa) {
+        com.aio.juegos.PaginaAnimacionInicio(
+            elegida = p.animacionInicio,
+            modifier = Modifier.fillMaxSize(),
+            volumen = p.sonidosVolumen / 100f,
+            alElegir = { p.animacionInicio = it },
+        )
+    }
+}
+
+/** Carpetas y almacenamiento con lo de verdad: abrir cada carpeta, el límite de la caché y liberar espacio. */
+@Composable
+private fun PaginaCarpetasViva(motores: MotoresJuegos) {
+    var version by remember { mutableStateOf(0) }
+    var liberando by remember { mutableStateOf(false) }
+    val alcance = rememberCoroutineScope()
+    val raiz = motores.biblioteca.carpetas.root
+    val rutas = listOf(
+        Triple("Datos de AIO", "Ajustes, temas y lo que AIO guarda", com.aio.datos.Rutas.datos.toPath()),
+        Triple("Juegos", "Tu biblioteca, portadas elegidas, sonidos y fuentes", raiz),
+        Triple("Descargas de juegos", "Donde se guardan los juegos que bajas", java.nio.file.Paths.get(motores.descargas.carpetaJuegos)),
+    )
+    val tamanos by produceState(List(rutas.size) { "…" }, version) {
+        value = withContext(Dispatchers.IO) {
+            rutas.map { (_, _, r) -> (if (java.nio.file.Files.isDirectory(r)) tamanoCarpeta(r) else 0L)?.let { megasOGigas(it) } ?: "—" }
+        }
+    }
+    val limite = motores.ajustes.coverCacheMb
+    val cache by produceState("…", version) {
+        value = withContext(Dispatchers.IO) { "${megasOGigas(motores.tamanoImagenes())} de ${megasOGigas(limite * 1_048_576L)}" }
+    }
+    com.aio.configuracion.PaginaCarpetas(
+        rutas.mapIndexed { i, (t, e, r) -> com.aio.configuracion.CarpetaAio(t, e, r.toString(), tamanos[i]) },
+        cache, limite, liberando,
+        alAbrir = { i -> runCatching { java.nio.file.Files.createDirectories(rutas[i].third); java.awt.Desktop.getDesktop().open(rutas[i].third.toFile()) } },
+        alCambiarLimite = {
+            val l = com.aio.configuracion.LimitesCache
+            motores.ajustes.coverCacheMb = l[(l.indexOf(limite).coerceAtLeast(0) + 1) % l.size]
+            version++
+            alcance.launch(Dispatchers.IO) {
+                motores.recortarImagenes(motores.ajustes.coverCacheMb * 1_048_576L)
+                withContext(Dispatchers.Main) { version++ }
+            }
+        },
+        alLiberar = {
+            if (!liberando) {
+                liberando = true
+                alcance.launch(Dispatchers.IO) {
+                    motores.recortarImagenes(0L)
+                    withContext(Dispatchers.Main) { liberando = false; version++ }
+                }
+            }
+        },
+    )
+}
+
+/** «850 MB», «1.4 GB». */
+private fun megasOGigas(bytes: Long): String {
+    val mb = bytes / 1_048_576.0
+    return if (mb >= 1024) "%.1f GB".format(java.util.Locale.US, mb / 1024) else "${Math.round(mb)} MB"
 }

@@ -1,5 +1,7 @@
 package com.aio.juegos
 
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
@@ -348,11 +350,20 @@ private fun BandaSonoraFicha(d: FichaDatos, estado: EstadoFicha) {
     val acento = LocalAioTema.current.acento
     val t = remember { Animatable(0f) }
     LaunchedEffect(estado.musicaSaliendo) {
+        // «Transiciones entre páginas»: Completas (con rebote), Sencillas (sin rebote y más rápidas) o Ninguna
         if (!estado.musicaSaliendo) {
             t.snapTo(0f)
-            t.animateTo(1f, tween(750, easing = CubicBezierEasing(0.2f, 1.15f, 0.3f, 1f)))
+            when (estado.transiciones) {
+                Transiciones.Completas -> t.animateTo(1f, tween(750, easing = CubicBezierEasing(0.2f, 1.15f, 0.3f, 1f)))
+                Transiciones.Sencillas -> t.animateTo(1f, tween(300, easing = LinearOutSlowInEasing))
+                Transiciones.Ninguna -> t.snapTo(1f)
+            }
         } else {
-            t.animateTo(0f, tween(480, easing = CubicBezierEasing(0.5f, 0f, 0.75f, 0f)))
+            when (estado.transiciones) {
+                Transiciones.Completas -> t.animateTo(0f, tween(480, easing = CubicBezierEasing(0.5f, 0f, 0.75f, 0f)))
+                Transiciones.Sencillas -> t.animateTo(0f, tween(220, easing = FastOutLinearInEasing))
+                Transiciones.Ninguna -> t.snapTo(0f)
+            }
             estado.musica = false
             estado.musicaSaliendo = false
         }

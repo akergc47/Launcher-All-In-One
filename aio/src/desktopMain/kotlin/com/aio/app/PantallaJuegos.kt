@@ -84,8 +84,25 @@ val LocalFocoRaiz = staticCompositionLocalOf<FocusRequester?> { null }
 /** Juegos: abre directo en sus pestañas (Biblioteca, Descubrir, Descargas, Estadísticas). */
 @Composable
 internal fun PantallaJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuegos, abrirEnlace: (String) -> Unit) {
-    val todos = remember(m.biblioteca.juegos) { m.biblioteca.juegos.filter { !it.hidden }.map { it.aBiblioteca() } }
+    val p = m.preferencias
+    val todos = remember(m.biblioteca.juegos, p.mostrarOcultos, p.horas) {
+        m.biblioteca.juegos.filter { p.mostrarOcultos || !it.hidden }.map { it.aBiblioteca(p.horas) }
+    }
+    // lo de Configuración › Juegos que se ve en la Biblioteca; el tamaño se guarda al cambiarlo en cualquiera de los dos
+    val b = estado.biblioteca
+    b.conTienda = p.iconoTienda
+    b.conAmigos = p.amigosEnPortada
+    b.animadas = p.portadasAnimadas
+    LaunchedEffect(p.tamano) { b.tamano = p.tamano }
+    LaunchedEffect(b.tamano) { p.tamano = b.tamano }
     PestanasDeJuegos(app, m, estado, todos, abrirEnlace)
+}
+
+/** Start sobre un juego: lo abre y encima se ve la animación de inicio elegida, con su sonido. */
+internal fun iniciarConStart(m: MotoresJuegos, estado: EstadoJuegos, id: String) {
+    if (m.biblioteca.juego(id) == null) return
+    estado.iniciandoConStart = id
+    m.biblioteca.jugar(id)
 }
 
 /**
@@ -95,16 +112,36 @@ internal fun PantallaJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJueg
 @Composable
 internal fun CapasDeJuegos(m: MotoresJuegos, estado: EstadoJuegos, abrirEnlace: (String) -> Unit) {
     m.descubrir.juego(estado.descarga)?.let { j -> PantallaDescarga(m, estado, j, abrirEnlace) }
-    m.biblioteca.juego(estado.ficha)?.let { g -> PantallaFicha(m.biblioteca, estado, g) }
+    m.biblioteca.juego(estado.ficha)?.let { g -> PantallaFicha(m, estado, g) }
     estado.agregar?.takeIf { estado.lossless }?.let { e -> PantallaLossless(m, estado, e) }
+    m.biblioteca.juego(estado.iniciandoConStart)?.let { g ->
+        // «Reducir animaciones sin cargador»: sin cargador, se abre sin animación
+        val reducir = remember(g.id) { m.reducirAnimaciones() }
+        if (reducir) androidx.compose.runtime.SideEffect { estado.iniciandoConStart = null }
+        else com.aio.juegos.AnimacionAlIniciar(m.preferencias.animacionInicio, g.title, m.preferencias.sonidosVolumen / 100f) { estado.iniciandoConStart = null }
+    }
     estado.aviso?.let { Aviso(it, AioColores.Verde) { estado.aviso = null } }
     m.biblioteca.error?.let { Aviso(it, AioColores.Naranja) { m.biblioteca.error = null } }
 }
 
 /** La página de un juego con sus acciones de verdad. */
 @Composable
-private fun PantallaFicha(motor: MotorJuegos, estado: EstadoJuegos, g: Game) {
-    val ficha = remember(g.id) { EstadoFicha(g.userRating ?: 0, g.favorite) }
+private fun PantallaFicha(m: MotoresJuegos, estado: EstadoJuegos, g: Game) {
+    val motor = m.biblioteca
+    val p = m.preferencias
+    val ficha = remember(g.id) {
+        val reducir = m.reducirAnimaciones()
+        EstadoFicha(g.userRating ?: 0, g.favorite).apply {
+            animarEntrada = p.portadaAlAbrir && !reducir
+            chispas = p.favoritoChispas && !reducir
+            portadaAnimada = p.portadasAnimadas && p.animadasEnFicha && !reducir
+            transiciones = if (reducir) com.aio.juegos.Transiciones.Ninguna else p.transiciones
+        }
+    }
+    // Start: abrir el juego con la animación de inicio (la página no usa Start)
+    ManejarEntrada { e ->
+        if (e.tipo == TipoEvento.Pulsar && e.boton == Boton.Menu) { iniciarConStart(m, estado, g.id); true } else false
+    }
     val datos = remember(g, motor.juegos, motor.sesiones) { fichaDe(g, motor.juegos, motor.sesiones) }
     FichaJuego(
         datos, ficha, Modifier.fillMaxSize(),
@@ -166,7 +203,7 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
     val enDescubrir = estado.pestana == PestanaJuegos.Descubrir
     val panelDescubrir = enDescubrir && d.panelFiltros
     // con la página de un juego o de descarga encima, las pestañas no reciben botones
-    val libre = estado.ficha == null && estado.descarga == null && !estado.lossless
+    val libre = estado.ficha == null && estado.descarga == null && !estado.lossless && estado.iniciandoConStart == null
     val enAgregar = estado.pestana == PestanaJuegos.Agregar
     val catalogo = rememberCatalogo(m, d)
     ManejarMapa(mapa, activa = libre && !panelDescubrir) { e ->
@@ -188,6 +225,13 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
                     PestanaJuegos.Agregar -> estado.agregar?.ui?.moverVista()
                     else -> {}
                 }
+                true
+            }
+            // Start sobre una portada de la Biblioteca: abrir el juego con la animación de inicio (si no, Configuración)
+            Boton.Menu -> {
+                val k = mapa.enfocado as? String
+                if (estado.pestana != PestanaJuegos.Biblioteca || k == null || !k.startsWith("juego:")) return@ManejarMapa false
+                iniciarConStart(m, estado, k.removePrefix("juego:"))
                 true
             }
             Boton.X -> {

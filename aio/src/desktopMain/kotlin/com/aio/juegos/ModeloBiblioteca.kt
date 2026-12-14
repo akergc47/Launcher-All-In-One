@@ -138,6 +138,10 @@ class EstadoBiblioteca(
     var tamano by mutableStateOf(tamano)
     var panelAbierto by mutableStateOf(panelAbierto)
     var busqueda by mutableStateOf("")
+    /** De Configuración › Juegos: ícono de la tienda y amigos en cada portada; la enfocada se mueve si es animada. */
+    var conTienda by mutableStateOf(true)
+    var conAmigos by mutableStateOf(true)
+    var animadas by mutableStateOf(true)
 
     /** Cuántos filtros hay puestos (el número del botón «Filtros»). */
     val cuantosFiltros: Int get() =

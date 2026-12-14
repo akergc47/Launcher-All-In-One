@@ -1,5 +1,6 @@
 package com.aio.capturas
 
+import com.aio.juegos.PaginaAnimacionInicio
 import com.aio.juegos.PreferenciasJuegos
 import com.aio.configuracion.PaginaSonidos
 import com.aio.configuracion.PaginaBibliotecaPortadas
@@ -175,6 +176,22 @@ class CapturasTest {
     @Test fun ajustesSonidos() = capturar("AjustesSonidos", 1440, 1130) {
         MarcoConfiguracion(SeccionAjustes.Juegos, 3) {
             PaginaSonidos(PreferenciasJuegos(), "Cristal", "Despegue", "D:\\AIO\\Juegos\\Sonidos", "CD a consola")
+        }
+    }
+
+    @Test fun ajustesAnimInicio() = capturar("AjustesAnimInicio", 1440, 1240) { PaginaAnimacionInicio(elegida = 1) }
+
+    /** Sin ilustración: se revisa a ojo. */
+    @Test fun ajustesCarpetas() = capturar("App_AjustesCarpetas", 1440, 810) {
+        MarcoConfiguracion(SeccionAjustes.General, 4) {
+            com.aio.configuracion.PaginaCarpetas(
+                listOf(
+                    com.aio.configuracion.CarpetaAio("Datos de AIO", "Ajustes, temas y lo que AIO guarda", "C:\\Users\\Ana\\AppData\\Roaming\\AIO", "1.6 GB"),
+                    com.aio.configuracion.CarpetaAio("Juegos", "Tu biblioteca, portadas elegidas, sonidos y fuentes", "C:\\Users\\Ana\\AppData\\Roaming\\AIO\\Juegos", "1.5 GB"),
+                    com.aio.configuracion.CarpetaAio("Descargas de juegos", "Donde se guardan los juegos que bajas", "D:\\Juegos", "212.4 GB"),
+                ),
+                "48 MB de 200 MB", 200, false,
+            )
         }
     }
 

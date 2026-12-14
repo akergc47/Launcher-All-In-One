@@ -121,11 +121,16 @@ fun Modifier.enfocable(
 fun ManejarMapa(mapa: MapaEnfoque, activa: Boolean = true, extra: (EventoEntrada) -> Boolean = { false }) {
     ManejarEntrada(activa) { e ->
         if (e.baja) when (e.boton) {
-            Boton.Arriba, Boton.Abajo, Boton.Izquierda, Boton.Derecha -> return@ManejarEntrada mapa.mover(e.boton) || extra(e)
-            Boton.A -> if (e.tipo == TipoEvento.Pulsar && mapa.elegir()) return@ManejarEntrada true
+            Boton.Arriba, Boton.Abajo, Boton.Izquierda, Boton.Derecha -> {
+                if (mapa.mover(e.boton)) { com.aio.ui.SonidosNavegacion.mover(); return@ManejarEntrada true }
+                return@ManejarEntrada extra(e)
+            }
+            Boton.A -> if (e.tipo == TipoEvento.Pulsar && mapa.elegir()) { com.aio.ui.SonidosNavegacion.elegir(); return@ManejarEntrada true }
             else -> {}
         }
-        extra(e)
+        val usado = extra(e)
+        if (usado && e.tipo == TipoEvento.Pulsar && e.boton == Boton.B) com.aio.ui.SonidosNavegacion.atras()
+        usado
     }
 }
 

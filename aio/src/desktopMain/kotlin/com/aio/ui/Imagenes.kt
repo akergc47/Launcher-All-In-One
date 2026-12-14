@@ -74,12 +74,39 @@ suspend fun cargarImagen(ubicacion: String): ImageBitmap? {
  * (o si no se puede) no dibuja nada: se ve el color de la portada.
  */
 @Composable
-fun ImagenPortada(ubicacion: String, modifier: Modifier = Modifier) {
+fun ImagenPortada(ubicacion: String, modifier: Modifier = Modifier, animada: Boolean = false) {
     var imagen by remember(ubicacion) { mutableStateOf(cacheImagenes[ubicacion]) }
     LaunchedEffect(ubicacion) {
         if (imagen == null) imagen = cargarImagen(ubicacion)
     }
-    imagen?.let { Image(it, contentDescription = null, modifier = modifier, contentScale = ContentScale.Crop) }
+    // GIF o WebP animado: con [animada], sus cuadros en bucle con sus tiempos (si no, el primero)
+    var cuadro by remember(ubicacion) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(ubicacion, animada, imagen != null) {
+        cuadro = null
+        if (!animada || imagen == null) return@LaunchedEffect
+        val codec = withContext(Dispatchers.IO) {
+            runCatching { org.jetbrains.skia.Codec.makeFromData(org.jetbrains.skia.Data.makeFromBytes(archivoDe(ubicacion).readBytes())) }.getOrNull()
+        } ?: return@LaunchedEffect
+        val n = codec.frameCount
+        if (n <= 1) return@LaunchedEffect
+        val tiempos = codec.framesInfo.map { it.duration.coerceAtLeast(20) }
+        var i = 0
+        while (true) {
+            val bmp = withContext(Dispatchers.Default) {
+                runCatching {
+                    org.jetbrains.skia.Bitmap().also { b ->
+                        b.allocPixels(codec.imageInfo)
+                        codec.readPixels(b, i)
+                        b.setImmutable()
+                    }
+                }.getOrNull()
+            } ?: return@LaunchedEffect
+            cuadro = org.jetbrains.skia.Image.makeFromBitmap(bmp).toComposeImageBitmap()
+            kotlinx.coroutines.delay(tiempos[i].toLong())
+            i = (i + 1) % n
+        }
+    }
+    (cuadro ?: imagen)?.let { Image(it, contentDescription = null, modifier = modifier, contentScale = ContentScale.Crop) }
 }
 
 /** Imagen (archivo o dirección) completa dentro de su caja, a la izquierda (logos con fondo transparente). */

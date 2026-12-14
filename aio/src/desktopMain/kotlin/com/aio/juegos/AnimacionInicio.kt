@@ -61,10 +61,11 @@ import com.aio.ui.FilaCss
 import com.aio.ui.Justificar
 import com.aio.ui.Texto
 import com.aio.ui.absolutoCss
+import com.aio.ui.cajaCss
 import com.aio.ui.contornoCss
+import com.aio.ui.medida
 import com.aio.ui.flexCss
 import com.aio.ui.pesoCss
-import com.aio.ui.tarjeta
 import com.aio.ui.texto
 import com.aio.ui.titulo
 import kotlin.math.PI
@@ -186,10 +187,11 @@ private fun DrawScope.consola(t: Float, dx: Float = 0f, dy: Float = 0f) {
         val forma = RoundRect(120f, 62f, 290f, 128f, CornerRadius(12f, 12f))
         rr(120f, 62f, 170f, 66f, 12f, Consola)
         clipPath(Path().apply { addRoundRect(forma) }) { drawRect(ConsolaSombra, Offset(120f, 123f), Size(170f, 5f)) }
-        // la luz: se prende al final (ledOn: 60 % → 72 %)
+        // la luz: se prende al final (ledOn: 60 % → 72 %). En la ilustración .led no tiene position, así que
+        // right/top no cuentan y queda arriba a la izquierda de la consola
         val on = kf(t, Ease, 0f to 0f, 0.6f to 0f, 0.72f to 1f, 1f to 1f)
-        if (on > 0f) desenfocado(268f, 76f, 8f, 8f, 4f, Verde.copy(alpha = on), 5f)
-        drawCircle(lerp(Apagado, Verde, on), 4f, Offset(272f, 80f))
+        if (on > 0f) desenfocado(120f, 62f, 8f, 8f, 4f, Verde.copy(alpha = on), 5f)
+        drawCircle(lerp(Apagado, Verde, on), 4f, Offset(124f, 66f))
     }
 }
 
@@ -398,9 +400,10 @@ fun PaginaAnimacionInicio(
                 val es = a.n == elegida
                 ColumnaCss(
                     Modifier.size(360.dp, 336.dp)
+                        // elegida: borde azul y box-shadow 0 0 0 2px azul
                         .let { if (es) it.contornoCss(2.dp, Azul, 16.dp, 0.dp) else it }
-                        .tarjeta()
-                        .let { if (es) it.border(1.dp, Azul, RoundedCornerShape(16.dp)) else it }
+                        .medida("caja", "card")
+                        .cajaCss(fondo = AioColores.Tarjeta, radio = 16.dp, borde = 1.dp, colorBorde = if (es) Azul else AioColores.BordeTarjeta)
                         .padding(14.dp),
                     separacion = 10.dp,
                 ) {

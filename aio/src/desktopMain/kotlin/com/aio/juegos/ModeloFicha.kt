@@ -123,6 +123,11 @@ enum class PanelFicha { Ninguno, Editar, Portadas, Partidas, Similares }
 
 /** Lo que pasa en la página de un juego (calificación, favorito, paneles y animaciones). */
 class EstadoFicha(calificacion: Int = 0, favorito: Boolean = false) {
+    /** De Configuración › Juegos › Sonidos, música y animaciones (y «Animadas también en la página del juego»). */
+    var animarEntrada by mutableStateOf(true)
+    var chispas by mutableStateOf(true)
+    var portadaAnimada by mutableStateOf(false)
+    var transiciones by mutableStateOf(Transiciones.Completas)
     var calificacion by mutableIntStateOf(calificacion)
     /** Cambia con cada calificación (vuelve a lanzar la animación del nombre). */
     var giro by mutableIntStateOf(0)

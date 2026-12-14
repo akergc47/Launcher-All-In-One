@@ -249,7 +249,7 @@ private val CurvaEntrada = CubicBezierEasing(0.2f, 1.2f, 0.35f, 1f)
 @Composable
 private fun PortadaFicha(d: FichaDatos, estado: EstadoFicha) {
     val entrada = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { entrada.animateTo(1f, tween(700, easing = LinearEasing)) }
+    LaunchedEffect(Unit) { if (estado.animarEntrada) entrada.animateTo(1f, tween(700, easing = LinearEasing)) else entrada.snapTo(1f) }
     val apriete = remember { Animatable(1f) }
     LaunchedEffect(estado.presionada) {
         if (estado.presionada == 0) return@LaunchedEffect
@@ -283,7 +283,7 @@ private fun PortadaFicha(d: FichaDatos, estado: EstadoFicha) {
             colorInsignia = d.tienda.color,
             fondoMovil = if (d.portada == null) d.degradadoPortada else null,
         ) {
-            if (d.portada != null) ImagenPortada(d.portada, Modifier.fillMaxSize())
+            if (d.portada != null) ImagenPortada(d.portada, Modifier.fillMaxSize(), estado.portadaAnimada)
             CajaCss(Modifier.fillMaxSize().padding(10.dp), alineacion = Alignment.BottomStart) {
                 Texto(d.nombre, texto(13.sp, FontWeight.Bold, Color.White, interlineado = 15.6.sp))
             }
@@ -440,7 +440,7 @@ private fun Favorito(estado: EstadoFicha, acciones: AccionesFicha) {
             val t = (golpe.value * 600f / 550f).coerceAtMost(1f)
             val e = clavesCss(t, CubicBezierEasing(0.2f, 1.8f, 0.4f, 1f), 0f to 0.3f, 0.55f to 1.35f, 1f to 1f)
             AioIcono(rellenar(AioIconos.Corazon), rojo, 22.dp, Modifier.graphicsLayer { scaleX = e; scaleY = e })
-            if (golpe.value < 1f) {
+            if (golpe.value < 1f && estado.chispas) {
                 // burst: cada chispa de 6 se va a su lugar, se encoge a .2 y se apaga (0.6 s, ease-out)
                 val c = com.aio.ui.EaseOutCss.transform(golpe.value)
                 Chispas.forEach { (color, dx, dy) ->

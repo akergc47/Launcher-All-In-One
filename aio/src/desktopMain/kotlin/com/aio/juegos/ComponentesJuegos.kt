@@ -126,6 +126,8 @@ fun PortadaJuego(
     alto: Dp = tamano.alto,
     /** Sin la línea de horas (portadas de juegos que no son tuyos, p. ej. en Similares). */
     sinDetalle: Boolean = false,
+    /** La portada animada se mueve (la enfocada, con «Descargar portadas animadas»). */
+    animada: Boolean = false,
 ) {
     val amigos = if (conAmigos) j.amigos else emptyList()
     val circulos = if (amigos.size <= 2) amigos.map { it.nombre.take(1).uppercase() to it.color }
@@ -140,6 +142,7 @@ fun PortadaJuego(
         colorInsignia = j.tienda.color,
         fondoMovil = if (enfocada && j.portada == null) degradadoPortada(j.color) else null,
         imagen = j.portada,
+        animada = animada,
     ) {
         CajaCss(Modifier.fillMaxSize().padding(10.dp), alineacion = Alignment.BottomStart) {
             val resto = if (circulos.isEmpty()) 0.dp else (14 + 13 * circulos.size).dp

@@ -29,7 +29,7 @@ import com.aio.ui.TinteCapas
 import java.util.Properties
 
 /** Lo que se ve encima de las secciones (pantallas completas). */
-enum class Encima { Nada, Configuracion, Temas, Editor }
+enum class Encima { Nada, Configuracion, Temas, Editor, AnimacionInicio }
 
 /**
  * Estado de AIO y lo que se guarda entre sesiones (aio.properties en la carpeta de datos).

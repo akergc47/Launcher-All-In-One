@@ -99,11 +99,15 @@ fun BibliotecaJuegos(
             RejillaCss(1, autoLlenar = estado.tamano.ancho, separacion = 14.dp, separacionFilas = 16.dp) {
                 visibles.forEachIndexed { i, j ->
                     val clave = claveJuego(j)
+                    val enfocada = if (mapa != null) mapa.enfocado == clave else i == enfocadoSinMapa
                     PortadaJuego(
                         j,
                         estado.tamano,
-                        enfocada = if (mapa != null) mapa.enfocado == clave else i == enfocadoSinMapa,
+                        enfocada = enfocada,
                         modifier = Modifier.accion(clave, 12.dp, anillo = false) { acciones.alAbrir(j) },
+                        conTienda = estado.conTienda,
+                        conAmigos = estado.conAmigos,
+                        animada = enfocada && estado.animadas,
                     )
                 }
             }

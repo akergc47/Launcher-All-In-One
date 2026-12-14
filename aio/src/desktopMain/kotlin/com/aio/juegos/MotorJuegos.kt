@@ -20,6 +20,7 @@ import com.aio.juegos.motor.GameSource
 import com.aio.juegos.motor.HowLongToBeat
 import com.aio.juegos.motor.LaunchResult
 import com.aio.juegos.motor.LibraryMerger
+import com.aio.juegos.motor.MediaType
 import com.aio.juegos.motor.PlaySession
 import com.aio.juegos.motor.PlaytimeMonitor
 import com.aio.juegos.motor.ScanResult
@@ -224,6 +225,8 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
     /** Portada, fondo y logo para los que no tienen: imágenes de Steam (sin clave) o SteamGridDB (con tu clave). */
     fun buscarPortadaSiFalta(g: Game) {
         if (g.artwork.cover != null && g.artwork.hero != null) return
+        // «Buscar portadas que falten» (para juegos y apps agregados a mano)
+        if (preferencias?.buscarPortadas == false && (g.source == GameSource.MANUAL || g.source == GameSource.INSTALLED)) return
         alcance.launch {
             val clave = AlmacenClaves.cargar()[ServicioClave.SteamGridDB]?.valor.orEmpty()
             val (arte, idSteam) = runCatching { buscarArte(g, clave) }.getOrNull() ?: return@launch
@@ -238,13 +241,27 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
         val idSteam = g.steamAppId ?: runCatching {
             SteamStoreArtwork.search(g.title).firstOrNull { HowLongToBeat.similarity(it.name, g.title) > 0.8 }?.id
         }.getOrNull()
-        if (idSteam != null) return SteamLibrary.defaultArtwork(idSteam) to idSteam
-        if (claveSgdb.isBlank()) return null
-        val sgdb = SteamGridDb(claveSgdb)
-        val m = sgdb.search(g.title).firstOrNull() ?: return null
-        fun primera(k: ArtworkKind) = runCatching { sgdb.artwork(m.id, k, animated = false).firstOrNull() }.getOrNull()
-            ?.let { ArtworkRef(it.url, it.mediaType) }
-        return GameArtwork(cover = primera(ArtworkKind.COVER), hero = primera(ArtworkKind.HERO), logo = primera(ArtworkKind.LOGO)) to null
+        val p = preferencias
+        val todos = p?.todosLosFormatos ?: true
+        val animadas = p?.portadasAnimadas ?: true
+        val sgdb = claveSgdb.takeIf { it.isNotBlank() }?.let { SteamGridDb(it) }
+        val idSgdb = sgdb?.let { s ->
+            runCatching { idSteam?.let { s.gameIdForSteamApp(it) } ?: s.search(g.title).firstOrNull()?.id }.getOrNull()
+        }
+        // «Descargar portadas animadas»: la portada animada de SteamGridDB (si hay) en lugar de la fija
+        val animada = if (animadas && sgdb != null && idSgdb != null) {
+            runCatching { sgdb.artwork(idSgdb, ArtworkKind.COVER, animated = true).firstOrNull { it.mediaType == MediaType.ANIMATED } }.getOrNull()
+                ?.let { ArtworkRef(it.url, it.mediaType) }
+        } else null
+        val arte = if (idSteam != null) SteamLibrary.defaultArtwork(idSteam)
+        else if (sgdb != null && idSgdb != null) {
+            fun primera(k: ArtworkKind) = runCatching { sgdb.artwork(idSgdb, k, animated = false).firstOrNull() }.getOrNull()
+                ?.let { ArtworkRef(it.url, it.mediaType) }
+            GameArtwork(cover = primera(ArtworkKind.COVER), hero = primera(ArtworkKind.HERO), logo = primera(ArtworkKind.LOGO))
+        } else return null
+        // «Bajar todos los formatos» apagado: solo la portada
+        val conAnimada = if (animada != null) arte.copy(cover = animada) else arte
+        return (if (todos) conAnimada else GameArtwork(cover = conAnimada.cover)) to idSteam
     }
 
     // ───────────── Jugar ─────────────
@@ -287,6 +304,9 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
             if (r is LaunchResult.Failed) withContext(Dispatchers.Main) { error = r.message }
         }
     }
+
+    /** Configuración › Juegos (la pone quien crea el motor; sin ella, lo de fábrica). */
+    var preferencias: PreferenciasJuegos? = null
 
     /** El atajo que AIO envía a Lossless Scaling («ctrl+alt+s»; lo pone Configuración). */
     var atajoLossless: () -> String = { "ctrl+alt+s" }
@@ -430,12 +450,17 @@ internal const val ETIQUETA_JUEGO = "aio:juego"
 /** Programas agregados a mano o instalados que no son juegos: la portada dice «App» y no cuentan en las estadísticas. */
 internal val Game.esApp: Boolean get() = (source == GameSource.MANUAL || source == GameSource.INSTALLED) && ETIQUETA_JUEGO !in tags
 
-internal fun Game.aBiblioteca(): JuegoBiblioteca = JuegoBiblioteca(
+/** [horas]: de dónde salen las horas («Horas jugadas» en Configuración › Juegos). */
+internal fun Game.aBiblioteca(horas: HorasJugadas = HorasJugadas.Combinar): JuegoBiblioteca = JuegoBiblioteca(
     id = id,
     nombre = title,
     tienda = tiendaDe(source),
     color = colorDe(id),
-    minutos = playtimeMinutes,
+    minutos = when (horas) {
+        HorasJugadas.Combinar -> playtimeMinutes
+        HorasJugadas.SoloTiendas -> importedMinutes
+        HorasJugadas.SoloAio -> trackedMinutes
+    },
     esApp = esApp,
     instalado = installed,
     favorito = favorite,

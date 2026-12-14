@@ -23,6 +23,8 @@ kotlin {
                 implementation("org.xerial:sqlite-jdbc:3.47.1.0")
                 // manifiesto de Ludusavi (dónde guarda cada juego sus partidas)
                 implementation("org.yaml:snakeyaml:2.3")
+                // .ogg para «Mis sonidos» (javax.sound solo lee .wav): se decodifica con JOrbis
+                implementation("com.googlecode.soundlibs:jorbis:0.0.17.4")
             }
         }
         val desktopTest by getting {
