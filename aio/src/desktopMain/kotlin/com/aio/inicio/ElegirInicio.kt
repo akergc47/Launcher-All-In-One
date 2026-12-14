@@ -60,11 +60,11 @@ enum class EstiloInicio(val letra: String, val nombre: String, val descripcion: 
     Panel("D", "Panel", "Widgets que tú acomodas"),
     Carrusel("E", "Carrusel 3D", "Portadas que giran"),
     Minimal("F", "Minimal", "Reloj y pocos botones"),
-    Columnas("G", "Columnas", "Juegos, Música, Cine y TV"),
+    Columnas("G", "Columnas", "Juegos, Música y Cine"),
 }
 
 /** Los ocho pasos del primer inicio (diseno/ilustraciones/PrimerInicio*.dc.html). */
-val PasosPrimerInicio = listOf("Bienvenida", "Carpeta principal", "Elige tu inicio", "Color y tema", "Tiendas y horas", "Música y TV", "Control y atajos", "Listo")
+val PasosPrimerInicio = listOf("Bienvenida", "Carpeta principal", "Elige tu inicio", "Color y tema", "Tiendas y horas", "Música", "Control y atajos", "Listo")
 
 /**
  * Panel izquierdo del primer inicio (300 px): AIO con «Configuración inicial · Paso N de 8», los pasos (hechos con

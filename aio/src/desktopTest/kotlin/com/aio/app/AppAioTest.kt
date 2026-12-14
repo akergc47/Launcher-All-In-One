@@ -65,7 +65,7 @@ class AppAioTest {
             assertEquals(Seccion.Juegos, estado.seccion, "E (RB) va a la sección siguiente")
             tecla(e, Key.Q)
             tecla(e, Key.Q)
-            assertEquals(Seccion.Navegador, estado.seccion, "Q (LB) da la vuelta")
+            assertEquals(Seccion.Cine, estado.seccion, "Q (LB) da la vuelta")
             tecla(e, Key.E)
             assertEquals(Seccion.Inicio, estado.seccion)
             tecla(e, Key.DirectionRight)

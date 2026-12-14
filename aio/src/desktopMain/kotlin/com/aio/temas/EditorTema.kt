@@ -551,7 +551,6 @@ private fun BarraVista(estado: EstadoEditorTema) {
                 }
                 AioIcono(AioIconos.Musica, AioColores.Texto, 18.dp)
                 AioIcono(AioIconos.Cine, AioColores.Texto, 18.dp)
-                AioIcono(AioIconos.Tv, AioColores.Texto, 18.dp)
             }
         },
         derecha = { Texto("7:24 p. m.", texto(12.sp), sinCorte = true) },

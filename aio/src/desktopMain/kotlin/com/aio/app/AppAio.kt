@@ -98,9 +98,9 @@ import com.aio.ui.titulo
 private const val AnchoDiseno = 1440f
 
 /**
- * AIO: las secciones (Inicio, Juegos, Música, Cine, TV en vivo, Navegador), Configuración, los temas y el editor,
+ * AIO: las secciones (Inicio, Juegos, Música, Cine), Configuración, los temas y el editor,
  * con control (XInput) y teclado. [cine] es Nuvio (se dibuja con su propia escala). [abrirEnlace] abre una página
- * (en el navegador de AIO cuando exista; mientras, en el del sistema).
+ * (en el navegador del sistema).
  */
 @Composable
 fun AppAio(
@@ -192,7 +192,7 @@ fun AppAio(
                     if (e.tipo != TipoEvento.Pulsar) return@ManejarEntrada false
                     when (e.boton) {
                         Boton.LB, Boton.RB -> {
-                            val secciones = Seccion.entries.filter { escritorio || it != Seccion.Navegador }
+                            val secciones = Seccion.entries
                             val i = secciones.indexOf(estado.seccion).coerceAtLeast(0)
                             val d = if (e.boton == Boton.LB) -1 else 1
                             estado.seccion = secciones[(i + d + secciones.size) % secciones.size]
@@ -243,13 +243,7 @@ private fun SeccionActual(
         }
         else -> ColumnaCss(Modifier.fillMaxSize()) {
             BarraSuperior(estado.seccion)
-            Pendiente(
-                when (estado.seccion) {
-                    Seccion.Musica -> "Música llega en el bloque 5."
-                    Seccion.Tv -> "TV en vivo llega en el bloque 6."
-                    else -> "El Navegador llega en el bloque 6."
-                },
-            )
+            Pendiente("Música llega en el bloque 5.")
         }
     }
 }
@@ -295,10 +289,10 @@ private fun InicioActual(estado: EstadoAio, motores: MotoresJuegos, juegos: Esta
         if (!e.baja) return@ManejarEntrada false
         if (tema == null && estado.estiloInicio == EstiloInicio.Columnas) {
             val c = datos.columnas ?: return@ManejarEntrada false
-            val filas = listOf(c.juegos, c.musica, c.cine, c.tv).map { it.size }
+            val filas = listOf(c.juegos, c.musica, c.cine).map { it.size }
             when (e.boton) {
                 Boton.Izquierda -> estado.columnaInicio = (estado.columnaInicio - 1).coerceAtLeast(0)
-                Boton.Derecha -> estado.columnaInicio = (estado.columnaInicio + 1).coerceAtMost(3)
+                Boton.Derecha -> estado.columnaInicio = (estado.columnaInicio + 1).coerceAtMost(2)
                 Boton.Arriba -> estado.enfocadoInicio = (estado.enfocadoInicio - 1).coerceAtLeast(0)
                 Boton.Abajo -> estado.enfocadoInicio = (estado.enfocadoInicio + 1).coerceAtMost(filas[estado.columnaInicio] - 1)
                 else -> return@ManejarEntrada false

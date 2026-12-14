@@ -106,8 +106,7 @@ fun InicioPanel(p: DatosPanel, modifier: Modifier = Modifier) {
                     Widget("DESCARGAS") { Descargas(p) }
                     Widget("AMIGOS EN LÍNEA") { Amigos(p) }
                     Widget("TU SEMANA") { TuSemana(p) }
-                    Widget("TV AHORA") { TvAhora(p) }
-                    Widget("NUEVO EN TUS FUENTES") {
+                    Widget("NUEVO EN TUS FUENTES", Modifier.columnasCss(2)) {
                         FilaCss(separacion = 8.dp) {
                             val abrir = com.aio.datos.LocalAbrirSugerencia.current
                             p.nuevoEnFuentes.forEachIndexed { i, c ->
@@ -278,23 +277,3 @@ private fun TuSemana(p: DatosPanel) {
     Texto(p.resumenSemana, texto(12.sp, color = TextoClaro), sinCorte = true)
 }
 
-@Composable
-private fun TvAhora(p: DatosPanel) {
-    CajaCss(
-        Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(12.dp))
-            .background(degradadoLinealCss(135f, 0f to Color(0xFF1E3A2A), 1f to Color(0xFF2A3D1E))),
-    ) {
-        CajaCss(
-            Modifier.absolutoCss(izquierda = 8.dp, arriba = 8.dp).clip(RoundedCornerShape(6.dp)).background(AioColores.Rojo)
-                .padding(PaddingValues(horizontal = 7.dp, vertical = 2.dp)),
-        ) { Texto("EN VIVO", texto(10.sp, FontWeight.ExtraBold), sinCorte = true) }
-    }
-    Texto(
-        buildAnnotatedString {
-            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(p.tvPartido) }
-            append(" · ${p.tvCanal}")
-        },
-        texto(12.sp),
-        sinCorte = true,
-    )
-}

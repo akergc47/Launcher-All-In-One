@@ -23,7 +23,7 @@ import java.time.ZoneId
 
 /*
  * Lo que muestra el Inicio con la biblioteca de verdad. La parte de juegos (últimos juegos, continuar, fijados,
- * cuántos hay) sale de la biblioteca; lo de Música, Cine y TV sigue con los datos de ejemplo hasta que lleguen sus
+ * cuántos hay) sale de la biblioteca; lo de Música y Cine sigue con los datos de ejemplo hasta que lleguen sus
  * secciones (bloques 4, 5 y 6).
  */
 

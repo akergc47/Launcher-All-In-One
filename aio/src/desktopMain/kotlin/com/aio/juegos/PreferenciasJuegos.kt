@@ -19,7 +19,7 @@ enum class HorasJugadas(val titulo: String) {
 /** «Transiciones entre páginas». */
 enum class Transiciones(val titulo: String) { Completas("Completas"), Sencillas("Sencillas"), Ninguna("Ninguna") }
 
-/** «Modo Big Picture»: cuándo AIO se maneja con control (pistas de botones, sin Navegador). */
+/** «Modo Big Picture»: cuándo AIO se maneja con control (pistas de botones). */
 enum class ModoBigPicture(val titulo: String) {
     Automatico("Al conectar un control"),
     Siempre("Siempre"),

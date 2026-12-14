@@ -112,7 +112,7 @@ fun InicioMinimal(
                 FilaCss(Modifier.padding(top = 70.dp), separacion = 34.dp) {
                     val secciones = listOf(
                         AioIconos.Juegos to "Juegos", AioIconos.Musica to "Música", AioIconos.Cine to "Cine",
-                        AioIconos.Tv to "TV en vivo", AioIconos.Navegador to "Navegador", AioIconos.Engrane to "Ajustes",
+                        AioIconos.Engrane to "Ajustes",
                     )
                     secciones.forEachIndexed { i, (icono, nombre) -> CirculoSeccion(icono, nombre, i == enfocado) }
                 }

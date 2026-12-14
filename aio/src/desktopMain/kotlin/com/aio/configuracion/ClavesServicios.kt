@@ -184,7 +184,7 @@ private val Mono = FontFamily.Monospace
 
 /**
  * «Claves de servicios» (diseno/ilustraciones/AjustesClaves.dc.html): cada clave con su estado, Pegar y cómo
- * conseguirla. La que está abierta muestra el campo, Probar y los pasos con «Abrir en el navegador de AIO».
+ * conseguirla. La que está abierta muestra el campo, Probar y los pasos con «Abrir en el navegador».
  */
 @Composable
 fun PaginaClaves(
@@ -219,7 +219,7 @@ fun PaginaClaves(
         }
     }
     Texto(
-        "Trakt no usa clave: se conecta con un código en Configuración › Cine › Seguimiento. Con control, «Abrir en el navegador de AIO» abre la página con el teclado en pantalla listo.",
+        "Trakt no usa clave: se conecta con un código en Configuración › Cine › Seguimiento. Con control, «Abrir en el navegador» abre la página con el teclado en pantalla listo.",
         texto(12.sp, color = AioColores.Apagado), Modifier.padding(start = 4.dp),
     )
 }
@@ -353,7 +353,7 @@ private fun FilaClaveAbierta(
             FilaCss(Modifier.padding(top = 2.dp), separacion = 10.dp, envolver = true) {
                 Boton(Modifier.accion("pagina", 12.dp) { alAbrirPagina(s) }, fondo = acento) {
                     AioIcono(AioIconos.Navegador, Color.White, 17.dp)
-                    Texto("Abrir en el navegador de AIO", texto(14.sp, FontWeight.Bold, Color.White), sinCorte = true)
+                    Texto("Abrir en el navegador", texto(14.sp, FontWeight.Bold, Color.White), sinCorte = true)
                 }
                 Texto(s.pagina, texto(12.sp, color = Color(0xFF8A94A8), familia = Mono), sinCorte = true)
             }
@@ -363,7 +363,7 @@ private fun FilaClaveAbierta(
 
 /**
  * La página de claves con su estado: carga lo guardado, guarda cada cambio en esta PC y prueba la clave sola al
- * pegarla («AIO la prueba sola»). [abrirPagina] abre la dirección (en el navegador de AIO).
+ * pegarla («AIO la prueba sola»). [abrirPagina] abre la dirección (en el navegador del sistema).
  */
 @Composable
 fun PaginaClavesViva(abrirPagina: (String) -> Unit, abierta: ServicioClave? = ServicioClave.SteamGridDB) {

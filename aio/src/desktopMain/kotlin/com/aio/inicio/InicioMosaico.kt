@@ -103,8 +103,6 @@ fun InicioMosaico(datos: DatosInicio, modifier: Modifier = Modifier) {
                     AioIconos.Cine, "Cine",
                     datos.seguirViendo?.let { "Seguir viendo: ${it.titulo} · ${it.episodio}" } ?: "Películas y series",
                 )
-                AccesoSeccion(AioIconos.Tv, "TV en vivo", "${datos.canalesTv} canales")
-                AccesoSeccion(AioIconos.Navegador, "Navegador", "${datos.pestanasNavegador} pestañas abiertas")
                 datos.descarga?.let { d ->
                     ColumnaCss(Modifier.tarjeta().padding(14.dp), separacion = 8.dp) {
                         Texto("DESCARGAS", texto(12.sp, FontWeight.Bold, AioColores.Apagado), sinCorte = true)

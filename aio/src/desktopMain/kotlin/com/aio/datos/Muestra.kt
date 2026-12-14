@@ -54,7 +54,7 @@ data class UltimaCancion(
 /** «Continuar jugando»: el último juego abierto. */
 data class ContinuarJugando(val juego: JuegoReciente, val ultimaVez: String, val amigosJugando: Int = 0)
 
-/** Un renglón de una columna del Inicio Columnas (juego, canción, película o canal). */
+/** Un renglón de una columna del Inicio Columnas (juego, canción o película). */
 data class ElementoColumna(val titulo: String, val detalle: String, val color: Color, val redondo: Boolean = false)
 
 /** Lo que muestra cada columna del Inicio Columnas. */
@@ -62,7 +62,6 @@ data class ColumnasInicio(
     val juegos: List<ElementoColumna>,
     val musica: List<ElementoColumna>,
     val cine: List<ElementoColumna>,
-    val tv: List<ElementoColumna>,
 )
 
 /** Una tarjeta de «Para ti» (de la pestaña Descubrir). */
@@ -89,8 +88,6 @@ data class DatosInicio(
     /** Juegos instalados (de [totalBiblioteca]). */
     val instalados: Int = 0,
     val paraTi: List<Sugerencia> = emptyList(),
-    val canalesTv: Int = 0,
-    val pestanasNavegador: Int = 0,
     val columnas: ColumnasInicio? = null,
 )
 
@@ -129,8 +126,6 @@ object Muestra {
             Sugerencia("Recién estrenado", "Salió esta semana", Color(0xFF6B2E5A)),
             Sugerencia("Oferta", "-60 % en una tienda", Color(0xFF5A6B2E)),
         ),
-        canalesTv = 412,
-        pestanasNavegador = 3,
         columnas = ColumnasInicio(
             juegos = listOf(
                 ElementoColumna("HELLDIVERS 2", "315 h · ayer", Color(0xFF2E4A7A)),
@@ -149,12 +144,6 @@ object Muestra {
                 ElementoColumna("Película de ejemplo", "En tu lista", Color(0xFF7A2E2E)),
                 ElementoColumna("Serie de ejemplo", "Nuevo episodio", Color(0xFF2E5F7A)),
                 ElementoColumna("Documental", "Recomendado", Color(0xFF4A4F5C)),
-            ),
-            tv = listOf(
-                ElementoColumna("Red Deportiva 2", "Águilas vs Halcones · en vivo", Color(0xFF1E3A2A)),
-                ElementoColumna("Noticias 24", "Noticiero de la noche", Color(0xFF2E4A7A)),
-                ElementoColumna("Cine Clásico", "El último faro", Color(0xFF3D2E7A)),
-                ElementoColumna("Deportes hoy", "3 en vivo", Color(0xFF7A2E2E)),
             ),
         ),
     )

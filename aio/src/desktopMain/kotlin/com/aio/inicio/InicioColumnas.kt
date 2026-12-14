@@ -70,7 +70,7 @@ fun FondoColumnas() {
 
 /**
  * Inicio · Columnas. Ilustración: diseno/ilustraciones/InicioColumnas.dc.html.
- * Cuatro columnas de vidrio (Juegos, Música, Cine, TV en vivo), cada una con su color arriba, cuatro renglones y
+ * Tres columnas de vidrio (Juegos, Música, Cine), cada una con su color arriba, cuatro renglones y
  * «Ver todo». Izquierda/derecha cambia de columna.
  */
 @Composable
@@ -90,7 +90,6 @@ fun InicioColumnas(datos: DatosInicio, modifier: Modifier = Modifier, columna: I
                     ColumnaVidrio(AioIconos.Juegos, "Juegos", Color(0xFF7C5CFF).copy(alpha = 0.25f), c.juegos, altoImagen = 72, enfocado = if (columna == 0) renglon else -1)
                     ColumnaVidrio(AioIconos.Musica, "Música", Color(0xFF3FCF8E).copy(alpha = 0.2f), c.musica, enfocado = if (columna == 1) renglon else -1)
                     ColumnaVidrio(AioIconos.Cine, "Cine", Color(0xFFE5484D).copy(alpha = 0.2f), c.cine, enfocado = if (columna == 2) renglon else -1)
-                    ColumnaVidrio(AioIconos.Tv, "TV en vivo", Color(0xFF2F7BFF).copy(alpha = 0.22f), c.tv, enfocado = if (columna == 3) renglon else -1)
                 }
                 FilaPistas(PistasColumnas)
             }

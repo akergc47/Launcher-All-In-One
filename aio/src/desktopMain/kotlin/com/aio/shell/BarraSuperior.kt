@@ -42,14 +42,12 @@ import com.aio.ui.texto
 import kotlin.math.floor
 import kotlin.math.max
 
-/** Secciones de AIO en el orden de la barra (LB/RB). El Navegador solo se ve en modo escritorio. */
+/** Secciones de AIO en el orden de la barra (LB/RB). */
 enum class Seccion(val titulo: String, val icono: () -> ImageVector) {
     Inicio("Inicio", { AioIconos.Inicio }),
     Juegos("Juegos", { AioIconos.Juegos }),
     Musica("Música", { AioIconos.Musica }),
     Cine("Cine", { AioIconos.Cine }),
-    Tv("TV en vivo", { AioIconos.Tv }),
-    Navegador("Navegador", { AioIconos.Navegador }),
 }
 
 /** Qué hacen los botones de la barra (los pone la app; en las capturas no hacen nada). */
@@ -62,7 +60,7 @@ class AccionesBarra(
 
 val LocalAccionesBarra = androidx.compose.runtime.staticCompositionLocalOf { AccionesBarra() }
 
-/** Modo escritorio (sin control conectado): se ve el Navegador. En Big Picture (con control) se oculta. */
+/** Modo escritorio (sin control conectado); en Big Picture (con control) vale falso. */
 val LocalModoEscritorio = androidx.compose.runtime.compositionLocalOf { true }
 
 /** Clic sin efecto de onda (como en las ilustraciones). */
@@ -87,7 +85,6 @@ fun BarraSuperior(
     activa: Seccion?,
     modifier: Modifier = Modifier,
     enConfiguracion: Boolean = false,
-    mostrarNavegador: Boolean = LocalModoEscritorio.current,
     estado: EstadoSistema = EstadoSistema(),
     /** «minmax(0,1fr) auto minmax(0,1fr)» (algunas ilustraciones): los lados miden igual aunque la derecha no quepa. */
     ladosIguales: Boolean = false,
@@ -108,7 +105,7 @@ fun BarraSuperior(
             // justify-content:center no mueve nada: la columna del centro ya mide lo que su contenido
             FilaCss(separacion = 6.dp, envolver = true) {
                 Kbd("LB", Modifier.padding(end = 4.dp))
-                Seccion.entries.filter { mostrarNavegador || it != Seccion.Navegador }.forEach { s ->
+                Seccion.entries.forEach { s ->
                     if (s == activa) {
                         Boton(
                             Modifier.alTocar { acciones.alElegirSeccion(s) },

@@ -135,7 +135,7 @@ fun PaginaTiendas(
 }
 
 /**
- * Configuración › Juegos › Menú rápido y Big Picture. Big Picture: pistas de botones y sin Navegador; por defecto
+ * Configuración › Juegos › Menú rápido y Big Picture. Big Picture: pistas de botones; por defecto
  * cambia solo al conectar o soltar un control. El menú rápido llega con los menús (bloque 3): aquí se dice cómo abrirá.
  */
 @Composable
@@ -143,7 +143,7 @@ fun PaginaMenuRapido(p: PreferenciasJuegos, enBigPicture: Boolean) {
     Grupo("Big Picture") {
         FilaValor(
             "modoBigPicture", AioIconos.Monitor, "Modo Big Picture",
-            if (enBigPicture) "Ahora: Big Picture (sin Navegador, todo con control)" else "Ahora: escritorio",
+            if (enBigPicture) "Ahora: Big Picture (todo con control)" else "Ahora: escritorio",
             p.modoBigPicture.titulo,
         ) { p.modoBigPicture = siguiente(p.modoBigPicture, ModoBigPicture.entries) }
     }

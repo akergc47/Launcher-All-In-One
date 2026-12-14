@@ -176,7 +176,7 @@ fun PaginaSonidos(
         EtiquetaGrupo("Se pausa sola cuando")
         FilaCss(Modifier.fillMaxWidth(), separacion = 8.dp, envolver = true) {
             Pausa("pausaMusica", "Escuchas música", p.pausaMusica) { p.pausaMusica = it }
-            Pausa("pausaCine", "Ves Cine o TV", p.pausaCine) { p.pausaCine = it }
+            Pausa("pausaCine", "Ves Cine", p.pausaCine) { p.pausaCine = it }
             Pausa("pausaJuego", "Abres un juego", p.pausaJuego) { p.pausaJuego = it }
         }
         Texto(

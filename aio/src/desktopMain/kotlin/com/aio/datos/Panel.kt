@@ -17,8 +17,6 @@ data class DatosPanel(
     val semana: List<Int>,
     val diaResaltado: Int,
     val resumenSemana: String,
-    val tvPartido: String,
-    val tvCanal: String,
     val nuevoEnFuentes: List<Color>,
     val fijados: List<JuegoReciente>,
     val seguirViendo: SeguirViendo,
@@ -45,8 +43,6 @@ object MuestraPanel {
         semana = listOf(24, 43, 14, 57, 36, 74, 31),
         diaResaltado = 5,
         resumenSemana = "14.2 h esta semana · +3 h",
-        tvPartido = "Águilas vs Halcones",
-        tvCanal = "Red Deportiva 2",
         nuevoEnFuentes = listOf(Color(0xFF7A5A2E), Color(0xFF4A4F5C), Color(0xFF2E5F7A), Color(0xFF6B2E5A)),
         fijados = listOf(
             JuegoReciente("Bodycam", "", Color(0xFF3D2E7A), Tienda.Steam),

@@ -112,25 +112,6 @@ enum class SeccionAjustes(val nombre: String, val icono: () -> ImageVector, val 
             EntradaMenu({ AioIconos.Info }, "Acerca de Nuvio y licencias"),
         ),
     ),
-    Tv(
-        "TV en vivo", { AioIconos.Tv },
-        listOf(
-            EntradaMenu({ AioIconos.Lista }, "Fuentes y listas"),
-            EntradaMenu({ AioIconos.Reloj }, "Guía de programación"),
-            EntradaMenu({ AioIconos.Jugar }, "Reproducción"),
-            EntradaMenu({ AioIconos.Destello }, "Deportes"),
-            EntradaMenu({ AioIconos.Candado }, "Control parental"),
-        ),
-    ),
-    Navegador(
-        "Navegador", { AioIconos.Navegador },
-        listOf(
-            EntradaMenu({ AioIconos.Navegador }, "General"),
-            EntradaMenu({ AioIconos.Candado }, "Privacidad y bloqueo"),
-            EntradaMenu({ AioIconos.Raton }, "Control y puntero"),
-            EntradaMenu({ AioIconos.Descargar }, "Descargas"),
-        ),
-    ),
 }
 
 /**

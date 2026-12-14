@@ -51,7 +51,7 @@ Cada bloque termina con: comparaciones aprobadas, lista de revisión marcada, co
 3. **Menús y primer inicio.** Menú rápido (normal y edición) encima de los juegos, menú principal (Guía), avisos y centro de notificaciones, controles (DualSense, Xbox, Joy-Con, Legion Go), teclado en pantalla, asistente de 8 pasos, video de inicio y sus ajustes.
 4. **Cine.** Nuvio dentro de AIO con las pantallas de Cine (Inicio, Buscar, Biblioteca, Colecciones, Descargas, Complementos, Ficha, Fuentes, Reproductor con menú rápido y 60 FPS con Lossless Scaling) y Configuración › Cine con todos los ajustes de Nuvio.
 5. **Música.** Inicio, álbum y menú de clic derecho, buscar (también por letra), letras sincronizadas (4 estilos), mini reproductor, Big Picture, ajustes (calidad, liberar espacio por canción, álbum, artista, playlist, letras o todo).
-6. **TV en vivo y Navegador.** Canales y guía, deportes, mis listas M3U/Xtream, Navegador (solo modo escritorio), bajar videos de inicio desde el navegador, y sus ajustes.
+6. **TV en vivo y Navegador (pospuesto: fuera de la app por ahora; sus diseños se conservan).** Canales y guía, deportes, mis listas M3U/Xtream, Navegador (solo modo escritorio), bajar videos de inicio desde el navegador, y sus ajustes.
 
 ## Arquitectura
 
@@ -65,7 +65,7 @@ Cada bloque termina con: comparaciones aprobadas, lista de revisión marcada, co
 
 Solo motores, revisados y adaptados; nada de su interfaz:
 
-- TV en vivo: `features/iptv` (listas M3U/Xtream, guía XMLTV, favoritos) y `features/sports` (deportes del día con sus fuentes).
+- (Pospuesto) TV en vivo: `features/iptv` (listas M3U/Xtream, guía XMLTV, favoritos) y `features/sports` (deportes del día con sus fuentes).
 - Música: `features/youtube` (motor de YouTube Music, biblioteca).
 - Juegos: `features/games` (detección de Steam, Epic, GOG, Xbox, EA, Ubisoft, Amazon, Battle.net y ejecutables propios).
 
@@ -86,7 +86,7 @@ Solo motores, revisados y adaptados; nada de su interfaz:
 - Al abrir una película o serie, la música se pausa y guarda su lugar.
 - Al abrir un juego se cierra la película o serie; la música sigue, salvo que se apague desde el menú rápido.
 - Si Cine está en imagen en imagen y pones música, Cine se pausa; al pausar la música, Cine sigue solo.
-- La música de fondo de cada juego se pausa cuando escuchas música, ves Cine o TV, o abres un juego; tu música siempre tiene prioridad.
+- La música de fondo de cada juego se pausa cuando escuchas música, ves Cine, o abres un juego; tu música siempre tiene prioridad.
 
 ## Entrega
 
