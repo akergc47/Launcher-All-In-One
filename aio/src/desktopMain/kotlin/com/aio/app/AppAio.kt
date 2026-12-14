@@ -326,7 +326,7 @@ private fun PantallaConfiguracion(estado: EstadoAio, abrirEnlace: (String) -> Un
     }
 }
 
-/** Los 13 temas en pantalla completa: elegir una tarjeta pone ese tema; B regresa a Configuración. */
+/** Los 12 temas en pantalla completa: elegir una tarjeta pone ese tema; B regresa a Configuración. */
 @Composable
 private fun PantallaTemas(estado: EstadoAio) {
     val mapa = rememberMapaEnfoque()

@@ -12,7 +12,6 @@ Cada pantalla de la app se compara con su ilustración (captura a 1440 px de anc
 - [ ] [Inicio · E: Carrusel 3D](InicioCarrusel.md)
 - [ ] [Inicio · F: Minimal](InicioMinimal.md)
 - [ ] [Inicio · G: Columnas](InicioColumnas.md)
-- [ ] [Inicio · con tema Aurora (estilo PS5)](InicioTema.md)
 
 ## Juegos
 

@@ -23,7 +23,7 @@ import com.aio.ui.titulo
 /**
  * Configuración › Juegos › Tema del inicio: las tarjetas de «Elige tu inicio» (las del paso 3 del primer inicio, en
  * 3 columnas porque en 900 px no caben 4 con sus miniaturas de 232), lo que está puesto y los botones para ver los
- * 13 temas y para editar el tema.
+ * 12 temas y para editar el tema.
  */
 @Composable
 fun PaginaTemaDelInicio(estado: EstadoAio, alVerTemas: () -> Unit, alEditar: () -> Unit) {
@@ -44,7 +44,7 @@ fun PaginaTemaDelInicio(estado: EstadoAio, alVerTemas: () -> Unit, alEditar: () 
     FilaCss(separacion = 10.dp) {
         Boton(Modifier.accion("verTemas", 12.dp, alElegir = alVerTemas), fondo = acento) {
             AioIcono(AioIconos.Capas, androidx.compose.ui.graphics.Color.White, 17.dp)
-            Texto("Ver los 13 temas", texto(14.sp, FontWeight.Bold), sinCorte = true)
+            Texto("Ver los 12 temas", texto(14.sp, FontWeight.Bold), sinCorte = true)
         }
         Boton(Modifier.accion("editarTema", 12.dp, alElegir = alEditar)) {
             AioIcono(AioIconos.Editar, AioColores.Texto, 17.dp)

@@ -61,7 +61,7 @@ import com.aio.ui.sombras
 import com.aio.ui.texto
 
 /*
- * Miniaturas de los 13 temas tal como salen en «Temas de AIO» y «Más temas» (664 × 374, radio 14). Cada una es el
+ * Miniaturas de los 12 temas tal como salen en «Temas de AIO» y «Más temas» (664 × 374, radio 14). Cada una es el
  * Inicio de ese tema en chico, con los mismos colores de ejemplo de la ilustración.
  */
 
