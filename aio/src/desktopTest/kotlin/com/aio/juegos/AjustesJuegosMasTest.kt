@@ -96,6 +96,7 @@ class AjustesJuegosMasTest {
         assertEquals(4.5f, leido.gogRating)
         assertEquals(88, leido.openCriticScore)
         assertEquals(5L, leido.ratingsCheckedMs)
+        assertEquals(9L, Game.fromJson(nuevo.copy(animatedCheckedMs = 9L).toJson())!!.animatedCheckedMs)
         val b = leido.aBiblioteca()
         assertEquals(92, b.calificacionSteam)
         assertEquals(4.5f, b.calificacionGog)

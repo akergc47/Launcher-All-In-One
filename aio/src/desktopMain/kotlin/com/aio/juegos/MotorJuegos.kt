@@ -118,7 +118,7 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
                 buscarEnTiendas()
             } else if (calificarAlEmpezar) {
                 delay(3_000)
-                withContext(Dispatchers.Main) { buscarCalificaciones() }
+                withContext(Dispatchers.Main) { buscarCalificaciones(); buscarAnimadas() }
             }
         }
     }
@@ -213,6 +213,51 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
                 // portadas de lo nuevo y de lo que aún no tiene (de 60 en 60 para no saturar)
                 juntos.filter { it.artwork.cover == null || it.id !in antes }.take(60).forEach { buscarPortadaSiFalta(it) }
                 buscarCalificaciones()
+                buscarAnimadas()
+            }
+        }
+    }
+
+    private var animando = false
+
+    /**
+     * «Descargar portadas animadas» con tu clave de SteamGridDB: a los juegos que tienen una portada fija de la tienda
+     * (no una que elegiste) les pone la animada, si SteamGridDB tiene una. Cada juego se revisa una vez.
+     */
+    fun buscarAnimadas(cuantos: Int = 40) {
+        if (animando || preferencias?.portadasAnimadas == false) return
+        val campo = Game.artworkField(ArtworkKind.COVER)
+        val pendientes = juegos.filter {
+            !it.esApp && it.animatedCheckedMs == null && it.artwork.cover?.mediaType != MediaType.ANIMATED && !it.isEdited(campo)
+        }.sortedByDescending { it.lastPlayedMs ?: 0L }.take(cuantos)
+        if (pendientes.isEmpty()) return
+        animando = true
+        alcance.launch {
+            try {
+                val clave = AlmacenClaves.cargar()[ServicioClave.SteamGridDB]?.valor.orEmpty()
+                if (clave.isBlank()) return@launch
+                val sgdb = SteamGridDb(clave)
+                for (g in pendientes) {
+                    val animada = try {
+                        val id = g.steamAppId?.let { sgdb.gameIdForSteamApp(it) }
+                            ?: sgdb.search(g.title).firstOrNull { HowLongToBeat.similarity(it.name, g.title) >= 0.8 }?.id
+                        id?.let { i -> sgdb.artwork(i, ArtworkKind.COVER, animated = true).firstOrNull { it.mediaType == MediaType.ANIMATED } }
+                    } catch (e: java.io.IOException) {
+                        break // sin internet o la clave ya no sirve: se intenta en la próxima búsqueda
+                    } catch (e: Exception) {
+                        null
+                    }
+                    withContext(Dispatchers.Main) {
+                        val actual = juego(g.id) ?: return@withContext
+                        // si mientras tanto elegiste una portada, esa se queda
+                        val nueva = if (animada != null && !actual.isEdited(campo)) actual.artwork.copy(cover = ArtworkRef(animada.url, animada.mediaType))
+                        else actual.artwork
+                        actualizar(actual.copy(artwork = nueva, animatedCheckedMs = System.currentTimeMillis()))
+                    }
+                    delay(250)
+                }
+            } finally {
+                animando = false
             }
         }
     }

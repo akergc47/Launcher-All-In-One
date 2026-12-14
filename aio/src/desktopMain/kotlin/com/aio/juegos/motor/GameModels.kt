@@ -207,6 +207,8 @@ internal data class Game(
     val openCriticScore: Int? = null,
     /** When AIO last looked the ratings up (so games without any are not asked about on every start). */
     val ratingsCheckedMs: Long? = null,
+    /** When AIO last looked for an animated cover on SteamGridDB. */
+    val animatedCheckedMs: Long? = null,
     /** AIO activa Lossless Scaling (envía su atajo) al abrir el juego. */
     val losslessOnLaunch: Boolean = false,
 ) {
@@ -285,6 +287,7 @@ internal data class Game(
         gogRating?.let { put("gogRating", it.toDouble()) }
         putOpt("openCriticScore", openCriticScore)
         putOpt("ratingsCheckedMs", ratingsCheckedMs)
+        putOpt("animatedCheckedMs", animatedCheckedMs)
         if (losslessOnLaunch) put("losslessOnLaunch", true)
     }
 
@@ -360,6 +363,7 @@ internal data class Game(
                 gogRating = obj.optDoubleOrNull("gogRating")?.toFloat(),
                 openCriticScore = obj.optIntOrNull("openCriticScore"),
                 ratingsCheckedMs = obj.optLongOrNull("ratingsCheckedMs"),
+                animatedCheckedMs = obj.optLongOrNull("animatedCheckedMs"),
                 losslessOnLaunch = obj.optBoolean("losslessOnLaunch", false),
             )
         }
