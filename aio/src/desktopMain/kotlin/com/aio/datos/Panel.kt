@@ -23,6 +23,8 @@ data class DatosPanel(
     val seguirViendo: SeguirViendo,
     val control: String,
     val estadoControl: String,
+    /** Lo que dice «Amigos en línea» cuando no hay ninguno. */
+    val sinAmigos: String = "Nadie en línea ahora",
 )
 
 object MuestraPanel {

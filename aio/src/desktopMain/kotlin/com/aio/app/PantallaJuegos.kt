@@ -1,5 +1,7 @@
 package com.aio.app
 
+import com.aio.juegos.enFicha
+import com.aio.juegos.enPortada
 import com.aio.juegos.tiendaVisible
 import com.aio.juegos.tiendaDe
 import com.aio.juegos.esApp
@@ -86,8 +88,9 @@ val LocalFocoRaiz = staticCompositionLocalOf<FocusRequester?> { null }
 @Composable
 internal fun PantallaJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuegos, abrirEnlace: (String) -> Unit) {
     val p = m.preferencias
-    val todos = remember(m.biblioteca.juegos, p.mostrarOcultos, p.horas, p.tiendasApagadas, p.appsComoJuegos) {
-        m.biblioteca.juegos.filter { (p.mostrarOcultos || !it.hidden) && p.tiendaVisible(it) }.map { it.aBiblioteca(p.horas) }
+    val amigos = m.biblioteca.amigos
+    val todos = remember(m.biblioteca.juegos, p.mostrarOcultos, p.horas, p.tiendasApagadas, p.appsComoJuegos, amigos.amigos, amigos.porJuego) {
+        m.biblioteca.juegos.filter { (p.mostrarOcultos || !it.hidden) && p.tiendaVisible(it) }.map { it.aBiblioteca(p.horas, amigos.enPortada(it)) }
     }
     // lo de Configuración › Juegos que se ve en la Biblioteca; el tamaño se guarda al cambiarlo en cualquiera de los dos
     val b = estado.biblioteca
@@ -145,7 +148,9 @@ private fun PantallaFicha(m: MotoresJuegos, estado: EstadoJuegos, g: Game) {
     }
     // calificaciones (con OpenCritic si tienes su clave) y cuánto dura, si aún no se saben
     LaunchedEffect(g.id) { if (m.enLinea) motor.completarFicha(g.id) }
-    val datos = remember(g, motor.juegos, motor.sesiones) { fichaDe(g, motor.juegos, motor.sesiones) }
+    val datos = remember(g, motor.juegos, motor.sesiones, motor.amigos.amigos, motor.amigos.porJuego) {
+        fichaDe(g, motor.juegos, motor.sesiones, motor.amigos.enFicha(g))
+    }
     FichaJuego(
         datos, ficha, Modifier.fillMaxSize(),
         AccionesFicha(
@@ -371,8 +376,16 @@ private class Catalogo(val visibles: List<TarjetaDescubrir>, val destacados: Lis
 @Composable
 private fun rememberCatalogo(m: MotoresJuegos, d: EstadoDescubrir): Catalogo {
     val md = m.descubrir
-    val tarjetas = remember(md.juegos, md.datos, md.precios, md.tipoCambio) {
-        md.juegos.map { j -> VistaCatalogo.tarjeta(j, md.datos[j.clave], md.precio(j.clave)) }
+    val am = m.biblioteca.amigos
+    val tarjetas = remember(md.juegos, md.datos, md.precios, md.tipoCambio, am.amigos, am.porJuego) {
+        val nombres = am.amigos.associateBy { it.id }
+        md.juegos.map { j ->
+            val info = md.datos[j.clave]
+            // los amigos de Steam que ya lo tienen (por su app de Steam)
+            val amigos = info?.takeIf { !it.sinSteam && it.appId.isNotBlank() }?.let { i -> am.porJuego[i.appId] }.orEmpty()
+                .mapNotNull { t -> nombres[t.amigo]?.let { com.aio.juegos.AmigoJuego(it.name, com.aio.juegos.colorAmigo(it.id)) } }
+            VistaCatalogo.tarjeta(j, info, md.precio(j.clave)).copy(amigos = amigos)
+        }
     }
     val visibles = remember(
         tarjetas, d.busqueda, d.orden, d.fuentes, d.soloTiendas, d.tipos, d.generos, d.pesos, d.calificaciones, d.lanzamientos, d.precios, d.sagas, d.sagaEscrita,

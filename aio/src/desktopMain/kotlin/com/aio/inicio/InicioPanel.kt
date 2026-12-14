@@ -185,7 +185,10 @@ private fun SeguirJugando(p: DatosPanel) {
         ColumnaCss(separacion = 8.dp) {
             Texto(j.nombre, titulo(28.sp, FontWeight.Normal), sinCorte = true)
             Texto(
-                "${j.horas} · última vez ${p.continuar.ultimaVez} · ${p.continuar.amigosJugando} amigos jugando",
+                listOfNotNull(
+                    j.horas, "última vez ${p.continuar.ultimaVez}",
+                    p.continuar.amigosJugando.takeIf { it > 0 }?.let { n -> "$n ${if (n == 1) "amigo" else "amigos"} jugando" },
+                ).joinToString(" · "),
                 texto(12.sp, color = TextoClaro), sinCorte = true,
             )
             FilaCss {
@@ -235,6 +238,7 @@ private fun Descargas(p: DatosPanel) {
 
 @Composable
 private fun Amigos(p: DatosPanel) {
+    if (p.amigos.isEmpty()) Texto(p.sinAmigos, texto(12.sp, color = TextoClaro))
     p.amigos.forEach { a ->
         FilaCss(separacion = 10.dp) {
             Avatar(a.nombre.take(1), a.color, tamano = 30.dp, borde = null, encimar = false)

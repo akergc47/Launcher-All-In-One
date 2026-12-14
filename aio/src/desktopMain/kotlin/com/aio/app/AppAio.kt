@@ -268,7 +268,9 @@ private fun InicioActual(estado: EstadoAio, motor: MotorJuegos, juegos: EstadoJu
     }
     val reales = todos.isNotEmpty()
     val datos = remember(todos) { if (reales) datosInicioReales(todos) else Muestra.inicio }
-    val panel = remember(todos) { if (reales) panelReal(todos) else MuestraPanel.panel }
+    val panel = remember(todos, motor.sesiones, motor.amigos.amigos, motor.amigos.leida) {
+        if (reales) panelReal(todos, motor.sesiones, motor.amigos.amigos, motor.amigos.leida) else MuestraPanel.panel
+    }
     val carrusel = remember(todos) { if (reales) carruselReal(todos) else MuestraCarrusel.juegos }
     val tema = estado.temaInicio
     val total = when {

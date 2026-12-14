@@ -58,7 +58,7 @@ private fun carpetaBiblioteca(g: Game): String? {
 }
 
 /** De la biblioteca a la página del juego. */
-internal fun fichaDe(g: Game, todos: List<Game>, sesiones: List<PlaySession>): FichaDatos {
+internal fun fichaDe(g: Game, todos: List<Game>, sesiones: List<PlaySession>, amigos: List<AmigoFicha> = emptyList()): FichaDatos {
     val color = colorDe(g.id)
     val tienda = tiendaDe(g.source)
     val ultimaSesion = sesiones.filter { it.gameId == g.id }.maxByOrNull { it.endMs }
@@ -141,7 +141,8 @@ internal fun fichaDe(g: Game, todos: List<Game>, sesiones: List<PlaySession>): F
         calificacion = g.userRating ?: 0,
         favorito = g.favorite,
         datos = datos,
-        notaAmigos = "Steam muestra sus horas · Epic y EA solo si están en línea",
+        amigos = amigos,
+        notaAmigos = "Tus amigos de Steam y sus horas",
         duracion = duracion,
         editables = DatosEditables(
             nombre = g.title,

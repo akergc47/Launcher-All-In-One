@@ -42,7 +42,7 @@ internal class MotoresJuegos(raiz: Path, val enLinea: Boolean) {
 
     fun iniciar() {
         // «Buscar juegos nuevos al iniciar» (Configuración › Juegos › Tiendas y cuentas); si no, solo las calificaciones
-        biblioteca.iniciar(buscarAlEmpezar = enLinea && preferencias.buscarAlIniciar, calificarAlEmpezar = enLinea)
+        biblioteca.iniciar(buscarAlEmpezar = enLinea && preferencias.buscarAlIniciar, calificarAlEmpezar = enLinea, amigosEnLinea = enLinea)
         descubrir.iniciar(enLinea)
         descargas.iniciar()
         // la caché de imágenes no pasa de su límite (Configuración › General › Carpetas y almacenamiento)

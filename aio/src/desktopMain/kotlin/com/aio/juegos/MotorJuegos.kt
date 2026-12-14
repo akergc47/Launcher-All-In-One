@@ -59,6 +59,8 @@ import java.nio.file.Path
 internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) {
     private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val carpetas = DataFolders(raiz)
+    /** Amigos de Steam (con la clave de Steam Web API). */
+    val amigos = MotorAmigos(carpetas.library)
 
     var juegos by mutableStateOf<List<Game>>(emptyList())
         private set
@@ -98,9 +100,10 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
     )
 
     /** Lee la biblioteca guardada, empieza a contar horas y, unos segundos después, busca en las tiendas. */
-    fun iniciar(buscarAlEmpezar: Boolean = true, calificarAlEmpezar: Boolean = false) {
+    fun iniciar(buscarAlEmpezar: Boolean = true, calificarAlEmpezar: Boolean = false, amigosEnLinea: Boolean = false) {
         if (iniciado) return
         iniciado = true
+        if (amigosEnLinea) amigos.iniciar { AlmacenClaves.cargar()[ServicioClave.SteamWeb]?.valor.orEmpty() } else amigos.cargar()
         alcance.launch {
             val db = GameDatabase(carpetas.library)
             base = db
@@ -124,6 +127,7 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
     }
 
     fun detener() {
+        amigos.detener()
         runCatching { monitor.stop() }
         guardarYa()
         alcance.cancel()
@@ -607,7 +611,7 @@ internal const val ETIQUETA_JUEGO = "aio:juego"
 internal val Game.esApp: Boolean get() = source == GameSource.MANUAL && ETIQUETA_JUEGO !in tags
 
 /** [horas]: de dónde salen las horas («Horas jugadas» en Configuración › Juegos). */
-internal fun Game.aBiblioteca(horas: HorasJugadas = HorasJugadas.Combinar): JuegoBiblioteca = JuegoBiblioteca(
+internal fun Game.aBiblioteca(horas: HorasJugadas = HorasJugadas.Combinar, amigos: List<AmigoJuego> = emptyList()): JuegoBiblioteca = JuegoBiblioteca(
     id = id,
     nombre = title,
     tienda = tiendaDe(source),
@@ -621,6 +625,7 @@ internal fun Game.aBiblioteca(horas: HorasJugadas = HorasJugadas.Combinar): Jueg
     instalado = installed,
     favorito = favorite,
     categorias = categoriasDe(this),
+    amigos = amigos,
     calificacionSteam = communityPercent,
     calificacionGog = gogRating,
     calificacionOpenCritic = openCriticScore,

@@ -28,6 +28,8 @@ Extra: en Música, «Liberar espacio» también borra solo las letras.
 - Juegos › Rendimiento en juego: minimizar AIO al abrir un juego desde AIO, volver al cerrar el último, y el atajo de Lossless Scaling (se presiona la combinación; Esc cancela, Retroceso vuelve a Ctrl+Alt+S).
 - Juegos › Estadísticas y calificaciones: contar horas, calificaciones de la comunidad (Steam y GOG en segundo plano; OpenCritic con clave al abrir cada juego) y cuánto dura cada juego (HowLongToBeat).
 
+**Amigos de Steam (diciembre de 2026).** Con la clave de Steam Web API y la cuenta que abrió Steam en la PC: la lista de amigos y quién está en línea (cada 10 minutos), y la biblioteca de cada amigo con sus horas (cada 12 horas, hasta 100 amigos; solo los que la tienen pública). Se ven en las portadas de la Biblioteca y de Descubrir, en «Amigos que lo tienen» de la página del juego y en el Inicio Panel (amigos en línea y quién juega lo que vas a continuar). «Tu semana» del Panel sale de tus sesiones. Epic, EA y Xbox no tienen una forma pública de ver amigos.
+
 ## Cómo se garantiza que la app sea igual a las ilustraciones
 
 1. **Referencias medidas.** `diseno/referencias/` tiene la captura de cada pantalla a 1440 px de ancho (y de cada estado interactivo). `diseno/medidas/` tiene, por pantalla, cada elemento con su posición, tamaño, color, fondo, degradado, redondeo, sombra, letra (familia, tamaño, peso, interlineado, espaciado), opacidad, transformación, desenfoque y animación. Se construye con esos números, no a ojo.
