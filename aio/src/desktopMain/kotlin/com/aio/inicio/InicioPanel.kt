@@ -109,7 +109,14 @@ fun InicioPanel(p: DatosPanel, modifier: Modifier = Modifier) {
                     Widget("TV AHORA") { TvAhora(p) }
                     Widget("NUEVO EN TUS FUENTES") {
                         FilaCss(separacion = 8.dp) {
-                            p.nuevoEnFuentes.forEach { c -> PortadaBase(c, false, ancho = 62.dp, alto = 88.dp, radio = 8.dp) {} }
+                            val abrir = com.aio.datos.LocalAbrirSugerencia.current
+                            p.nuevoEnFuentes.forEachIndexed { i, c ->
+                                PortadaBase(
+                                    c, false, ancho = 62.dp, alto = 88.dp, radio = 8.dp, imagen = p.portadasNuevas.getOrNull(i),
+                                    alTocar = p.idsNuevos.getOrNull(i)?.let { id -> abrir?.let { a -> { a(id) } } },
+                                ) {}
+                            }
+                            if (p.nuevoEnFuentes.isEmpty()) Texto("Agrega tus fuentes para ver lo nuevo", texto(12.sp, color = TextoClaro))
                         }
                     }
                     Widget("FIJADOS", Modifier.columnasCss(2)) {
@@ -224,7 +231,10 @@ private fun SonandoAhora(p: DatosPanel) {
 
 @Composable
 private fun Descargas(p: DatosPanel) {
-    val d = p.descarga
+    val d = p.descarga ?: run {
+        Texto("Nada descargando", texto(12.sp, color = TextoClaro), sinCorte = true)
+        return
+    }
     ColumnaCss(separacion = 6.dp) {
         FilaCss(justificar = Justificar.Entre) {
             Texto(d.nombre, texto(12.sp, FontWeight.Bold), sinCorte = true)

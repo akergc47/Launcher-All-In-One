@@ -78,7 +78,7 @@ class AmigosTest {
             amigo("3", "Dani", FriendStatus.ONLINE),
             amigo("4", "Luis"),
         )
-        val p = panelReal(listOf(j), emptyList(), amigos, amigosLeidos = true, hoy = LocalDate.of(2026, 12, 12), zona = ZoneOffset.UTC)
+        val p = panelReal(listOf(j), emptyList(), amigos = amigos, amigosLeidos = true, hoy = LocalDate.of(2026, 12, 12), zona = ZoneOffset.UTC)
         assertEquals(1, p.continuar.amigosJugando)
         assertEquals(listOf("C"), p.avataresJugando.map { it.first })
         assertEquals(listOf("Carlos", "Mafer", "Dani"), p.amigos.map { it.nombre }, "jugando primero, sin los desconectados")
@@ -87,5 +87,59 @@ class AmigosTest {
         assertTrue(sinClave.amigos.isEmpty())
         assertTrue("clave de Steam" in sinClave.sinAmigos)
         assertEquals("Sin jugar esta semana", sinClave.resumenSemana)
+        assertEquals(null, sinClave.descarga, "sin descargas no se inventa una")
+        assertTrue(sinClave.nuevoEnFuentes.isEmpty())
+    }
+
+    @Test fun laDescargaQueVa() {
+        fun job(id: String, estado: com.aio.juegos.motor.DownloadState, progreso: Float = 0f, bps: Long = 0, eta: Long? = null) =
+            com.aio.juegos.motor.DownloadJob(
+                id = id, title = "Juego $id", gameId = null, sourceId = null, uri = "x",
+                route = com.aio.juegos.motor.DownloadRoute.entries.first(), service = null, folder = "D:\\Juegos",
+                state = estado, progress = progreso, speedBps = bps, etaSeconds = eta,
+            )
+        val trabajos = listOf(
+            job("1", com.aio.juegos.motor.DownloadState.DONE, 1f),
+            job("2", com.aio.juegos.motor.DownloadState.DOWNLOADING, 0.62f, 48L * 1024 * 1024, 170),
+            job("3", com.aio.juegos.motor.DownloadState.QUEUED),
+        )
+        val d = com.aio.app.descargaReal(trabajos) { it.removePrefix("Juego ") }!!
+        assertEquals("2", d.nombre)
+        assertEquals(62, d.porcentaje)
+        assertEquals("48 MB/s", d.velocidad)
+        assertEquals("faltan 3 min", d.falta)
+        assertEquals("3", d.siguiente)
+        assertEquals(null, com.aio.app.descargaReal(listOf(job("4", com.aio.juegos.motor.DownloadState.QUEUED))) { it }, "en cola no es «descargando»")
+        val extrayendo = com.aio.app.descargaReal(listOf(job("5", com.aio.juegos.motor.DownloadState.EXTRACTING, 1f))) { it }!!
+        assertEquals("Extrayendo", extrayendo.velocidad)
+        assertEquals(null, extrayendo.falta)
+    }
+
+    @Test fun paraTiDeDescubrir() {
+        val hoy = LocalDate.of(2026, 12, 12)
+        fun t(id: String, nombre: String, steam: Int?, generos: Set<GeneroJuego> = emptySet(), lanz: LocalDate? = null, oferta: Boolean = false, mxn: Double? = null) =
+            TarjetaDescubrir(
+                id = id, nombre = nombre, detalle = "", color = Color.Gray, fuentes = emptyList(), generos = generos, steam = steam,
+                lanzamiento = lanz, enOferta = oferta, precioMxn = mxn, precio = mxn?.let { "$ ${it.toInt()} · Steam" },
+            )
+        val catalogo = listOf(
+            t("a", "Hades II", 97, setOf(GeneroJuego.Accion)),
+            t("b", "Celeste", 99, setOf(GeneroJuego.Indie)),
+            t("c", "Nuevo", 80, lanz = hoy.minusDays(3)),
+            t("d", "Barato", 70, oferta = true, mxn = 99.0),
+            t("e", "Ya lo tengo", 100),
+        )
+        val mios = listOf(
+            JuegoBiblioteca(id = "x", nombre = "Ya lo tengo", tienda = Tienda.Steam, color = Color.Red, minutos = 10),
+            JuegoBiblioteca(id = "y", nombre = "Doom", tienda = Tienda.Steam, color = Color.Red, minutos = 900, categorias = setOf(Categoria.Accion)),
+        )
+        val s = com.aio.app.paraTiReal(catalogo, mios, hoy)
+        assertEquals(listOf("Hades II", "Celeste", "Nuevo", "Barato"), s.map { it.titulo })
+        assertEquals(
+            listOf("Por tus horas en acción", "99 % positivas en Steam", "Salió esta semana", "En oferta · $ 99 · Steam"),
+            s.map { it.detalle },
+        )
+        assertEquals("a", s.first().id)
+        assertTrue(com.aio.app.paraTiReal(emptyList(), mios, hoy).isEmpty())
     }
 }

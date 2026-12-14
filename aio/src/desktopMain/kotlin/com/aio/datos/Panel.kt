@@ -10,7 +10,8 @@ data class DatosPanel(
     val continuar: ContinuarJugando,
     val avataresJugando: List<Pair<String, Color>>,
     val sonando: UltimaCancion,
-    val descarga: DescargaActiva,
+    /** null: nada descargando. */
+    val descarga: DescargaActiva?,
     val amigos: List<AmigoEnLinea>,
     /** Alto de cada barra (px de la ilustración) de lunes a domingo y cuál va resaltada. */
     val semana: List<Int>,
@@ -25,6 +26,9 @@ data class DatosPanel(
     val estadoControl: String,
     /** Lo que dice «Amigos en línea» cuando no hay ninguno. */
     val sinAmigos: String = "Nadie en línea ahora",
+    /** Portadas e ids (en Descubrir) de «Nuevo en tus fuentes», en el orden de [nuevoEnFuentes]. */
+    val portadasNuevas: List<String?> = emptyList(),
+    val idsNuevos: List<String> = emptyList(),
 )
 
 object MuestraPanel {

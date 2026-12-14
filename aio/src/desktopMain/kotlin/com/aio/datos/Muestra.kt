@@ -66,7 +66,14 @@ data class ColumnasInicio(
 )
 
 /** Una tarjeta de «Para ti» (de la pestaña Descubrir). */
-data class Sugerencia(val titulo: String, val detalle: String, val color: Color)
+data class Sugerencia(
+    val titulo: String,
+    val detalle: String,
+    val color: Color,
+    /** Portada del juego (en las sugerencias de verdad) y su id en Descubrir, para abrir su página. */
+    val imagen: String? = null,
+    val id: String? = null,
+)
 
 /** Descarga en curso (juegos). */
 data class DescargaActiva(val nombre: String, val porcentaje: Int, val velocidad: String, val falta: String? = null, val siguiente: String? = null)
@@ -86,6 +93,9 @@ data class DatosInicio(
     val pestanasNavegador: Int = 0,
     val columnas: ColumnasInicio? = null,
 )
+
+/** Qué hace un clic en una sugerencia de «Para ti»: abre su página de Descubrir. null = no hace nada (capturas). */
+val LocalAbrirSugerencia = androidx.compose.runtime.staticCompositionLocalOf<((String) -> Unit)?> { null }
 
 /** Qué hace un clic (o A) en una portada del Inicio: abre la página del juego. null = no hace nada (capturas). */
 val LocalAbrirJuego = androidx.compose.runtime.staticCompositionLocalOf<((JuegoReciente) -> Unit)?> { null }

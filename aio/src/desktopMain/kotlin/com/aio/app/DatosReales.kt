@@ -16,6 +16,8 @@ import com.aio.juegos.motor.FriendStatus
 import com.aio.juegos.motor.HowLongToBeat
 import com.aio.juegos.motor.PlaySession
 import com.aio.datos.AmigoEnLinea
+import com.aio.datos.DescargaActiva
+import com.aio.datos.Sugerencia
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -29,10 +31,16 @@ import java.time.ZoneId
 private fun ultimaVez(j: JuegoBiblioteca): String =
     j.ultimaVez?.let { haceCuanto(it).replaceFirstChar { c -> c.lowercase() } } ?: "nunca"
 
-internal fun datosInicioReales(todos: List<JuegoBiblioteca>): DatosInicio {
+internal fun datosInicioReales(
+    todos: List<JuegoBiblioteca>,
+    descarga: DescargaActiva? = null,
+    paraTi: List<Sugerencia> = emptyList(),
+): DatosInicio {
     val recientes = recientesDe(todos)
     val primero = todos.filter { it.ultimaVez != null }.maxByOrNull { it.ultimaVez!! }
     return Muestra.inicio.copy(
+        descarga = descarga,
+        paraTi = paraTi,
         recientes = recientes,
         totalBiblioteca = todos.size,
         instalados = todos.count { it.instalado },
@@ -52,6 +60,8 @@ internal fun datosInicioReales(todos: List<JuegoBiblioteca>): DatosInicio {
 internal fun panelReal(
     todos: List<JuegoBiblioteca>,
     sesiones: List<PlaySession> = emptyList(),
+    descarga: DescargaActiva? = null,
+    nuevos: List<com.aio.juegos.TarjetaDescubrir> = emptyList(),
     amigos: List<Friend> = emptyList(),
     amigosLeidos: Boolean = false,
     hoy: LocalDate = LocalDate.now(),
@@ -74,6 +84,10 @@ internal fun panelReal(
         avataresJugando = jugandolo.take(3).map { it.name.take(1).uppercase() to colorAmigo(it.id) },
         amigos = enLinea.map { AmigoEnLinea(it.name, it.activity ?: it.status.label, colorAmigo(it.id), it.status == FriendStatus.IN_GAME) },
         sinAmigos = if (amigosLeidos) "Nadie en línea ahora" else "Pon tu clave de Steam en Configuración para ver a tus amigos",
+        descarga = descarga,
+        nuevoEnFuentes = nuevos.map { it.color },
+        portadasNuevas = nuevos.map { it.portada },
+        idsNuevos = nuevos.map { it.id },
         semana = alturas,
         diaResaltado = resaltado,
         resumenSemana = resumen,
@@ -112,3 +126,60 @@ internal fun semanaReal(sesiones: List<PlaySession>, hoy: LocalDate, zona: ZoneI
 
 internal fun carruselReal(todos: List<JuegoBiblioteca>): List<JuegoCarrusel> =
     recientesDe(todos, cuantos = 12).map { r -> JuegoCarrusel(r.nombre, r.color, r.tienda, portada = r.portada, id = r.id) }
+
+/** La descarga que va ahora (y la que sigue), para el Inicio; null si no hay ninguna en curso. [nombre]: el nombre limpio. */
+internal fun descargaReal(trabajos: List<com.aio.juegos.motor.DownloadJob>, nombre: (String) -> String): DescargaActiva? {
+    val activa = trabajos.firstOrNull { it.state.active } ?: return null
+    val siguiente = trabajos.firstOrNull { it.state == com.aio.juegos.motor.DownloadState.QUEUED && it.id != activa.id }
+    val bajando = activa.state == com.aio.juegos.motor.DownloadState.DOWNLOADING
+    val mb = activa.speedBps / (1024.0 * 1024)
+    val velocidad = when {
+        !bajando -> activa.state.label
+        mb >= 10 -> "${Math.round(mb)} MB/s"
+        mb > 0 -> String.format(java.util.Locale.US, "%.1f MB/s", mb)
+        else -> activa.state.label
+    }
+    val falta = activa.etaSeconds?.takeIf { bajando }?.let { s ->
+        "faltan " + if (s >= 3600) "${s / 3600} h ${(s % 3600) / 60} min" else "${((s + 59) / 60).coerceAtLeast(1)} min"
+    }
+    return DescargaActiva(nombre(activa.title), (activa.progress * 100).toInt().coerceIn(0, 100), velocidad, falta, siguiente?.let { nombre(it.title) })
+}
+
+/** El nombre sin mayúsculas, espacios ni signos (para saber si un juego de Descubrir ya está en tu biblioteca). */
+private fun clave(nombre: String) = nombre.lowercase(java.util.Locale.ROOT).filter { it.isLetterOrDigit() }
+
+/**
+ * «Para ti» (de Descubrir): hasta cuatro juegos de tus fuentes que aún no tienes: uno del género que más juegas, el
+ * mejor valorado en Steam, el estreno más reciente (de los últimos 90 días) y uno en oferta.
+ */
+internal fun paraTiReal(catalogo: List<com.aio.juegos.TarjetaDescubrir>, todos: List<JuegoBiblioteca>, hoy: LocalDate = LocalDate.now()): List<Sugerencia> {
+    val tuyos = todos.map { clave(it.nombre) }.toSet()
+    val libres = catalogo.filter { clave(it.nombre) !in tuyos }
+    val usados = HashSet<String>()
+    val r = ArrayList<Sugerencia>()
+    fun agregar(t: com.aio.juegos.TarjetaDescubrir?, razon: (com.aio.juegos.TarjetaDescubrir) -> String) {
+        if (t == null || !usados.add(t.id)) return
+        r += Sugerencia(t.nombre, razon(t), t.color, imagen = t.portada, id = t.id)
+    }
+    // el género que más juegas (en minutos), entre los que Descubrir conoce
+    val genero = todos.filter { !it.esApp }.flatMap { j -> j.categorias.map { it.titulo to j.minutos } }
+        .groupBy({ it.first }, { it.second }).mapValues { it.value.sum() }.filterValues { it > 0 }
+        .entries.sortedByDescending { it.value }
+        .firstNotNullOfOrNull { (t, _) -> com.aio.juegos.GeneroJuego.entries.firstOrNull { it.titulo == t } }
+    if (genero != null) {
+        agregar(libres.filter { genero in it.generos }.maxByOrNull { it.steam ?: -1 }) { "Por tus horas en ${genero.titulo.lowercase()}" }
+    }
+    agregar(libres.filter { it.id !in usados && (it.steam ?: -1) >= 0 }.maxByOrNull { it.steam ?: -1 }) { "${it.steam} % positivas en Steam" }
+    agregar(
+        libres.filter { it.id !in usados && it.lanzamiento != null && !it.lanzamiento.isAfter(hoy) && !it.lanzamiento.isBefore(hoy.minusDays(90)) }
+            .maxByOrNull { it.lanzamiento!! },
+    ) { t ->
+        val dias = java.time.temporal.ChronoUnit.DAYS.between(t.lanzamiento, hoy)
+        if (dias <= 7) "Salió esta semana"
+        else "Salió el ${t.lanzamiento!!.dayOfMonth} ${java.time.format.DateTimeFormatter.ofPattern("MMM", java.util.Locale.forLanguageTag("es")).format(t.lanzamiento).removeSuffix(".")}"
+    }
+    agregar(libres.filter { it.id !in usados && it.enOferta }.minByOrNull { it.precioMxn ?: Double.MAX_VALUE }) { t ->
+        listOfNotNull("En oferta", t.precio).joinToString(" · ")
+    }
+    return r
+}

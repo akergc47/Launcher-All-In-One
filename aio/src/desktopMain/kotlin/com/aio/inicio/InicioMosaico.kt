@@ -84,8 +84,15 @@ fun InicioMosaico(datos: DatosInicio, modifier: Modifier = Modifier) {
                     Texto("de la pestaña Descubrir", texto(12.sp, color = AioColores.Apagado), sinCorte = true)
                 }
                 FilaCss(separacion = 14.dp) {
+                    val abrir = com.aio.datos.LocalAbrirSugerencia.current
                     datos.paraTi.forEach { s ->
-                        Portada(s.titulo, s.detalle, s.color, null, Color.Transparent, false, ancho = 210.dp, alto = 118.dp)
+                        Portada(
+                            s.titulo, s.detalle, s.color, null, Color.Transparent, false, ancho = 210.dp, alto = 118.dp,
+                            imagen = s.imagen, alTocar = s.id?.let { id -> abrir?.let { a -> { a(id) } } },
+                        )
+                    }
+                    if (datos.paraTi.isEmpty()) {
+                        Texto("Agrega tus fuentes en Juegos › Descargas para ver sugerencias.", texto(12.sp, color = AioColores.Apagado))
                     }
                 }
             }

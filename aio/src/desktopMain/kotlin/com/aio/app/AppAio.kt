@@ -205,7 +205,11 @@ fun AppAio(
                 when (estado.encima) {
                     Encima.Nada -> CajaCss(Modifier.fillMaxSize()) {
                         // un clic (o A) en una portada del Inicio abre la página del juego
-                        CompositionLocalProvider(LocalAbrirJuego provides { j -> j.id?.let { juegos.ficha = it } }) {
+                        CompositionLocalProvider(
+                            LocalAbrirJuego provides { j -> j.id?.let { juegos.ficha = it } },
+                            // una sugerencia del Inicio abre su página de Descubrir encima
+                            com.aio.datos.LocalAbrirSugerencia provides { id -> juegos.descarga = id },
+                        ) {
                             SeccionActual(estado, motores, juegos, cine, densidadOriginal, abrirEnlace)
                         }
                         CapasDeJuegos(motores, juegos, abrirEnlace)
@@ -230,7 +234,7 @@ private fun SeccionActual(
     abrirEnlace: (String) -> Unit,
 ) {
     when (estado.seccion) {
-        Seccion.Inicio -> InicioActual(estado, motores.biblioteca, juegos)
+        Seccion.Inicio -> InicioActual(estado, motores, juegos)
         Seccion.Juegos -> PantallaJuegos(estado, motores, juegos, abrirEnlace)
         Seccion.Cine -> ColumnaCss(Modifier.fillMaxSize()) {
             BarraSuperior(Seccion.Cine)
@@ -260,16 +264,26 @@ private fun Pendiente(texto: String) {
 
 /** El Inicio: el tema puesto en el Inicio o, si no hay, el estilo elegido. Izquierda/derecha mueven el enfoque. */
 @Composable
-private fun InicioActual(estado: EstadoAio, motor: MotorJuegos, juegos: EstadoJuegos) {
+private fun InicioActual(estado: EstadoAio, motores: MotoresJuegos, juegos: EstadoJuegos) {
+    val motor = motores.biblioteca
     // como en la Biblioteca: sin ocultos ni juegos de tiendas apagadas, con las horas de Configuración › Juegos
     val p = motor.preferencias
     val todos = remember(motor.juegos, p?.tiendasApagadas, p?.appsComoJuegos, p?.horas) {
         motor.juegos.filter { !it.hidden && (p?.tiendaVisible(it) ?: true) }.map { it.aBiblioteca(p?.horas ?: com.aio.juegos.HorasJugadas.Combinar) }
     }
     val reales = todos.isNotEmpty()
-    val datos = remember(todos) { if (reales) datosInicioReales(todos) else Muestra.inicio }
-    val panel = remember(todos, motor.sesiones, motor.amigos.amigos, motor.amigos.leida) {
-        if (reales) panelReal(todos, motor.sesiones, motor.amigos.amigos, motor.amigos.leida) else MuestraPanel.panel
+    // de Juegos: la descarga que va y el catálogo de Descubrir (para «Para ti» y «Nuevo en tus fuentes»)
+    val dl = motores.descargas
+    val descarga = remember(dl.trabajos) { descargaReal(dl.trabajos) { dl.nombreJuego(it) } }
+    val md = motores.descubrir
+    val catalogo = remember(md.juegos, md.datos, md.precios, md.tipoCambio) {
+        md.juegos.map { j -> com.aio.juegos.VistaCatalogo.tarjeta(j, md.datos[j.clave], md.precio(j.clave)) }
+    }
+    val paraTi = remember(catalogo, todos) { paraTiReal(catalogo, todos) }
+    val nuevos = remember(catalogo) { catalogo.filter { it.portada != null }.sortedByDescending { it.agregado }.take(4) }
+    val datos = remember(todos, descarga, paraTi) { if (reales) datosInicioReales(todos, descarga, paraTi) else Muestra.inicio }
+    val panel = remember(todos, motor.sesiones, motor.amigos.amigos, motor.amigos.leida, descarga, nuevos) {
+        if (reales) panelReal(todos, motor.sesiones, descarga, nuevos, motor.amigos.amigos, motor.amigos.leida) else MuestraPanel.panel
     }
     val carrusel = remember(todos) { if (reales) carruselReal(todos) else MuestraCarrusel.juegos }
     val tema = estado.temaInicio
