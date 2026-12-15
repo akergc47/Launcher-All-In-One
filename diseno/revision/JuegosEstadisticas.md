@@ -6,89 +6,89 @@
 
 ## Textos y elementos (en orden)
 
-- [ ] AIO
-- [ ] LB
-- [ ] Botón: Inicio
-- [ ] Juegos
-- [ ] Botón: Música
-- [ ] Botón: Cine
-- [ ] Botón: TV en vivo
-- [ ] Botón: Navegador
-- [ ] RB
-- [ ] Botón: Buscar
-- [ ] Botón: Notificaciones
-- [ ] Botón: Configuración
-- [ ] 82% 7:24 p. m.
-- [ ] Biblioteca
-- [ ] Descubrir
-- [ ] Descargas
-- [ ] Estadísticas
-- [ ] Todo el tiempo
-- [ ] Este año
-- [ ] 30 días
-- [ ] 7 días
-- [ ] Todas las tiendas
-- [ ] Ordenar: más horas
-- [ ] Tiempo total 1 248 h de Steam, Xbox, Epic y AIO
-- [ ] Juegos 124 37 instalados
-- [ ] Terminados 18 15 %
-- [ ] Para terminar los que juegas ~75 h 4 juegos activos
-- [ ] Espacio usado 1.4 TB D: y E:
-- [ ] Horas por semana
-- [ ] Horas
-- [ ] Sesiones
-- [ ] S1
-- [ ] S2
-- [ ] S3
-- [ ] S4
-- [ ] S5
-- [ ] S6
-- [ ] S7
-- [ ] S8
-- [ ] S9
-- [ ] S10
-- [ ] S11
-- [ ] S12
-- [ ] Más jugados
-- [ ] Más
-- [ ] Menos
-- [ ] HELLDIVERS 2 315 h
-- [ ] The Witcher 3 96 h
-- [ ] Need for Speed Heat 58 h
-- [ ] Forza Horizon 5 41 h
-- [ ] Diablo IV 30 h
-- [ ] Te falta para terminar
-- [ ] Menos falta
-- [ ] Más falta
-- [ ] Red Dead Redemption 2 faltan ~48 h
-- [ ] ARC Raiders faltan ~22 h
-- [ ] Hades II faltan ~3 h
-- [ ] Bodycam faltan ~2 h
-- [ ] Mejor valorados por la comunidad
-- [ ] Steam
-- [ ] GOG
-- [ ] OpenCritic
-- [ ] Hades II Steam 98 %
-- [ ] The Witcher 3 GOG 4.8 ★
-- [ ] HELLDIVERS 2 Steam 92 %
-- [ ] Forza Horizon 5 OpenCritic 92
-- [ ] Mejor valorados por ti
-- [ ] 5 ★
-- [ ] Peor
-- [ ] The Witcher 3
-- [ ] HELLDIVERS 2
-- [ ] Hades II
-- [ ] Bodycam
-- [ ] Fortnite
-- [ ] Espacio por tienda
-- [ ] Tienda
-- [ ] Juego
-- [ ] 1.4 TB
-- [ ] Steam · 46 % Xbox · 20 % Epic · 14 % EA · 12 % Otros · 8 %
+- [x] AIO
+- [ ] LB — dx +54.0 px, dy +0.0 px (medir.py)
+- [ ] Botón: Inicio — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [ ] Juegos — dx +54.0 px, dy +0.0 px (medir.py)
+- [ ] Botón: Música — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [ ] Botón: Cine — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [ ] Botón: TV en vivo — quitado de la app por decisión (TV en vivo o Navegador); no se reintroduce
+- [ ] Botón: Navegador — quitado de la app por decisión (TV en vivo o Navegador); no se reintroduce
+- [ ] RB — dx -38.0 px, dy +0.0 px (medir.py)
+- [ ] Botón: Buscar — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [ ] Botón: Notificaciones — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [ ] Botón: Configuración — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [x] 82% 7:24 p. m.
+- [x] Biblioteca
+- [x] Descubrir
+- [x] Descargas
+- [x] Estadísticas
+- [x] Todo el tiempo
+- [x] Este año
+- [x] 30 días
+- [x] 7 días
+- [x] Todas las tiendas
+- [x] Ordenar: más horas
+- [x] Tiempo total 1 248 h de Steam, Xbox, Epic y AIO
+- [x] Juegos 124 37 instalados
+- [x] Terminados 18 15 %
+- [x] Para terminar los que juegas ~75 h 4 juegos activos
+- [x] Espacio usado 1.4 TB D: y E:
+- [x] Horas por semana
+- [x] Horas
+- [x] Sesiones
+- [x] S1
+- [x] S2
+- [x] S3
+- [x] S4
+- [x] S5
+- [x] S6
+- [x] S7
+- [x] S8
+- [x] S9
+- [x] S10
+- [x] S11
+- [x] S12
+- [x] Más jugados
+- [x] Más
+- [x] Menos
+- [x] HELLDIVERS 2 315 h
+- [x] The Witcher 3 96 h
+- [x] Need for Speed Heat 58 h
+- [x] Forza Horizon 5 41 h
+- [x] Diablo IV 30 h
+- [x] Te falta para terminar
+- [x] Menos falta
+- [x] Más falta
+- [x] Red Dead Redemption 2 faltan ~48 h
+- [x] ARC Raiders faltan ~22 h
+- [x] Hades II faltan ~3 h
+- [x] Bodycam faltan ~2 h
+- [x] Mejor valorados por la comunidad
+- [x] Steam
+- [x] GOG
+- [x] OpenCritic
+- [x] Hades II Steam 98 %
+- [x] The Witcher 3 GOG 4.8 ★
+- [x] HELLDIVERS 2 Steam 92 %
+- [x] Forza Horizon 5 OpenCritic 92
+- [x] Mejor valorados por ti
+- [x] 5 ★
+- [x] Peor
+- [x] The Witcher 3
+- [x] HELLDIVERS 2
+- [x] Hades II
+- [x] Bodycam
+- [x] Fortnite
+- [x] Espacio por tienda
+- [x] Tienda
+- [x] Juego
+- [x] 1.4 TB
+- [x] Steam · 46 % Xbox · 20 % Epic · 14 % EA · 12 % Otros · 8 %
 
 ## Comportamiento
 
-- [ ] Navegación con control (cruceta, A, B, LB/RB, LT/RT) igual a las pistas de abajo
-- [ ] Navegación con teclado y mouse
-- [ ] Animaciones y tiempos según `diseno/animaciones.json`
+- [ ] Navegación con control (cruceta, A, B, LB/RB, LT/RT) igual a las pistas de abajo — por probar en la PC (el control real XInput no se puede probar aquí)
+- [ ] Navegación con teclado y mouse — sin prueba completa: AppAioTest.juegosConElTeclado cubre solo el teclado, no el mouse
+- [ ] Animaciones y tiempos según `diseno/animaciones.json` — no verificado: la app no lee diseno/animaciones.json (solo lo usa gen_design.py)
 

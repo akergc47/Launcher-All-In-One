@@ -6,124 +6,124 @@
 
 ## Textos y elementos (en orden)
 
-- [ ] AIO
-- [ ] LB
-- [ ] Botón: Inicio
-- [ ] Juegos
-- [ ] Botón: Música
-- [ ] Botón: Cine
-- [ ] Botón: TV en vivo
-- [ ] Botón: Navegador
-- [ ] RB
-- [ ] Botón: Buscar
-- [ ] Botón: Notificaciones
-- [ ] Botón: Configuración
-- [ ] 82% 7:24 p. m.
-- [ ] Biblioteca
-- [ ] Descubrir
-- [ ] Descargas
-- [ ] Estadísticas
-- [ ] Buscar en el catálogo de tus fuentes
-- [ ] Botón: Filtros
-- [ ] Nombre A–Z
-- [ ] S
-- [ ] M
-- [ ] L
-- [ ] NUEVO EN TUS FUENTES Clair Obscur: Expedition 33 RPG por turnos · 46 GB · En 2 fuentes · Steam 95 %
-- [ ] Descargar
-- [ ] Desde $ 699 MXN · Fanatical
-- [ ] F1 F2
-- [ ] Clair Obscur: Expedition 33 RPG · 46 GB $ 699 · Fanatical
-- [ ] Hollow Knight: Silksong Metroidvania · 7 GB $ 289 · Steam
-- [ ] F1 A B
-- [ ] Elden Ring Nightreign Acción · Coop. · 30 GB $ 519 · Humble
-- [ ] F1 F2 A
-- [ ] Split Fiction Coop. local · 85 GB $ 649 · GOG
-- [ ] F1
-- [ ] Kingdom Come: Deliverance II RPG · Mundo abierto · 98 GB $ 799 · Fanatical
-- [ ] F1 F2 A B +1
-- [ ] Monster Hunter Wilds Acción · Coop. · 75 GB $ 899 · Steam
-- [ ] Hades II Roguelike · 10 GB $ 389 · Steam
-- [ ] F1 F2 A B
-- [ ] Baldur's Gate 3 RPG · 122 GB $ 749 · GOG
-- [ ] Balatro Cartas · 0.3 GB $ 129 · Fanatical
-- [ ] Cyberpunk 2077 RPG · Mundo abierto · 70 GB $ 499 · Fanatical
-- [ ] It Takes Two Coop. local · 50 GB $ 349 · Fanatical
-- [ ] Celeste Plataformas · 1.2 GB $ 99 · GOG
-- [ ] Resident Evil 4 Terror · Acción · 67 GB $ 419 · Fanatical
-- [ ] Forza Horizon 5 Carreras · 110 GB $ 599 · Humble
-- [ ] Stardew Valley Simulación · 0.6 GB $ 119 · Steam
-- [ ] F1 A B +1
-- [ ] Sea of Thieves Aventura · Coop. · 85 GB $ 459 · Fanatical
-- [ ] Filtrar y ordenar
-- [ ] Botón: Cerrar
-- [ ] Fuentes
-- [ ] Mi fuente 1
-- [ ] Mi fuente 2
-- [ ] Solo tiendas
-- [ ] Tipo de juego
-- [ ] Un jugador
-- [ ] Multijugador
-- [ ] Cooperativo
-- [ ] Coop. local
-- [ ] VR
-- [ ] Categoría
-- [ ] Acción
-- [ ] Aventura
-- [ ] RPG
-- [ ] Shooter
-- [ ] Carreras
-- [ ] Terror
-- [ ] Estrategia
-- [ ] Deportes
-- [ ] Indie
-- [ ] Peso
-- [ ] < 10 GB
-- [ ] 10–30 GB
-- [ ] 30–60 GB
-- [ ] 60–100 GB
-- [ ] > 100 GB
-- [ ] Calificación
-- [ ] Steam ≥ 90 %
-- [ ] ≥ 80 %
-- [ ] ≥ 70 %
-- [ ] OpenCritic ≥ 85
-- [ ] Lanzamiento
-- [ ] Recién estrenados
-- [ ] Próximos estrenos
-- [ ] 2026
-- [ ] 2025
-- [ ] 2020–2024
-- [ ] Clásicos
-- [ ] Precio (MXN) · Steam, GOG, Fanatical y Humble
-- [ ] Gratis
-- [ ] Hasta $200
-- [ ] $200–$500
-- [ ] $500–$1,000
-- [ ] Más de $1,000
-- [ ] En oferta
-- [ ] Saga
-- [ ] Escribe una saga…
-- [ ] Resident Evil
-- [ ] Assassin’s Creed
-- [ ] Final Fantasy
-- [ ] Forza
-- [ ] Need for Speed
-- [ ] Souls
-- [ ] Ordenar por
-- [ ] Nombre Z–A
-- [ ] Más recientes
-- [ ] Peso: menor
-- [ ] Peso: mayor
-- [ ] Mejor valorados
-- [ ] Precio más bajo
-- [ ] Más fuentes
-- [ ] Quitar filtros
-- [ ] Ver 9 870 juegos
+- [ ] AIO — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] LB — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] Botón: Inicio — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [ ] Juegos — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] Botón: Música — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [ ] Botón: Cine — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [ ] Botón: TV en vivo — quitado de la app por decisión (TV en vivo o Navegador); no se reintroduce
+- [ ] Botón: Navegador — quitado de la app por decisión (TV en vivo o Navegador); no se reintroduce
+- [ ] RB — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] Botón: Buscar — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [ ] Botón: Notificaciones — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [ ] Botón: Configuración — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [ ] 82% 7:24 p. m. — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] Biblioteca — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] Descubrir — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] Descargas — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] Estadísticas — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] Buscar en el catálogo de tus fuentes — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] Botón: Filtros — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [x] Nombre A–Z
+- [ ] S — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] M — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] L — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] NUEVO EN TUS FUENTES Clair Obscur: Expedition 33 RPG por turnos · 46 GB · En 2 fuentes · Steam 95 % — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] Descargar — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] Desde $ 699 MXN · Fanatical — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] F1 F2 — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] Clair Obscur: Expedition 33 RPG · 46 GB $ 699 · Fanatical — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] Hollow Knight: Silksong Metroidvania · 7 GB $ 289 · Steam — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] F1 A B — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] Elden Ring Nightreign Acción · Coop. · 30 GB $ 519 · Humble — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] F1 F2 A — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] Split Fiction Coop. local · 85 GB $ 649 · GOG — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] F1 — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] Kingdom Come: Deliverance II RPG · Mundo abierto · 98 GB $ 799 · Fanatical — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] F1 F2 A B +1 — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] Monster Hunter Wilds Acción · Coop. · 75 GB $ 899 · Steam — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] Hades II Roguelike · 10 GB $ 389 · Steam — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] F1 F2 A B — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] Baldur's Gate 3 RPG · 122 GB $ 749 · GOG — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] Balatro Cartas · 0.3 GB $ 129 · Fanatical — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] Cyberpunk 2077 RPG · Mundo abierto · 70 GB $ 499 · Fanatical — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] It Takes Two Coop. local · 50 GB $ 349 · Fanatical — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] Celeste Plataformas · 1.2 GB $ 99 · GOG — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] Resident Evil 4 Terror · Acción · 67 GB $ 419 · Fanatical — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] Forza Horizon 5 Carreras · 110 GB $ 599 · Humble — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] Stardew Valley Simulación · 0.6 GB $ 119 · Steam — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] F1 A B +1 — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [ ] Sea of Thieves Aventura · Coop. · 85 GB $ 459 · Fanatical — fuera de la parte que compara medir.py en esta pantalla (solo el panel de filtros)
+- [x] Filtrar y ordenar
+- [ ] Botón: Cerrar — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [x] Fuentes
+- [x] Mi fuente 1
+- [x] Mi fuente 2
+- [x] Solo tiendas
+- [x] Tipo de juego
+- [x] Un jugador
+- [x] Multijugador
+- [x] Cooperativo
+- [x] Coop. local
+- [x] VR
+- [x] Categoría
+- [x] Acción
+- [x] Aventura
+- [x] RPG
+- [x] Shooter
+- [x] Carreras
+- [x] Terror
+- [x] Estrategia
+- [x] Deportes
+- [x] Indie
+- [x] Peso
+- [x] < 10 GB
+- [x] 10–30 GB
+- [x] 30–60 GB
+- [x] 60–100 GB
+- [x] > 100 GB
+- [x] Calificación
+- [x] Steam ≥ 90 %
+- [x] ≥ 80 %
+- [x] ≥ 70 %
+- [x] OpenCritic ≥ 85
+- [x] Lanzamiento
+- [x] Recién estrenados
+- [x] Próximos estrenos
+- [x] 2026
+- [x] 2025
+- [x] 2020–2024
+- [x] Clásicos
+- [x] Precio (MXN) · Steam, GOG, Fanatical y Humble
+- [x] Gratis
+- [x] Hasta $200
+- [x] $200–$500
+- [x] $500–$1,000
+- [x] Más de $1,000
+- [x] En oferta
+- [x] Saga
+- [x] Escribe una saga…
+- [x] Resident Evil
+- [x] Assassin’s Creed
+- [x] Final Fantasy
+- [x] Forza
+- [x] Need for Speed
+- [x] Souls
+- [x] Ordenar por
+- [x] Nombre Z–A
+- [x] Más recientes
+- [x] Peso: menor
+- [x] Peso: mayor
+- [x] Mejor valorados
+- [x] Precio más bajo
+- [x] Más fuentes
+- [x] Quitar filtros
+- [x] Ver 9 870 juegos
 
 ## Comportamiento
 
-- [ ] Navegación con control (cruceta, A, B, LB/RB, LT/RT) igual a las pistas de abajo
-- [ ] Navegación con teclado y mouse
-- [ ] Animaciones y tiempos según `diseno/animaciones.json`
+- [ ] Navegación con control (cruceta, A, B, LB/RB, LT/RT) igual a las pistas de abajo — por probar en la PC (el control real XInput no se puede probar aquí)
+- [ ] Navegación con teclado y mouse — sin prueba completa: AppAioTest.juegosConElTeclado cubre solo el teclado, no el mouse
+- [ ] Animaciones y tiempos según `diseno/animaciones.json` — no verificado: la app no lee diseno/animaciones.json (solo lo usa gen_design.py)
 

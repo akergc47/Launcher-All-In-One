@@ -6,96 +6,96 @@
 
 ## Textos y elementos (en orden)
 
-- [ ] AIO
-- [ ] LB
-- [ ] Botón: Inicio
-- [ ] Juegos
-- [ ] Botón: Música
-- [ ] Botón: Cine
-- [ ] Botón: TV en vivo
-- [ ] Botón: Navegador
-- [ ] RB
-- [ ] Botón: Buscar
-- [ ] Botón: Notificaciones
-- [ ] Botón: Configuración
-- [ ] 82% 7:24 p. m.
-- [ ] Biblioteca
-- [ ] Descubrir
-- [ ] Descargas
-- [ ] Estadísticas
-- [ ] Buscar en tu biblioteca
-- [ ] Filtros 3
-- [ ] Más jugados
-- [ ] S
-- [ ] M
-- [ ] L
-- [ ] Agregar app
-- [ ] 26 juegos · Instalados · Steam, Epic · la esquina dice dónde está instalado
-- [ ] ST Red Dead Redemption 2 2.6 h
-- [ ] ST A B +1 HELLDIVERS 2 315 h
-- [ ] ST A Need for Speed Heat 58 h
-- [ ] ST Bodycam 10 h
-- [ ] ST A B ARC Raiders 2.3 h
-- [ ] UBI Assassin's Creed Unity 12 h
-- [ ] EP A B +2 Fortnite 6 h
-- [ ] XB Roblox 1 h
-- [ ] EP Bread and Fred Sin jugar
-- [ ] ST Lossless Scaling App
-- [ ] ST Wallpaper Engine 3.6 h
-- [ ] XB A B Forza Horizon 5 41 h
-- [ ] GOG The Witcher 3 96 h
-- [ ] EA A Battlefield 2042 22 h
-- [ ] BN Diablo IV 30 h
-- [ ] AMZ A Fallout 4 14 h
-- [ ] ST Hades II 19 h
-- [ ] APP Mi emulador App
-- [ ] Filtrar y ordenar
-- [ ] Botón: Cerrar
-- [ ] Mostrar
-- [ ] Todos
-- [ ] Instalados
-- [ ] No instalados
-- [ ] Favoritos
-- [ ] Tienda o lanzador
-- [ ] Steam
-- [ ] Epic
-- [ ] GOG
-- [ ] Xbox
-- [ ] EA
-- [ ] Ubisoft
-- [ ] Amazon
-- [ ] Battle.net
-- [ ] Apps
-- [ ] Categoría
-- [ ] Acción
-- [ ] Shooter
-- [ ] Carreras
-- [ ] RPG
-- [ ] Mundo abierto
-- [ ] Cooperativo
-- [ ] Indie
-- [ ] Tiempo jugado
-- [ ] Sin jugar
-- [ ] < 2 h
-- [ ] 2–20 h
-- [ ] 20–100 h
-- [ ] +100 h
-- [ ] Calificación de la comunidad
-- [ ] Steam ≥ 80 %
-- [ ] GOG ≥ 4 ★
-- [ ] OpenCritic ≥ 80
-- [ ] Ordenar por
-- [ ] Menos jugados
-- [ ] Mejor valorados (comunidad)
-- [ ] Mejor valorados (por ti)
-- [ ] Agregados recientemente
-- [ ] Nombre A–Z
-- [ ] Quitar filtros
-- [ ] Ver 26 juegos
+- [x] AIO
+- [ ] LB — dx +54.0 px, dy +0.0 px (medir.py)
+- [ ] Botón: Inicio — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [ ] Juegos — dx +54.0 px, dy +0.0 px (medir.py)
+- [ ] Botón: Música — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [ ] Botón: Cine — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [ ] Botón: TV en vivo — quitado de la app por decisión (TV en vivo o Navegador); no se reintroduce
+- [ ] Botón: Navegador — quitado de la app por decisión (TV en vivo o Navegador); no se reintroduce
+- [ ] RB — dx -38.0 px, dy +0.0 px (medir.py)
+- [ ] Botón: Buscar — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [ ] Botón: Notificaciones — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [ ] Botón: Configuración — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [x] 82% 7:24 p. m.
+- [x] Biblioteca
+- [x] Descubrir
+- [x] Descargas
+- [x] Estadísticas
+- [x] Buscar en tu biblioteca
+- [x] Filtros 3
+- [x] Más jugados
+- [x] S
+- [x] M
+- [x] L
+- [x] Agregar app
+- [x] 26 juegos · Instalados · Steam, Epic · la esquina dice dónde está instalado
+- [x] ST Red Dead Redemption 2 2.6 h
+- [x] ST A B +1 HELLDIVERS 2 315 h
+- [x] ST A Need for Speed Heat 58 h
+- [x] ST Bodycam 10 h
+- [x] ST A B ARC Raiders 2.3 h
+- [x] UBI Assassin's Creed Unity 12 h
+- [x] EP A B +2 Fortnite 6 h
+- [x] XB Roblox 1 h
+- [x] EP Bread and Fred Sin jugar
+- [x] ST Lossless Scaling App
+- [x] ST Wallpaper Engine 3.6 h
+- [x] XB A B Forza Horizon 5 41 h
+- [x] GOG The Witcher 3 96 h
+- [x] EA A Battlefield 2042 22 h
+- [x] BN Diablo IV 30 h
+- [x] AMZ A Fallout 4 14 h
+- [x] ST Hades II 19 h
+- [x] APP Mi emulador App
+- [x] Filtrar y ordenar
+- [ ] Botón: Cerrar — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [x] Mostrar
+- [x] Todos
+- [x] Instalados
+- [x] No instalados
+- [x] Favoritos
+- [x] Tienda o lanzador
+- [x] Steam
+- [x] Epic
+- [x] GOG
+- [x] Xbox
+- [x] EA
+- [x] Ubisoft
+- [x] Amazon
+- [x] Battle.net
+- [x] Apps
+- [x] Categoría
+- [x] Acción
+- [x] Shooter
+- [x] Carreras
+- [x] RPG
+- [x] Mundo abierto
+- [x] Cooperativo
+- [x] Indie
+- [x] Tiempo jugado
+- [x] Sin jugar
+- [x] < 2 h
+- [x] 2–20 h
+- [x] 20–100 h
+- [x] +100 h
+- [x] Calificación de la comunidad
+- [x] Steam ≥ 80 %
+- [x] GOG ≥ 4 ★
+- [x] OpenCritic ≥ 80
+- [x] Ordenar por
+- [x] Menos jugados
+- [x] Mejor valorados (comunidad)
+- [x] Mejor valorados (por ti)
+- [x] Agregados recientemente
+- [x] Nombre A–Z
+- [x] Quitar filtros
+- [x] Ver 26 juegos
 
 ## Comportamiento
 
-- [ ] Navegación con control (cruceta, A, B, LB/RB, LT/RT) igual a las pistas de abajo
-- [ ] Navegación con teclado y mouse
-- [ ] Animaciones y tiempos según `diseno/animaciones.json`
+- [ ] Navegación con control (cruceta, A, B, LB/RB, LT/RT) igual a las pistas de abajo — por probar en la PC (el control real XInput no se puede probar aquí)
+- [ ] Navegación con teclado y mouse — sin prueba completa: AppAioTest.juegosConElTeclado cubre solo el teclado, no el mouse
+- [ ] Animaciones y tiempos según `diseno/animaciones.json` — no verificado: la app no lee diseno/animaciones.json (solo lo usa gen_design.py)
 

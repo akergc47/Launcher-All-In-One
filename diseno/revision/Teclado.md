@@ -6,91 +6,91 @@
 
 ## Textos y elementos (en orden)
 
-- [ ] AIO
-- [ ] LB
-- [ ] Inicio
-- [ ] Botón: Juegos
-- [ ] Botón: Música
-- [ ] Botón: Cine
-- [ ] Botón: TV en vivo
-- [ ] Botón: Navegador
-- [ ] RB
-- [ ] Botón: Buscar
-- [ ] Botón: Notificaciones
-- [ ] Botón: Configuración
-- [ ] 82% 7:24 p. m.
-- [ ] red dea Busca en Juegos, Música, Cine, TV y la web
-- [ ] JUEGOS
-- [ ] ST Red Dead Redemption 2
-- [ ] ST Red Dead Online
-- [ ] EP Redout 2
-- [ ] MÚSICA · CINE · TV · WEB
-- [ ] Dead Red (canción) Mar Azul
-- [ ] Red (película) Cine
-- [ ] Red Deportiva 2 TV en vivo · canal 14
-- [ ] Buscar «red dea» en la web Navegador
-- [ ] Red Dead Redemption 2
-- [ ] red dead
-- [ ] Redout
-- [ ] redacción
-- [ ] Botón: Dictar
-- [ ] Botón: Mover teclado
-- [ ] 1
-- [ ] 2
-- [ ] 3
-- [ ] 4
-- [ ] 5
-- [ ] 6
-- [ ] 7
-- [ ] 8
-- [ ] 9
-- [ ] 0
-- [ ] ⌫
-- [ ] q
-- [ ] w
-- [ ] e
-- [ ] r
-- [ ] t
-- [ ] y
-- [ ] u
-- [ ] i
-- [ ] o
-- [ ] p
-- [ ] ´
-- [ ] a
-- [ ] s
-- [ ] d
-- [ ] f
-- [ ] g
-- [ ] h
-- [ ] j
-- [ ] k
-- [ ] l
-- [ ] ñ
-- [ ] Buscar
-- [ ] ⇧
-- [ ] z
-- [ ] x
-- [ ] c
-- [ ] v
-- [ ] b
-- [ ] n
-- [ ] m
-- [ ] ,
-- [ ] .
-- [ ] -
-- [ ] &123
-- [ ] @
-- [ ] espacio
-- [ ] .com
-- [ ] ←
-- [ ] →
-- [ ] Ocultar
-- [ ] X Borrar Y Espacio LT Mayúsculas RT Símbolos LB · RB Mover cursor Menú Buscar B Cerrar
+- [x] AIO
+- [ ] LB — dx +47.0 px, dy +0.0 px (medir.py)
+- [ ] Inicio — dx +47.0 px, dy +0.0 px (medir.py)
+- [ ] Botón: Juegos — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [ ] Botón: Música — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [ ] Botón: Cine — no aparece en la app (medir.py) (etiqueta)
+- [ ] Botón: TV en vivo — quitado de la app por decisión (TV en vivo o Navegador); no se reintroduce
+- [ ] Botón: Navegador — quitado de la app por decisión (TV en vivo o Navegador); no se reintroduce
+- [ ] RB — dx -45.0 px, dy +0.0 px (medir.py)
+- [ ] Botón: Buscar — etiqueta dentro de 0.5 px, pero medir.py no encuentra un ícono junto a ella; revisar a ojo
+- [ ] Botón: Notificaciones — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [ ] Botón: Configuración — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [x] 82% 7:24 p. m.
+- [ ] red dea Busca en Juegos, Música, Cine, TV y la web — no aparece en la app (medir.py) en «Busca en Juegos, Música, Cine, TV y la web»; dx +0.0 px, dy +1.0 px (medir.py) en «red dea»; la parte de TV (TV en vivo) está quitada de la app por decisión
+- [ ] JUEGOS — no aparece en la app (medir.py)
+- [ ] ST Red Dead Redemption 2 — no aparece en la app (medir.py)
+- [ ] ST Red Dead Online — no aparece en la app (medir.py)
+- [ ] EP Redout 2 — no aparece en la app (medir.py)
+- [ ] MÚSICA · CINE · TV · WEB — no aparece en la app (medir.py); la parte de TV (TV en vivo) está quitada de la app por decisión
+- [ ] Dead Red (canción) Mar Azul — no aparece en la app (medir.py) en «Dead Red (canción)»; no aparece en la app (medir.py) en «Mar Azul»
+- [ ] Red (película) Cine — no aparece en la app (medir.py) en «Red (película)»; no aparece en la app (medir.py) en «Cine»
+- [ ] Red Deportiva 2 TV en vivo · canal 14 — quitado de la app por decisión (TV en vivo o Navegador); no se reintroduce
+- [ ] Buscar «red dea» en la web Navegador — quitado de la app por decisión (TV en vivo o Navegador); no se reintroduce
+- [ ] Red Dead Redemption 2 — no aparece en la app (medir.py)
+- [ ] red dead — no aparece en la app (medir.py)
+- [ ] Redout — no aparece en la app (medir.py)
+- [ ] redacción — no aparece en la app (medir.py)
+- [ ] Botón: Dictar — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [ ] Botón: Mover teclado — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [x] 1
+- [x] 2
+- [x] 3
+- [x] 4
+- [x] 5
+- [x] 6
+- [x] 7
+- [x] 8
+- [x] 9
+- [x] 0
+- [x] ⌫
+- [x] q
+- [x] w
+- [x] e
+- [x] r
+- [x] t
+- [x] y
+- [x] u
+- [x] i
+- [x] o
+- [x] p
+- [x] ´
+- [x] a
+- [x] s
+- [x] d
+- [x] f
+- [x] g
+- [x] h
+- [x] j
+- [x] k
+- [x] l
+- [x] ñ
+- [x] Buscar
+- [x] ⇧
+- [x] z
+- [x] x
+- [x] c
+- [x] v
+- [x] b
+- [x] n
+- [x] m
+- [x] ,
+- [x] .
+- [x] -
+- [x] &123
+- [x] @
+- [x] espacio
+- [x] .com
+- [x] ←
+- [x] →
+- [x] Ocultar
+- [x] X Borrar Y Espacio LT Mayúsculas RT Símbolos LB · RB Mover cursor Menú Buscar B Cerrar
 
 ## Comportamiento
 
-- [ ] Navegación con control (cruceta, A, B, LB/RB, LT/RT) igual a las pistas de abajo
-- [ ] Navegación con teclado y mouse
-- [ ] Animaciones y tiempos según `diseno/animaciones.json`
+- [ ] Navegación con control (cruceta, A, B, LB/RB, LT/RT) igual a las pistas de abajo — por probar en la PC (el control real XInput no se puede probar aquí)
+- [ ] Navegación con teclado y mouse — sin prueba de teclado y mouse en esta pantalla
+- [ ] Animaciones y tiempos según `diseno/animaciones.json` — no verificado: la app no lee diseno/animaciones.json (solo lo usa gen_design.py)
 

@@ -5,39 +5,39 @@ Cada pantalla de la app se compara con su ilustración (captura a 1440 px de anc
 
 ## Inicio
 
-- [ ] [Inicio · A: Consola (predeterminado)](Main.md)
-- [ ] [Inicio · B: Escritorio](InicioEscritorio.md)
-- [ ] [Inicio · C: Mosaico](InicioMosaico.md)
-- [ ] [Inicio · D: Panel](InicioPanel.md)
-- [ ] [Inicio · E: Carrusel 3D](InicioCarrusel.md)
-- [ ] [Inicio · F: Minimal](InicioMinimal.md)
-- [ ] [Inicio · G: Columnas](InicioColumnas.md)
+- [ ] [Inicio · A: Consola (predeterminado)](Main.md) — 21 de 39 casillas sin marcar
+- [ ] [Inicio · B: Escritorio](InicioEscritorio.md) — 21 de 46 casillas sin marcar
+- [ ] [Inicio · C: Mosaico](InicioMosaico.md) — 20 de 42 casillas sin marcar
+- [ ] [Inicio · D: Panel](InicioPanel.md) — 21 de 59 casillas sin marcar
+- [ ] [Inicio · E: Carrusel 3D](InicioCarrusel.md) — 26 de 71 casillas sin marcar
+- [ ] [Inicio · F: Minimal](InicioMinimal.md) — 12 de 18 casillas sin marcar
+- [ ] [Inicio · G: Columnas](InicioColumnas.md) — 33 de 41 casillas sin marcar
 
 ## Juegos
 
-- [ ] [Biblioteca con filtros y amigos](JuegosBiblioteca.md)
-- [ ] [Página del juego (toca los botones)](JuegosFicha.md)
-- [ ] [Descubrir: catálogo de tus fuentes](JuegosDescubrir.md)
-- [ ] [Descubrir: filtros](JuegosDescubrirFiltros.md)
-- [ ] [Descubrir · Ficha y descarga desde tus fuentes](JuegosDescargaDescubrir.md)
-- [ ] [Otras fuentes (estilo Hydra)](JuegosDescargas.md)
-- [ ] [Estadísticas](JuegosEstadisticas.md)
-- [ ] [Agregar app y editar datos](JuegosAgregarEditar.md)
-- [ ] [Lossless Scaling por juego (perfiles)](JuegosLossless.md)
+- [ ] [Biblioteca con filtros y amigos](JuegosBiblioteca.md) — 15 de 89 casillas sin marcar
+- [ ] [Página del juego (toca los botones)](JuegosFicha.md) — 32 de 96 casillas sin marcar
+- [ ] [Descubrir: catálogo de tus fuentes](JuegosDescubrir.md) — 16 de 55 casillas sin marcar
+- [ ] [Descubrir: filtros](JuegosDescubrirFiltros.md) — 52 de 117 casillas sin marcar
+- [ ] [Descubrir · Ficha y descarga desde tus fuentes](JuegosDescargaDescubrir.md) — 19 de 53 casillas sin marcar
+- [ ] [Otras fuentes (estilo Hydra)](JuegosDescargas.md) — 13 de 48 casillas sin marcar
+- [ ] [Estadísticas](JuegosEstadisticas.md) — 14 de 82 casillas sin marcar
+- [ ] [Agregar app y editar datos](JuegosAgregarEditar.md) — 14 de 63 casillas sin marcar
+- [ ] [Lossless Scaling por juego (perfiles)](JuegosLossless.md) — 3 de 27 casillas sin marcar
 
 ## Temas de juegos
 
-- [ ] [Temas de AIO (cambian el Inicio y Juegos)](TemasJuegos.md)
-- [ ] [Más temas](TemasMas.md)
-- [ ] [Editor de temas (toca las opciones)](EditorTema.md)
+- [ ] [Temas de AIO (cambian el Inicio y Juegos)](TemasJuegos.md) — 55 de 57 casillas sin marcar
+- [ ] [Más temas](TemasMas.md) — 3 de 65 casillas sin marcar
+- [ ] [Editor de temas (toca las opciones)](EditorTema.md) — 34 de 73 casillas sin marcar
 
 ## Menús, controles y avisos
 
-- [ ] [Menú rápido: edición y normal](MenuRapido.md)
-- [ ] [Menú principal (Big Picture)](MenuPrincipal.md)
-- [ ] [Avisos de controles y centro de notificaciones](Notificaciones.md)
-- [ ] [Controles: el que tienes conectado (toca la lista)](Controles.md)
-- [ ] [Teclado en pantalla](Teclado.md)
+- [ ] [Menú rápido: edición y normal](MenuRapido.md) — 24 de 60 casillas sin marcar
+- [ ] [Menú principal (Big Picture)](MenuPrincipal.md) — 14 de 29 casillas sin marcar
+- [ ] [Avisos de controles y centro de notificaciones](Notificaciones.md) — 16 de 37 casillas sin marcar
+- [ ] [Controles: el que tienes conectado (toca la lista)](Controles.md) — 29 de 47 casillas sin marcar
+- [ ] [Teclado en pantalla](Teclado.md) — 30 de 84 casillas sin marcar
 
 ## Música
 
@@ -69,29 +69,38 @@ Cada pantalla de la app se compara con su ilustración (captura a 1440 px de anc
 
 ## Video de inicio
 
-- [ ] [Video de inicio (Play: toca «Saltar intro»)](VideoInicio.md)
+- [ ] [Video de inicio (Play: toca «Saltar intro»)](VideoInicio.md) — 7 de 7 casillas sin marcar
 - [ ] [Bajar videos desde el navegador](NavegadorVideos.md)
-- [ ] [Ajustes del video de inicio](AjustesVideoInicio.md)
+- [ ] [Ajustes del video de inicio](AjustesVideoInicio.md) — 25 de 58 casillas sin marcar
 
 ## Primer inicio
 
-- [ ] [Paso 1 · Bienvenida](PrimerInicioBienvenida.md)
-- [ ] [Paso 2 · Carpetas](PrimerInicioCarpetas.md)
-- [ ] [Paso 3 · Elige tu inicio](PrimerInicioInicio.md)
-- [ ] [Paso 4 · Color y tema](PrimerInicioColor.md)
-- [ ] [Paso 5 · Tiendas y horas](PrimerInicioTiendas.md)
-- [ ] [Paso 6 · Música y TV](PrimerInicioMusicaTV.md)
-- [ ] [Paso 7 · Control y atajos](PrimerInicioControl.md)
-- [ ] [Paso 8 · Listo](PrimerInicioListo.md)
+- [ ] [Paso 1 · Bienvenida](PrimerInicioBienvenida.md) — 6 de 29 casillas sin marcar
+- [ ] [Paso 2 · Carpetas](PrimerInicioCarpetas.md) — 11 de 32 casillas sin marcar
+- [ ] [Paso 3 · Elige tu inicio](PrimerInicioInicio.md) — 6 de 29 casillas sin marcar
+- [ ] [Paso 4 · Color y tema](PrimerInicioColor.md) — 27 de 49 casillas sin marcar
+- [ ] [Paso 5 · Tiendas y horas](PrimerInicioTiendas.md) — 10 de 29 casillas sin marcar
+- [ ] [Paso 6 · Música y TV](PrimerInicioMusicaTV.md) — 16 de 33 casillas sin marcar
+- [ ] [Paso 7 · Control y atajos](PrimerInicioControl.md) — 4 de 25 casillas sin marcar
+- [ ] [Paso 8 · Listo](PrimerInicioListo.md) — 10 de 27 casillas sin marcar
 
 ## Configuración
 
-- [ ] [General · Apariencia y efectos (Liquid Glass, toca las opciones)](AjustesApariencia.md)
-- [ ] [Juegos · Biblioteca y portadas](AjustesJuegos.md)
-- [ ] [Ajustes · Animación al iniciar un juego](AjustesAnimInicio.md)
-- [ ] [Juegos · Sonidos, música y animaciones](AjustesSonidos.md)
-- [ ] [Juegos · Descargas de otras fuentes](AjustesFuentes.md)
+- [ ] [General · Apariencia y efectos (Liquid Glass, toca las opciones)](AjustesApariencia.md) — 19 de 51 casillas sin marcar
+- [ ] [Juegos · Biblioteca y portadas](AjustesJuegos.md) — 15 de 48 casillas sin marcar
+- [ ] [Ajustes · Animación al iniciar un juego](AjustesAnimInicio.md) — 3 de 26 casillas sin marcar
+- [ ] [Juegos · Sonidos, música y animaciones](AjustesSonidos.md) — 17 de 50 casillas sin marcar
+- [ ] [Juegos · Descargas de otras fuentes](AjustesFuentes.md) — 16 de 49 casillas sin marcar
 - [ ] [TV en vivo · Fuentes y listas](AjustesTV.md)
 - [ ] [Navegador](AjustesNavegador.md)
 - [ ] [Cine · Ajustes de Nuvio y 60 FPS con Lossless Scaling](AjustesCine.md)
-- [ ] [General · Claves de servicios (cómo conseguir cada una)](AjustesClaves.md)
+- [ ] [General · Claves de servicios (cómo conseguir cada una)](AjustesClaves.md) — 25 de 63 casillas sin marcar
+
+## Resumen por bloque (bloques 1 a 3)
+
+Conteo de casillas por bloque. Las pantallas de Cine y Música y las de TV en vivo y Navegador no están aquí.
+
+- **Bloque 1**: 335 marcadas y 290 sin marcar de 625 casillas; 0 de 12 pantallas listas. Razones más comunes: posición fuera de 0.5 px (medir.py) (97); botón solo con ícono (medir.py no le asigna nombre) (61); texto de la ilustración que medir.py no encuentra o es plantilla (48); TV en vivo / Navegador (quitados) (34); no aparece en la app (14).
+- **Bloque 2**: 574 marcadas y 229 sin marcar de 803 casillas; 0 de 13 pantallas listas. Razones más comunes: botón solo con ícono (medir.py no le asigna nombre) (56); posición fuera de 0.5 px (medir.py) (51); fuera de la parte que compara medir.py (39); TV en vivo / Navegador (quitados) (24); texto de la ilustración que medir.py no encuentra o es plantilla (18).
+- **Bloque 3**: 340 marcadas y 235 sin marcar de 575 casillas; 0 de 15 pantallas listas. Razones más comunes: no aparece en la app (64); posición fuera de 0.5 px (medir.py) (58); botón solo con ícono (medir.py no le asigna nombre) (29); TV en vivo / Navegador (quitados) (24); control real (por probar en la PC) (15).
+

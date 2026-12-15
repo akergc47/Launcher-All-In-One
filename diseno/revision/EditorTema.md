@@ -14,80 +14,80 @@
 
 ## Textos y elementos (en orden)
 
-- [ ] AIO
-- [ ] LB
-- [ ] Botón: Inicio
-- [ ] Juegos
-- [ ] Botón: Música
-- [ ] Botón: Cine
-- [ ] Botón: TV en vivo
-- [ ] Botón: Navegador
-- [ ] RB
-- [ ] Botón: Buscar
-- [ ] Botón: Notificaciones
-- [ ] Botón: Configuración
-- [ ] 82% 7:24 p. m.
-- [ ] Editando
-- [ ] Aurora (mi versión)
-- [ ] Cambiar tema
-- [ ] {{o.label}}
-- [ ] Tamaño de portadas
-- [ ] Redondeo de esquinas
-- [ ] Forma de portadas
-- [ ] Tipo de portada
-- [ ] El GIF se reproduce solo en la portada enfocada, para ahorrar batería y GPU.
-- [ ] Espacio entre portadas
-- [ ] Reacomoda las portadas en fila con ese espacio.
-- [ ] Sombra de portadas
-- [ ] Grosor del borde de enfoque
-- [ ] Fondo
-- [ ] Fondo animado
-- [ ] Oscuridad del fondo
-- [ ] Cargar mi GIF o imagen de fondo
-- [ ] Animación al pulsar Jugar
-- [ ] Movimiento de portadas
-- [ ] Se aplica a la portada enfocada. Si usas GIF, el GIF tiene prioridad.
-- [ ] Velocidad de animaciones
-- [ ] Tamaño del texto
-- [ ] Nombres en las portadas
-- [ ] Sonido al navegar
-- [ ] Cargar mi sonido (.wav, .ogg)
-- [ ] Color de enfoque
-- [ ] Botón: {{o.label}}
-- [ ] Color de botones
-- [ ] Barra de navegación
-- [ ] Agregar a la vista previa
-- [ ] Después mantén presionado cualquier elemento de la vista previa para moverlo o quitarlo.
-- [ ] Eliminados (toca para regresar)
-- [ ] {{trashNote}}
-- [ ] Vista previa en vivo
-- [ ] {{hintTop}}
-- [ ] Botón: Deshacer
-- [ ] Botón: Rehacer
-- [ ] Botón: Aplicar cambios
-- [ ] 7:24 p. m.
-- [ ] {{o.title}}
-- [ ] Botón: Cambiar tamaño
-- [ ] Botón: Eliminar
-- [ ] {{o.t}}
-- [ ] 12
-- [ ] Amigos conectados Ana · jugando Celeste Luis · en línea Mario · desconectado
-- [ ] 7:24 p. m. lunes 7 de diciembre
-- [ ] SEGUIR VIENDO The Last of Us T1 E3 · faltan 24 min
-- [ ] ÚLTIMA CANCIÓN Luces de neón Los Satélites
-- [ ] Próximos estrenos 11 dic Serie nueva 18 dic Juego 25 dic Película
-- [ ] Jugados hace poco
-- [ ] ♪ {{soundName}}
-- [ ] HELLDIVERS 2
-- [ ] {{selKey}} Elegir
-- [ ] Restablecer
-- [ ] Guardar como tema nuevo
-- [ ] Cancelar · {{cancelHint}}
-- [ ] Guardar
+- [x] AIO
+- [ ] LB — dx +54.0 px, dy +0.0 px (medir.py)
+- [ ] Botón: Inicio — dx +14.4 px, dy +0.0 px (medir.py)
+- [ ] Juegos — dx +54.0 px, dy +0.0 px (medir.py)
+- [ ] Botón: Música — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [ ] Botón: Cine — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [ ] Botón: TV en vivo — quitado de la app por decisión (TV en vivo o Navegador); no se reintroduce
+- [ ] Botón: Navegador — quitado de la app por decisión (TV en vivo o Navegador); no se reintroduce
+- [ ] RB — dx -38.0 px, dy +0.0 px (medir.py)
+- [ ] Botón: Buscar — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [ ] Botón: Notificaciones — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [ ] Botón: Configuración — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [x] 82% 7:24 p. m.
+- [x] Editando
+- [ ] Aurora (mi versión) — no aparece en la app (medir.py)
+- [x] Cambiar tema
+- [ ] {{o.label}} — es una plantilla de la ilustración ({{…}}), no texto real
+- [x] Tamaño de portadas
+- [x] Redondeo de esquinas
+- [x] Forma de portadas
+- [x] Tipo de portada
+- [x] El GIF se reproduce solo en la portada enfocada, para ahorrar batería y GPU.
+- [x] Espacio entre portadas
+- [x] Reacomoda las portadas en fila con ese espacio.
+- [x] Sombra de portadas
+- [x] Grosor del borde de enfoque
+- [x] Fondo
+- [x] Fondo animado
+- [x] Oscuridad del fondo
+- [x] Cargar mi GIF o imagen de fondo
+- [x] Animación al pulsar Jugar
+- [x] Movimiento de portadas
+- [x] Se aplica a la portada enfocada. Si usas GIF, el GIF tiene prioridad.
+- [x] Velocidad de animaciones
+- [x] Tamaño del texto
+- [x] Nombres en las portadas
+- [x] Sonido al navegar
+- [x] Cargar mi sonido (.wav, .ogg)
+- [x] Color de enfoque
+- [ ] Botón: {{o.label}} — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [x] Color de botones
+- [x] Barra de navegación
+- [x] Agregar a la vista previa
+- [x] Después mantén presionado cualquier elemento de la vista previa para moverlo o quitarlo.
+- [x] Eliminados (toca para regresar)
+- [ ] {{trashNote}} — es una plantilla de la ilustración ({{…}}), no texto real
+- [x] Vista previa en vivo
+- [ ] {{hintTop}} — es una plantilla de la ilustración ({{…}}), no texto real
+- [ ] Botón: Deshacer — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [ ] Botón: Rehacer — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [ ] Botón: Aplicar cambios — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [x] 7:24 p. m.
+- [ ] {{o.title}} — es una plantilla de la ilustración ({{…}}), no texto real
+- [ ] Botón: Cambiar tamaño — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [ ] Botón: Eliminar — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [ ] {{o.t}} — es una plantilla de la ilustración ({{…}}), no texto real
+- [ ] 12 — medir.py no encuentra este texto en la ilustración (puede estar oculto o en otro estado)
+- [ ] Amigos conectados Ana · jugando Celeste Luis · en línea Mario · desconectado — medir.py no encuentra este texto en la ilustración (puede estar oculto o en otro estado)
+- [ ] 7:24 p. m. lunes 7 de diciembre — medir.py no encuentra este texto en la ilustración (puede estar oculto o en otro estado)
+- [x] SEGUIR VIENDO The Last of Us T1 E3 · faltan 24 min
+- [x] ÚLTIMA CANCIÓN Luces de neón Los Satélites
+- [ ] Próximos estrenos 11 dic Serie nueva 18 dic Juego 25 dic Película — medir.py no encuentra este texto en la ilustración (puede estar oculto o en otro estado)
+- [ ] Jugados hace poco — dx +0.0 px, dy -0.6 px (medir.py)
+- [ ] ♪ {{soundName}} — es una plantilla de la ilustración ({{…}}), no texto real
+- [x] HELLDIVERS 2
+- [ ] {{selKey}} Elegir — es una plantilla de la ilustración ({{…}}), no texto real
+- [x] Restablecer
+- [x] Guardar como tema nuevo
+- [ ] Cancelar · {{cancelHint}} — es una plantilla de la ilustración ({{…}}), no texto real
+- [x] Guardar
 
 ## Comportamiento
 
-- [ ] Navegación con control (cruceta, A, B, LB/RB, LT/RT) igual a las pistas de abajo
-- [ ] Navegación con teclado y mouse
-- [ ] Animaciones y tiempos según `diseno/animaciones.json`
+- [ ] Navegación con control (cruceta, A, B, LB/RB, LT/RT) igual a las pistas de abajo — por probar en la PC (el control real XInput no se puede probar aquí)
+- [ ] Navegación con teclado y mouse — sin prueba de teclado y mouse en esta pantalla
+- [ ] Animaciones y tiempos según `diseno/animaciones.json` — no verificado: la app no lee diseno/animaciones.json (solo lo usa gen_design.py)
 

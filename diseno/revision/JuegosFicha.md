@@ -13,103 +13,103 @@
 
 ## Textos y elementos (en orden)
 
-- [ ] AIO
-- [ ] LB
-- [ ] Botón: Inicio
-- [ ] Juegos
-- [ ] Botón: Música
-- [ ] Botón: Cine
-- [ ] Botón: TV en vivo
-- [ ] Botón: Navegador
-- [ ] RB
-- [ ] Botón: Buscar
-- [ ] Botón: Notificaciones
-- [ ] Botón: Configuración
-- [ ] 82% 7:24 p. m.
-- [ ] Biblioteca
-- [ ] Descubrir
-- [ ] Descargas
-- [ ] Estadísticas
-- [ ] Fondo: portada animada · Steam · 1.4 MB
-- [ ] ST Red Dead Redemption 2
-- [ ] Logo del juego (fondo transparente)
-- [ ] ST Steam · Instalado en D:\SteamLibrary Música de fondo del juego · sonando
-- [ ] Botón: Calificar
-- [ ] Jugar
-- [ ] Botón: Favorito
-- [ ] Editar datos
-- [ ] Portadas
-- [ ] Partidas guardadas
-- [ ] Banda sonora
-- [ ] Similares
-- [ ] Archivos locales
-- [ ] Tiempo jugado 2.6 h tomado de Steam
-- [ ] Última vez Hace 3 días sesión de 48 min
-- [ ] Logros 4 / 51 8 %
-- [ ] Tamaño 121 GB en D:
-- [ ] Comunidad Steam 92 % Muy positivas
-- [ ] Amigos que lo tienen (4) Steam muestra sus horas · Epic y EA solo si están en línea
-- [ ] C ST Carlos Jugando ahora
-- [ ] D ST Dani 84 h jugadas
-- [ ] M EP Mafer En línea · lo jugó ayer
-- [ ] L EA Luis Lo tiene · 12 h
-- [ ] ¿Cuánto te falta? ~48 h para la historia
-- [ ] Tú: 2.6 h Historia ~50 h + Extras ~80 h 100 % ~165 h
-- [ ] A Elegir B Atrás X Calificar Y Editar datos LT Similares
-- [ ] Toca los botones para ver cada animación
-- [ ] Botón: Cerrar
-- [ ] Nombre
-- [ ] Red Dead Redemption 2
-- [ ] Saga
-- [ ] Red Dead
-- [ ] Género
-- [ ] Acción · Mundo abierto
-- [ ] Lanzamiento
-- [ ] 2019
-- [ ] Ejecutable
-- [ ] D:\SteamLibrary\…\RDR2.exe
-- [ ] Argumentos
-- [ ] —
-- [ ] Cancelar
-- [ ] Guardar
-- [ ] Animada ✓
-- [ ] Animada
-- [ ] Clásica
-- [ ] Arte 2
-- [ ] Arte 3
-- [ ] Vertical ✓ Horizontal ✓ Cuadrada ✓ Fondo grande ✓ Logo ✓ Ícono ✓
-- [ ] Cada portada se descarga en todos los formatos para que se vea bien en cualquier tema. Animadas en WebP ligero (≈ 1–3 MB).
-- [ ] Capítulo 2 · Horseshoe Overlook Hoy 9:14 p. m. · nube de Steam ✓
-- [ ] Restaurar
-- [ ] Respaldo automático Ayer 11:02 p. m. · AIO\Respaldos
-- [ ] Antes de la misión final 12 nov · AIO\Respaldos
-- [ ] Respaldar ahora
-- [ ] Abrir carpeta de partidas
-- [ ] Juegos similares
-- [ ] Mundo abierto · Western · Historia larga
-- [ ] Todos En mi biblioteca En mis fuentes En oferta
-- [ ] ST A B Ghost of Tsushima
-- [ ] GOG A The Witcher 3
-- [ ] ST Kingdom Come II
-- [ ] GOG A B +1 Cyberpunk 2077
-- [ ] ST Days Gone
-- [ ] ST Mafia: The Old Country
-- [ ] Botón: Juegos
-- [ ] Música
-- [ ] Encontrada en YouTube Music · 24 pistas · sigue sonando aunque vuelvas al juego
-- [ ] Descargar
-- [ ] Volver al juego
-- [ ] 1 Pista 1 · Tema principal 3:41
-- [ ] 2 Pista 2 · Cabalgata 4:05
-- [ ] 3 Pista 3 · Campamento 2:58
-- [ ] 4 Pista 4 · Persecución 3:22
-- [ ] 5 Pista 5 · Atardecer 5:10
-- [ ] Abriendo la carpeta del juego D:\SteamLibrary\steamapps\common\Red Dead Redemption 2 · RDR2.exe
-- [ ] Iniciando Red Dead Redemption 2… Steam · la música se pausa sola · Vista + Menú abre el menú rápido
+- [ ] AIO — dx +0.0 px, dy -1.0 px (medir.py)
+- [ ] LB — dx +54.0 px, dy +0.0 px (medir.py)
+- [ ] Botón: Inicio — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [ ] Juegos — dx +54.0 px, dy +0.0 px (medir.py)
+- [ ] Botón: Música — dx +53.7 px, dy -1.3 px (medir.py)
+- [ ] Botón: Cine — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [ ] Botón: TV en vivo — quitado de la app por decisión (TV en vivo o Navegador); no se reintroduce
+- [ ] Botón: Navegador — quitado de la app por decisión (TV en vivo o Navegador); no se reintroduce
+- [ ] RB — dx -38.0 px, dy +0.0 px (medir.py)
+- [ ] Botón: Buscar — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [ ] Botón: Notificaciones — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [ ] Botón: Configuración — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [x] 82% 7:24 p. m.
+- [x] Biblioteca
+- [x] Descubrir
+- [x] Descargas
+- [x] Estadísticas
+- [x] Fondo: portada animada · Steam · 1.4 MB
+- [x] ST Red Dead Redemption 2
+- [x] Logo del juego (fondo transparente)
+- [x] ST Steam · Instalado en D:\SteamLibrary Música de fondo del juego · sonando
+- [ ] Botón: Calificar — etiqueta dentro de 0.5 px, pero medir.py no encuentra un ícono junto a ella; revisar a ojo
+- [x] Jugar
+- [ ] Botón: Favorito — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [x] Editar datos
+- [x] Portadas
+- [x] Partidas guardadas
+- [ ] Banda sonora — dx +0.0 px, dy -1.0 px (medir.py)
+- [x] Similares
+- [x] Archivos locales
+- [x] Tiempo jugado 2.6 h tomado de Steam
+- [x] Última vez Hace 3 días sesión de 48 min
+- [x] Logros 4 / 51 8 %
+- [x] Tamaño 121 GB en D:
+- [x] Comunidad Steam 92 % Muy positivas
+- [x] Amigos que lo tienen (4) Steam muestra sus horas · Epic y EA solo si están en línea
+- [x] C ST Carlos Jugando ahora
+- [x] D ST Dani 84 h jugadas
+- [x] M EP Mafer En línea · lo jugó ayer
+- [x] L EA Luis Lo tiene · 12 h
+- [x] ¿Cuánto te falta? ~48 h para la historia
+- [x] Tú: 2.6 h Historia ~50 h + Extras ~80 h 100 % ~165 h
+- [x] A Elegir B Atrás X Calificar Y Editar datos LT Similares
+- [ ] Toca los botones para ver cada animación — no aparece en la app (medir.py)
+- [ ] Botón: Cerrar — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
+- [x] Nombre
+- [ ] Red Dead Redemption 2 — dx +0.0 px, dy -1.0 px (medir.py)
+- [x] Saga
+- [x] Red Dead
+- [x] Género
+- [x] Acción · Mundo abierto
+- [x] Lanzamiento
+- [x] 2019
+- [x] Ejecutable
+- [x] D:\SteamLibrary\…\RDR2.exe
+- [x] Argumentos
+- [x] —
+- [x] Cancelar
+- [x] Guardar
+- [x] Animada ✓
+- [x] Animada
+- [x] Clásica
+- [x] Arte 2
+- [x] Arte 3
+- [x] Vertical ✓ Horizontal ✓ Cuadrada ✓ Fondo grande ✓ Logo ✓ Ícono ✓
+- [x] Cada portada se descarga en todos los formatos para que se vea bien en cualquier tema. Animadas en WebP ligero (≈ 1–3 MB).
+- [x] Capítulo 2 · Horseshoe Overlook Hoy 9:14 p. m. · nube de Steam ✓
+- [x] Restaurar
+- [x] Respaldo automático Ayer 11:02 p. m. · AIO\Respaldos
+- [x] Antes de la misión final 12 nov · AIO\Respaldos
+- [x] Respaldar ahora
+- [x] Abrir carpeta de partidas
+- [x] Juegos similares
+- [x] Mundo abierto · Western · Historia larga
+- [x] Todos En mi biblioteca En mis fuentes En oferta
+- [x] ST A B Ghost of Tsushima
+- [x] GOG A The Witcher 3
+- [x] ST Kingdom Come II
+- [x] GOG A B +1 Cyberpunk 2077
+- [x] ST Days Gone
+- [x] ST Mafia: The Old Country
+- [ ] Botón: Juegos — dx +53.8 px, dy +0.0 px (medir.py)
+- [ ] Música — dx +54.0 px, dy -1.0 px (medir.py)
+- [ ] Encontrada en YouTube Music · 24 pistas · sigue sonando aunque vuelvas al juego — dx +0.0 px, dy -1.0 px (medir.py)
+- [ ] Descargar — dx +0.0 px, dy -1.0 px (medir.py)
+- [ ] Volver al juego — dx +0.0 px, dy -1.0 px (medir.py)
+- [ ] 1 Pista 1 · Tema principal 3:41 — dx +0.0 px, dy -1.0 px (medir.py) en «Pista 1 · Tema principal»; dx +0.0 px, dy -1.0 px (medir.py) en «3:41»
+- [ ] 2 Pista 2 · Cabalgata 4:05 — dx +0.0 px, dy -1.0 px (medir.py) en «Pista 2 · Cabalgata»; dx +0.0 px, dy -1.0 px (medir.py) en «4:05»
+- [ ] 3 Pista 3 · Campamento 2:58 — dx +0.0 px, dy -1.0 px (medir.py) en «Pista 3 · Campamento»; dx +0.0 px, dy -1.0 px (medir.py) en «2:58»
+- [ ] 4 Pista 4 · Persecución 3:22 — dx +0.0 px, dy -1.0 px (medir.py) en «Pista 4 · Persecución»; dx +0.0 px, dy -1.0 px (medir.py) en «3:22»
+- [ ] 5 Pista 5 · Atardecer 5:10 — dx +0.0 px, dy -1.0 px (medir.py) en «Pista 5 · Atardecer»; dx +0.0 px, dy -1.0 px (medir.py) en «5:10»
+- [x] Abriendo la carpeta del juego D:\SteamLibrary\steamapps\common\Red Dead Redemption 2 · RDR2.exe
+- [ ] Iniciando Red Dead Redemption 2… Steam · la música se pausa sola · Vista + Menú abre el menú rápido — dx +0.0 px, dy -0.8 px (medir.py) en «Steam · la música se pausa sola · Vista + Menú abre el menú rápido»; dx +0.0 px, dy -0.8 px (medir.py) en «Iniciando Red Dead Redemption 2…»
 
 ## Comportamiento
 
-- [ ] Navegación con control (cruceta, A, B, LB/RB, LT/RT) igual a las pistas de abajo
-- [ ] Navegación con teclado y mouse
-- [ ] Animaciones y tiempos según `diseno/animaciones.json`
+- [ ] Navegación con control (cruceta, A, B, LB/RB, LT/RT) igual a las pistas de abajo — por probar en la PC (el control real XInput no se puede probar aquí)
+- [ ] Navegación con teclado y mouse — sin prueba completa: AppAioTest.juegosConElTeclado cubre solo el teclado, no el mouse
+- [ ] Animaciones y tiempos según `diseno/animaciones.json` — no verificado: la app no lee diseno/animaciones.json (solo lo usa gen_design.py)
 
