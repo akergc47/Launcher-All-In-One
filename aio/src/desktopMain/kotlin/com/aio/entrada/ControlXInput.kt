@@ -4,22 +4,16 @@ import com.sun.jna.Library
 import com.sun.jna.Memory
 import com.sun.jna.Native
 import com.sun.jna.Pointer
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
- * Lee los controles XInput (Xbox, Legion Go y compatibles) 60 veces por segundo y manda sus botones al
- * [Despachador]. Las direcciones (cruceta o palanca izquierda) se repiten si se mantienen: la primera vez al
- * pulsar, luego a los 400 ms y cada 120 ms. Los gatillos cuentan como botón a la mitad. Solo en Windows.
+ * XInput de Windows (Xbox, Legion Go y compatibles): leer botones y palancas, hacer vibrar y preguntar la batería. Solo
+ * Windows; en otro sistema [disponible] es falso y no se hace nada. Lo lee [ControlesAio].
  */
-class ControlXInput(private val despachador: Despachador) {
+internal object XInputWin {
     private interface XInput : Library {
         fun XInputGetState(indice: Int, estado: Pointer): Int
+        fun XInputSetState(indice: Int, vibracion: Pointer): Int
+        fun XInputGetBatteryInformation(indice: Int, tipo: Int, info: Pointer): Int
     }
 
     private val lib: XInput? = runCatching {
@@ -41,82 +35,44 @@ class ControlXInput(private val despachador: Despachador) {
         }
     }.getOrNull()
 
-    private fun leerEstado(i: Int, estado: Pointer): Int =
-        conGuia?.let { f -> runCatching { f.invokeInt(arrayOf<Any>(i, estado)) }.getOrNull() } ?: lib!!.XInputGetState(i, estado)
+    val disponible get() = lib != null
 
-    private var trabajo: Job? = null
-
-    fun iniciar(alcance: CoroutineScope) {
-        if (lib == null || trabajo != null) return
-        trabajo = alcance.launch(Dispatchers.Default) { leer() }
+    /** Lee el control [i] (0 a 3); null si no hay uno conectado ahí. */
+    fun leer(i: Int, estado: Memory): LecturaPad? {
+        val l = lib ?: return null
+        val r = conGuia?.let { f -> runCatching { f.invokeInt(arrayOf<Any>(i, estado)) }.getOrNull() } ?: l.XInputGetState(i, estado)
+        if (r != 0) return null
+        val b = estado.getShort(4).toInt() and 0xFFFF
+        val botones = mutableSetOf<Boton>()
+        fun si(mascara: Int, boton: Boton) { if (b and mascara != 0) botones += boton }
+        si(0x0001, Boton.Arriba); si(0x0002, Boton.Abajo); si(0x0004, Boton.Izquierda); si(0x0008, Boton.Derecha)
+        si(0x0010, Boton.Menu); si(0x0020, Boton.Vista)
+        si(0x0100, Boton.LB); si(0x0200, Boton.RB); si(0x0400, Boton.Guia)
+        si(0x1000, Boton.A); si(0x2000, Boton.B); si(0x4000, Boton.X); si(0x8000, Boton.Y)
+        if ((estado.getByte(6).toInt() and 0xFF) > 127) botones += Boton.LT
+        if ((estado.getByte(7).toInt() and 0xFF) > 127) botones += Boton.RT
+        return LecturaPad(
+            botones,
+            palanca16(estado.getShort(8).toInt()), palanca16(estado.getShort(10).toInt()),
+            palanca16(estado.getShort(12).toInt()), palanca16(estado.getShort(14).toInt()),
+        )
     }
 
-    fun detener() { trabajo?.cancel(); trabajo = null }
-
-    private suspend fun leer() {
-        val estado = Memory(24) // XINPUT_STATE (16) y lo que XInputGetStateEx agregue
-        val antes = mutableSetOf<Boton>()
-        val desde = HashMap<Boton, Long>()
-        val ultimaRepeticion = HashMap<Boton, Long>()
-        var palancaX = 0
-        var palancaY = 0
-        var vueltasSinControl = 0
-        // XInputGetState tarda en los lugares sin control: esos se revisan cada 2 s, no en cada vuelta
-        val conectados = BooleanArray(4)
-        var vuelta = 0
-        while (kotlinx.coroutines.currentCoroutineContext().isActive) {
-            val ahora = mutableSetOf<Boton>()
-            var conectado = false
-            val revisarTodos = vuelta++ % 120 == 0 || conectados.none { it }
-            for (i in 0 until 4) {
-                if (!conectados[i] && !revisarTodos) continue
-                conectados[i] = leerEstado(i, estado) == 0
-                if (!conectados[i]) continue
-                conectado = true
-                val b = estado.getShort(4).toInt() and 0xFFFF
-                fun si(mascara: Int, boton: Boton) { if (b and mascara != 0) ahora += boton }
-                si(0x0001, Boton.Arriba); si(0x0002, Boton.Abajo); si(0x0004, Boton.Izquierda); si(0x0008, Boton.Derecha)
-                si(0x0010, Boton.Menu); si(0x0020, Boton.Vista)
-                si(0x0100, Boton.LB); si(0x0200, Boton.RB); si(0x0400, Boton.Guia)
-                si(0x1000, Boton.A); si(0x2000, Boton.B); si(0x4000, Boton.X); si(0x8000, Boton.Y)
-                if ((estado.getByte(6).toInt() and 0xFF) > 127) ahora += Boton.LT
-                if ((estado.getByte(7).toInt() and 0xFF) > 127) ahora += Boton.RT
-                // palanca izquierda, con un margen para que no tiemble (entra a la mitad, sale a un tercio)
-                val lx = estado.getShort(8).toInt()
-                val ly = estado.getShort(10).toInt()
-                palancaX = when { lx > 16000 -> 1; lx < -16000 -> -1; kotlin.math.abs(lx) < 11000 -> 0; else -> palancaX }
-                palancaY = when { ly > 16000 -> 1; ly < -16000 -> -1; kotlin.math.abs(ly) < 11000 -> 0; else -> palancaY }
-                if (palancaX > 0) ahora += Boton.Derecha
-                if (palancaX < 0) ahora += Boton.Izquierda
-                if (palancaY > 0) ahora += Boton.Arriba
-                if (palancaY < 0) ahora += Boton.Abajo
-            }
-            // Vista + Menú juntos: menú rápido
-            if (Boton.Vista in ahora && Boton.Menu in ahora) { ahora -= Boton.Vista; ahora -= Boton.Menu; ahora += Boton.MenuRapido }
-            val t = System.currentTimeMillis()
-            val eventos = mutableListOf<EventoEntrada>()
-            for (b in ahora - antes) { eventos += EventoEntrada(b, TipoEvento.Pulsar, Aparato.Control); desde[b] = t; ultimaRepeticion[b] = t }
-            for (b in antes - ahora) { eventos += EventoEntrada(b, TipoEvento.Soltar, Aparato.Control); desde.remove(b) }
-            for (b in ahora intersect antes) {
-                if (b !in Direcciones) continue
-                val d0 = desde[b] ?: continue
-                val r = ultimaRepeticion[b] ?: d0
-                if (t - d0 >= 400 && t - r >= 120) { eventos += EventoEntrada(b, TipoEvento.Repetir, Aparato.Control); ultimaRepeticion[b] = t }
-            }
-            antes.clear(); antes += ahora
-            if (conectado) vueltasSinControl = 0 else vueltasSinControl++
-            val hay = conectado || vueltasSinControl < 4
-            if (eventos.isNotEmpty() || hay != despachador.hayControl) {
-                withContext(Dispatchers.Main) {
-                    despachador.hayControl = hay
-                    eventos.forEach { despachador.enviar(it) }
-                }
-            }
-            delay(if (conectado) 16 else 500)
-        }
+    /** Hace vibrar el control [i]: motor fuerte (izquierdo) y débil (derecho), de 0 a 255. true si el aparato lo aceptó. */
+    fun vibrar(i: Int, fuerte: Int, debil: Int): Boolean {
+        val l = lib ?: return false
+        val m = Memory(4)
+        m.setShort(0, (fuerte.coerceIn(0, 255) * 257).toShort())
+        m.setShort(2, (debil.coerceIn(0, 255) * 257).toShort())
+        return runCatching { l.XInputSetState(i, m) == 0 }.getOrDefault(false)
     }
 
-    private companion object {
-        val Direcciones = setOf(Boton.Arriba, Boton.Abajo, Boton.Izquierda, Boton.Derecha)
+    /** (tipo, nivel) de la batería: tipo 1 = con cable; nivel 0 vacía, 1 baja, 2 media, 3 llena. Solo XInput 1.4. */
+    fun bateria(i: Int): Pair<Int, Int>? {
+        val l = lib ?: return null
+        val m = Memory(2).apply { clear() }
+        val r = runCatching { l.XInputGetBatteryInformation(i, 0, m) }.getOrNull() ?: return null
+        if (r != 0) return null
+        return (m.getByte(0).toInt() and 0xFF) to (m.getByte(1).toInt() and 0xFF)
     }
 }

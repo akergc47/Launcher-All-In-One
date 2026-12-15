@@ -124,7 +124,7 @@ internal fun BuscarCine(motor: MotorCine, estado: EstadoCine, mapa: MapaEnfoque)
                     CampoTexto(
                         estado.busqueda, estado.busqueda.ifEmpty { "Busca películas, series y personas" },
                         texto(16.sp, color = if (estado.busqueda.isEmpty()) AioColores.Apagado else Color.White),
-                        alCambiar = { estado.busqueda = it }, pedir = pedir,
+                        alCambiar = { estado.busqueda = it }, pedir = pedir, tecladoEnPantalla = false,
                     )
                     Box(Modifier.size(2.dp, 20.dp).background(Color.White))
                 }

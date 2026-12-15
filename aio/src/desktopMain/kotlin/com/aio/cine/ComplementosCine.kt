@@ -311,7 +311,7 @@ private fun CampoUrl(valor: String, ayuda: String, clave: String, pedir: FocusRe
         separacion = 8.dp,
     ) {
         AioIcono(AioIconos.Enlace, AioColores.TextoSecundario, 16.dp)
-        CampoTexto(valor, valor.ifEmpty { ayuda }, texto(13.sp, color = AioColores.TextoSecundario), alCambiar, Modifier.pesoCss(1f), pedir)
+        CampoTexto(valor, valor.ifEmpty { ayuda }, texto(13.sp, color = AioColores.TextoSecundario), alCambiar, Modifier.pesoCss(1f), pedir, tecladoEnPantalla = false)
     }
 }
 

@@ -365,7 +365,7 @@ private fun VentanaTexto(
             val visto = if (secreto) "•".repeat(escrito.length) else escrito
             CampoTexto(
                 escrito, visto.ifEmpty { ejemplo }, texto(13.sp, color = AioColores.TextoSecundario, familia = if (secreto) FontFamily.Monospace else com.aio.ui.AioLetras.Inter),
-                { escrito = it }, Modifier.pesoCss(1f), pedir,
+                { escrito = it }, Modifier.pesoCss(1f), pedir, tecladoEnPantalla = false,
             )
         }
         FilaCss(separacion = 8.dp) {

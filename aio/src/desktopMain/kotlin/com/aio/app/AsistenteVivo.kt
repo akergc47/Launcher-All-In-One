@@ -242,14 +242,40 @@ internal fun AsistenteVivo(
                         nav = nav(),
                     )
                 }
-                6 -> PrimerInicioControl(
-                    DatosControl(despachador?.hayControl == true, probado, p.modoBigPicture.titulo, textoAtajo(p.atajoLossless), capturando),
-                    acciones = AccionesControl(
-                        alCambiarModo = { p.modoBigPicture = siguiente(p.modoBigPicture, ModoBigPicture.entries); modo = modoDe(p.modoBigPicture) },
-                        alCambiarAtajo = capturarAtajo,
-                    ),
-                    nav = nav(),
-                )
+                6 -> {
+                    val controles = com.aio.entrada.LocalControlesAio.current
+                    val aj = estado.controles
+                    val activo = controles?.activo
+                    val familia = controles?.familiaDeBotones() ?: com.aio.entrada.FamiliaControl.Xbox
+                    PrimerInicioControl(
+                        DatosControl(
+                            conectado = despachador?.hayControl == true, probado = probado, modoBigPicture = p.modoBigPicture.titulo,
+                            atajoLossless = textoAtajo(p.atajoLossless), capturandoAtajo = capturando,
+                            nombre = activo?.nombre,
+                            detalle = activo?.detalle?.takeIf { it.isNotEmpty() },
+                            familia = familia,
+                            presionados = controles?.presionadosDe(activo?.id).orEmpty(),
+                            iconos = aj.estiloBotones.titulo,
+                            tecladoSolo = aj.tecladoAbrirSolo,
+                            vibracion = aj.vibracion.titulo,
+                            vibra = activo?.vibra != false,
+                            botonA = com.aio.ui.GlifosBotones.etiqueta("A", familia),
+                            menuRapido = com.aio.ui.GlifosBotones.etiqueta("Vista + Menú", familia),
+                        ),
+                        acciones = AccionesControl(
+                            alCambiarModo = { p.modoBigPicture = siguiente(p.modoBigPicture, ModoBigPicture.entries); modo = modoDe(p.modoBigPicture) },
+                            alCambiarAtajo = capturarAtajo,
+                            alCambiarIconos = { aj.estiloBotones = siguiente(aj.estiloBotones, com.aio.entrada.EstiloBotones.entries); estado.guardar() },
+                            alCambiarTeclado = { aj.tecladoAbrirSolo = it; estado.guardar() },
+                            alCambiarVibracion = {
+                                aj.vibracion = if (it) com.aio.entrada.NivelVibracion.Suave else com.aio.entrada.NivelVibracion.Apagada
+                                estado.guardar()
+                                if (it) controles?.pulsoDeNavegar()
+                            },
+                        ),
+                        nav = nav(),
+                    )
+                }
                 else -> {
                     val visibles = b.juegos.filter { !it.hidden && p.tiendaVisible(it) }
                     val tiendasConJuegos = visibles.map { it.source }.distinct().size

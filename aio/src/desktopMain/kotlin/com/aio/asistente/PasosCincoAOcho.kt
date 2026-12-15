@@ -176,23 +176,45 @@ fun PrimerInicioMusica(
 
 /** Lo que dice el paso 7 del control. */
 class DatosControl(
-    /** Hay un control conectado (XInput: Xbox, Legion Go y compatibles). */
+    /** Hay un control conectado (XInput: Xbox y Legion Go; HID: DualSense y Joy-Con). */
     val conectado: Boolean,
     /** Ya se probó con A en este paso. */
     val probado: Boolean,
     val modoBigPicture: String,
     val atajoLossless: String,
     val capturandoAtajo: Boolean,
+    /** El control activo («DualSense», «Control Xbox o compatible»). null: el texto de siempre. */
+    val nombre: String? = null,
+    /** Cómo está conectado y su batería («USB · batería 70 %»). */
+    val detalle: String? = null,
+    /** El dibujo: null es el de la ilustración (DualSense); si no, el de la marca, con los botones presionados. */
+    val familia: com.aio.entrada.FamiliaControl? = null,
+    val presionados: Set<com.aio.entrada.Boton> = emptySet(),
+    /** «Íconos de botones»: Automático, Xbox, PlayStation o Nintendo. */
+    val iconos: String = "Automático",
+    /** «Teclado en pantalla»: se abre solo al escribir con el control. */
+    val tecladoSolo: Boolean = true,
+    /** «Vibración al navegar»: el nivel (Apagada, Suave, Media, Fuerte). */
+    val vibracion: String = "Suave",
+    /** El control activo vibra con AIO (los Joy-Con no). */
+    val vibra: Boolean = true,
+    /** El botón A del control activo («A», «✕», «B»). */
+    val botonA: String = "A",
+    /** Vista + Menú del control activo («Vista + Menú», «Crear + Opciones», «− y +»). */
+    val menuRapido: String = "Vista + Menú",
 )
 
 class AccionesControl(
     val alCambiarModo: () -> Unit = {},
     val alCambiarAtajo: () -> Unit = {},
+    val alCambiarIconos: () -> Unit = {},
+    val alCambiarTeclado: (Boolean) -> Unit = {},
+    val alCambiarVibracion: (Boolean) -> Unit = {},
 )
 
 /**
- * Paso 7: «Tu control» (PrimerInicioControl). AIO lee controles XInput (Xbox, Legion Go y compatibles): el dibujo es el
- * mismo para todos y la prueba es con A. Las filas son solo lo que ya hace algo.
+ * Paso 7: «Tu control» (PrimerInicioControl). AIO lee controles XInput (Xbox, Legion Go) y HID (DualSense, Joy-Con); el
+ * dibujo es el de la marca del control activo y la prueba es con A. Las filas son solo lo que ya hace algo.
  */
 @Composable
 fun PrimerInicioControl(
@@ -205,10 +227,14 @@ fun PrimerInicioControl(
         FilaCss(separacion = 22.dp, alinear = AlinearCss.Inicio, envolver = true) {
             ColumnaCss(Modifier.flexCss(encoger = 0f, base = 400.dp).tarjeta().padding(16.dp), separacion = 10.dp, alinear = AlinearCss.Centro) {
                 FilaCss(Modifier.fillMaxWidth(), separacion = 6.dp, justificar = com.aio.ui.Justificar.Entre) {
-                    Texto(if (datos.conectado) "Control conectado" else "No hay un control conectado", texto(16.sp, FontWeight.Bold), sinCorte = true)
-                    if (datos.conectado) Texto("Xbox o compatible", texto(12.sp, FontWeight.Bold, AioColores.Verde), sinCorte = true)
+                    Texto(
+                        if (!datos.conectado) "No hay un control conectado" else if (datos.nombre != null) "${datos.nombre} detectado" else "Control conectado",
+                        texto(16.sp, FontWeight.Bold), sinCorte = true,
+                    )
+                    if (datos.conectado && datos.detalle != null) Texto(datos.detalle, texto(12.sp, FontWeight.Bold, AioColores.Verde), sinCorte = true)
                 }
-                DibujoControl(Modifier, 300.dp, 190.dp)
+                if (datos.familia == null) DibujoControl(Modifier, 330.dp, 209.dp)
+                else com.aio.ui.DibujoMando(datos.familia, datos.presionados, Modifier, 330.dp, 209.dp)
                 val ok = datos.conectado && datos.probado
                 FilaCss(
                     Modifier.clip(RoundedCornerShape(12.dp)).background(if (ok) Color(0xFF13261C) else AioColores.Boton).padding(vertical = 10.dp, horizontal = 14.dp),
@@ -219,8 +245,8 @@ fun PrimerInicioControl(
                     Texto(
                         when {
                             !datos.conectado -> "Conecta un control para probarlo"
-                            ok -> "Presiona A para probar · ¡funciona!"
-                            else -> "Presiona A para probar"
+                            ok -> "Presiona ${datos.botonA} para probar · ¡funciona!"
+                            else -> "Presiona ${datos.botonA} para probar"
                         },
                         texto(14.sp, FontWeight.Bold, color), sinCorte = true,
                     )
@@ -228,7 +254,21 @@ fun PrimerInicioControl(
             }
             ColumnaCss(Modifier.flexCss(crecer = 1f, base = 380.dp)) {
                 ColumnaCss(Modifier.tarjeta().padding(vertical = 4.dp, horizontal = 6.dp)) {
-                    FilaPlana("Abrir el menú rápido", "Funciona también dentro de los juegos") { KbdFila("Vista + Menú") }
+                    FilaPlana("Abrir el menú rápido", "Funciona también dentro de los juegos") { KbdFila(datos.menuRapido) }
+                    FilaPlana(
+                        "Íconos de botones", "Cambian solos según tu control",
+                        Modifier.accion("iconos", 12.dp, alElegir = acciones.alCambiarIconos),
+                    ) { Texto(datos.iconos, texto(12.sp, FontWeight.Bold), sinCorte = true) }
+                    FilaPlana(
+                        "Teclado en pantalla", "Se abre al escribir con el control",
+                        Modifier.accion("tecladoSolo", 12.dp) { acciones.alCambiarTeclado(!datos.tecladoSolo) },
+                    ) { Interruptor(datos.tecladoSolo) }
+                    if (datos.conectado && !datos.vibra) FilaPlana("Vibración al navegar", "Este control no vibra con AIO") {}
+                    else FilaPlana(
+                        "Vibración al navegar", datos.vibracion,
+                        Modifier.accion("vibracion", 12.dp) { acciones.alCambiarVibracion(datos.vibracion == "Apagada") },
+                    ) { Interruptor(datos.vibracion != "Apagada") }
+                    FilaPlana("Atajo con teclado", "Abrir el menú rápido") { KbdFila("Alt + Q") }
                     FilaPlana(
                         "Modo Big Picture", "Cuándo AIO se maneja solo con control (se cambia también en Configuración › Juegos)",
                         Modifier.accion("modoBigPicture", 12.dp, alElegir = acciones.alCambiarModo),
@@ -237,7 +277,6 @@ fun PrimerInicioControl(
                         "Atajo de Lossless Scaling", if (datos.capturandoAtajo) "Presiona la combinación · Esc cancela" else "El mismo que tienes en Lossless Scaling",
                         Modifier.accion("atajoLossless", 12.dp, alElegir = acciones.alCambiarAtajo),
                     ) { Kbd(if (datos.capturandoAtajo) "Presiona…" else datos.atajoLossless) }
-                    FilaPlana("Atajo con teclado", "Abrir el menú rápido") { KbdFila("Alt + Q") }
                 }
             }
         }

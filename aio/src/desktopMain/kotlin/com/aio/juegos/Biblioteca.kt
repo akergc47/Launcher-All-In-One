@@ -193,7 +193,7 @@ fun CampoBusqueda(
     ) {
         AioIcono(AioIconos.Buscar, AioColores.Apagado, 18.dp)
         val estilo = texto(14.sp, color = if (valor.isEmpty()) AioColores.Apagado else AioColores.Texto)
-        CampoTexto(valor, valor.ifEmpty { indicacion }, estilo, alCambiar, Modifier.pesoCss(1f), pedir)
+        CampoTexto(valor, valor.ifEmpty { indicacion }, estilo, alCambiar, Modifier.pesoCss(1f), pedir, etiquetaListo = "Buscar")
     }
 }
 
@@ -211,16 +211,23 @@ fun CampoTexto(
     pedir: FocusRequester? = null,
     /** Enter en el campo (null: nada). */
     alEnter: (() -> Unit)? = null,
+    /** Lo que dice la tecla de confirmar del teclado en pantalla («Buscar» en una búsqueda). */
+    etiquetaListo: String = "Listo",
+    /** false: la pantalla ya trae su propio teclado (los de Cine) y este no se abre solo. */
+    tecladoEnPantalla: Boolean = true,
 ) {
+    // el teclado en pantalla escribe aquí cuando el campo recibe el foco con el control (el teclado físico no cambia)
+    val teclado = com.aio.teclado.rememberCampoTeclado(valor, alCambiar, etiquetaListo, alListo = alEnter)
     CajaCss(modifier) {
         Texto(visible, estilo, sinCorte = true)
         BasicTextField(
-            value = valor,
-            onValueChange = alCambiar,
+            value = teclado.valorCampo,
+            onValueChange = teclado::alCambiarCampo,
             singleLine = true,
             textStyle = estilo.copy(color = Color.Transparent),
             cursorBrush = SolidColor(AioColores.Texto),
             modifier = Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, arriba = 0.dp, abajo = 0.dp)
+                .let { if (tecladoEnPantalla) it.then(teclado.modificador) else it }
                 .let { if (pedir != null) it.focusRequester(pedir) else it }
                 .let { m ->
                     if (alEnter == null) m else m.onPreviewKeyEvent { ev ->

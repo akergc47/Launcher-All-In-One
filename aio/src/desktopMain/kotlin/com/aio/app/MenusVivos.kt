@@ -424,6 +424,12 @@ internal fun MenuPrincipalVivo(
                 }
             },
         ))
+        add(EntradaPrincipal("controles", "Controles", { AioIconos.Juegos }) {
+            estado.seccionAjustes = SeccionAjustes.General
+            estado.entradaAjustes = SeccionAjustes.General.menu.indexOfFirst { it.nombre == "Controles" }
+            estado.encima = Encima.Configuracion
+            cerrar()
+        })
         add(EntradaPrincipal(
             "energia", "Energía", { AioIconos.Apagar },
             sub = buildList {

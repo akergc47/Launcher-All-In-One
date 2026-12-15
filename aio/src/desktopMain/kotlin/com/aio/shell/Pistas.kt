@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aio.ui.AioColores
 import com.aio.ui.FilaCss
+import com.aio.ui.GlifosBotones
 import com.aio.ui.pesoCss
 import com.aio.ui.Justificar
 import com.aio.ui.Kbd
@@ -49,7 +50,7 @@ fun FilaPistas(
         pistas.forEach { p ->
             FilaCss(separacion = 6.dp) {
                 Kbd(p.boton)
-                Texto(p.accion, texto(12.sp, color = color), sinCorte = true)
+                Texto(GlifosBotones.texto(p.accion, GlifosBotones.Local.current), texto(12.sp, color = color), sinCorte = true)
             }
         }
         if (final != null) {

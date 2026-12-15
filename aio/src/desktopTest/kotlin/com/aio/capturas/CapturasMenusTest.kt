@@ -163,6 +163,7 @@ class CapturasMenusTest {
                 EntradaPrincipal("musica", "Música", { AioIconos.Musica }, accion = nada),
                 EntradaPrincipal("cine", "Cine", { AioIconos.Cine }, accion = nada),
                 EntradaPrincipal("configuracion", "Configuración", { AioIconos.Engrane }, sub = emptyList()),
+                EntradaPrincipal("controles", "Controles", { AioIconos.Juegos }, accion = nada),
                 EntradaPrincipal(
                     "energia", "Energía", { AioIconos.Apagar },
                     sub = listOf(EntradaPrincipal("modo", "Salir de Big Picture (modo escritorio)", { AioIconos.Monitor })) +

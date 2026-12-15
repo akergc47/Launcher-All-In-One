@@ -62,7 +62,34 @@ class Despachador {
     /** Lo que hace Vista + Menú (o Alt + Q en todo Windows) mientras AIO está detrás (de un juego, del escritorio). */
     var menuRapidoFuera: ((Aparato) -> Unit)? = null
 
-    fun enviar(e: EventoEntrada): Boolean {
+    /**
+     * Botón físico → botón que AIO entiende (A, B, X e Y que el usuario cambió en Configuración › General › Controles).
+     * Solo cuenta para el control, no para el teclado.
+     */
+    var remapeo: () -> Map<Boton, Boton> = { emptyMap() }
+
+    /**
+     * Mientras no sea null recibe cada botón físico del control que se pulsa (antes de cambiarlo de lugar) y se lo come:
+     * es la espera de «Presiona el botón…» de Configuración › General › Controles.
+     */
+    var captura: ((Boton) -> Unit)? = null
+
+    /** Antes de la pantalla activa: el puntero con la palanca se come A, LT y RT mientras se usa. true: ya se usó. */
+    var interceptor: ((EventoEntrada) -> Boolean)? = null
+
+    /** Un botón del control que alguna pantalla usó (para la vibración al navegar). */
+    var alUsarControl: ((EventoEntrada) -> Unit)? = null
+
+    fun enviar(original: EventoEntrada): Boolean {
+        var e = original
+        if (e.aparato == Aparato.Control) {
+            val c = captura
+            if (c != null) {
+                if (e.tipo == TipoEvento.Pulsar && e.boton in AjustesControles.Reasignables) c(e.boton)
+                return true
+            }
+            remapeo()[e.boton]?.let { e = e.copy(boton = it) }
+        }
         if (!paraAio()) {
             val fuera = menuRapidoFuera
             if (e.boton != Boton.MenuRapido || fuera == null) return false
@@ -70,9 +97,22 @@ class Despachador {
             return true
         }
         aparato = e.aparato
-        for (m in pila.asReversed().toList()) if (m(e)) return true
+        if (e.aparato == Aparato.Control && interceptor?.invoke(e) == true) return true
+        for (m in pila.asReversed().toList()) if (m(e)) {
+            if (e.aparato == Aparato.Control && e.baja) alUsarControl?.invoke(e)
+            return true
+        }
         return false
     }
+
+    /** Se usó una tecla cualquiera: los botones que se muestran pasan a ser los del teclado. */
+    fun usoTecladoORaton() { aparato = Aparato.Teclado }
+
+    /** Hasta cuándo un clic del ratón es del puntero de la palanca (no del ratón de verdad). */
+    @Volatile var ratonPropioHasta = 0L
+
+    /** Un clic o la rueda del ratón de verdad (los del puntero de la palanca no cuentan). */
+    fun raton() { if (System.currentTimeMillis() > ratonPropioHasta) aparato = Aparato.Teclado }
 
     /** Traduce una tecla a botón y la envía; true si alguien la usó. */
     fun tecla(ev: KeyEvent): Boolean {

@@ -53,7 +53,6 @@ import com.aio.datos.Muestra
 import com.aio.datos.MuestraCarrusel
 import com.aio.datos.MuestraPanel
 import com.aio.entrada.Boton
-import com.aio.entrada.ControlXInput
 import com.aio.entrada.Despachador
 import com.aio.entrada.LocalDespachador
 import com.aio.entrada.LocalMapaEnfoque
@@ -135,9 +134,11 @@ fun AppAio(
     DisposableEffect(Unit) { onDispose { if (estado.persistir) runCatching { com.aio.juegos.motor.WinControls.shutdown() } } }
     // avisos de toda AIO (salen abajo solo si AIO está al frente; si no, quedan en el centro)
     val avisos = remember { com.aio.avisos.ServicioAvisos(estado.avisos, alFrente = { !estado.persistir || com.aio.menus.PrimerPlano.esDeAio() }) }
-    val control = remember { ControlXInput(despachador) }
-    DisposableEffect(Unit) { control.iniciar(alcance); onDispose { control.detener() } }
     val foco = remember { FocusRequester() }
+    // los controles (XInput, DualSense, Joy-Con), el puntero con la palanca, los botones cambiados y el teclado en pantalla
+    val conjunto = rememberControlesYTeclado(estado, despachador, alcance, foco)
+    val control = conjunto.control
+    val teclado = conjunto.teclado
     LaunchedEffect(Unit) { runCatching { foco.requestFocus() } }
     // la biblioteca de juegos (en las pruebas, en una carpeta temporal y sin buscar en las tiendas)
     val motores = remember { MotoresJuegos.crear(estado.persistir) }
@@ -331,7 +332,9 @@ fun AppAio(
     }
     val densidadOriginal = LocalDensity.current
     BoxWithConstraints(
-        Modifier.fillMaxSize().background(AioColores.Fondo).onKeyEvent { despachador.tecla(it) }.focusRequester(foco).focusable(),
+        Modifier.fillMaxSize().background(AioColores.Fondo)
+            .avisarSiUsaTecladoORaton(despachador)
+            .onKeyEvent { despachador.tecla(it) }.focusRequester(foco).focusable(),
     ) {
         // 1440 de diseño = el ancho de la ventana (en Big Picture y en escritorio)
         val anchoPx = with(densidadOriginal) { maxWidth.toPx() }
@@ -352,6 +355,9 @@ fun AppAio(
             LocalFocoRaiz provides foco,
             com.aio.shell.LocalEstadoSistema provides sistema,
             com.aio.avisos.LocalAvisos provides avisos,
+            com.aio.entrada.LocalControlesAio provides control,
+            com.aio.teclado.LocalTeclado provides teclado,
+            com.aio.ui.GlifosBotones.Local provides control.familiaDeBotones(),
         ) {
             ConEstiloBase {
                 // atrás de todo: LB/RB cambian de sección y Menú abre Configuración
@@ -419,6 +425,8 @@ fun AppAio(
                     )
                     }
                 }
+                // el teclado en pantalla, encima de todo lo de AIO (menos del menú rápido, que es otra ventana)
+                com.aio.teclado.TecladoPantalla(teclado)
                 // el menú rápido: en su ventana (encima de lo que esté al frente) o, en las pruebas, dentro de AIO
                 val apertura = estado.menuRapido
                 if (apertura != null && enVideo == null && !estado.asistente) {
@@ -616,6 +624,7 @@ private fun PantallaConfiguracion(
                 estado.seccionAjustes == SeccionAjustes.General && estado.entradaAjustes == 9 -> PaginaRendimientoAhorroViva(estado, motores)
                 estado.seccionAjustes == SeccionAjustes.General && estado.entradaAjustes == 10 -> PaginaRespaldoViva(estado, version, abrirEnlace)
                 estado.seccionAjustes == SeccionAjustes.General && estado.entradaAjustes == 4 -> PaginaCarpetasViva(motores)
+                estado.seccionAjustes == SeccionAjustes.General && estado.entradaAjustes in 5..7 -> PaginaControlesDeGeneral(estado)
                 estado.seccionAjustes == SeccionAjustes.Musica && musica != null -> com.aio.musica.PaginaAjustesMusica(musica, estado.entradaAjustes)
                 estado.seccionAjustes == SeccionAjustes.General && estado.entradaAjustes == 11 ->
                     CompositionLocalProvider(com.aio.configuracion.LocalUsosDeClaves provides usosDeClaves(cine)) {

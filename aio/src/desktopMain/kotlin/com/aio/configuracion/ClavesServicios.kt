@@ -316,14 +316,16 @@ private fun FilaClaveAbierta(
                 // lo que se ve es un Texto (en la línea base del navegador); el campo para escribir va encima, sin
                 // color, y solo pone el cursor
                 val estiloCampo = texto(14.sp, color = AioColores.TextoSecundario, espaciado = 1.sp, familia = Mono)
+                // el teclado en pantalla escribe aquí cuando el campo recibe el foco con el control
+                val teclado = com.aio.teclado.rememberCampoTeclado(c.valor, { alEscribir(s, it.trim()) }, oculto = !mostrar)
                 BasicTextField(
-                    value = c.valor,
-                    onValueChange = { alEscribir(s, it.trim()) },
+                    value = teclado.valorCampo,
+                    onValueChange = teclado::alCambiarCampo,
                     singleLine = true,
                     textStyle = estiloCampo.copy(color = Color.Transparent),
                     cursorBrush = SolidColor(AioColores.Texto),
                     visualTransformation = ClaveTapada(mostrar),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().then(teclado.modificador),
                     decorationBox = { campo ->
                         CajaCss(alineacion = Alignment.CenterStart) {
                             Texto(ClaveTapada(mostrar).filter(AnnotatedString(c.valor)).text.text, estiloCampo, sinCorte = true)
