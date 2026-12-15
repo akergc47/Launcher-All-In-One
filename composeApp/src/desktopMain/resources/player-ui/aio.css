@@ -25,7 +25,14 @@ body, .player { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
 }
 #playerRoot .title { font-family: "Space Grotesk", Inter, sans-serif; font-size: 22px; font-weight: 500; line-height: 1.25; }
 #playerRoot .episode, #playerRoot .meta-row { font-size: 12px; color: var(--aio-vidrio); margin-top: 0; }
-#playerRoot .meta-row .provider::before { content: " · "; }
+/* un solo renglón, siempre visible: «T1 E3 · El camino · Torrentio · 4K DV» */
+#playerRoot .progress .metadata { display: flex; flex-flow: row wrap; align-content: flex-start; align-items: baseline; max-width: 1040px; }
+#playerRoot .metadata .title, #playerRoot .metadata .player-badges { flex-basis: 100%; }
+#playerRoot .metadata .meta-row { max-height: 24px; opacity: 1; transform: none; gap: 0; }
+#playerRoot .meta-row .provider { order: 1; font-style: normal; }
+#playerRoot .meta-row .stream-title { order: 2; }
+#playerRoot .meta-row .provider, #playerRoot .meta-row .stream-title { font-size: 12px; color: var(--aio-vidrio); }
+#playerRoot .meta-row > span:not(:empty)::before { content: "\00a0· "; }
 
 /* abajo: 32 a los lados, 40 abajo; con el menú abierto deja libre el panel (480) */
 #playerRoot .progress { left: 32px; right: 32px; bottom: 40px; gap: 12px; }

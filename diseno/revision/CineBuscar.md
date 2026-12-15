@@ -6,62 +6,62 @@
 
 ## Textos y elementos (en orden)
 
-- [ ] AIO
-- [ ] LB
-- [ ] Botón: Inicio
-- [ ] Botón: Juegos
-- [ ] Botón: Música
-- [ ] Cine
-- [ ] Botón: TV en vivo
-- [ ] Botón: Navegador
-- [ ] RB
-- [ ] Botón: Buscar
-- [ ] Botón: Notificaciones
-- [ ] Botón: Configuración
-- [ ] 82% 7:24 p. m.
-- [ ] LT
-- [ ] Inicio
-- [ ] Buscar
-- [ ] Biblioteca
-- [ ] Colecciones
-- [ ] Descargas
-- [ ] Complementos
-- [ ] RT S Perfil: Sala · sin cuenta
-- [ ] dune
-- [ ] 1 2 3 4 5 6 7 8 9 0
-- [ ] q w e r t y u i o p
-- [ ] a s d f g h j k l ñ
-- [ ] z x c v b n m
-- [ ] Espacio Borrar Buscar
-- [ ] Teclado de AIO: el mismo de toda la app. También puedes escribir con un teclado físico. Búsquedas recientes
-- [ ] arcane studio ghibli tom hanks severance
-- [ ] Todo
-- [ ] Películas
-- [ ] Series
-- [ ] Personas
-- [ ] Películas 2 de 8
-- [ ] Dune 2021
-- [ ] Dune: Parte Dos 2024
-- [ ] Dune (1984) 1984
-- [ ] Dunkerque 2017
-- [ ] Duna de Jodorowsky 2013
-- [ ] Dune: Prophecy Serie · 2024
-- [ ] Series 4 resultados
-- [ ] Dune: Prophecy 2024
-- [ ] Frank Herbert's Dune 2000
-- [ ] Children of Dune 2003
-- [ ] Dune Drifter 2020
-- [ ] Personas 4 resultados
-- [ ] Denis Villeneuve Director
-- [ ] Timothée Chalamet Actor
-- [ ] Zendaya Actriz
-- [ ] Frank Herbert Autor
-- [ ] Cine › Buscar «dune» › Películas › 2 de 8
-- [ ] A Abrir X Más acciones Y Ir al teclado LT / RT Pestañas de Cine B Atrás
+- [x] AIO
+- [x] LB
+- [x] Botón: Inicio
+- [x] Botón: Juegos
+- [x] Botón: Música
+- [x] Cine
+- [ ] Botón: TV en vivo — *pospuesto (TV en vivo)*
+- [ ] Botón: Navegador — *pospuesto (Navegador)*
+- [x] RB
+- [x] Botón: Buscar
+- [x] Botón: Notificaciones
+- [x] Botón: Configuración
+- [x] 82% 7:24 p. m.
+- [x] LT
+- [x] Inicio
+- [x] Buscar
+- [x] Biblioteca
+- [x] Colecciones
+- [x] Descargas
+- [x] Complementos
+- [x] RT S Perfil: Sala · sin cuenta
+- [x] dune
+- [x] 1 2 3 4 5 6 7 8 9 0
+- [x] q w e r t y u i o p
+- [x] a s d f g h j k l ñ
+- [x] z x c v b n m
+- [x] Espacio Borrar Buscar
+- [x] Teclado de AIO: el mismo de toda la app. También puedes escribir con un teclado físico. Búsquedas recientes
+- [x] arcane studio ghibli tom hanks severance
+- [x] Todo
+- [x] Películas
+- [x] Series
+- [x] Personas
+- [x] Películas 2 de 8
+- [x] Dune 2021
+- [x] Dune: Parte Dos 2024
+- [x] Dune (1984) 1984
+- [x] Dunkerque 2017
+- [x] Duna de Jodorowsky 2013
+- [x] Dune: Prophecy Serie · 2024
+- [x] Series 4 resultados
+- [x] Dune: Prophecy 2024
+- [x] Frank Herbert's Dune 2000
+- [x] Children of Dune 2003
+- [x] Dune Drifter 2020
+- [x] Personas 4 resultados
+- [x] Denis Villeneuve Director
+- [x] Timothée Chalamet Actor
+- [x] Zendaya Actriz
+- [x] Frank Herbert Autor
+- [x] Cine › Buscar «dune» › Películas › 2 de 8
+- [x] A Abrir X Más acciones Y Ir al teclado LT / RT Pestañas de Cine B Atrás
 
 ## Comportamiento
 
-- [ ] Navegación con control (cruceta, A, B, LB/RB, LT/RT) igual a las pistas de abajo
-- [ ] Navegación con teclado y mouse
-- [ ] Animaciones y tiempos según `diseno/animaciones.json`
+- [ ] Navegación con control (cruceta, A, B, LB/RB, LT/RT) igual a las pistas de abajo — *parcial: las pruebas cubren A, cruceta derecha e Y; LB/RB, LT/RT y B, por probar en la PC*
+- [ ] Navegación con teclado y mouse — *el teclado tiene prueba (navegación hasta el reproductor); el ratón, por probar en la PC*
+- [ ] Animaciones y tiempos según `diseno/animaciones.json` — *no hay prueba de tiempos; por probar en la PC*
 
