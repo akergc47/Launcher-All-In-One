@@ -7,86 +7,86 @@
 
 ## Textos y elementos (en orden)
 
-- [ ] AIO
-- [ ] LB
-- [ ] Botón: Inicio
-- [ ] Botón: Juegos
-- [ ] Música
-- [ ] Botón: Cine
-- [ ] Botón: TV en vivo
-- [ ] Botón: Navegador
-- [ ] RB
-- [ ] Botón: Buscar
-- [ ] Botón: Notificaciones
-- [ ] Botón: Configuración
-- [ ] 82% 7:24 p. m.
-- [ ] Tu biblioteca
-- [ ] Botón: Crear o importar playlist
-- [ ] Playlists
-- [ ] Álbumes
-- [ ] Artistas
-- [ ] Descargado
-- [ ] En mi PC
-- [ ] Canciones que te gustan Playlist · 342 canciones
-- [ ] Descargas Sin conexión · 12.1 GB
-- [ ] Mi playlist importada Playlist · traída de un enlace
-- [ ] Nova Ríos Artista
-- [ ] Ruta 57 Álbum · Los Satélites
-- [ ] Mar Azul Artista
-- [ ] En mi PC Carpeta · 812 archivos
-- [ ] luces apagadas Busca canciones, artistas, álbumes o un pedazo de la letra
-- [ ] Todo
-- [ ] Canciones
-- [ ] Letras
-- [ ] Resultado principal
-- [ ] Luces de neón Canción · Los Satélites Coincide con la letra
-- [ ] Luces de neón Los Satélites
-- [ ] Letra 3:08
-- [ ] Apagadas Mar Azul
-- [ ] 2:51
-- [ ] Luces de la ciudad Nova Ríos
-- [ ] 3:37
-- [ ] Ciudad apagada (en vivo) Los Satélites
-- [ ] En mi PC 4:12
-- [ ] Playlists en internet
-- [ ] Busca por nombre, no hace falta el enlace
-- [ ] Para manejar YouTube Music · 52 canciones
-- [ ] Coincide con tu nombre
-- [ ] Abrir en Playlists
-- [ ] Ver en Descubrir
-- [ ] Para manejar (remix) Spotify · 38 canciones
-- [ ] Manejar de noche Deezer · 61 canciones
-- [ ] Encontrado en la letra
-- [ ] “…cruzamos la ciudad con las luces apagadas …”
-- [ ] Faro Mar Azul
-- [ ] “…dejamos las luces apagadas para ver el mar…”
-- [ ] Madrugada Nova Ríos
-- [ ] “…con las luces apagadas te escuché llegar…”
-- [ ] Importar playlist
-- [ ] Botón: Cerrar
-- [ ] Pega el enlace de una playlist pública o elige un archivo. AIO busca cada canción y arma tu playlist.
-- [ ] Pega un enlace…
-- [ ] YouTube Music Spotify Apple Music Deezer Archivo .m3u / .csv
-- [ ] Agregar carpeta de mi PC
-- [ ] Importando «Para manejar»
-- [ ] 48 de 52 encontradas · 4 por revisar
-- [ ] Revisar las 4
-- [ ] Botón: Me gusta
-- [ ] Botón: Aleatorio
-- [ ] Botón: Anterior
-- [ ] Botón: Pausar
-- [ ] Botón: Siguiente
-- [ ] Botón: Repetir
-- [ ] 1:42
-- [ ] 3:58
-- [ ] Botón: Letras
-- [ ] Botón: Cola
-- [ ] Botón: Transmitir a un dispositivo
-- [ ] Botón: Mini reproductor
+- [x] AIO
+- [x] LB
+- [x] Botón: Inicio
+- [x] Botón: Juegos
+- [x] Música
+- [x] Botón: Cine
+- [ ] Botón: TV en vivo — quitado de la app por decisión; no se reintroduce
+- [ ] Botón: Navegador — quitado de la app por decisión; no se reintroduce
+- [x] RB
+- [x] Botón: Buscar
+- [x] Botón: Notificaciones
+- [x] Botón: Configuración
+- [x] 82% 7:24 p. m.
+- [x] Tu biblioteca
+- [x] Botón: Crear o importar playlist
+- [x] Playlists
+- [x] Álbumes
+- [x] Artistas
+- [x] Descargado
+- [x] En mi PC
+- [x] Canciones que te gustan Playlist · 342 canciones
+- [x] Descargas Sin conexión · 12.1 GB
+- [x] Mi playlist importada Playlist · traída de un enlace
+- [x] Nova Ríos Artista
+- [x] Ruta 57 Álbum · Los Satélites
+- [x] Mar Azul Artista
+- [x] En mi PC Carpeta · 812 archivos
+- [x] luces apagadas Busca canciones, artistas, álbumes o un pedazo de la letra
+- [x] Todo
+- [x] Canciones
+- [x] Letras
+- [x] Resultado principal
+- [x] Luces de neón Canción · Los Satélites Coincide con la letra
+- [x] Luces de neón Los Satélites
+- [x] Letra 3:08
+- [x] Apagadas Mar Azul
+- [x] 2:51
+- [x] Luces de la ciudad Nova Ríos
+- [x] 3:37
+- [x] Ciudad apagada (en vivo) Los Satélites
+- [x] En mi PC 4:12
+- [x] Playlists en internet
+- [x] Busca por nombre, no hace falta el enlace
+- [x] Para manejar YouTube Music · 52 canciones
+- [x] Coincide con tu nombre
+- [ ] Abrir en Playlists — la app dice «Abrir playlist» (primera tarjeta) o «Importar a mis playlists» (las otras dos)
+- [ ] Ver en Descubrir — no existe en escritorio: no hay Descubrir
+- [x] Para manejar (remix) Spotify · 38 canciones
+- [x] Manejar de noche Deezer · 61 canciones
+- [ ] Encontrado en la letra — en la app queda 443 px más arriba que en la ilustración (medir.py)
+- [ ] “…cruzamos la ciudad con las luces apagadas …” — en la app queda 443 px más arriba que en la ilustración (medir.py)
+- [ ] Faro Mar Azul — en la app queda 443 px más arriba que en la ilustración (medir.py)
+- [ ] “…dejamos las luces apagadas para ver el mar…” — en la app queda 443 px más arriba que en la ilustración (medir.py)
+- [ ] Madrugada Nova Ríos — en la app queda 443 px más arriba que en la ilustración (medir.py)
+- [ ] “…con las luces apagadas te escuché llegar…” — en la app queda 443 px más arriba que en la ilustración (medir.py)
+- [ ] Importar playlist — estado «importar»: 1 px más abajo que la ilustración
+- [ ] Botón: Cerrar — estado «importar»: 1 px más abajo que la ilustración
+- [ ] Pega el enlace de una playlist pública o elige un archivo. AIO busca cada canción y arma tu playlist. — estado «importar»: 1 px más abajo que la ilustración
+- [ ] Pega un enlace… — estado «importar»: 1 px más abajo que la ilustración
+- [ ] YouTube Music Spotify Apple Music Deezer Archivo .m3u / .csv — el chip «Apple Music» sale 39 px más ancho; medir.py no encuentra la caja de «Archivo .m3u / .csv»
+- [ ] Agregar carpeta de mi PC — texto centrado; la ilustración lo pone a la izquierda (34 px)
+- [x] Importando «Para manejar»
+- [x] 48 de 52 encontradas · 4 por revisar
+- [ ] Revisar las 4 — medir.py no encuentra su caja; la app además tiene «Abrir la playlist», que no está en la ilustración
+- [x] Botón: Me gusta
+- [x] Botón: Aleatorio
+- [x] Botón: Anterior
+- [x] Botón: Pausar
+- [x] Botón: Siguiente
+- [x] Botón: Repetir
+- [x] 1:42
+- [x] 3:58
+- [ ] Botón: Letras — está, pero 36 px a la derecha de la ilustración porque no hay Transmitir (medir.py)
+- [ ] Botón: Cola — está, pero 36 px a la derecha de la ilustración porque no hay Transmitir (medir.py)
+- [ ] Botón: Transmitir a un dispositivo — no implementado: en la app no existe este botón
+- [ ] Botón: Mini reproductor — medir.py no encuentra su caja en el lugar de la ilustración
 
 ## Comportamiento
 
-- [ ] Navegación con control (cruceta, A, B, LB/RB, LT/RT) igual a las pistas de abajo
-- [ ] Navegación con teclado y mouse
-- [ ] Animaciones y tiempos según `diseno/animaciones.json`
+- [ ] Navegación con control (cruceta, A, B, LB/RB, LT/RT) igual a las pistas de abajo — por probar en la PC (el control real XInput no se puede probar aquí)
+- [ ] Navegación con teclado y mouse — sin prueba de teclado y mouse en esta pantalla
+- [ ] Animaciones y tiempos según `diseno/animaciones.json` — no verificado: la app no lee diseno/animaciones.json (solo lo usa gen_design.py)
 

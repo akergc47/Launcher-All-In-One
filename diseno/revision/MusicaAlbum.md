@@ -6,93 +6,93 @@
 
 ## Textos y elementos (en orden)
 
-- [ ] AIO
-- [ ] LB
-- [ ] Botón: Inicio
-- [ ] Botón: Juegos
-- [ ] Música
-- [ ] Botón: Cine
-- [ ] Botón: TV en vivo
-- [ ] Botón: Navegador
-- [ ] RB
-- [ ] Botón: Buscar
-- [ ] Botón: Notificaciones
-- [ ] Botón: Configuración
-- [ ] 82% 7:24 p. m.
-- [ ] Tu biblioteca
-- [ ] Botón: Crear o importar playlist
-- [ ] Playlists
-- [ ] Álbumes
-- [ ] Artistas
-- [ ] Descargado
-- [ ] En mi PC
-- [ ] Canciones que te gustan Playlist · 342 canciones
-- [ ] Descargas Sin conexión · 12.1 GB
-- [ ] Mi playlist importada Playlist · traída de un enlace
-- [ ] Nova Ríos Artista
-- [ ] Ruta 57 Álbum · Los Satélites
-- [ ] Mar Azul Artista
-- [ ] En mi PC Carpeta · 812 archivos
-- [ ] Álbum
-- [ ] Ruta 57
-- [ ] Los Satélites · 2024 · 12 canciones, 43 min · descargado (41 MB)
-- [ ] Botón: Reproducir
-- [ ] Botón: Aleatorio
-- [ ] Botón: Descargado
-- [ ] Botón: Guardar
-- [ ] Botón: Más
-- [ ] Con letras y portada para escuchar sin conexión
-- [ ] 1
-- [ ] Luces de neón Los Satélites
-- [ ] 3:08
-- [ ] 2
-- [ ] Ruta 57 Los Satélites
-- [ ] 4:25
-- [ ] 3
-- [ ] Kilómetro cero Los Satélites
-- [ ] 3:42
-- [ ] 4
-- [ ] Marea alta Los Satélites
-- [ ] 4:59
-- [ ] 5
-- [ ] Sin señal Los Satélites
-- [ ] 3:16
-- [ ] 6
-- [ ] Antes del amanecer Los Satélites
-- [ ] 4:33
-- [ ] 7
-- [ ] Último tren Los Satélites
-- [ ] 3:50
-- [ ] 8
-- [ ] Volver a casa Los Satélites
-- [ ] 4:07
-- [ ] Agregar a la cola
-- [ ] Agregar a una playlist
-- [ ] Guardar en Me gusta
-- [ ] Descargar canción
-- [ ] Ir al artista
-- [ ] Ir al álbum
-- [ ] Buscar
-- [ ] Compartir enlace
-- [ ] Canciones similares
-- [ ] Más de este artista
-- [ ] Más de este género
-- [ ] Artistas que colaboran
-- [ ] Botón: Me gusta
-- [ ] Botón: Anterior
-- [ ] Botón: Pausar
-- [ ] Botón: Siguiente
-- [ ] Botón: Repetir
-- [ ] 1:42
-- [ ] 3:58
-- [ ] Botón: Letras
-- [ ] Botón: Cola
-- [ ] Botón: Transmitir a un dispositivo
-- [ ] Botón: Mini reproductor
+- [x] AIO
+- [x] LB
+- [x] Botón: Inicio
+- [x] Botón: Juegos
+- [x] Música
+- [x] Botón: Cine
+- [ ] Botón: TV en vivo — quitado de la app por decisión; no se reintroduce
+- [ ] Botón: Navegador — quitado de la app por decisión; no se reintroduce
+- [x] RB
+- [x] Botón: Buscar
+- [x] Botón: Notificaciones
+- [x] Botón: Configuración
+- [x] 82% 7:24 p. m.
+- [x] Tu biblioteca
+- [x] Botón: Crear o importar playlist
+- [x] Playlists
+- [x] Álbumes
+- [x] Artistas
+- [x] Descargado
+- [x] En mi PC
+- [x] Canciones que te gustan Playlist · 342 canciones
+- [x] Descargas Sin conexión · 12.1 GB
+- [x] Mi playlist importada Playlist · traída de un enlace
+- [x] Nova Ríos Artista
+- [x] Ruta 57 Álbum · Los Satélites
+- [x] Mar Azul Artista
+- [x] En mi PC Carpeta · 812 archivos
+- [x] Álbum
+- [x] Ruta 57
+- [x] Los Satélites · 2024 · 12 canciones, 43 min · descargado (41 MB)
+- [x] Botón: Reproducir
+- [x] Botón: Aleatorio
+- [x] Botón: Descargado
+- [ ] Botón: Guardar — en la captura el corazón sale lleno (estado de la muestra); la ilustración lo pinta vacío
+- [x] Botón: Más
+- [x] Con letras y portada para escuchar sin conexión
+- [x] 1
+- [x] Luces de neón Los Satélites
+- [x] 3:08
+- [x] 2
+- [x] Ruta 57 Los Satélites
+- [x] 4:25
+- [x] 3
+- [x] Kilómetro cero Los Satélites
+- [x] 3:42
+- [x] 4
+- [x] Marea alta Los Satélites
+- [x] 4:59
+- [x] 5
+- [x] Sin señal Los Satélites
+- [x] 3:16
+- [x] 6
+- [x] Antes del amanecer Los Satélites
+- [x] 4:33
+- [x] 7
+- [x] Último tren Los Satélites
+- [x] 3:50
+- [ ] 8 — queda bajo el borde del marco en la captura y en la ilustración: no se ve
+- [ ] Volver a casa Los Satélites — queda bajo el borde del marco en la captura y en la ilustración: no se ve
+- [ ] 4:07 — queda bajo el borde del marco en la captura y en la ilustración: no se ve
+- [x] Agregar a la cola
+- [x] Agregar a una playlist
+- [x] Guardar en Me gusta
+- [ ] Descargar canción — en la captura (canción de muestra ya descargada) sale «Quitar la descarga»; «Descargar canción» existe en el código para el caso sin descargar
+- [x] Ir al artista
+- [x] Ir al álbum
+- [x] Buscar
+- [x] Compartir enlace
+- [x] Canciones similares
+- [x] Más de este artista
+- [x] Más de este género
+- [x] Artistas que colaboran
+- [x] Botón: Me gusta
+- [x] Botón: Anterior
+- [x] Botón: Pausar
+- [x] Botón: Siguiente
+- [x] Botón: Repetir
+- [x] 1:42
+- [x] 3:58
+- [ ] Botón: Letras — está, pero 36 px a la derecha de la ilustración porque no hay Transmitir (medir.py)
+- [ ] Botón: Cola — está, pero 36 px a la derecha de la ilustración porque no hay Transmitir (medir.py)
+- [ ] Botón: Transmitir a un dispositivo — no implementado: en la app no existe este botón
+- [ ] Botón: Mini reproductor — medir.py no encuentra su caja en el lugar de la ilustración
 
 ## Comportamiento
 
-- [ ] Navegación con control (cruceta, A, B, LB/RB, LT/RT) igual a las pistas de abajo
-- [ ] Navegación con teclado y mouse
-- [ ] Animaciones y tiempos según `diseno/animaciones.json`
+- [ ] Navegación con control (cruceta, A, B, LB/RB, LT/RT) igual a las pistas de abajo — por probar en la PC (el control real XInput no se puede probar aquí)
+- [x] Navegación con teclado y mouse — probado: clic derecho y menú del álbum (PantallasMusicaTest) y teclado (MusicaTest)
+- [ ] Animaciones y tiempos según `diseno/animaciones.json` — no verificado: la app no lee diseno/animaciones.json (solo lo usa gen_design.py)
 
