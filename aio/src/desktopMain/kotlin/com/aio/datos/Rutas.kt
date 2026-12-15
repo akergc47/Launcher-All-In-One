@@ -15,7 +15,8 @@ object Rutas {
         val carpeta = portable
             ?: System.getenv("APPDATA")?.let { File(it, "AIO") }
             ?: File(System.getProperty("user.home"), ".aio")
-        carpeta.apply { mkdirs() }
+        // un respaldo que se pidió importar se pone ahora, antes de que nadie lea ajustes (los archivos aún no están en uso)
+        carpeta.apply { mkdirs() }.also { runCatching { Respaldo.aplicarPendiente(it) } }
     }
 
     /** Archivo de ajustes dentro de la carpeta de datos. */

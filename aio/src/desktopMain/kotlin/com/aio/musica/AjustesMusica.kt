@@ -53,7 +53,7 @@ import kotlinx.coroutines.launch
  * lo que no existe (iniciar sesión en YouTube Music, por ejemplo) se dice tal cual y no lleva botón.
  */
 
-private val Idiomas = listOf("es" to "Español", "en" to "Inglés", "pt" to "Portugués", "fr" to "Francés", "it" to "Italiano", "de" to "Alemán")
+internal val Idiomas = listOf("es" to "Español", "en" to "Inglés", "pt" to "Portugués", "fr" to "Francés", "it" to "Italiano", "de" to "Alemán")
 
 /** La página [entrada] de Configuración › Música (0 Reproducción, 1 Descargas y espacio, 2 Letras, 3 Música de mi PC, 4 Cuenta de YouTube Music, 5 Mini reproductor y audio). */
 @Composable

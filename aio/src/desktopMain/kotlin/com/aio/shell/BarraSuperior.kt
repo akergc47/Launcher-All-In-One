@@ -75,6 +75,9 @@ data class EstadoSistema(
     val hora: String = "7:24 p. m.",
 )
 
+/** Lo que muestra la pastilla de estado: AIO lo da con la hora y la batería de verdad; sin dárselo, es el de las ilustraciones. */
+val LocalEstadoSistema = androidx.compose.runtime.compositionLocalOf { EstadoSistema() }
+
 /**
  * Barra de arriba de todas las secciones: AIO a la izquierda; LB, la sección activa (pastilla con el color principal)
  * y las demás, RB al centro; buscar, notificaciones, engrane, estado y perfil a la derecha.
@@ -85,7 +88,7 @@ fun BarraSuperior(
     activa: Seccion?,
     modifier: Modifier = Modifier,
     enConfiguracion: Boolean = false,
-    estado: EstadoSistema = EstadoSistema(),
+    estado: EstadoSistema = LocalEstadoSistema.current,
     /** «minmax(0,1fr) auto minmax(0,1fr)» (algunas ilustraciones): los lados miden igual aunque la derecha no quepa. */
     ladosIguales: Boolean = false,
 ) {

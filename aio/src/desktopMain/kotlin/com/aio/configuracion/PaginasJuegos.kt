@@ -67,7 +67,7 @@ internal fun ValorYFlecha(valor: String) {
 
 /** Volumen: barra de 6 (#2A3142, lo lleno con el color principal) y el porcentaje, en 200 de ancho; y la flecha. */
 @Composable
-private fun ValorVolumen(v: Int) {
+internal fun ValorVolumen(v: Int) {
     val acento = LocalAioTema.current.acento
     FilaCss(Modifier.width(200.dp), separacion = 10.dp) {
         Box(Modifier.pesoCss(1f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(AioColores.Circulo)) {

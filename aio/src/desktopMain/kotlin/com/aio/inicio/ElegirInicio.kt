@@ -114,7 +114,7 @@ fun PasosAsistente(paso: Int) {
 /** Paso 3 del primer inicio: «Elige tu inicio» (diseno/ilustraciones/PrimerInicioInicio.dc.html). */
 @Composable
 fun PrimerInicioInicio(
-    elegido: EstiloInicio,
+    elegido: EstiloInicio?,
     modifier: Modifier = Modifier,
     enfocado: EstiloInicio? = elegido,
     alElegir: (EstiloInicio) -> Unit = {},

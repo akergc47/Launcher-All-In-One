@@ -1,12 +1,18 @@
 package com.aio.ui
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 /** Colores de las ilustraciones (diseno/tokens.json y diseno/estilos-base.css). */
 object AioColores {
-    val Fondo = Color(0xFF0B0D12)
+    /** «Fondo» del primer inicio y de Apariencia: Oscuro (gris muy oscuro) o Negro puro (para pantallas OLED). */
+    var negroPuro by mutableStateOf(false)
+    val FondoOscuro = Color(0xFF0B0D12)
+    val Fondo: Color get() = if (negroPuro) Color.Black else FondoOscuro
     val FondoVentana = Color(0xFF07090D)
     val Texto = Color(0xFFF2F4F8)
     val TextoSecundario = Color(0xFFC9D0DD)

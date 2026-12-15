@@ -55,6 +55,10 @@ class EstadoAio(val persistir: Boolean = true) {
     val ajustesTemas = mutableStateMapOf<IdTema, AjustesDeTema>()
     val personalizaciones = mutableStateMapOf<IdTema, PersonalizacionTema>()
     var apariencia by mutableStateOf(AjustesApariencia())
+    /** Los ajustes de AIO entero (primer inicio, carpeta principal, video de inicio, hora…). */
+    val generales = AjustesGenerales()
+    /** Se está viendo el asistente de primer inicio (lo abre el arranque si falta hacerlo). */
+    var asistente by mutableStateOf(false)
 
     /** Portada enfocada en el Inicio (con el control o el teclado). */
     var enfocadoInicio by mutableIntStateOf(0)
@@ -92,6 +96,7 @@ class EstadoAio(val persistir: Boolean = true) {
             p.getProperty("personalizacion.${t.name}")?.let { runCatching { personalizaciones[t] = leerPersonalizacion(it) } }
         }
         p.getProperty("apariencia")?.let { runCatching { apariencia = leerApariencia(it) } }
+        generales.leer(p)
     }
 
     fun guardar() {
@@ -103,6 +108,7 @@ class EstadoAio(val persistir: Boolean = true) {
         for ((t, a) in ajustesTemas) p.setProperty("ajustes.${t.name}", escribirAjustes(a))
         for ((t, x) in personalizaciones) p.setProperty("personalizacion.${t.name}", escribirPersonalizacion(x))
         p.setProperty("apariencia", escribirApariencia(apariencia))
+        generales.escribir(p)
         runCatching { archivo.outputStream().use { p.store(it, "AIO") } }
     }
 }

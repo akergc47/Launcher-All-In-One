@@ -1,0 +1,72 @@
+package com.aio.app
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.aio.ui.AioColores
+import java.util.Properties
+
+/** Cómo se escribe la hora de la barra de arriba (Configuración › General › Idioma y región). */
+enum class FormatoHora(val titulo: String) {
+    Sistema("Como en Windows"),
+    Doce("12 horas"),
+    Veinticuatro("24 horas"),
+}
+
+/**
+ * Los ajustes de Configuración › General que son de AIO entero (no de Juegos, Música ni Cine) y el aviso de que ya se
+ * hizo el primer inicio. Se guardan en aio.properties junto al resto del estado de AIO.
+ */
+class AjustesGenerales {
+    /** El asistente de primer inicio ya terminó (o se cerró con «Entrar a AIO»). */
+    var primerInicioHecho by mutableStateOf(false)
+    /** La carpeta principal que se eligió en el asistente (null: AIO usa sus carpetas de siempre). */
+    var carpetaPrincipal by mutableStateOf<String?>(null)
+    /** «Fondo» del primer inicio: false = Oscuro (de fábrica), true = Negro puro. */
+    var negroPuro: Boolean
+        get() = AioColores.negroPuro
+        set(v) { AioColores.negroPuro = v }
+    /** «Texto grande»: las letras de toda AIO un 15 % más grandes. */
+    var textoGrande by mutableStateOf(false)
+    var formatoHora by mutableStateOf(FormatoHora.Sistema)
+    /** Mientras hay un juego abierto, AIO pide al sistema menos prioridad para dejarle el procesador al juego. */
+    var prioridadBajaEnJuego by mutableStateOf(false)
+
+    // ── Video de inicio
+    var videoActivo by mutableStateOf(false)
+    var videoAleatorio by mutableStateOf(false)
+    /** 0 a 100. */
+    var videoVolumen by mutableIntStateOf(60)
+    var videoMensaje by mutableStateOf(true)
+    /** El nombre del archivo elegido dentro de la carpeta de videos de inicio. */
+    var videoElegido by mutableStateOf<String?>(null)
+
+    fun leer(p: Properties) {
+        primerInicioHecho = p.getProperty("primerInicioHecho")?.toBooleanStrictOrNull() ?: false
+        carpetaPrincipal = p.getProperty("carpetaPrincipal")?.takeIf { it.isNotBlank() }
+        negroPuro = p.getProperty("negroPuro")?.toBooleanStrictOrNull() ?: false
+        textoGrande = p.getProperty("textoGrande")?.toBooleanStrictOrNull() ?: false
+        formatoHora = FormatoHora.entries.find { it.name == p.getProperty("formatoHora") } ?: FormatoHora.Sistema
+        prioridadBajaEnJuego = p.getProperty("prioridadBajaEnJuego")?.toBooleanStrictOrNull() ?: false
+        videoActivo = p.getProperty("video.activo")?.toBooleanStrictOrNull() ?: false
+        videoAleatorio = p.getProperty("video.aleatorio")?.toBooleanStrictOrNull() ?: false
+        videoVolumen = (p.getProperty("video.volumen")?.toIntOrNull() ?: 60).coerceIn(0, 100)
+        videoMensaje = p.getProperty("video.mensaje")?.toBooleanStrictOrNull() ?: true
+        videoElegido = p.getProperty("video.elegido")?.takeIf { it.isNotBlank() }
+    }
+
+    fun escribir(p: Properties) {
+        p.setProperty("primerInicioHecho", primerInicioHecho.toString())
+        carpetaPrincipal?.let { p.setProperty("carpetaPrincipal", it) }
+        p.setProperty("negroPuro", negroPuro.toString())
+        p.setProperty("textoGrande", textoGrande.toString())
+        p.setProperty("formatoHora", formatoHora.name)
+        p.setProperty("prioridadBajaEnJuego", prioridadBajaEnJuego.toString())
+        p.setProperty("video.activo", videoActivo.toString())
+        p.setProperty("video.aleatorio", videoAleatorio.toString())
+        p.setProperty("video.volumen", videoVolumen.toString())
+        p.setProperty("video.mensaje", videoMensaje.toString())
+        videoElegido?.let { p.setProperty("video.elegido", it) }
+    }
+}

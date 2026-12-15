@@ -251,7 +251,10 @@ fun main(args: Array<String>) {
                             val cine = remember { com.aio.cine.nuvio.MotorCineNuvio() }
                             // Música: YouTube Music, «En mi PC» y el audio con la misma libmpv que trae Cine (sin video)
                             val musica = remember { com.aio.musica.motor.MotorMusicaReal(com.aio.musica.motor.ReproductorMpv(::rutaLibmpvAio)) }
-                            AppAio(cine = cine, abrirEnlace = ::abrirEnNavegador, musica = musica)
+                            AppAio(
+                                cine = cine, abrirEnlace = ::abrirEnNavegador, musica = musica,
+                                rutaLibmpv = ::rutaLibmpvAio, version = com.nuvio.app.core.build.AppVersionConfig.DESKTOP_VERSION_NAME,
+                            )
                         }
                     }
                 }

@@ -221,24 +221,6 @@ internal object SystemActions {
     }
 }
 
-/** Starting Aio together with Windows (HKCU Run key, no administrator rights needed). */
-internal object WindowsStartup {
-    private const val RunKey = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
-    private const val ValueName = "AIO"
-
-    /** The launcher .exe of the packaged app (jpackage sets jpackage.app-path). */
-    fun appExecutable(): String? = System.getProperty("jpackage.app-path")?.takeIf { it.isNotBlank() }
-
-    fun isEnabled(): Boolean = WinRegistry.queryValue(RunKey, ValueName) != null
-
-    fun setEnabled(enabled: Boolean, minimized: Boolean): Boolean {
-        if (!enabled) return WinRegistry.deleteValue(RunKey, ValueName)
-        val exe = appExecutable() ?: return false
-        val args = if (minimized) " --minimized" else ""
-        return WinRegistry.setString(RunKey, ValueName, "\"$exe\"$args")
-    }
-}
-
 /**
  * A system-wide keyboard shortcut (Ctrl + Alt + G by default) that opens the quick menu even while
  * a game has the focus. Runs its own message loop thread.
