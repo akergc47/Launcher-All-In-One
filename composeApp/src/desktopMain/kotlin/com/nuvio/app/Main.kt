@@ -249,7 +249,9 @@ fun main(args: Array<String>) {
                         MiddleClickAutoscroll {
                             // AIO es la ventana; Cine usa los repositorios y el reproductor de Nuvio con el diseño de AIO
                             val cine = remember { com.aio.cine.nuvio.MotorCineNuvio() }
-                            AppAio(cine = cine, abrirEnlace = ::abrirEnNavegador)
+                            // Música: YouTube Music, «En mi PC» y el audio con la misma libmpv que trae Cine (sin video)
+                            val musica = remember { com.aio.musica.motor.MotorMusicaReal(com.aio.musica.motor.ReproductorMpv(::rutaLibmpvAio)) }
+                            AppAio(cine = cine, abrirEnlace = ::abrirEnNavegador, musica = musica)
                         }
                     }
                 }
@@ -330,3 +332,14 @@ private fun isDesktopAppUrl(value: String): Boolean =
 private fun abrirEnNavegador(url: String) {
     runCatching { if (Desktop.isDesktopSupported()) Desktop.getDesktop().browse(java.net.URI(url)) }
 }
+
+/** AIO › Música: la libmpv que trae Cine (libmpv-2.dll en Windows); null si no se encuentra. */
+private fun rutaLibmpvAio(): String? = runCatching {
+    com.nuvio.app.features.player.desktop.NativePlayerBridge.ensureLoaded()
+    val dir = com.nuvio.app.features.player.desktop.NativePlayerBridge.nativeLibraryDirectory
+    when (com.nuvio.app.features.player.desktop.DesktopHostOs.current) {
+        com.nuvio.app.features.player.desktop.DesktopHostOs.WINDOWS -> dir?.resolve("libmpv-2.dll")?.takeIf { it.isFile }?.absolutePath ?: "libmpv-2.dll"
+        com.nuvio.app.features.player.desktop.DesktopHostOs.MACOS -> dir?.resolve("libmpv.2.dylib")?.takeIf { it.isFile }?.absolutePath ?: "libmpv.2.dylib"
+        else -> "libmpv.so.2"
+    }
+}.getOrNull()

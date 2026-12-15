@@ -140,6 +140,15 @@ interface MotorCine {
     /** ¿Está abierto el menú rápido del reproductor? (entonces la cruceta y A/B lo recorren). */
     val menuRapidoAbierto: Boolean
 
+    /** ¿El reproductor está en imagen en imagen? (reglas de reproducción: tu música pausa Cine). */
+    val enImagenEnImagen: Boolean get() = false
+
+    /** Pausa la película o serie; true si estaba sonando y se pausó. */
+    fun pausarReproduccion(): Boolean = false
+
+    /** Sigue la película o serie (después de [pausarReproduccion]). */
+    fun reanudarReproduccion() = Unit
+
     /** Lo que AIO le da a Cine (atajo de Lossless Scaling, abrir Configuración, avisos…). Lo llama AppAio. */
     fun conectar(servicios: ServiciosCine)
 

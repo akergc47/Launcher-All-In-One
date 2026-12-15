@@ -1421,6 +1421,10 @@ compose.desktop {
                 "java.net.http",
                 // motor de juegos de AIO: bases SQLite de GOG y Amazon (sqlite-jdbc)
                 "java.sql",
+                // Música de AIO: Rhino (lo usa NewPipeExtractor para descifrar las direcciones de YouTube) pide
+                // jdk.dynalink, y su motor de scripts java.scripting
+                "java.scripting",
+                "jdk.dynalink",
                 "jdk.accessibility",
                 "jdk.httpserver",
                 "jdk.management",

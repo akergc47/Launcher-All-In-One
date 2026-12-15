@@ -39,6 +39,9 @@ internal object DesktopPlayerPictureInPicture {
         controller = value
     }
 
+    /** AIO: el reproductor abierto (para que la música de AIO lo pause y lo siga en imagen en imagen). */
+    fun controladorAio(): NativePlayerController? = controller
+
     fun setWindowTitle(title: String) = onEdt {
         windowTitle = title
         pipWindow?.updateWindowTitle(title)

@@ -458,6 +458,21 @@ class MotorCineNuvio : MotorCine {
 
     override fun ordenReproductor(orden: com.aio.cine.OrdenReproductor): Boolean = fuentes.orden(orden)
     override val menuRapidoAbierto: Boolean get() = ReproductorAio.menuAbierto
+
+    // reglas de reproducción: tu música pausa Cine cuando está en imagen en imagen
+    override val enImagenEnImagen: Boolean
+        get() = com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture.isEnabled
+
+    override fun pausarReproduccion(): Boolean {
+        val c = com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture.controladorAio() ?: return false
+        if (c.isPausedForMediaControls()) return false
+        c.dispatchMediaPlayback(false)
+        return true
+    }
+
+    override fun reanudarReproduccion() {
+        com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture.controladorAio()?.dispatchMediaPlayback(true)
+    }
     override fun soltar(pantalla: com.aio.cine.PantallaCine) = fuentes.soltar(pantalla)
 
     companion object {

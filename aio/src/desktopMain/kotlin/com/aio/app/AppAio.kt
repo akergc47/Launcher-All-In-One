@@ -101,6 +101,7 @@ private const val AnchoDiseno = 1440f
 /**
  * AIO: las secciones (Inicio, Juegos, Música, Cine), Configuración, los temas y el editor,
  * con control (XInput) y teclado. [cine] es el motor de Cine (Nuvio por dentro; null: Cine no está disponible).
+ * [musica] es el de Música (YouTube Music, «En mi PC» y libmpv; null: Música no está disponible).
  * [abrirEnlace] abre una página (en el navegador del sistema).
  */
 @Composable
@@ -110,6 +111,8 @@ fun AppAio(
     estado: EstadoAio = remember { EstadoAio().apply { cargar() } },
     juegos: EstadoJuegos = remember { EstadoJuegos() },
     estadoCine: com.aio.cine.EstadoCine = remember { com.aio.cine.EstadoCine() },
+    musica: com.aio.musica.MotorMusica? = null,
+    estadoMusica: com.aio.musica.EstadoMusica = remember { com.aio.musica.EstadoMusica() },
 ) {
     val despachador = remember { Despachador() }
     val alcance = rememberCoroutineScope()
@@ -135,14 +138,51 @@ fun AppAio(
         }
         onDispose { com.aio.ui.SonidosNavegacion.ajustes = null }
     }
-    // Reglas de reproducción (PLAN-AIO.md): Cine, Juegos y (en el bloque 5) Música
-    val reglas = remember { com.aio.reproduccion.ReglasReproduccion() }
-    DisposableEffect(reglas, estadoCine) {
+    // Reglas de reproducción (PLAN-AIO.md): Cine, Juegos y Música. La música de fondo de los juegos se pausa según
+    // «Se pausa sola cuando» de Configuración › Juegos.
+    val reglas = remember {
+        com.aio.reproduccion.ReglasReproduccion { m ->
+            val p = motores.preferencias
+            when (m) {
+                com.aio.reproduccion.MotivoPausaFondo.Musica -> p.pausaMusica
+                com.aio.reproduccion.MotivoPausaFondo.Cine -> p.pausaCine
+                com.aio.reproduccion.MotivoPausaFondo.Juego -> p.pausaJuego
+            }
+        }
+    }
+    DisposableEffect(reglas, estadoCine, cine) {
         reglas.cine = object : com.aio.reproduccion.ControlCine {
             override val reproduciendo get() = estadoCine.reproduciendo
             override fun cerrarReproduccion() = estadoCine.cerrarReproduccion()
+            override val enImagenEnImagen get() = cine?.enImagenEnImagen == true
+            override fun pausar() = cine?.pausarReproduccion() == true
+            override fun reanudar() { cine?.reanudarReproduccion() }
         }
         onDispose { reglas.cine = null }
+    }
+    // Música: lo que AIO le da (avisos, copiar, reglas) y lo que las reglas le piden (pausar al ver Cine)
+    DisposableEffect(reglas, musica) {
+        val m = musica
+        if (m != null) {
+            reglas.musica = object : com.aio.reproduccion.ControlMusica {
+                override val sonando get() = m.ahora.sonando
+                override fun pausarGuardando() = m.pausar()
+            }
+            m.conectar(
+                com.aio.musica.ServiciosMusica(
+                    aviso = { estadoMusica.aviso = it },
+                    copiar = { t -> runCatching { java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(java.awt.datatransfer.StringSelection(t), null) } },
+                    alEmpezarMusica = { reglas.alEmpezarMusica() },
+                    alPausarMusica = { reglas.alPausarMusica() },
+                ),
+            )
+        }
+        onDispose {
+            reglas.musica = null
+            m?.conectar(com.aio.musica.ServiciosMusica())
+            // al cerrar AIO: el audio se detiene y se guarda el lugar
+            if (estado.persistir) m?.cerrar()
+        }
     }
     // Cine: lo que AIO le da (atajo de Lossless Scaling, color, Configuración › Cine, avisos)
     DisposableEffect(cine, estadoCine) {
@@ -162,6 +202,7 @@ fun AppAio(
                 aviso = { estadoCine.aviso = it },
                 abrirEnlace = abrirEnlace,
                 alEmpezarReproduccion = { reglas.alEmpezarCine() },
+                alTerminarReproduccion = { reglas.alTerminarCine() },
             ),
         )
         if (estado.persistir) cine?.ponerClaves(clavesDeCine())
@@ -180,6 +221,7 @@ fun AppAio(
             }
         }
         motores.biblioteca.alCerrarJuego = { ninguno ->
+            if (ninguno) alcance.launch { reglas.alCerrarJuego() }
             if (estado.persistir && ninguno && minimizadoPorJuego) {
                 minimizadoPorJuego = false
                 if (motores.preferencias.volverAlSalir) ventanaAio()?.let { v ->
@@ -245,11 +287,18 @@ fun AppAio(
                             // una sugerencia del Inicio abre su página de Descubrir encima
                             com.aio.datos.LocalAbrirSugerencia provides { id -> juegos.descarga = id },
                         ) {
-                            SeccionActual(estado, motores, juegos, cine, estadoCine, densidadOriginal, abrirEnlace)
+                            SeccionActual(estado, motores, juegos, cine, estadoCine, densidadOriginal, abrirEnlace, musica, estadoMusica)
                         }
                         CapasDeJuegos(motores, juegos, abrirEnlace)
+                        // el mini reproductor de Música en las demás secciones
+                        if (musica != null && estado.seccion != Seccion.Musica && musica.ajustes.miniAlSalir) {
+                            com.aio.musica.MiniReproductorMinimo(
+                                musica, estadoMusica, reglas.cinePausadoPorMusica, musica.ajustes.esquinaMini,
+                                alAbrirMusica = { estado.seccion = Seccion.Musica },
+                            )
+                        }
                     }
-                    Encima.Configuracion -> PantallaConfiguracion(estado, abrirEnlace, motores, cine, estadoCine)
+                    Encima.Configuracion -> PantallaConfiguracion(estado, abrirEnlace, motores, cine, estadoCine, musica)
                     Encima.Temas -> PantallaTemas(estado)
                     Encima.Editor -> PantallaEditor(estado)
                     Encima.AnimacionInicio -> PantallaAnimacionInicio(estado, motores)
@@ -268,7 +317,13 @@ private fun SeccionActual(
     estadoCine: com.aio.cine.EstadoCine,
     densidadOriginal: Density,
     abrirEnlace: (String) -> Unit,
+    musica: com.aio.musica.MotorMusica?,
+    estadoMusica: com.aio.musica.EstadoMusica,
 ) {
+    // una canción nueva vuelve a mostrar el mini reproductor si se había cerrado
+    // (derivado: la posición cambia 4 veces por segundo y la sección no debe volver a dibujarse por eso)
+    val sonandoId by remember(musica) { androidx.compose.runtime.derivedStateOf(androidx.compose.runtime.structuralEqualityPolicy()) { musica?.ahora?.actual?.id } }
+    LaunchedEffect(sonandoId) { if (sonandoId != null) estadoMusica.miniCerrado = false }
     when (estado.seccion) {
         Seccion.Inicio -> InicioActual(estado, motores, juegos)
         Seccion.Juegos -> PantallaJuegos(estado, motores, juegos, abrirEnlace)
@@ -279,9 +334,17 @@ private fun SeccionActual(
             BarraSuperior(Seccion.Cine)
             Pendiente("Cine no está disponible en esta compilación.")
         }
-        else -> ColumnaCss(Modifier.fillMaxSize()) {
-            BarraSuperior(estado.seccion)
-            Pendiente("Música llega en el bloque 5.")
+        Seccion.Musica -> if (musica != null) com.aio.musica.SeccionMusica(
+            musica, estadoMusica,
+            alSalir = { estado.seccion = Seccion.Inicio },
+            alAbrirAjustes = {
+                estado.seccionAjustes = SeccionAjustes.Musica
+                estado.entradaAjustes = 0
+                estado.encima = Encima.Configuracion
+            },
+        ) else ColumnaCss(Modifier.fillMaxSize()) {
+            BarraSuperior(Seccion.Musica)
+            Pendiente("Música no está disponible en esta compilación.")
         }
     }
 }
@@ -377,6 +440,7 @@ private fun PantallaConfiguracion(
     motores: MotoresJuegos,
     cine: com.aio.cine.MotorCine?,
     estadoCine: com.aio.cine.EstadoCine,
+    musica: com.aio.musica.MotorMusica?,
 ) {
     val mapa = rememberMapaEnfoque()
     ManejarMapa(mapa) { e ->
@@ -404,6 +468,7 @@ private fun PantallaConfiguracion(
                 estado.seccionAjustes == SeccionAjustes.General && estado.entradaAjustes == 0 ->
                     PaginaApariencia(estado.apariencia) { estado.apariencia = it; estado.guardar() }
                 estado.seccionAjustes == SeccionAjustes.General && estado.entradaAjustes == 4 -> PaginaCarpetasViva(motores)
+                estado.seccionAjustes == SeccionAjustes.Musica && musica != null -> com.aio.musica.PaginaAjustesMusica(musica, estado.entradaAjustes)
                 estado.seccionAjustes == SeccionAjustes.General && estado.entradaAjustes == 11 ->
                     CompositionLocalProvider(com.aio.configuracion.LocalUsosDeClaves provides usosDeClaves(cine)) {
                         PaginaClavesViva(abrirEnlace, estado.claveAbierta ?: com.aio.configuracion.ServicioClave.SteamGridDB) {

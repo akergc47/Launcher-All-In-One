@@ -25,6 +25,10 @@ kotlin {
                 implementation("org.yaml:snakeyaml:2.3")
                 // .ogg para «Mis sonidos» (javax.sound solo lee .wav): se decodifica con JOrbis
                 implementation("com.googlecode.soundlibs:jorbis:0.0.17.4")
+                // Música: YouTube Music (búsqueda, álbumes, artistas, playlists y el audio) con NewPipeExtractor (GPL-3.0)
+                implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.1")
+                // Música › En mi PC: etiquetas de MP3, FLAC, OGG/Opus, M4A, WMA… (LGPL-2.1)
+                implementation("net.jthink:jaudiotagger:3.0.1")
             }
         }
         val desktopTest by getting {
@@ -42,6 +46,8 @@ tasks.matching { it.name == "desktopTest" }.configureEach {
         systemProperty("aio.capturas", rootProject.layout.buildDirectory.dir("aio-capturas").get().asFile.absolutePath)
         systemProperty("java.awt.headless", "true")
         providers.gradleProperty("aio.depurar").orNull?.let { systemProperty("aio.depurar", it); testLogging.showStandardStreams = true }
+        // «-Paio.red=true»: corre también las pruebas de Música que van a internet (YouTube Music, LRCLIB)
+        providers.gradleProperty("aio.red").orNull?.let { systemProperty("aio.red", it); testLogging.showStandardStreams = true }
         outputs.upToDateWhen { false }
     }
 }

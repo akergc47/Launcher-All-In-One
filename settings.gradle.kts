@@ -29,6 +29,10 @@ dependencyResolutionManagement {
             }
         }
         mavenCentral()
+        // AIO › Música: NewPipeExtractor (YouTube Music) solo se publica en JitPack
+        maven("https://jitpack.io") {
+            mavenContent { includeGroup("com.github.TeamNewPipe") }
+        }
     }
 }
 
