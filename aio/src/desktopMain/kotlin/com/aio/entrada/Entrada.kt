@@ -52,7 +52,23 @@ class Despachador {
     fun agregar(m: (EventoEntrada) -> Boolean) { pila.add(m) }
     fun quitar(m: (EventoEntrada) -> Boolean) { pila.remove(m) }
 
+    /**
+     * ¿Los botones son para AIO? (lo pone AppAio: una ventana de AIO está al frente o el menú rápido está abierto). El
+     * control se lee aunque AIO esté detrás de un juego: entonces solo pasa Vista + Menú, que va a [menuRapidoFuera].
+     * En las pruebas, siempre.
+     */
+    var paraAio: () -> Boolean = { true }
+
+    /** Lo que hace Vista + Menú (o Alt + Q en todo Windows) mientras AIO está detrás (de un juego, del escritorio). */
+    var menuRapidoFuera: ((Aparato) -> Unit)? = null
+
     fun enviar(e: EventoEntrada): Boolean {
+        if (!paraAio()) {
+            val fuera = menuRapidoFuera
+            if (e.boton != Boton.MenuRapido || fuera == null) return false
+            if (e.tipo == TipoEvento.Pulsar) { aparato = e.aparato; fuera(e.aparato) }
+            return true
+        }
         aparato = e.aparato
         for (m in pila.asReversed().toList()) if (m(e)) return true
         return false

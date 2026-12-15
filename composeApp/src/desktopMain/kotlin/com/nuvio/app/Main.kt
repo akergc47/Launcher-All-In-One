@@ -254,6 +254,7 @@ fun main(args: Array<String>) {
                             AppAio(
                                 cine = cine, abrirEnlace = ::abrirEnNavegador, musica = musica,
                                 rutaLibmpv = ::rutaLibmpvAio, version = com.nuvio.app.core.build.AppVersionConfig.DESKTOP_VERSION_NAME,
+                                alCerrarAio = closeApplication,
                             )
                         }
                     }

@@ -27,6 +27,23 @@ class ControlXInput(private val despachador: Despachador) {
         else listOf("xinput1_4", "xinput9_1_0", "xinput1_3").firstNotNullOfOrNull { n -> runCatching { Native.load(n, XInput::class.java) }.getOrNull() }
     }.getOrNull()
 
+    /**
+     * XInputGetStateEx (sin nombre, ordinal 100 de xinput1_4 / xinput1_3): lo mismo que XInputGetState más el botón
+     * Guía (Xbox). Si no está, el botón Guía no se lee (la tecla Inicio hace lo mismo).
+     */
+    private val conGuia: com.sun.jna.Function? = runCatching {
+        if (lib == null) null
+        else {
+            val k = com.sun.jna.platform.win32.Kernel32.INSTANCE
+            listOf("xinput1_4.dll", "xinput1_3.dll").firstNotNullOfOrNull { n ->
+                runCatching { k.GetModuleHandle(n)?.let { h -> k.GetProcAddress(h, 100) }?.let { com.sun.jna.Function.getFunction(it) } }.getOrNull()
+            }
+        }
+    }.getOrNull()
+
+    private fun leerEstado(i: Int, estado: Pointer): Int =
+        conGuia?.let { f -> runCatching { f.invokeInt(arrayOf<Any>(i, estado)) }.getOrNull() } ?: lib!!.XInputGetState(i, estado)
+
     private var trabajo: Job? = null
 
     fun iniciar(alcance: CoroutineScope) {
@@ -37,7 +54,7 @@ class ControlXInput(private val despachador: Despachador) {
     fun detener() { trabajo?.cancel(); trabajo = null }
 
     private suspend fun leer() {
-        val estado = Memory(16)
+        val estado = Memory(24) // XINPUT_STATE (16) y lo que XInputGetStateEx agregue
         val antes = mutableSetOf<Boton>()
         val desde = HashMap<Boton, Long>()
         val ultimaRepeticion = HashMap<Boton, Long>()
@@ -53,14 +70,14 @@ class ControlXInput(private val despachador: Despachador) {
             val revisarTodos = vuelta++ % 120 == 0 || conectados.none { it }
             for (i in 0 until 4) {
                 if (!conectados[i] && !revisarTodos) continue
-                conectados[i] = lib!!.XInputGetState(i, estado) == 0
+                conectados[i] = leerEstado(i, estado) == 0
                 if (!conectados[i]) continue
                 conectado = true
                 val b = estado.getShort(4).toInt() and 0xFFFF
                 fun si(mascara: Int, boton: Boton) { if (b and mascara != 0) ahora += boton }
                 si(0x0001, Boton.Arriba); si(0x0002, Boton.Abajo); si(0x0004, Boton.Izquierda); si(0x0008, Boton.Derecha)
                 si(0x0010, Boton.Menu); si(0x0020, Boton.Vista)
-                si(0x0100, Boton.LB); si(0x0200, Boton.RB)
+                si(0x0100, Boton.LB); si(0x0200, Boton.RB); si(0x0400, Boton.Guia)
                 si(0x1000, Boton.A); si(0x2000, Boton.B); si(0x4000, Boton.X); si(0x8000, Boton.Y)
                 if ((estado.getByte(6).toInt() and 0xFF) > 127) ahora += Boton.LT
                 if ((estado.getByte(7).toInt() and 0xFF) > 127) ahora += Boton.RT

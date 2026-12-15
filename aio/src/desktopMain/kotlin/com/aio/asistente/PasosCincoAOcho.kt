@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.border
+import com.aio.ui.medida
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -226,6 +228,7 @@ fun PrimerInicioControl(
             }
             ColumnaCss(Modifier.flexCss(crecer = 1f, base = 380.dp)) {
                 ColumnaCss(Modifier.tarjeta().padding(vertical = 4.dp, horizontal = 6.dp)) {
+                    FilaPlana("Abrir el menú rápido", "Funciona también dentro de los juegos") { KbdFila("Vista + Menú") }
                     FilaPlana(
                         "Modo Big Picture", "Cuándo AIO se maneja solo con control (se cambia también en Configuración › Juegos)",
                         Modifier.accion("modoBigPicture", 12.dp, alElegir = acciones.alCambiarModo),
@@ -234,10 +237,22 @@ fun PrimerInicioControl(
                         "Atajo de Lossless Scaling", if (datos.capturandoAtajo) "Presiona la combinación · Esc cancela" else "El mismo que tienes en Lossless Scaling",
                         Modifier.accion("atajoLossless", 12.dp, alElegir = acciones.alCambiarAtajo),
                     ) { Kbd(if (datos.capturandoAtajo) "Presiona…" else datos.atajoLossless) }
+                    FilaPlana("Atajo con teclado", "Abrir el menú rápido") { KbdFila("Alt + Q") }
                 }
             }
         }
     }
+}
+
+/** «.kbd» de las filas del paso 7: 28 de alto y relleno 0 10. */
+@Composable
+private fun KbdFila(etiqueta: String) {
+    val borde = com.aio.ui.bordeCss(1.5.dp)
+    CajaCss(
+        Modifier.medida("caja", "kbd").height(28.dp)
+            .border(borde, AioColores.TextoSecundario, RoundedCornerShape(999.dp)).padding(horizontal = 10.dp + borde),
+        alineacion = androidx.compose.ui.Alignment.Center,
+    ) { Texto(etiqueta, texto(11.sp, FontWeight.Bold), sinCorte = true) }
 }
 
 /** Una fila del resumen de «¡Todo listo!». */

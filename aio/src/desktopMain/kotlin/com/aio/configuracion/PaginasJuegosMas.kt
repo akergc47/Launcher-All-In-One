@@ -135,11 +135,18 @@ fun PaginaTiendas(
 }
 
 /**
- * Configuración › Juegos › Menú rápido y Big Picture. Big Picture: pistas de botones; por defecto
- * cambia solo al conectar o soltar un control. El menú rápido llega con los menús (bloque 3): aquí se dice cómo abrirá.
+ * Configuración › Juegos › Menú rápido y Big Picture. Big Picture: pistas de botones; por defecto cambia solo al
+ * conectar o soltar un control. Menú rápido: si se abre encima de los juegos y sus accesos (se editan en el propio menú).
  */
 @Composable
-fun PaginaMenuRapido(p: PreferenciasJuegos, enBigPicture: Boolean) {
+fun PaginaMenuRapido(
+    p: PreferenciasJuegos,
+    enBigPicture: Boolean,
+    /** Cuántos accesos tiene el menú ahora. */
+    accesos: Int = 16,
+    alEditarAccesos: () -> Unit = {},
+    alRestablecer: () -> Unit = {},
+) {
     Grupo("Big Picture") {
         FilaValor(
             "modoBigPicture", AioIconos.Monitor, "Modo Big Picture",
@@ -149,11 +156,22 @@ fun PaginaMenuRapido(p: PreferenciasJuegos, enBigPicture: Boolean) {
     }
     Grupo("Menú rápido") {
         FilaAjuste(
-            AioIconos.Teclado, "Abrir el menú rápido", "Vista + Menú en el control o Alt + Q en el teclado, encima de cualquier juego",
+            AioIconos.Teclado, "Abrir el menú rápido", "Vista + Menú en el control o Alt + Q en el teclado; lo mismo lo cierra",
             linea = true,
         ) {
-            Texto("Próximo bloque", texto(12.sp, color = AioColores.Apagado), sinCorte = true)
+            Texto("Vista + Menú", texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
         }
+        FilaSi(
+            "menuSobreJuegos", AioIconos.Juegos, "Abrirlo encima de los juegos",
+            "Con un juego al frente se abre a la derecha, sin salir del juego (en pantalla completa exclusiva Windows puede taparlo)",
+            p.menuSobreJuegos,
+        ) { p.menuSobreJuegos = it }
+        FilaValor(
+            "editarAccesos", AioIconos.Cuadricula, "Accesos del menú",
+            "$accesos accesos. También se editan manteniendo A en el menú: mover, quitar y agregar",
+            "Editar", alEditarAccesos,
+        )
+        FilaValor("restablecerAccesos", AioIconos.Deshacer, "Restablecer los accesos", "Los 16 de fábrica, en su orden", "Restablecer", alRestablecer)
     }
 }
 

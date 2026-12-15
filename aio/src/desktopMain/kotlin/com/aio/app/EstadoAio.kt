@@ -59,6 +59,14 @@ class EstadoAio(val persistir: Boolean = true) {
     val generales = AjustesGenerales()
     /** Se está viendo el asistente de primer inicio (lo abre el arranque si falta hacerlo). */
     var asistente by mutableStateOf(false)
+    /** El menú rápido abierto (null: cerrado). */
+    internal var menuRapido by mutableStateOf<AperturaMenuRapido?>(null)
+    /** El menú principal (Guía) abierto. */
+    var menuPrincipal by mutableStateOf(false)
+    /** El centro de notificaciones abierto (la campana). */
+    var centroAvisos by mutableStateOf(false)
+    /** Configuración › General › Notificaciones. */
+    val avisos = com.aio.avisos.AjustesAvisos()
 
     /** Portada enfocada en el Inicio (con el control o el teclado). */
     var enfocadoInicio by mutableIntStateOf(0)
@@ -97,6 +105,7 @@ class EstadoAio(val persistir: Boolean = true) {
         }
         p.getProperty("apariencia")?.let { runCatching { apariencia = leerApariencia(it) } }
         generales.leer(p)
+        avisos.leer(p)
     }
 
     fun guardar() {
@@ -109,6 +118,7 @@ class EstadoAio(val persistir: Boolean = true) {
         for ((t, x) in personalizaciones) p.setProperty("personalizacion.${t.name}", escribirPersonalizacion(x))
         p.setProperty("apariencia", escribirApariencia(apariencia))
         generales.escribir(p)
+        avisos.escribir(p)
         runCatching { archivo.outputStream().use { p.store(it, "AIO") } }
     }
 }

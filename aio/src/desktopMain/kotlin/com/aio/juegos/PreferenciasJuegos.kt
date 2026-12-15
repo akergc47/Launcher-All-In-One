@@ -111,6 +111,10 @@ class PreferenciasJuegos internal constructor(private val almacen: KeyValueStore
 
     // ── Menú rápido y Big Picture
     var modoBigPicture by opcion("aio_modo_big_picture", ModoBigPicture.Automatico)
+    /** Vista + Menú (y Alt + Q en todo Windows) abren el menú rápido aunque un juego esté al frente. */
+    var menuSobreJuegos by si("aio_menu_sobre_juegos", true)
+    /** Los accesos del menú rápido en su orden («Volumen,Brillo,…»; vacío: los de fábrica). */
+    var menuRapido by texto("aio_menu_rapido", "") { true }
 
     // ── Rendimiento en juego
     var minimizarAlJugar by si("aio_minimizar_al_jugar", true)

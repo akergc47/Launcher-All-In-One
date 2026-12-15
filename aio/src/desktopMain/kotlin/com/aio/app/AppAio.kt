@@ -119,9 +119,22 @@ fun AppAio(
     rutaLibmpv: () -> String? = { null },
     /** El número de versión de AIO (Configuración › Actualizaciones y respaldo). */
     version: String = "",
+    /** Cierra AIO (menú principal › Energía › Cerrar AIO); null: no se ofrece. */
+    alCerrarAio: (() -> Unit)? = null,
 ) {
     val despachador = remember { Despachador() }
     val alcance = rememberCoroutineScope()
+    // lo de Windows de los menús (en las pruebas, nada)
+    val sistemaMenu: com.aio.menus.SistemaMenu = remember {
+        if (estado.persistir) {
+            // el script de PowerShell de volumen, brillo y radios se guarda junto a los datos de AIO
+            com.aio.juegos.motor.WinControls.scriptDir = com.aio.datos.Rutas.datos.toPath().resolve("scripts")
+            com.aio.menus.SistemaWindows
+        } else com.aio.menus.SinSistema
+    }
+    DisposableEffect(Unit) { onDispose { if (estado.persistir) runCatching { com.aio.juegos.motor.WinControls.shutdown() } } }
+    // avisos de toda AIO (salen abajo solo si AIO está al frente; si no, quedan en el centro)
+    val avisos = remember { com.aio.avisos.ServicioAvisos(estado.avisos, alFrente = { !estado.persistir || com.aio.menus.PrimerPlano.esDeAio() }) }
     val control = remember { ControlXInput(despachador) }
     DisposableEffect(Unit) { control.iniciar(alcance); onDispose { control.detener() } }
     val foco = remember { FocusRequester() }
@@ -176,7 +189,10 @@ fun AppAio(
             }
             m.conectar(
                 com.aio.musica.ServiciosMusica(
-                    aviso = { estadoMusica.aviso = it },
+                    aviso = {
+                        estadoMusica.aviso = it
+                        avisoDeMotor(avisos, com.aio.avisos.CategoriaAviso.Musica, it, com.aio.avisos.IconoAviso.Musica, com.aio.avisos.DestinoAviso.Musica, fueraDe(estado, Seccion.Musica))
+                    },
                     copiar = { t -> runCatching { java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(java.awt.datatransfer.StringSelection(t), null) } },
                     alEmpezarMusica = { reglas.alEmpezarMusica() },
                     alPausarMusica = { reglas.alPausarMusica() },
@@ -205,7 +221,10 @@ fun AppAio(
                     estado.entradaAjustes = 0
                     estado.encima = Encima.Configuracion
                 },
-                aviso = { estadoCine.aviso = it },
+                aviso = {
+                    estadoCine.aviso = it
+                    avisoDeMotor(avisos, com.aio.avisos.CategoriaAviso.Cine, it, com.aio.avisos.IconoAviso.Cine, com.aio.avisos.DestinoAviso.Cine, fueraDe(estado, Seccion.Cine))
+                },
                 abrirEnlace = abrirEnlace,
                 alEmpezarReproduccion = { reglas.alEmpezarCine() },
                 alTerminarReproduccion = { reglas.alTerminarCine() },
@@ -260,6 +279,41 @@ fun AppAio(
             kotlinx.coroutines.delay(15_000)
         }
     }
+    // menú rápido: dentro de AIO o encima de un juego (en su propia ventana); al cerrar, el foco vuelve a donde estaba
+    fun abrirMenuRapido(aparato: com.aio.entrada.Aparato, edicion: Boolean = false) {
+        if (estado.menuRapido != null) return
+        estado.menuPrincipal = false
+        val previa = if (estado.persistir) com.aio.menus.PrimerPlano.actual() else null
+        estado.menuRapido = AperturaMenuRapido(edicion, previa, aparato == com.aio.entrada.Aparato.Control)
+    }
+    fun cerrarMenuRapido(devolverFoco: Boolean) {
+        val a = estado.menuRapido ?: return
+        estado.menuRapido = null
+        if (devolverFoco && estado.persistir) alcance.launch {
+            kotlinx.coroutines.delay(60)
+            withContext(Dispatchers.IO) { com.aio.menus.PrimerPlano.volverA(a.previa) }
+        }
+    }
+    fun irAAio(accion: () -> Unit) {
+        cerrarMenuRapido(false)
+        accion()
+        if (estado.persistir) ventanaAio()?.let { v ->
+            v.extendedState = v.extendedState and java.awt.Frame.ICONIFIED.inv()
+            v.toFront()
+            runCatching { com.aio.juegos.motor.SystemActions.focusAwtWindow(v) }
+        }
+    }
+    DisposableEffect(despachador) {
+        // detrás de un juego, del control solo pasa Vista + Menú (y Alt + Q, con el atajo global)
+        despachador.paraAio = { !estado.persistir || estado.menuRapido != null || com.aio.menus.PrimerPlano.esDeAio() }
+        despachador.menuRapidoFuera = { aparato ->
+            if (estado.menuRapido != null) cerrarMenuRapido(true)
+            else if (motores.preferencias.menuSobreJuegos && !estado.asistente) abrirMenuRapido(aparato)
+        }
+        onDispose { despachador.paraAio = { true }; despachador.menuRapidoFuera = null }
+    }
+    AtajoGlobalMenuRapido(estado.persistir && motores.preferencias.menuSobreJuegos && motores.biblioteca.abiertos.isNotEmpty(), despachador)
+    AvisosDeAio(avisos, estado, motores, musica, cine, despachador.hayControl)
     // primer inicio y video de inicio: el asistente sale la primera vez; después, el video si está encendido
     var reproduccion by remember { mutableStateOf<ReproduccionVideo?>(null) }
     fun reproducirVideo(archivo: java.io.File) {
@@ -287,6 +341,7 @@ fun AppAio(
         val acciones = AccionesBarra(
             alElegirSeccion = { estado.seccion = it; estado.encima = Encima.Nada },
             alAbrirConfiguracion = { estado.encima = if (estado.encima == Encima.Configuracion) Encima.Nada else Encima.Configuracion },
+            alAbrirNotificaciones = { estado.centroAvisos = !estado.centroAvisos },
         )
         CompositionLocalProvider(
             LocalDensity provides escala,
@@ -296,6 +351,7 @@ fun AppAio(
             LocalModoEscritorio provides escritorio,
             LocalFocoRaiz provides foco,
             com.aio.shell.LocalEstadoSistema provides sistema,
+            com.aio.avisos.LocalAvisos provides avisos,
         ) {
             ConEstiloBase {
                 // atrás de todo: LB/RB cambian de sección y Menú abre Configuración
@@ -312,6 +368,8 @@ fun AppAio(
                             true
                         }
                         Boton.Menu -> { estado.encima = Encima.Configuracion; true }
+                        Boton.MenuRapido -> { if (estado.menuRapido == null) abrirMenuRapido(e.aparato) else cerrarMenuRapido(true); true }
+                        Boton.Guia -> { estado.menuPrincipal = !estado.menuPrincipal; if (estado.menuPrincipal) estado.centroAvisos = false; true }
                         else -> false
                     }
                 }
@@ -324,7 +382,7 @@ fun AppAio(
                         alTerminar = { reproduccion = null },
                     )
                     estado.asistente -> AsistenteVivo(estado, motores, musica) { estado.asistente = false }
-                    else ->
+                    else -> Box(Modifier.fillMaxSize()) {
                     when (estado.encima) {
                         Encima.Nada -> CajaCss(Modifier.fillMaxSize()) {
                             // un clic (o A) en una portada del Inicio abre la página del juego
@@ -344,11 +402,34 @@ fun AppAio(
                                 )
                             }
                         }
-                        Encima.Configuracion -> PantallaConfiguracion(estado, abrirEnlace, motores, cine, estadoCine, musica, rutaLibmpv, version, ::reproducirVideo)
+                        Encima.Configuracion -> PantallaConfiguracion(
+                            estado, abrirEnlace, motores, cine, estadoCine, musica, rutaLibmpv, version, ::reproducirVideo,
+                            alEditarMenuRapido = { abrirMenuRapido(despachador.aparato, edicion = true) },
+                        )
                         Encima.Temas -> PantallaTemas(estado)
                         Encima.Editor -> PantallaEditor(estado)
                         Encima.AnimacionInicio -> PantallaAnimacionInicio(estado, motores)
                     }
+                    // encima de todo: los avisos, el centro de notificaciones y el menú principal
+                    PilaAvisosViva(estado, avisos)
+                    if (estado.centroAvisos) CentroAvisosVivo(estado, juegos, avisos)
+                    if (estado.menuPrincipal) MenuPrincipalVivo(
+                        estado, motores, juegos, hayMusica = musica != null, hayCine = cine != null, enBigPicture = !escritorio,
+                        sistema = sistemaMenu, alCerrarAio = alCerrarAio,
+                    )
+                    }
+                }
+                // el menú rápido: en su ventana (encima de lo que esté al frente) o, en las pruebas, dentro de AIO
+                val apertura = estado.menuRapido
+                if (apertura != null && enVideo == null && !estado.asistente) {
+                    val menu: @Composable () -> Unit = {
+                        MenuRapidoVivo(
+                            apertura, estado, motores, musica, avisos, sistemaMenu, despachador.hayControl, !escritorio, alcance,
+                            alCerrar = ::cerrarMenuRapido, alIrAAio = ::irAAio,
+                        )
+                    }
+                    if (estado.persistir) VentanaMenuRapido(despachador, { cerrarMenuRapido(false) }, menu)
+                    else CapaMenuRapidoEnAio(menu)
                 }
             }
         }
@@ -502,6 +583,7 @@ private fun PantallaConfiguracion(
     rutaLibmpv: () -> String?,
     version: String,
     probarVideo: (java.io.File) -> Unit,
+    alEditarMenuRapido: () -> Unit,
 ) {
     val mapa = rememberMapaEnfoque()
     ManejarMapa(mapa) { e ->
@@ -544,8 +626,13 @@ private fun PantallaConfiguracion(
                 estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 0 -> PaginaBibliotecaPortadas(motores.preferencias)
                 estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 1 -> PaginaTiendasViva(estado, motores)
                 estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 3 -> PaginaSonidosViva(estado, motores)
-                estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 5 ->
-                    com.aio.configuracion.PaginaMenuRapido(motores.preferencias, enBigPicture = !com.aio.shell.LocalModoEscritorio.current)
+                estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 5 -> com.aio.configuracion.PaginaMenuRapido(
+                    motores.preferencias, enBigPicture = !com.aio.shell.LocalModoEscritorio.current,
+                    accesos = com.aio.menus.leerAccesos(motores.preferencias.menuRapido).size,
+                    alEditarAccesos = alEditarMenuRapido,
+                    alRestablecer = { motores.preferencias.menuRapido = "" },
+                )
+                estado.seccionAjustes == SeccionAjustes.General && estado.entradaAjustes == 8 -> PaginaNotificacionesViva(estado)
                 estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 6 -> PaginaRendimientoViva(motores)
                 estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 7 ->
                     com.aio.configuracion.PaginaEstadisticasCalificaciones(
@@ -846,6 +933,19 @@ private fun megasOGigas(bytes: Long): String {
     val mb = bytes / 1_048_576.0
     return if (mb >= 1024) "%.1f GB".format(java.util.Locale.US, mb / 1024) else "${Math.round(mb)} MB"
 }
+
+/** Un aviso de un motor («No se pudo bajar «x»: error» → título y detalle) para el centro de notificaciones. */
+private fun avisoDeMotor(
+    avisos: com.aio.avisos.ServicioAvisos, cat: com.aio.avisos.CategoriaAviso, texto: String, icono: com.aio.avisos.IconoAviso,
+    destino: com.aio.avisos.DestinoAviso, emergente: Boolean,
+) {
+    val i = texto.indexOf(": ")
+    val (titulo, detalle) = if (i in 1 until texto.length - 2) texto.substring(0, i) to texto.substring(i + 2) else texto to ""
+    avisos.mandar(cat, titulo, detalle, icono, abrir = destino, emergente = emergente)
+}
+
+/** No se está viendo esa sección (su propio aviso no se ve: el de AIO sí debe salir). */
+private fun fueraDe(estado: EstadoAio, s: Seccion) = estado.seccion != s || estado.encima != Encima.Nada
 
 /** La ventana de AIO (la que se llama «AIO»; si no, la primera ventana visible). */
 private fun ventanaAio(): java.awt.Frame? =

@@ -129,7 +129,12 @@ fun BarraSuperior(
         derecha = {
             FilaCss(separacion = 4.dp) {
                 BotonIcono(AioIconos.Buscar, Modifier.alTocar(acciones.alBuscar))
-                BotonIcono(AioIconos.Campana, Modifier.alTocar(acciones.alAbrirNotificaciones))
+                // la campana; con avisos sin ver, un punto rojo (en las capturas no hay avisos)
+                val sinLeer = (com.aio.avisos.LocalAvisos.current?.sinLeer ?: 0) > 0
+                CajaCss {
+                    BotonIcono(AioIconos.Campana, Modifier.alTocar(acciones.alAbrirNotificaciones))
+                    if (sinLeer) com.aio.avisos.PuntoSinLeer(Modifier.padding(start = 26.dp, top = 8.dp))
+                }
                 if (enConfiguracion) BotonIcono(AioIconos.Engrane, Modifier.alTocar(acciones.alAbrirConfiguracion), color = Color.White, fondo = acento)
                 else BotonIcono(AioIconos.Engrane, Modifier.alTocar(acciones.alAbrirConfiguracion))
                 PastillaEstado(estado)
