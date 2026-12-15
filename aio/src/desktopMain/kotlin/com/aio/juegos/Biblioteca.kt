@@ -21,6 +21,9 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.key
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -206,6 +209,8 @@ fun CampoTexto(
     alCambiar: (String) -> Unit,
     modifier: Modifier = Modifier,
     pedir: FocusRequester? = null,
+    /** Enter en el campo (null: nada). */
+    alEnter: (() -> Unit)? = null,
 ) {
     CajaCss(modifier) {
         Texto(visible, estilo, sinCorte = true)
@@ -216,7 +221,12 @@ fun CampoTexto(
             textStyle = estilo.copy(color = Color.Transparent),
             cursorBrush = SolidColor(AioColores.Texto),
             modifier = Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, arriba = 0.dp, abajo = 0.dp)
-                .let { if (pedir != null) it.focusRequester(pedir) else it },
+                .let { if (pedir != null) it.focusRequester(pedir) else it }
+                .let { m ->
+                    if (alEnter == null) m else m.onPreviewKeyEvent { ev ->
+                        if (ev.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && ev.key == androidx.compose.ui.input.key.Key.Enter) { alEnter(); true } else false
+                    }
+                },
         )
     }
 }

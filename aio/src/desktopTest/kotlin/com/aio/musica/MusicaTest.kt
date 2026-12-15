@@ -344,12 +344,14 @@ class MusicaTest {
             tecla(e, Key.Escape)
             assertEquals(PestanaMusica.Inicio, em.pestana)
             // la cruceta llega a una tarjeta y A la abre
-            repeat(30) { if (em.arriba == null) { tecla(e, Key.DirectionDown); if (em.arriba == null && em.pestana == PestanaMusica.Inicio) tecla(e, Key.Enter) } }
+            // (el primer enfoque cae en «+» de Tu biblioteca: su menú se cierra con Esc y se sigue bajando por la columna)
+            repeat(30) { if (em.menuCrear) tecla(e, Key.Escape) else if (em.arriba == null) { tecla(e, Key.DirectionDown); if (em.arriba == null && em.pestana == PestanaMusica.Inicio && !em.menuCrear) tecla(e, Key.Enter) } }
             assertNotNull(em.arriba, "A en una tarjeta del Inicio abre su lista")
             e.render(0)
             // en la lista: abajo hasta una canción, Menú (F10) abre sus opciones y Esc las cierra
             assertEquals(com.aio.app.Encima.Nada, estado.encima)
-            repeat(3) { tecla(e, Key.DirectionDown) }
+            tecla(e, Key.DirectionRight)
+            repeat(5) { tecla(e, Key.DirectionDown) }
             captura(e, "Lista")
             tecla(e, Key.F10)
             assertEquals(com.aio.app.Encima.Nada, estado.encima, "Menú sobre una canción no abre Configuración")

@@ -3,6 +3,7 @@ package com.aio.musica
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -80,20 +81,64 @@ fun SeccionMusica(
     alSalir: () -> Unit = {},
     /** Configuración › Música. */
     alAbrirAjustes: () -> Unit = {},
+    /** Lo enfocado al abrir (las capturas de revisión lo ponen como en la ilustración). */
+    enfoqueInicial: Any? = null,
 ) {
     val arriba = estado.arriba
+    val escritorio = com.aio.shell.LocalModoEscritorio.current
     // un mapa de enfoque por pantalla (al volver, cada una empieza sin nada marcado, como Juegos y Cine)
-    val mapa = remember(arriba, estado.pestana) { MapaEnfoque() }
+    val mapa = remember(arriba, estado.pestana, escritorio) { MapaEnfoque().apply { enfocado = enfoqueInicial } }
     val objetivos = remember(mapa) { HashMap<Any, ObjetivoMenu>() }
     val focoRaiz = com.aio.app.LocalFocoRaiz.current
-    val hayVentana = estado.menu != null || estado.elegirPlaylist != null || estado.importar != null
+    val hayVentana = estado.menu != null || estado.elegirPlaylist != null || estado.importar != null || estado.nombrar != null || estado.menuCrear
     ManejarMapa(mapa, activa = !hayVentana) { e -> manejarMusica(e, motor, estado, mapa, objetivos, alSalir, focoRaiz) }
-    CompositionLocalProvider(LocalMapaEnfoque provides mapa, LocalObjetivos provides objetivos) {
+    val barra = com.aio.shell.LocalAccionesBarra.current
+    val accionesBarra = remember(barra, estado) {
+        com.aio.shell.AccionesBarra(barra.alElegirSeccion, barra.alAbrirConfiguracion, { estado.irA(PestanaMusica.Buscar) }, barra.alAbrirNotificaciones)
+    }
+    CompositionLocalProvider(LocalMapaEnfoque provides mapa, LocalObjetivos provides objetivos, com.aio.shell.LocalAccionesBarra provides accionesBarra) {
         Box(modifier.fillMaxSize()) {
-            ColumnaCss(Modifier.fillMaxSize().background(AioColores.Fondo).clipToBounds()) {
+            val enLetras = escritorio && arriba == null && estado.pestana == PestanaMusica.Letras
+            ColumnaCss(
+                Modifier.fillMaxSize().let { m ->
+                    if (enLetras) m.fondoLetras(motor.ajustes.estiloLetras) else if (escritorio) m.background(Color.Black) else m.fondoBigPicture()
+                }.clipToBounds(),
+            ) {
                 BarraSuperior(activa = Seccion.Musica)
-                PestanasMusica(estado, alAbrirAjustes)
-                Box(Modifier.pesoCss(1f).fillMaxWidth()) {
+                if (enLetras) {
+                    LetrasMusica(motor, estado, Modifier.pesoCss(1f).fillMaxWidth())
+                    BarraReproduccionMusica(motor, estado, alMini = { estado.miniPedido = true; alSalir() })
+                } else if (escritorio) {
+                    FilaCss(Modifier.pesoCss(1f).fillMaxWidth().padding(horizontal = 8.dp), separacion = 8.dp, alinear = com.aio.ui.AlinearCss.Estirar) {
+                        val abierta = (arriba as? PantallaMusica.Coleccion)?.ref
+                        BibliotecaMusica(motor, estado, abierta)
+                        val centro = Modifier.pesoCss(1f).fillMaxHeight()
+                        if (arriba == null && estado.pestana == PestanaMusica.Inicio) {
+                            CentroInicioMusica(motor, estado, centro)
+                            PanelAhoraMusica(motor, estado)
+                        } else Box(centro.clip(RoundedCornerShape(10.dp)).background(FondoPanelMusica)) {
+                            if (arriba == null && estado.pestana == PestanaMusica.Buscar) BuscarMusica(motor, estado)
+                            else if (arriba is PantallaMusica.Coleccion) AlbumMusica(motor, estado, arriba.ref)
+                            else if (arriba == null && estado.pestana == PestanaMusica.Descargas) AlbumMusica(motor, estado, RefColeccion.Descargas)
+                            else CentroMinimo(motor, estado, arriba)
+                        }
+                    }
+                    BarraReproduccionMusica(motor, estado, alMini = { estado.miniPedido = true; alSalir() })
+                } else ContenidoBigPicture(motor, estado, arriba, alAbrirAjustes)
+            }
+            if (estado.menuCrear) MenuCrearMusica(motor, estado)
+            estado.menu?.let { if (escritorio) MenuEscritorioMusica(motor, estado, it) else MenuVidrioMusica(motor, estado, it) }
+            estado.elegirPlaylist?.let { ElegirPlaylistMinima(motor, estado, it) }
+            estado.nombrar?.let { NombrarPlaylistVentana(motor, estado, it) }
+            estado.importar?.let { ImportarMusica(motor, estado, it, focoRaiz) }
+            estado.aviso?.let { com.aio.cine.AvisoCine(it) { estado.aviso = null } }
+        }
+    }
+}
+
+@Composable
+internal fun CentroMinimo(motor: MotorMusica, estado: EstadoMusica, arriba: PantallaMusica?) {
+                    run {
                     when (arriba) {
                         is PantallaMusica.Coleccion -> ColeccionMinima(motor, estado, arriba.ref)
                         is PantallaMusica.Artista -> ArtistaMinimo(motor, estado, arriba)
@@ -108,24 +153,7 @@ fun SeccionMusica(
                         }
                     }
                 }
-                BarraReproduccionMinima(motor, estado)
-                FilaPistas(
-                    listOf(
-                        Pista("A", "Elegir"), Pista("Y", "Letras"), Pista("X", "Descargar"), Pista("LT · RT", "Canción"),
-                        Pista("Menú", "Opciones"), Pista("B", "Atrás"),
-                    ),
-                )
-            }
-            estado.menu?.let { MenuMusicaMinimo(motor, estado, it) }
-            estado.elegirPlaylist?.let { ElegirPlaylistMinima(motor, estado, it) }
-            estado.importar?.let { ImportarMinimo(motor, estado, it, focoRaiz) }
-            estado.aviso?.let { com.aio.cine.AvisoCine(it) { estado.aviso = null } }
-        }
-    }
 }
-
-/** Qué hay bajo cada control enfocable (para X y Menú). */
-internal val LocalObjetivos = androidx.compose.runtime.staticCompositionLocalOf<HashMap<Any, ObjetivoMenu>?> { null }
 
 private fun manejarMusica(
     e: EventoEntrada,
@@ -169,13 +197,6 @@ private fun manejarMusica(
 
 // ───────────── Piezas comunes ─────────────
 
-/** Un color estable por id para cuando no hay portada. */
-fun colorMusica(id: String, color: Long? = null): Color {
-    if (color != null) return Color(color)
-    val colores = listOf(0xFF3D2E7A, 0xFF7A2E5A, 0xFF2E6A4E, 0xFF7A5A2E, 0xFF2E4A7A, 0xFF7A2E2E, 0xFF2E6A3A, 0xFF5A2E6A)
-    return Color(colores[(id.hashCode() and 0x7fffffff) % colores.size])
-}
-
 @Composable
 private fun PestanasMusica(estado: EstadoMusica, alAbrirAjustes: () -> Unit) {
     FilaCss(Modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, bottom = 10.dp), separacion = 8.dp) {
@@ -185,13 +206,6 @@ private fun PestanasMusica(estado: EstadoMusica, alAbrirAjustes: () -> Unit) {
         ChipJuegos("Ajustes", false, Modifier.accion("pestana:ajustes", 999.dp) { alAbrirAjustes() })
         Box(Modifier.pesoCss(1f))
         ChipJuegos("Cola", estado.arriba == PantallaMusica.Cola, Modifier.accion("cola", 999.dp) { estado.abrir(PantallaMusica.Cola) })
-    }
-}
-
-@Composable
-internal fun MensajeMusica(texto: String, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
-        Texto(texto, texto(15.sp, color = AioColores.Apagado))
     }
 }
 
@@ -216,10 +230,6 @@ internal fun TarjetaMinima(t: TarjetaMusica, clave: String, estado: EstadoMusica
         modifier = Modifier.accion(clave, if (t.redonda) 999.dp else 12.dp, anillo = false) { abrirTarjeta(t, estado) },
         ancho = 150.dp, alto = 150.dp, radio = if (t.redonda) 75.dp else 12.dp, imagen = t.portada,
     )
-}
-
-internal fun abrirTarjeta(t: TarjetaMusica, estado: EstadoMusica) {
-    if (t.ref.tipo == TipoColeccion.Artista) estado.abrirArtista(t.ref.id, t.titulo) else estado.abrirColeccion(t.ref.copy(titulo = t.titulo))
 }
 
 @Composable
@@ -474,13 +484,6 @@ private fun ArtistaMinimo(motor: MotorMusica, estado: EstadoMusica, p: PantallaM
     }
 }
 
-/** El id de lo que suena (sin volver a dibujar la pantalla cada vez que avanza la canción). */
-@Composable
-internal fun idSonando(motor: MotorMusica): String? {
-    val id by remember(motor) { androidx.compose.runtime.derivedStateOf(androidx.compose.runtime.structuralEqualityPolicy()) { motor.ahora.actual?.id } }
-    return id
-}
-
 @Composable
 private fun ColaMinima(motor: MotorMusica) {
     val r by remember(motor) { androidx.compose.runtime.derivedStateOf(androidx.compose.runtime.structuralEqualityPolicy()) { motor.ahora.let { it.copy(posicionMs = 0, lineaLetra = null, estado = EstadoSonido.Detenido) } } }
@@ -627,6 +630,8 @@ internal fun ejecutarOpcion(op: OpcionMenuMusica, o: ObjetivoMenu, motor: MotorM
         OpcionMenuMusica.VerLetras -> { t?.let { motor.reproducirColeccion(it.ref) }; estado.irA(PestanaMusica.Letras) }
         OpcionMenuMusica.CompartirEnlace -> c?.let { motor.enlace(it) }?.let { estado.aviso = if (copiar(it)) "Enlace copiado." else it }
         OpcionMenuMusica.QuitarDePlaylist -> (o as? ObjetivoMenu.Cancion)?.let { oc -> oc.enPlaylist?.let { motor.quitarDePlaylist(it, oc.cancion.id) } }
+        OpcionMenuMusica.Renombrar -> t?.let { estado.nombrar = NombrarPlaylist(it.ref.id, it.titulo) }
+        OpcionMenuMusica.BorrarPlaylist -> t?.let { motor.borrarPlaylist(it.ref.id) }
     }
 }
 

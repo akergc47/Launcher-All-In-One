@@ -31,10 +31,30 @@ import java.time.ZoneId
 private fun ultimaVez(j: JuegoBiblioteca): String =
     j.ultimaVez?.let { haceCuanto(it).replaceFirstChar { c -> c.lowercase() } } ?: "nunca"
 
+/** «Última canción» del Inicio: la que está en el reproductor (sonando o en pausa); sin ninguna, no hay tarjeta. */
+internal fun ultimaCancionReal(v: com.aio.musica.VistaReproduccion): com.aio.datos.UltimaCancion? {
+    val c = v.actual ?: return null
+    return com.aio.datos.UltimaCancion(
+        c.titulo, c.artista, "${com.aio.musica.formatoTiempo(v.posicionMs)} de ${com.aio.musica.formatoTiempo(v.duracionMs)}",
+        com.aio.musica.colorMusica(c.id, c.color), v.progreso,
+    )
+}
+
+/** La columna de Música del Inicio Columnas: lo que suena y lo último que abriste en Música (hasta 4). */
+internal fun columnaMusicaReal(v: com.aio.musica.VistaReproduccion, recientes: List<com.aio.musica.TarjetaMusica>): List<ElementoColumna> {
+    val sonando = v.actual?.let { ElementoColumna(it.titulo, (if (v.sonando) "Sonando · " else "En pausa · ") + it.artista, com.aio.musica.colorMusica(it.id, it.color)) }
+    val lista = recientes.map { t ->
+        ElementoColumna(t.titulo, t.detalle.ifBlank { "Música" }, com.aio.musica.colorMusica(t.ref.id, t.color), redondo = t.redonda)
+    }
+    return (listOfNotNull(sonando) + lista).take(4)
+}
+
 internal fun datosInicioReales(
     todos: List<JuegoBiblioteca>,
     descarga: DescargaActiva? = null,
     paraTi: List<Sugerencia> = emptyList(),
+    ultimaCancion: com.aio.datos.UltimaCancion? = null,
+    musica: List<ElementoColumna> = emptyList(),
 ): DatosInicio {
     val recientes = recientesDe(todos)
     val primero = todos.filter { it.ultimaVez != null }.maxByOrNull { it.ultimaVez!! }
@@ -45,7 +65,10 @@ internal fun datosInicioReales(
         totalBiblioteca = todos.size,
         instalados = todos.count { it.instalado },
         continuar = primero?.let { p -> recientes.firstOrNull { it.id == p.id }?.let { ContinuarJugando(it, ultimaVez(p), 0) } },
+        // lo de Música es lo de verdad (o nada), nunca la canción de muestra
+        ultimaCancion = ultimaCancion,
         columnas = Muestra.inicio.columnas?.copy(
+            musica = musica,
             juegos = todos.sortedByDescending { it.ultimaVez ?: 0L }.take(4).map { j ->
                 ElementoColumna(j.nombre, if (j.ultimaVez != null) "${j.detalle} · ${ultimaVez(j)}" else j.detalle, j.color)
             },

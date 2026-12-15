@@ -105,7 +105,8 @@ object MuestraMusica {
             TarjetaMusica(RefColeccion(TipoColeccion.Album, "OLAKruta57", "Ruta 57"), "Ruta 57", "", color = Azul),
             TarjetaMusica(RefColeccion(TipoColeccion.PlaylistInternet, "RDnova", "Mix de Nova Ríos"), "Mix de Nova Ríos", "", color = Cafe),
             TarjetaMusica(RefColeccion(TipoColeccion.Playlist, "manejar", "Para manejar"), "Para manejar", "", color = Rojo),
-            TarjetaMusica(RefColeccion(TipoColeccion.Relacionadas, "top", "Lo más escuchado"), "Lo más escuchado", "", color = 0xFF4A4F5AL),
+            TarjetaMusica(RefColeccion(TipoColeccion.Relacionadas, "top", "Lo más escuchado"), "Lo más escuchado", "", color = 0xFF2F6E3BL),
+            TarjetaMusica(RefColeccion.EnMiPc, "En mi PC", "", color = 0xFF5A2E7AL),
         ),
         hechoParaTi = listOf(
             TarjetaMusica(RefColeccion(TipoColeccion.PlaylistInternet, "RDmix1", "Mix diario 1"), "Mix diario 1", "Nova Ríos, Mar Azul y más", color = Vino),
@@ -115,9 +116,11 @@ object MuestraMusica {
             TarjetaMusica(RefColeccion(TipoColeccion.PlaylistInternet, "RDfoco", "Para concentrarte"), "Para concentrarte", "Instrumental", color = Azul),
         ),
         recientes = listOf(
-            TarjetaMusica(RefColeccion(TipoColeccion.Album, "OLAKruta57", "Ruta 57"), "Ruta 57", "Álbum", color = Azul),
-            TarjetaMusica(RefColeccion(TipoColeccion.Playlist, "noches", "Noches largas"), "Noches largas", "Playlist", color = Rojo),
-            TarjetaMusica(RefColeccion(TipoColeccion.Playlist, "lofi", "Lo-fi para jugar"), "Lo-fi para jugar", "Playlist", color = Verde),
+            TarjetaMusica(RefColeccion(TipoColeccion.Artista, "UCnova", "Nova Ríos"), "Nova Ríos", "Artista", redonda = true, color = 0xFF6B2E2EL),
+            TarjetaMusica(RefColeccion(TipoColeccion.Album, "OLAKruta57", "Ruta 57"), "Ruta 57", "Álbum", color = 0xFF2F6E3BL),
+            TarjetaMusica(RefColeccion(TipoColeccion.Artista, "UCmar", "Mar Azul"), "Mar Azul", "Artista", redonda = true, color = 0xFF5A2E7AL),
+            TarjetaMusica(RefColeccion(TipoColeccion.Playlist, "noches", "Noches largas"), "Noches largas", "Playlist", color = Morado),
+            TarjetaMusica(RefColeccion(TipoColeccion.Playlist, "lofi", "Lo-fi para jugar"), "Lo-fi para jugar", "Playlist", color = Vino),
         ),
         sigueEscuchando = listOf(
             TarjetaMusica(RefColeccion.MeGusta, "Canciones que te gustan", "342 canciones", color = Morado),
@@ -188,6 +191,8 @@ class MotorMusicaMuestra : MotorMusica {
     private val playlists = mutableStateListOf(TarjetaMusica(RefColeccion(TipoColeccion.Playlist, "importada", "Mi playlist importada"), "Mi playlist importada", "Playlist"))
     private var importacion by mutableStateOf<ImportacionMusica?>(null)
     private var desfase by mutableStateOf(0L)
+    /** Dónde va la letra en las capturas (27.42 s: «que» a la mitad, como en MusicaLetras). */
+    var posicionLetraMs by mutableStateOf(27_420L)
     var servicios = ServiciosMusica()
         private set
     /** Lo que se pidió (para las pruebas). */
@@ -243,7 +248,7 @@ class MotorMusicaMuestra : MotorMusica {
     @Composable override fun vistaLetras(): VistaLetrasMusica {
         val l = leerLetra(MuestraMusica.letraLucesDeNeon)
         val letra = LetraMusica(MuestraMusica.lucesDeNeon.id, l.lineas, l.sincronizada, l.porPalabra, FuenteLetra.Guardada, desfase)
-        return VistaLetrasMusica(vista.actual ?: MuestraMusica.lucesDeNeon, letra, lineaEn(letra.lineas, 26_000, desfase))
+        return VistaLetrasMusica(vista.actual ?: MuestraMusica.lucesDeNeon, letra, lineaEn(letra.lineas, posicionLetraMs, desfase), posicionMs = posicionLetraMs - desfase)
     }
 
     @Composable override fun vistaReproduccion() = vista

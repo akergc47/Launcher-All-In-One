@@ -36,6 +36,8 @@ data class CancionMusica(
     val anio: String? = null,
     val genero: String? = null,
     val color: Long? = null,
+    /** Cuánto lleva la descarga (0..100); solo cuenta con [EstadoDescarga.Bajando]. */
+    val progreso: Int = 0,
 ) {
     /** «Los Satélites, Mar Azul». */
     val artista: String get() = artistas.joinToString(", ") { it.nombre }
@@ -102,6 +104,9 @@ enum class FiltroBiblioteca(val titulo: String) {
     Playlists("Playlists"), Albumes("Álbumes"), Artistas("Artistas"), Descargado("Descargado"), EnMiPc("En mi PC")
 }
 
+/** Los chips de arriba del Inicio: qué se muestra (Todo, lo de YouTube Music, lo descargado o lo de tu PC). */
+enum class FiltroInicio(val titulo: String) { Todo("Todo"), Musica("Música"), Descargado("Descargado"), EnMiPc("En mi PC") }
+
 /** «Tu biblioteca»: Me gusta, Descargas, tus playlists, álbumes y artistas guardados, En mi PC. */
 data class VistaBibliotecaMusica(val tarjetas: List<TarjetaMusica>)
 
@@ -139,6 +144,8 @@ data class VistaColeccionMusica(
     val descargada: Boolean = false,
     /** Cuántas se están bajando ahora. */
     val bajando: Int = 0,
+    /** Lo que lleva de bajar lo pendiente de esta lista (0..100, el promedio de las que van o esperan). */
+    val progreso: Int = 0,
     /** Bytes de lo descargado de esta lista. */
     val bytesDescargados: Long = 0,
     /** Es tuya (se puede renombrar, quitar canciones y borrar). */
@@ -164,7 +171,10 @@ data class VistaArtistaMusica(
 )
 
 /** Los chips de Buscar. */
-enum class FiltroBuscarMusica(val titulo: String) { Todo("Todo"), Canciones("Canciones"), Letras("Letras") }
+enum class FiltroBuscarMusica(val titulo: String) {
+    Todo("Todo"), Canciones("Canciones"), Artistas("Artistas"), Albumes("Álbumes"), Playlists("Playlists"),
+    Letras("Letras"), EnMiPc("En mi PC"), Descargado("Descargado"),
+}
 
 /** Una canción hallada por un pedazo de la letra: el pedazo con lo buscado («…cruzamos la ciudad con las luces apagadas…»). */
 data class CoincidenciaLetra(val cancion: CancionMusica, val fragmento: String)
@@ -237,6 +247,8 @@ data class VistaLetrasMusica(
     /** El renglón que se canta ahora (con el desfase aplicado); -1 antes del primero. */
     val lineaActual: Int = -1,
     val carga: CargaMusica = CargaMusica.Lista,
+    /** Dónde va la canción (para pintar palabra por palabra en Karaoke). */
+    val posicionMs: Long = 0,
     /** «No se encontró la letra de esta canción.» */
     val mensaje: String? = null,
 )
@@ -302,6 +314,9 @@ enum class OpcionMenuMusica(val titulo: String) {
     VerLetras("Ver letras"),
     CompartirEnlace("Compartir enlace"),
     QuitarDePlaylist("Quitar de esta playlist"),
+    /** Sobre una playlist tuya. */
+    Renombrar("Renombrar playlist"),
+    BorrarPlaylist("Borrar playlist"),
 }
 
 // ───────────── Importar ─────────────
@@ -419,7 +434,8 @@ data class VistaAjustesMusica(
 fun tamanoLegible(bytes: Long): String {
     val mb = bytes / 1_048_576.0
     return when {
-        mb >= 1024 -> "%.1f GB".format(java.util.Locale.US, mb / 1024)
+        mb >= 100 * 1024 -> "${Math.round(mb / 1024)} GB"
+        mb >= 100 -> "%.1f GB".format(java.util.Locale.US, mb / 1024)
         mb >= 10 -> "${Math.round(mb)} MB"
         mb >= 0.1 -> "%.1f MB".format(java.util.Locale.US, mb)
         bytes > 0 -> "${(bytes / 1024).coerceAtLeast(1)} KB"

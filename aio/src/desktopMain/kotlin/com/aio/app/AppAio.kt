@@ -291,8 +291,8 @@ fun AppAio(
                         }
                         CapasDeJuegos(motores, juegos, abrirEnlace)
                         // el mini reproductor de Música en las demás secciones
-                        if (musica != null && estado.seccion != Seccion.Musica && musica.ajustes.miniAlSalir) {
-                            com.aio.musica.MiniReproductorMinimo(
+                        if (musica != null && estado.seccion != Seccion.Musica && (musica.ajustes.miniAlSalir || estadoMusica.miniPedido)) {
+                            com.aio.musica.MiniReproductor(
                                 musica, estadoMusica, reglas.cinePausadoPorMusica, musica.ajustes.esquinaMini,
                                 alAbrirMusica = { estado.seccion = Seccion.Musica },
                             )
@@ -324,8 +324,10 @@ private fun SeccionActual(
     // (derivado: la posición cambia 4 veces por segundo y la sección no debe volver a dibujarse por eso)
     val sonandoId by remember(musica) { androidx.compose.runtime.derivedStateOf(androidx.compose.runtime.structuralEqualityPolicy()) { musica?.ahora?.actual?.id } }
     LaunchedEffect(sonandoId) { if (sonandoId != null) estadoMusica.miniCerrado = false }
+    // al volver a Música el «Mini reproductor» pedido ya no hace falta
+    LaunchedEffect(estado.seccion) { if (estado.seccion == Seccion.Musica) estadoMusica.miniPedido = false }
     when (estado.seccion) {
-        Seccion.Inicio -> InicioActual(estado, motores, juegos)
+        Seccion.Inicio -> InicioActual(estado, motores, juegos, musica)
         Seccion.Juegos -> PantallaJuegos(estado, motores, juegos, abrirEnlace)
         // Cine con el diseño de AIO; lo que dibuja Nuvio (el reproductor) usa la densidad de la ventana
         Seccion.Cine -> if (cine != null) CompositionLocalProvider(com.aio.cine.LocalDensidadVentana provides densidadOriginal) {
@@ -359,7 +361,7 @@ private fun Pendiente(texto: String) {
 
 /** El Inicio: el tema puesto en el Inicio o, si no hay, el estilo elegido. Izquierda/derecha mueven el enfoque. */
 @Composable
-private fun InicioActual(estado: EstadoAio, motores: MotoresJuegos, juegos: EstadoJuegos) {
+private fun InicioActual(estado: EstadoAio, motores: MotoresJuegos, juegos: EstadoJuegos, musica: com.aio.musica.MotorMusica?) {
     val motor = motores.biblioteca
     // como en la Biblioteca: sin ocultos ni juegos de tiendas apagadas, con las horas de Configuración › Juegos
     val p = motor.preferencias
@@ -376,7 +378,16 @@ private fun InicioActual(estado: EstadoAio, motores: MotoresJuegos, juegos: Esta
     }
     val paraTi = remember(catalogo, todos) { paraTiReal(catalogo, todos) }
     val nuevos = remember(catalogo) { catalogo.filter { it.portada != null }.sortedByDescending { it.agregado }.take(4) }
-    val datos = remember(todos, descarga, paraTi) { if (reales) datosInicioReales(todos, descarga, paraTi) else Muestra.inicio }
+    // Música: la canción del reproductor (una vez por segundo, no cuatro) y lo último que abriste
+    val ultimaCancion by remember(musica) { androidx.compose.runtime.derivedStateOf(androidx.compose.runtime.structuralEqualityPolicy()) { musica?.ahora?.let(::ultimaCancionReal) } }
+    val estaSonando by remember(musica) { androidx.compose.runtime.derivedStateOf { musica?.ahora?.sonando == true } }
+    val recientesMusica = musica?.vistaInicio()?.recientes.orEmpty()
+    val columnaMusica = remember(ultimaCancion, estaSonando, recientesMusica) {
+        musica?.ahora?.let { columnaMusicaReal(it, recientesMusica) } ?: emptyList()
+    }
+    val datos = remember(todos, descarga, paraTi, ultimaCancion, columnaMusica) {
+        if (reales) datosInicioReales(todos, descarga, paraTi, ultimaCancion, columnaMusica) else Muestra.inicio
+    }
     val panel = remember(todos, motor.sesiones, motor.amigos.amigos, motor.amigos.leida, descarga, nuevos) {
         if (reales) panelReal(todos, motor.sesiones, descarga, nuevos, motor.amigos.amigos, motor.amigos.leida) else MuestraPanel.panel
     }

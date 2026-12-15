@@ -22,11 +22,29 @@ sealed interface PantallaMusica {
 sealed interface ObjetivoMenu {
     /** [enPlaylist]: la canción está en una playlist tuya (se puede quitar de ahí). */
     data class Cancion(val cancion: CancionMusica, val enPlaylist: String? = null) : ObjetivoMenu
-    data class Lista(val tarjeta: TarjetaMusica) : ObjetivoMenu
+    /** [editable]: es una playlist tuya (se renombra y se borra). [conEnlace]: tiene enlace para compartir. */
+    data class Lista(val tarjeta: TarjetaMusica, val editable: Boolean = tarjeta.ref.tipo == TipoColeccion.Playlist, val conEnlace: Boolean = false) : ObjetivoMenu
 }
 
-/** El menú de clic derecho abierto: sobre qué, la opción enfocada y si está abierto «Buscar ›». */
-data class MenuMusica(val objetivo: ObjetivoMenu, val enfocada: Int = 0, val submenu: Boolean = false, val enfocadaSub: Int = 0)
+/**
+ * El menú de clic derecho abierto: sobre qué, la opción enfocada y si está abierto «Buscar ›». [ancla]: dónde se
+ * abre, en dp de la ventana (donde se hizo clic o la esquina de lo enfocado); null: en el centro (Big Picture).
+ */
+data class MenuMusica(
+    val objetivo: ObjetivoMenu,
+    val enfocada: Int = 0,
+    val submenu: Boolean = false,
+    val enfocadaSub: Int = 0,
+    val ancla: androidx.compose.ui.geometry.Offset? = null,
+)
+
+/** La ventana para ponerle nombre a una playlist: [id] null = una nueva (con [canciones] o las de [desde]); si no, renombrar. */
+data class NombrarPlaylist(
+    val id: String?,
+    val nombre: String,
+    val canciones: List<CancionMusica> = emptyList(),
+    val desde: RefColeccion? = null,
+)
 
 /** La ventana «Agregar a una playlist»: a qué canciones (o todas las de la lista [desde]). */
 data class ElegirPlaylist(val canciones: List<CancionMusica>, val enfocada: Int = 0, val desde: RefColeccion? = null)
@@ -44,6 +62,16 @@ class EstadoMusica {
     var filtroBiblioteca by mutableStateOf<FiltroBiblioteca?>(null)
     var menu by mutableStateOf<MenuMusica?>(null)
     var elegirPlaylist by mutableStateOf<ElegirPlaylist?>(null)
+    /** El menú de la «+» de «Tu biblioteca» (nueva playlist o importar). */
+    var menuCrear by mutableStateOf(false)
+    /** La ventana para nombrar o renombrar una playlist. */
+    var nombrar by mutableStateOf<NombrarPlaylist?>(null)
+    /** Chip elegido arriba del Inicio. */
+    var filtroInicio by mutableStateOf(FiltroInicio.Todo)
+    /** En la ventana Importar: se está revisando lo que no se halló con seguridad. */
+    var revisando by mutableStateOf(false)
+    /** Se pidió el mini reproductor desde Música (se ve aunque «Mostrar al salir de Música» esté apagado). */
+    var miniPedido by mutableStateOf(false)
     /** La ventana «Importar playlist»: null cerrada; si no, el enlace escrito. */
     var importar by mutableStateOf<String?>(null)
     /** Letras a pantalla completa (botón de MusicaLetras). */
@@ -88,6 +116,8 @@ class EstadoMusica {
         when {
             menu?.submenu == true -> menu = menu?.copy(submenu = false)
             menu != null -> menu = null
+            menuCrear -> menuCrear = false
+            nombrar != null -> nombrar = null
             elegirPlaylist != null -> elegirPlaylist = null
             importar != null -> importar = null
             letrasCompletas -> letrasCompletas = false
@@ -119,8 +149,18 @@ fun opcionesMenu(o: ObjetivoMenu, meGusta: Boolean): List<OpcionMenuMusica> = wh
         add(OpcionMenuMusica.ReproducirDespues)
         if (o.tarjeta.ref.tipo != TipoColeccion.EnMiPc && o.tarjeta.ref.tipo != TipoColeccion.Artista) add(OpcionMenuMusica.DescargarLista)
         if (o.tarjeta.ref.tipo != TipoColeccion.Artista) add(OpcionMenuMusica.AgregarAOtraPlaylist)
-        add(OpcionMenuMusica.IrAlArtista)
+        if (artistaDeTarjeta(o.tarjeta) != null) add(OpcionMenuMusica.IrAlArtista)
         add(OpcionMenuMusica.Buscar)
         add(OpcionMenuMusica.VerLetras)
+        if (o.conEnlace) add(OpcionMenuMusica.CompartirEnlace)
+        if (o.editable) { add(OpcionMenuMusica.Renombrar); add(OpcionMenuMusica.BorrarPlaylist) }
     }
+}
+
+/** El artista de una tarjeta («Artista», «Álbum · Los Satélites», «Nova Ríos y más»); null si no se sabe. */
+fun artistaDeTarjeta(t: TarjetaMusica): String? = when {
+    t.ref.tipo == TipoColeccion.Artista -> t.titulo
+    t.ref.tipo == TipoColeccion.Album && t.detalle.contains("·") -> t.detalle.substringAfter("·").trim().takeIf { it.isNotBlank() }
+    t.ref.tipo == TipoColeccion.PlaylistInternet && t.detalle.endsWith(" y más") -> t.detalle.removeSuffix(" y más").substringBefore(",").trim().takeIf { it.isNotBlank() }
+    else -> null
 }

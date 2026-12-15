@@ -66,6 +66,8 @@ ESTADOS = {
     'AjustesApariencia__efecto3': ('AjustesApariencia', {'fx': 3}),
     'AjustesApariencia__tinte1': ('AjustesApariencia', {'tint': 1}),
     'AjustesApariencia__tinte2': ('AjustesApariencia', {'tint': 2}),
+    'MusicaBuscar__importar': ('MusicaBuscar', {'imp': True}),
+    **{f'MusicaLetras__estilo{i}': ('MusicaLetras', {'st': i}) for i in range(1, 4)},
 }
 
 

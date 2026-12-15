@@ -85,6 +85,8 @@ class MotorMusicaReal(
     private var archivosPc by mutableStateOf(pc.cargarIndice())
     private var buscandoPc by mutableStateOf(false)
     private val descargas = mutableStateMapOf<String, EstadoDescarga>()
+    /** Cuánto lleva (0..100) cada canción que se está bajando; solo cambia al cambiar el porcentaje. */
+    private val progresos = mutableStateMapOf<String, Int>()
     private val cola = ColaMusica()
     private var vista by mutableStateOf(VistaReproduccion(volumen = datos.ajustes.volumen))
     private var importacion by mutableStateOf<ImportacionMusica?>(null)
@@ -168,6 +170,7 @@ class MotorMusicaReal(
         val estado = descargas[c.id] ?: if (descargada) EstadoDescarga.Descargada else EstadoDescarga.No
         return c.copy(
             descarga = if (c.origen == OrigenCancion.MiPc) EstadoDescarga.No else estado,
+            progreso = if (estado == EstadoDescarga.Bajando) progresos[c.id] ?: 0 else 0,
             letraGuardada = c.letraGuardada || g?.letraArchivo != null,
             portada = g?.portadaArchivo?.takeIf { File(it).isFile } ?: c.portada ?: g?.cancion?.portada,
             album = c.album ?: g?.cancion?.album, albumId = c.albumId ?: g?.cancion?.albumId,
@@ -545,7 +548,8 @@ class MotorMusicaReal(
         val desc = if (nDesc > 0) TarjetaMusica(RefColeccion.Descargas, "Descargas", "Sin conexión", descargada = true) else null
         val playlists = d.playlists.sortedByDescending { it.creada }.map { tarjetaPlaylist(it) }
         val masEsc = if (d.historial.size >= 10) TarjetaMusica(RefColeccion(TipoColeccion.Relacionadas, "top", "Lo más escuchado"), "Lo más escuchado", "") else null
-        val accesos = (listOfNotNull(meGusta.takeIf { d.meGusta.isNotEmpty() }, desc) + playlists + recientes + mixes.take(2) + listOfNotNull(masEsc))
+        val enPc = if (d.ajustes.carpetasPc.isNotEmpty() || pcs.isNotEmpty()) TarjetaMusica(RefColeccion.EnMiPc, "En mi PC", "Carpeta · ${pcs.size} archivos") else null
+        val accesos = (listOfNotNull(meGusta.takeIf { d.meGusta.isNotEmpty() }, desc) + playlists + recientes + mixes.take(2) + listOfNotNull(masEsc, enPc))
             .distinctBy { it.ref }.take(8)
         val artistasGuardados = d.guardadas.filter { it.ref.tipo == TipoColeccion.Artista }.map { tarjetaDe(it) }
         val artistasOidos = porArtista.mapNotNull { (n, _, top) ->
@@ -612,6 +616,7 @@ class MotorMusicaReal(
     @Composable override fun vistaColeccion(ref: RefColeccion): VistaColeccionMusica {
         val d = datos
         val bajando = descargas.toMap()
+        val avances = progresos.toMap()
         val pcs = archivosPc
         when (ref.tipo) {
             TipoColeccion.Album, TipoColeccion.PlaylistInternet -> LaunchedEffect(ref.id) { if (listasYt[ref.id] == null) cargarLista(ref) }
@@ -621,16 +626,18 @@ class MotorMusicaReal(
         val yt = listasYt[ref.id]
         val relacionada = relacionadasListas[ref.id]
         val error = errores[ref.id]
-        return remember(ref, d, bajando, pcs, yt, relacionada, error) {
+        return remember(ref, d, bajando, avances, pcs, yt, relacionada, error) {
             fun vista(titulo: String, tipo: String, canciones: List<CancionMusica>, extra: String? = null, editable: Boolean = false, enlace: String? = null, portada: String? = null, autor: List<ArtistaRef> = emptyList()): VistaColeccionMusica {
                 val cs = canciones.map(::conEstado)
                 val bytes = cs.sumOf { d.canciones[it.id]?.bytes ?: 0 }
                 val todas = cs.isNotEmpty() && cs.all { it.descargada }
-                val det = listOfNotNull(extra, resumen(cs), if (bytes > 0) (if (todas) "descargado" else "en parte descargado") + " (${tamanoLegible(bytes)})" else null).joinToString(" · ")
+                val anio = if (ref.tipo == TipoColeccion.Album) cs.firstNotNullOfOrNull { it.anio } else null
+                val det = listOfNotNull(extra, anio, resumen(cs), if (bytes > 0) (if (todas) "descargado" else "en parte descargado") + " (${tamanoLegible(bytes)})" else null).joinToString(" · ")
                 return VistaColeccionMusica(
                     ref, titulo, tipo, det, portada ?: cs.firstNotNullOfOrNull { it.portada }, canciones = cs, artistas = autor,
                     guardada = editable || d.guardadas.any { it.ref.id == ref.id && it.ref.tipo == ref.tipo } || ref.tipo == TipoColeccion.MeGusta,
                     descargada = todas, bajando = cs.count { bajando[it.id] == EstadoDescarga.Bajando || bajando[it.id] == EstadoDescarga.EnCola },
+                    progreso = promedioAvance(cs, bajando, avances),
                     bytesDescargados = bytes, editable = editable, enlace = enlace,
                 )
             }
@@ -657,6 +664,15 @@ class MotorMusicaReal(
                     ?: VistaColeccionMusica(ref, ref.titulo, "Artista", "", carga = if (error != null) CargaMusica.Error else CargaMusica.Cargando, mensaje = error)
             }
         }
+    }
+
+    /** Lo que lleva de bajar lo que va o espera en [cs] (0..100): lo que ya terminó cuenta 100. */
+    private fun promedioAvance(cs: List<CancionMusica>, estados: Map<String, EstadoDescarga>, avances: Map<String, Int>): Int {
+        val activas = cs.filter { estados[it.id] == EstadoDescarga.Bajando || estados[it.id] == EstadoDescarga.EnCola }
+        if (activas.isEmpty()) return 0
+        val hechas = cs.count { estados[it.id] == null && it.descargada }
+        val suma = activas.sumOf { avances[it.id] ?: 0 } + hechas * 100
+        return suma / (activas.size + hechas)
     }
 
     private suspend fun cargarLista(ref: RefColeccion) = withContext(Dispatchers.IO) {
@@ -709,11 +725,16 @@ class MotorMusicaReal(
 
     // ───────────── Buscar ─────────────
 
+    /**
+     * Busca [texto]. Solo [FiltroBuscarMusica.Letras] cambia lo que se busca (mira la letra de más canciones); los
+     * demás chips (Canciones, Artistas, Álbumes…) los aplica la pantalla sobre el mismo resultado.
+     */
     @Composable override fun vistaBuscar(texto: String, filtro: FiltroBuscarMusica): VistaBuscarMusica {
         val q = texto.trim()
-        val clave = "$q|$filtro"
+        val buscado = if (filtro == FiltroBuscarMusica.Letras) FiltroBuscarMusica.Letras else FiltroBuscarMusica.Todo
+        val clave = "$q|$buscado"
         LaunchedEffect(clave) {
-            if (q.isNotEmpty() && busquedas[clave]?.carga != CargaMusica.Lista) buscarAhora(q, filtro, clave)
+            if (q.isNotEmpty() && busquedas[clave]?.carga != CargaMusica.Lista) buscarAhora(q, buscado, clave)
         }
         val d = datos
         if (q.isEmpty()) return VistaBuscarMusica("", recientes = d.busquedas)
@@ -794,7 +815,7 @@ class MotorMusicaReal(
         }
         val l = letras[c.id]
         return when {
-            l != null -> VistaLetrasMusica(c, l, if (l.sincronizada) lineaEn(l.lineas, v.posicionMs, l.desfaseMs) else -1)
+            l != null -> VistaLetrasMusica(c, l, if (l.sincronizada) lineaEn(l.lineas, v.posicionMs, l.desfaseMs) else -1, posicionMs = v.posicionMs - l.desfaseMs)
             sinLetra[c.id] != null -> VistaLetrasMusica(c, null, carga = CargaMusica.Lista, mensaje = sinLetra[c.id])
             else -> VistaLetrasMusica(c, null, carga = CargaMusica.Cargando)
         }
@@ -918,8 +939,9 @@ class MotorMusicaReal(
             if (!enLinea) { descargas[c.id] = EstadoDescarga.Error; continue }
             descargas[c.id] = EstadoDescarga.Bajando
             runCatching { bajarUna(c) }
-                .onSuccess { descargas.remove(c.id); versionDisco++ }
+                .onSuccess { descargas.remove(c.id); progresos.remove(c.id); versionDisco++ }
                 .onFailure { e ->
+                    progresos.remove(c.id)
                     if (e is InterruptedException || cancelarDescargas.get()) descargas.remove(c.id)
                     else { descargas[c.id] = EstadoDescarga.Error; servicios.aviso("No se pudo bajar «${c.titulo}»: ${e.message ?: "error"}") }
                 }
@@ -930,7 +952,11 @@ class MotorMusicaReal(
         val a = audioDe(c0)
         val c = mezclar(datos.canciones[c0.id]?.cancion ?: c0, a.cancion).copy(portada = c0.portada ?: a.cancion.portada)
         val destino = ArchivosMusica.destino(carpetaMusica, c, a.extension)
-        ArchivosMusica.bajar(a.url, a.cabeceras, a.tamano, destino, cancelado = { cancelarDescargas.get() })
+        var ultimo = -1
+        ArchivosMusica.bajar(a.url, a.cabeceras, a.tamano, destino, cancelado = { cancelarDescargas.get() }, avance = { hecho, total ->
+            val porcentaje = if (total > 0) (hecho * 100 / total).toInt().coerceIn(0, 100) else 0
+            if (porcentaje != ultimo) { ultimo = porcentaje; progresos[c.id] = porcentaje }
+        })
         val portada = ArchivosMusica.portadaJunto(destino, c).let { p ->
             if (p.isFile) p.absolutePath else c.portada?.let { if (ArchivosMusica.guardarPortadaWebp(it, p)) p.absolutePath else null }
         }
