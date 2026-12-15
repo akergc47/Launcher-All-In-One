@@ -79,6 +79,12 @@ data class SeguirViendoCine(
     val posicionMs: Long,
     val duracionMs: Long,
     val imagen: String? = null,
+    /** La miniatura se ve borrosa (ajuste de Nuvio para el siguiente episodio). */
+    val desenfocar: Boolean = false,
+    /** Al elegirlo se abre su ficha en lugar de seguir viendo. */
+    val abrirFicha: Boolean = false,
+    /** El episodio aún no se emite. */
+    val sinEstrenar: Boolean = false,
 )
 
 /** Inicio de Cine: destacados, seguir viendo y los catálogos de tus complementos. */
@@ -188,6 +194,8 @@ data class VistaDescargasCine(
     val descargas: List<DescargaCine> = emptyList(),
     /** La carpeta de las descargas de Cine. */
     val carpeta: String? = null,
+    /** La carpeta se puede cambiar. Con Nuvio es fija. */
+    val carpetaEditable: Boolean = false,
     /** Lo que ocupan las descargas (bytes) y el espacio que tienen: lo que ocupan más lo libre del disco. */
     val usadoBytes: Long? = null,
     val totalBytes: Long? = null,
@@ -278,6 +286,8 @@ data class EpisodioCine(
     val progreso: Float? = null,
     /** Color (ARGB) mientras no hay miniatura; null: uno estable por id. */
     val color: Long? = null,
+    /** La miniatura se ve borrosa (no visto, ajuste de Nuvio). */
+    val desenfocar: Boolean = false,
 )
 
 /** Todo lo de la ficha de un título. */
@@ -306,6 +316,8 @@ data class FichaCine(
     val totalReparto: Int = reparto.size,
     /** Datos para «Detalles» («Géneros» a «Drama, Acción»…), en orden. */
     val detalles: List<Pair<String, String>> = emptyList(),
+    val conDetalles: Boolean = true,
+    val conComentarios: Boolean = true,
 )
 
 /** Un tráiler (o avance) de un título. */
@@ -387,4 +399,6 @@ data class VistaFuentesCine(
     val buscandoEn: String? = null,
     /** Cuántos complementos faltan de responder. */
     val pendientes: Int = grupos.count { it.cargando },
+    /** Hay un reproductor externo (Y). Nuvio no lo tiene en Windows. */
+    val externoDisponible: Boolean = false,
 )

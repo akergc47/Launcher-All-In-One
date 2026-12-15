@@ -164,6 +164,9 @@ enum class ServicioClave(
         }
 }
 
+/** En la app real, para qué sirve cada clave cuando el texto de la ilustración no es cierto en esta compilación. */
+val LocalUsosDeClaves = androidx.compose.runtime.staticCompositionLocalOf<Map<ServicioClave, String>> { emptyMap() }
+
 /** Cómo va una clave. */
 enum class EstadoClave { SinClave, Probando, Funciona, NoFunciona }
 
@@ -253,7 +256,7 @@ private fun FilaClave(s: ServicioClave, c: Clave, linea: Boolean, alAbrir: () ->
         IconoFila(s.icono())
         ColumnaCss(Modifier.pesoCss(), separacion = 2.dp) {
             Texto(s.nombre, texto(14.sp, FontWeight.SemiBold))
-            Texto(s.uso, texto(12.sp, color = AioColores.Apagado))
+            Texto(LocalUsosDeClaves.current[s] ?: s.uso, texto(12.sp, color = AioColores.Apagado))
             Texto(lineaPista(s), texto(11.5.sp, color = Color(0xFF8A94A8), familia = Mono))
         }
         PastillaClave(s, c)
@@ -302,7 +305,7 @@ private fun FilaClaveAbierta(
             IconoFila(s.icono())
             ColumnaCss(Modifier.pesoCss(), separacion = 2.dp) {
                 Texto(s.nombre, texto(14.sp, FontWeight.SemiBold))
-                Texto(s.uso, texto(12.sp, color = AioColores.Apagado))
+                Texto(LocalUsosDeClaves.current[s] ?: s.uso, texto(12.sp, color = AioColores.Apagado))
             }
             PastillaClave(s, c)
         }
@@ -366,12 +369,13 @@ private fun FilaClaveAbierta(
  * pegarla («AIO la prueba sola»). [abrirPagina] abre la dirección (en el navegador del sistema).
  */
 @Composable
-fun PaginaClavesViva(abrirPagina: (String) -> Unit, abierta: ServicioClave? = ServicioClave.SteamGridDB) {
+fun PaginaClavesViva(abrirPagina: (String) -> Unit, abierta: ServicioClave? = ServicioClave.SteamGridDB, alGuardar: () -> Unit = {}) {
     var estado by remember(abierta) { mutableStateOf(EstadoClaves(AlmacenClaves.cargar(), abierta = abierta)) }
     val alcance = rememberCoroutineScope()
     fun cambiar(s: ServicioClave, c: Clave) {
         estado = estado.copy(claves = estado.claves + (s to c))
         AlmacenClaves.guardar(estado.claves)
+        alGuardar()
     }
     fun probar(s: ServicioClave) {
         val c = estado.claves[s] ?: return

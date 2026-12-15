@@ -1,0 +1,160 @@
+package com.aio.cine
+
+import androidx.compose.ui.graphics.vector.ImageVector
+
+/*
+ * Configuración › Cine: las páginas (en el orden del menú de AjustesCine.dc.html) y las filas que las forman.
+ * El motor de Cine arma las filas leyendo sus repositorios; cada acción escribe en ellos. La interfaz
+ * (configuracion/PaginasCine.kt) solo las dibuja.
+ */
+
+/** Las páginas. [grupo]: título que abre un bloque del menú; [sub]: va sangrada bajo la anterior. */
+enum class PaginaCine(val nombre: String, val grupo: String? = null, val sub: Boolean = false) {
+    SesentaFps("60 FPS con Lossless Scaling", grupo = "Multimedia"),
+    Reproduccion("Reproducción"),
+    Reproductor("Reproductor", sub = true),
+    Fuentes("Selección de fuentes", sub = true),
+    Siguiente("A continuación", sub = true),
+    Segmentos("Saltar segmentos", sub = true),
+    Interfaz("Interfaz del reproductor", sub = true),
+    Audio("Audio", sub = true),
+    Subtitulos("Subtítulos", sub = true),
+    Video("Vídeo", sub = true),
+    Bufer("Búfer y caché", sub = true),
+    P2p("P2P", sub = true),
+    Contenido("Contenido y descubrimiento"),
+    Complementos("Complementos", sub = true),
+    Plugins("Plugins", sub = true),
+    Servidores("Servidores multimedia (Plex, Jellyfin, Emby, Silo)", sub = true),
+    Integraciones("Integraciones", grupo = "Servicios"),
+    Tmdb("Enriquecimiento TMDB", sub = true),
+    MdbList("Calificaciones de MDBList", sub = true),
+    Debrid("Servicios conectados (Debrid y TorBox)", sub = true),
+    Usenet("Usenet", sub = true),
+    Seguimiento("Seguimiento (Trakt)"),
+    Diseno("Diseño", grupo = "Personalización"),
+    Inicio("Pantalla de inicio", sub = true),
+    Meta("Pantalla meta", sub = true),
+    SeguirViendo("Seguir viendo", sub = true),
+    Poster("Personalización de póster", sub = true),
+    Streams("Streams", sub = true),
+    VistaPrevia("Vista previa al enfocar", sub = true),
+    Notificaciones("Notificaciones", grupo = "Sistema"),
+    Avanzado("Avanzado"),
+    AcercaDe("Acerca de Nuvio y licencias");
+
+    /** Las subpáginas que cuelgan de esta (para las páginas que solo sirven de índice). */
+    val hijas: List<PaginaCine> get() = entries.drop(ordinal + 1).takeWhile { it.sub }
+}
+
+/**
+ * Una fila de ajustes. [clave] es única dentro de su página (es la clave del enfoque); con [activa] en false se ve
+ * apagada y no responde.
+ */
+sealed class FilaCineAjuste {
+    abstract val clave: String
+    abstract val titulo: String
+    abstract val explicacion: String
+    open val activa: Boolean get() = true
+    open val icono: ImageVector? get() = null
+}
+
+/** Sí / no. */
+data class FilaInterruptor(
+    override val clave: String,
+    override val titulo: String,
+    override val explicacion: String,
+    val valor: Boolean,
+    override val activa: Boolean = true,
+    override val icono: ImageVector? = null,
+    val cambiar: (Boolean) -> Unit,
+) : FilaCineAjuste()
+
+/** Uno de [opciones] (A abre la lista). [elegida] −1: ninguna. */
+data class FilaOpciones(
+    override val clave: String,
+    override val titulo: String,
+    override val explicacion: String,
+    val opciones: List<String>,
+    val elegida: Int,
+    override val activa: Boolean = true,
+    override val icono: ImageVector? = null,
+    val elegir: (Int) -> Unit,
+) : FilaCineAjuste()
+
+/** Varias de [opciones] (A abre la lista y cada opción se marca o desmarca). */
+data class FilaVarias(
+    override val clave: String,
+    override val titulo: String,
+    override val explicacion: String,
+    val opciones: List<String>,
+    val marcadas: Set<Int>,
+    /** Lo que se lee a la derecha («Todos», «3 elegidos»). */
+    val resumen: String,
+    override val activa: Boolean = true,
+    override val icono: ImageVector? = null,
+    val marcar: (Int, Boolean) -> Unit,
+) : FilaCineAjuste()
+
+/** Una acción; [boton] es lo que se lee a la derecha. Con [confirmar], pregunta antes. */
+data class FilaBoton(
+    override val clave: String,
+    override val titulo: String,
+    override val explicacion: String,
+    val boton: String,
+    override val activa: Boolean = true,
+    override val icono: ImageVector? = null,
+    val confirmar: String? = null,
+    val hacer: () -> Unit,
+) : FilaCineAjuste()
+
+/** Un texto que se escribe (con teclado) y se guarda al aceptar. Con [secreto] no se muestra entero. */
+data class FilaTexto(
+    override val clave: String,
+    override val titulo: String,
+    override val explicacion: String,
+    val valor: String,
+    val ejemplo: String = "",
+    val secreto: Boolean = false,
+    override val activa: Boolean = true,
+    override val icono: ImageVector? = null,
+    val guardar: (String) -> Unit,
+) : FilaCineAjuste()
+
+/** Solo información ([valor] a la derecha). */
+data class FilaDato(
+    override val clave: String,
+    override val titulo: String,
+    override val explicacion: String,
+    val valor: String = "",
+    override val icono: ImageVector? = null,
+) : FilaCineAjuste()
+
+/** Lleva a otra parte: otra [pagina] de Configuración, o (sin ella) la pestaña Complementos de Cine. */
+data class FilaIr(
+    override val clave: String,
+    override val titulo: String,
+    override val explicacion: String,
+    val pagina: PaginaCine?,
+    override val icono: ImageVector? = null,
+) : FilaCineAjuste()
+
+/** Un elemento de una lista que se enciende, se ordena y se puede renombrar (catálogos, secciones de la ficha). */
+data class FilaElemento(
+    override val clave: String,
+    override val titulo: String,
+    override val explicacion: String,
+    val encendido: Boolean,
+    override val activa: Boolean = true,
+    override val icono: ImageVector? = null,
+    val cambiar: (Boolean) -> Unit,
+    val subir: (() -> Unit)? = null,
+    val bajar: (() -> Unit)? = null,
+    val renombrar: ((String) -> Unit)? = null,
+) : FilaCineAjuste()
+
+/** Un grupo (título en mayúsculas, sus filas y una nota debajo). */
+data class GrupoCineAjustes(val titulo: String, val filas: List<FilaCineAjuste>, val nota: String? = null)
+
+/** Las claves de Configuración › General › Claves de servicios que Cine usa (vacío: no hay). */
+data class ClavesCine(val tmdb: String = "", val mdblist: String = "", val torbox: String = "", val realDebrid: String = "")

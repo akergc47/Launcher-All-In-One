@@ -35,6 +35,9 @@ internal object ReproductorAio {
     var losslessActivo = false
     var losslessEnPausa = false
     var saltarIntro = false
+    /** Configuración › Cine › 60 FPS: si «60 FPS (LS)» sale en el menú y el factor elegido (2 o 3). */
+    var losslessEnMenu = true
+    var losslessFactor = 2
 
     private var secuencia = 0
     private var orden = ""
@@ -54,6 +57,9 @@ internal object ReproductorAio {
         enfocar = {}
         menuAbierto = false
     }
+
+    /** El video ya se está viendo (mpv reporta sus fotogramas). */
+    fun hayImagen(): Boolean = (fps() ?: 0.0) > 0.0
 
     /** ¿Hay un reproductor conectado? */
     val conectado: Boolean get() = dueno != null
@@ -86,6 +92,8 @@ internal object ReproductorAio {
         append(",\"ls\":{")
         append("\"available\":").append(losslessPosible)
         append(",\"active\":").append(losslessActivo)
+        append(",\"show\":").append(losslessEnMenu)
+        append(",\"factor\":").append(losslessFactor)
         append(",\"paused\":").append(losslessEnPausa)
         fps()?.takeIf { it > 0.0 && it.isFinite() }?.let { append(",\"fps\":").append(String.format(java.util.Locale.ROOT, "%.3f", it)) }
         append('}')

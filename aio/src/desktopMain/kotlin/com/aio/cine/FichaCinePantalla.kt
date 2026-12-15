@@ -91,9 +91,11 @@ internal fun FichaTituloCine(motor: MotorCine, estado: EstadoCine, p: PantallaCi
             PestanaFicha.Reparto -> f.reparto.isNotEmpty()
             PestanaFicha.MasComoEsto -> f.masComoEsto.isNotEmpty()
             PestanaFicha.Trailers -> f.trailers.isNotEmpty()
-            else -> true
+            // Configuración › Cine › Pantalla meta puede quitarlas
+            PestanaFicha.Detalles -> f.conDetalles
+            PestanaFicha.Comentarios -> f.conComentarios
         }
-    }
+    }.ifEmpty { listOf(PestanaFicha.Detalles) }
     var pestana by remember(clave) { mutableStateOf(pestanas.first()) }
     var menu by remember { mutableStateOf(false) }
     // la temporada elegida (LB/RB); de entrada la de «Reanudar» o la primera
@@ -216,6 +218,7 @@ internal fun FichaTituloCine(motor: MotorCine, estado: EstadoCine, p: PantallaCi
                                     "${ep.episodio}. ${ep.titulo}", ep.duracion?.let { duracionTexto(it) + falta }, colorDe(ep.videoId, ep.color),
                                     k, enfocado == k, 236.dp, 134.dp, ep.progreso, ep.miniatura,
                                     insignia = if (ep.visto) ({ InsigniaVisto() }) else null,
+                                    desenfocada = ep.desenfocar,
                                 ) { reproducirEpisodio(ep) }
                             }
                         }

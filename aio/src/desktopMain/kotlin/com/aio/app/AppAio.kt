@@ -149,6 +149,9 @@ fun AppAio(
         cine?.conectar(
             com.aio.cine.ServiciosCine(
                 atajoLossless = { motores.preferencias.atajoLossless },
+                losslessEnMenu = { motores.preferencias.losslessCineEnMenu },
+                losslessAlEmpezar = { motores.preferencias.losslessCineAlEmpezar },
+                losslessFactor = { if (motores.preferencias.losslessCineTriple) 3 else 2 },
                 acento = { estado.acento.toArgb() },
                 abrirAjustesCine = {
                     estadoCine.cerrarReproduccion()
@@ -161,6 +164,7 @@ fun AppAio(
                 alEmpezarReproduccion = { reglas.alEmpezarCine() },
             ),
         )
+        if (estado.persistir) cine?.ponerClaves(clavesDeCine())
         estadoCine.alSoltar = { cine?.soltar(it) }
         onDispose { estadoCine.alSoltar = {} }
     }
@@ -245,7 +249,7 @@ fun AppAio(
                         }
                         CapasDeJuegos(motores, juegos, abrirEnlace)
                     }
-                    Encima.Configuracion -> PantallaConfiguracion(estado, abrirEnlace, motores)
+                    Encima.Configuracion -> PantallaConfiguracion(estado, abrirEnlace, motores, cine, estadoCine)
                     Encima.Temas -> PantallaTemas(estado)
                     Encima.Editor -> PantallaEditor(estado)
                     Encima.AnimacionInicio -> PantallaAnimacionInicio(estado, motores)
@@ -367,7 +371,13 @@ private fun InicioActual(estado: EstadoAio, motores: MotoresJuegos, juegos: Esta
 
 /** Configuración con su enfoque: B cierra; LT/RT cambian de sección de Configuración. */
 @Composable
-private fun PantallaConfiguracion(estado: EstadoAio, abrirEnlace: (String) -> Unit, motores: MotoresJuegos) {
+private fun PantallaConfiguracion(
+    estado: EstadoAio,
+    abrirEnlace: (String) -> Unit,
+    motores: MotoresJuegos,
+    cine: com.aio.cine.MotorCine?,
+    estadoCine: com.aio.cine.EstadoCine,
+) {
     val mapa = rememberMapaEnfoque()
     ManejarMapa(mapa) { e ->
         if (e.tipo != TipoEvento.Pulsar) return@ManejarMapa false
@@ -384,7 +394,8 @@ private fun PantallaConfiguracion(estado: EstadoAio, abrirEnlace: (String) -> Un
         }
     }
     CompositionLocalProvider(LocalMapaEnfoque provides mapa) {
-        MarcoConfiguracion(
+        if (estado.seccionAjustes == SeccionAjustes.Cine && cine != null) AjustesCineVivo(estado, motores, cine, estadoCine)
+        else MarcoConfiguracion(
             estado.seccionAjustes, estado.entradaAjustes,
             alElegirSeccion = { estado.seccionAjustes = it; estado.entradaAjustes = 0 },
             alElegirEntrada = { estado.entradaAjustes = it; estado.claveAbierta = null },
@@ -394,7 +405,11 @@ private fun PantallaConfiguracion(estado: EstadoAio, abrirEnlace: (String) -> Un
                     PaginaApariencia(estado.apariencia) { estado.apariencia = it; estado.guardar() }
                 estado.seccionAjustes == SeccionAjustes.General && estado.entradaAjustes == 4 -> PaginaCarpetasViva(motores)
                 estado.seccionAjustes == SeccionAjustes.General && estado.entradaAjustes == 11 ->
-                    PaginaClavesViva(abrirEnlace, estado.claveAbierta ?: com.aio.configuracion.ServicioClave.SteamGridDB)
+                    CompositionLocalProvider(com.aio.configuracion.LocalUsosDeClaves provides usosDeClaves(cine)) {
+                        PaginaClavesViva(abrirEnlace, estado.claveAbierta ?: com.aio.configuracion.ServicioClave.SteamGridDB) {
+                            cine?.ponerClaves(clavesDeCine())
+                        }
+                    }
                 estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 0 -> PaginaBibliotecaPortadas(motores.preferencias)
                 estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 1 -> PaginaTiendasViva(estado, motores)
                 estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 3 -> PaginaSonidosViva(estado, motores)
@@ -532,8 +547,9 @@ private fun PaginaTiendasViva(estado: EstadoAio, motores: MotoresJuegos) {
 }
 
 /** Rendimiento en juego; «Atajo de Lossless Scaling» espera la combinación nueva (Esc o B cancelan). */
+/** Espera la combinación de Lossless Scaling: devuelve si está esperando y cómo empezar. */
 @Composable
-private fun PaginaRendimientoViva(motores: MotoresJuegos) {
+private fun capturaDeAtajo(motores: MotoresJuegos): Pair<Boolean, () -> Unit> {
     val p = motores.preferencias
     var capturando by remember { mutableStateOf(false) }
     val foco = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -562,9 +578,68 @@ private fun PaginaRendimientoViva(motores: MotoresJuegos) {
         )
         LaunchedEffect(Unit) { runCatching { foco.requestFocus() } }
     }
+    return capturando to { capturando = true }
+}
+
+@Composable
+private fun PaginaRendimientoViva(motores: MotoresJuegos) {
+    val p = motores.preferencias
+    val (capturando, capturar) = capturaDeAtajo(motores)
     com.aio.configuracion.PaginaRendimiento(
         p, textoAtajo(p.atajoLossless), capturando,
-        com.aio.configuracion.AccionesMasJuegos(alCambiarAtajo = { capturando = true }),
+        com.aio.configuracion.AccionesMasJuegos(alCambiarAtajo = capturar),
+    )
+}
+
+/** Configuración › Cine con lo vivo: los ajustes del motor, el atajo, el video de prueba y Lossless Scaling. */
+@Composable
+private fun AjustesCineVivo(estado: EstadoAio, motores: MotoresJuegos, cine: com.aio.cine.MotorCine, estadoCine: com.aio.cine.EstadoCine) {
+    val pagina = com.aio.cine.PaginaCine.entries.getOrElse(estado.entradaAjustes) { com.aio.cine.PaginaCine.SesentaFps }
+    val grupos = androidx.compose.runtime.key(pagina) { cine.ajustes(pagina) }
+    val alcance = rememberCoroutineScope()
+    val (capturando, capturar) = capturaDeAtajo(motores)
+    fun aCine() { estado.seccion = Seccion.Cine; estado.encima = Encima.Nada }
+    CajaCss(Modifier.fillMaxSize()) {
+        com.aio.configuracion.PantallaAjustesCine(
+            pagina, grupos, motores.preferencias, textoAtajo(motores.preferencias.atajoLossless), capturando,
+            com.aio.configuracion.AccionesAjustesCine(
+                alElegirSeccion = { estado.seccionAjustes = it; estado.entradaAjustes = 0 },
+                alElegirPagina = { estado.entradaAjustes = it.ordinal },
+                alAbrirComplementos = { aCine(); estadoCine.irA(com.aio.cine.PestanaCine.Complementos) },
+                sesentaFps = com.aio.configuracion.AccionesSesentaFps(
+                    alCambiarAtajo = capturar,
+                    alProbar = {
+                        val clave = cine.videoDePrueba()
+                        if (clave == null) estadoCine.aviso = "No se pudo abrir el video de prueba."
+                        else { aCine(); estadoCine.abrir(com.aio.cine.PantallaCine.Reproductor(clave)) }
+                    },
+                    alAbrirLossless = {
+                        alcance.launch {
+                            estadoCine.aviso = com.aio.reproduccion.LosslessScaling.asegurarAbierto() ?: "Lossless Scaling está abierto."
+                        }
+                    },
+                ),
+            ),
+        )
+        estadoCine.aviso?.let { com.aio.cine.AvisoCine(it) { estadoCine.aviso = null } }
+    }
+}
+
+/** Lo que de verdad hace cada clave en esta compilación. */
+private fun usosDeClaves(cine: com.aio.cine.MotorCine?): Map<com.aio.configuracion.ServicioClave, String> = buildMap {
+    put(com.aio.configuracion.ServicioClave.AllDebrid, "Fuentes en caché para descargas de juegos")
+    if (cine?.traeClaveTmdb != true) put(com.aio.configuracion.ServicioClave.Tmdb, "Fichas completas y búsqueda de personas en Cine (AIO no trae una)")
+}
+
+/** Las claves de General › Claves de servicios que usa Cine. */
+private fun clavesDeCine(): com.aio.cine.ClavesCine {
+    val c = runCatching { com.aio.configuracion.AlmacenClaves.cargar() }.getOrDefault(emptyMap())
+    fun v(s: com.aio.configuracion.ServicioClave) = c[s]?.valor.orEmpty()
+    return com.aio.cine.ClavesCine(
+        tmdb = v(com.aio.configuracion.ServicioClave.Tmdb),
+        mdblist = v(com.aio.configuracion.ServicioClave.MdbList),
+        torbox = v(com.aio.configuracion.ServicioClave.TorBox),
+        realDebrid = v(com.aio.configuracion.ServicioClave.RealDebrid),
     )
 }
 

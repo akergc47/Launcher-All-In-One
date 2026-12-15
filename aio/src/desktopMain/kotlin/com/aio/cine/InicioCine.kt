@@ -71,6 +71,8 @@ internal fun InicioCine(motor: MotorCine, estado: EstadoCine, mapa: MapaEnfoque)
     val enfocada = mapa.enfocado as? EnFila
     val filaActual = enfocada?.let { filas.indexOf(it.fila) + 2 } ?: 1
     fun reanudar(s: SeguirViendoCine) {
+        // Configuración › Cine › Seguir viendo › «Al elegir un título»
+        if (s.abrirFicha) { estado.abrirFicha(s.titulo); return }
         val ep = s.temporada?.let { t -> EpisodioCine(s.videoId, t, s.episodio ?: 0, s.tituloEpisodio ?: "") }
         estado.abrir(PantallaCine.Fuentes(motor.pedirFuentes(PedidoReproduccion(s.titulo, ep, s.posicionMs.takeIf { it > 0 }))))
     }
@@ -126,7 +128,7 @@ internal fun InicioCine(motor: MotorCine, estado: EstadoCine, mapa: MapaEnfoque)
                                 val clave = EnFila(FilaSeguir, i)
                                 PortadaConAvance(
                                     s.titulo.nombre, s.detalle, s.titulo.colorFondo, clave, mapa.enfocado == clave,
-                                    212.dp, 120.dp, s.progreso, s.imagen,
+                                    212.dp, 120.dp, s.progreso, s.imagen, desenfocada = s.desenfocar,
                                 ) { reanudar(s) }
                             }
                         }

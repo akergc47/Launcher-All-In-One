@@ -174,6 +174,7 @@ object MuestraCine {
             DescargaCine("d4", "Arcane · T2 E1", "1080p · 1,9 GB · En pausa", EstadoDescargaCine.Pausada, 0f, tipo = "series", idPadre = "arcane", color = 0xFF2E3F6B),
         ),
         carpeta = "D:\\AIO\\Cine",
+        carpetaEditable = true,
         usadoBytes = 27L * 1_073_741_824L,
         totalBytes = 70L * 1_073_741_824L,
     )
@@ -221,6 +222,7 @@ object MuestraCine {
 
     val fuentes = VistaFuentesCine(
         "The Last of Us", "T1 E3 · El camino", "Reanudar desde 36 min", carga = EstadoCarga.Listo,
+        externoDisponible = true,
         grupos = listOf(GrupoFuentesCine("torrentio", "Torrentio", 12), GrupoFuentesCine("comet", "Comet", 5), GrupoFuentesCine("plugins", "Plugins", 4), GrupoFuentesCine("jellyfin", "Jellyfin", 1), GrupoFuentesCine("usenet", "Usenet", 2)),
         fuentes = listOf(
             FuenteCine(0, "Torrentio", "Torrentio 4K", null, listOf("4K", "DV", "HDR10", "Atmos"), grupo = "torrentio", archivo = "The.Last.of.Us.S01E03.2160p.WEB-DL.DV.HDR.DDP5.1.Atmos", tamano = "18,4 GB", semillas = "412 semillas", destacadas = listOf("RD+ en caché")),
@@ -258,6 +260,45 @@ class MotorCineMuestra : MotorCine {
     @Composable override fun vistaComplementos() = MuestraCine.complementos
     @Composable override fun vistaFicha(tipo: String, id: String) = VistaFichaCine(EstadoCarga.Listo, MuestraCine.ficha)
     @Composable override fun perfil() = "Sala"
+
+    // Configuración › Cine: unas filas de ejemplo de cada tipo, que sí cambian
+    var negrita by mutableStateOf(false)
+    var tipografia by mutableStateOf(0)
+    var nombreCatalogo by mutableStateOf("Popular")
+    private val catalogos = androidx.compose.runtime.mutableStateListOf("Películas populares", "Series populares")
+
+    @Composable
+    override fun ajustes(pagina: com.aio.cine.PaginaCine): List<com.aio.cine.GrupoCineAjustes> = when (pagina) {
+        com.aio.cine.PaginaCine.Subtitulos -> listOf(
+            com.aio.cine.GrupoCineAjustes(
+                "Letra",
+                listOf(
+                    com.aio.cine.FilaOpciones("fuente", "Tipografía", "Las importadas se guardan en tu PC", listOf("Predeterminada", "Atkinson", "Comic Neue"), tipografia) { tipografia = it; pedidos += "fuente:$it" },
+                    com.aio.cine.FilaInterruptor("negrita", "Negrita", "", negrita) { negrita = it; pedidos += "negrita:$it" },
+                    com.aio.cine.FilaTexto("nombre", "Nombre del catálogo", "", nombreCatalogo) { nombreCatalogo = it },
+                    com.aio.cine.FilaBoton("borrar", "Restablecer la apariencia", "", "Restablecer", confirmar = "Se pierde la apariencia actual.") { pedidos += "restablecer" },
+                ),
+            ),
+        )
+        com.aio.cine.PaginaCine.Inicio -> listOf(
+            com.aio.cine.GrupoCineAjustes(
+                "Catálogos",
+                catalogos.mapIndexed { i, c ->
+                    com.aio.cine.FilaElemento(
+                        "cat:$c", c, "Cinemeta", true,
+                        cambiar = { pedidos += "catalogo:$c:$it" },
+                        subir = if (i > 0) ({ catalogos.add(i - 1, catalogos.removeAt(i)) }) else null,
+                        bajar = if (i < catalogos.lastIndex) ({ catalogos.add(i + 1, catalogos.removeAt(i)) }) else null,
+                    )
+                },
+            ),
+        )
+        else -> emptyList()
+    }
+
+    val ordenCatalogos: List<String> get() = catalogos
+
+    override fun videoDePrueba(): Long { pedidos += "videoDePrueba"; return siguiente++ }
 
     override fun instalarCinemeta() { pedidos += "cinemeta" }
     override fun guardarBusqueda(texto: String) { pedidos += "guardar:$texto" }

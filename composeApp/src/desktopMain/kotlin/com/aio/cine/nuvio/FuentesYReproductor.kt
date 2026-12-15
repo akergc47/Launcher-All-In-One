@@ -27,12 +27,9 @@ import com.nuvio.app.PlayerDestination
 import com.nuvio.app.StreamDestination
 import com.nuvio.app.disposeRouteResources
 import com.nuvio.app.navigationSavedStateConfiguration
-import com.nuvio.app.toExternalPlayerPlaybackRequest
 import com.nuvio.app.features.downloads.DownloadSubtitles
 import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.p2p.P2pSettingsRepository
-import com.nuvio.app.features.player.ExternalPlayerIntentResult
-import com.nuvio.app.features.player.ExternalPlayerPlatform
 import com.nuvio.app.features.player.PlayerCommand
 import com.nuvio.app.features.player.PlayerControllerBridge
 import com.nuvio.app.features.player.PlayerLaunch
@@ -40,6 +37,7 @@ import com.nuvio.app.features.player.PlayerLaunchStore
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.player.skip.AutoSkipSegmentType
 import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.streams.StreamBadgeSettingsRepository
 import com.nuvio.app.features.streams.StreamDebridCacheState
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.StreamLaunch
@@ -126,7 +124,38 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
         ).also { posters[it] = item.poster }
     }
 
+    /** El tráiler de Sintel (Blender Foundation, CC BY), a 24 fps: para probar los 60 FPS sin buscar una película. */
+    fun videoDePrueba(): Long = PlayerLaunchStore.put(
+        PlayerLaunch(
+            profileId = ProfileRepository.activeProfileId,
+            title = "Video de prueba · Sintel",
+            sourceUrl = "https://media.w3.org/2010/05/sintel/trailer.mp4",
+            sourceHeaders = emptyMap(),
+            sourceResponseHeaders = emptyMap(),
+            streamTitle = "Tráiler de Sintel (Blender Foundation, CC BY)",
+            streamSubtitle = null,
+            providerName = "Muestra",
+            providerAddonId = null,
+            streamType = null,
+            logo = null,
+            poster = null,
+            background = null,
+            seasonNumber = null,
+            episodeNumber = null,
+            episodeTitle = null,
+            episodeThumbnail = null,
+            contentType = "movie",
+            videoId = VideoDePrueba,
+            parentMetaId = VideoDePrueba,
+            parentMetaType = "movie",
+        ),
+    ).also { pruebas += it }
+
+    private val pruebas = mutableSetOf<Long>()
+
     fun soltar(p: PantallaCine) {
+        // el video de prueba no se queda en «Seguir viendo»
+        if (p is PantallaCine.Reproductor && pruebas.remove(p.clave)) WatchProgressRepository.clearProgress(VideoDePrueba, VideoDePrueba)
         when (p) {
             is PantallaCine.Fuentes -> disposeRouteResources(StreamRoute(p.clave))
             is PantallaCine.Reproductor -> disposeRouteResources(PlayerRoute(p.clave))
@@ -187,6 +216,8 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
         val reanudar = resolveStreamResumeState(guardado, l.resumePositionMs, l.resumeProgressFraction, l.startFromBeginning)
         val streams = ui.allStreams
         val ajustesFuentes by remember { PlayerSettingsRepository.ensureLoaded(); PlayerSettingsRepository.uiState }.collectAsState()
+        // Configuración › Cine › Streams
+        val etiquetado by remember { StreamBadgeSettingsRepository.ensureLoaded(); StreamBadgeSettingsRepository.uiState }.collectAsState()
         val vista = VistaFuentesCine(
             titulo = l.title,
             episodio = if (l.seasonNumber != null && l.episodeNumber != null) listOfNotNull("T${l.seasonNumber} E${l.episodeNumber}", l.episodeTitle).joinToString(" · ") else null,
@@ -201,7 +232,7 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
             },
             grupos = ui.groups.map { g -> GrupoFuentesCine(g.addonId, g.addonName, g.streams.size, g.isLoading, g.error) },
             filtro = ui.selectedFilter,
-            fuentes = streams.mapIndexed { i, s -> s.aFuente(i) },
+            fuentes = streams.mapIndexed { i, s -> s.aFuente(i).let { f -> if (etiquetado.showFileSizeBadges) f else f.copy(tamano = null) } },
             preparando = f.preparando,
             mensajePreparando = f.mensajePreparando,
             mensaje = ui.emptyStateReason?.let { motivoFuentes(it) },
@@ -231,14 +262,10 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
         contenido(vista, acciones)
     }
 
-    private suspend fun abrirExterno(launch: PlayerLaunch): Boolean {
-        val id = PlayerSettingsRepository.uiState.value.externalPlayerId
-        return when (val r = ExternalPlayerPlatform.buildIntent(launch.toExternalPlayerPlaybackRequest(), id)) {
-            is ExternalPlayerIntentResult.Success -> ExternalPlayerPlatform.launch(r.intent).also {
-                if (!it) motor.servicios.aviso("No se pudo abrir el reproductor externo.")
-            }
-            else -> { motor.servicios.aviso("Elige un reproductor externo en Configuración › Cine."); false }
-        }
+    /** Nuvio no tiene reproductor externo en Windows: AIO no lo ofrece. */
+    private fun abrirExterno(launch: PlayerLaunch): Boolean {
+        motor.servicios.aviso(SinExterno)
+        return false
     }
 
     @Composable
@@ -252,6 +279,8 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
             ReproductorAio.poster = posters[clave]
             ReproductorAio.acento = s.acento()
             ReproductorAio.losslessPosible = LosslessScaling.compatible
+            ReproductorAio.losslessEnMenu = s.losslessEnMenu()
+            ReproductorAio.losslessFactor = s.losslessFactor()
             ReproductorAio.alEvento = { tipo, valor -> alcance.launch { evento(tipo, valor, nav) } }
             actualizarLossless()
             s.alEmpezarReproduccion()
@@ -261,6 +290,18 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
                 ReproductorAio.menuAbierto = false
                 ReproductorAio.alEvento = { _, _ -> }
                 s.alTerminarReproduccion()
+            }
+        }
+        // Configuración › Cine › 60 FPS › «Activar al empezar»: cuando ya hay imagen en el reproductor
+        LaunchedEffect(clave) {
+            if (!s.losslessAlEmpezar() || !LosslessScaling.compatible) return@LaunchedEffect
+            var intentos = 0
+            while (!ReproductorAio.hayImagen() && intentos < 240) { kotlinx.coroutines.delay(500); intentos++ }
+            if (!ReproductorAio.hayImagen()) return@LaunchedEffect
+            kotlinx.coroutines.delay(1_500)
+            if (!lossless.activo && !ReproductorAio.menuAbierto) {
+                lossless.alternar(s.atajoLossless(), false)?.let(s.aviso)
+                actualizarLossless()
             }
         }
         LaunchedEffect(ajustes.autoSkipSegmentTypes) {
@@ -273,8 +314,8 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
                 route = ruta,
                 navController = navegador,
                 externalPlayerId = ajustes.externalPlayerId,
-                externalPlayerNotConfiguredText = "Elige un reproductor externo en Configuración › Cine.",
-                externalPlayerFailedText = "No se pudo abrir el reproductor externo.",
+                externalPlayerNotConfiguredText = SinExterno,
+                externalPlayerFailedText = SinExterno,
                 onExternalPlayerLaunch = {},
                 launchExternalPlayer = externalPlayerLauncher,
                 openExternalStreamUrl = { s.abrirEnlace(it); true },
@@ -347,7 +388,6 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
             OrdenReproductor.MenuIzquierda -> "izquierda"
             OrdenReproductor.MenuDerecha -> "derecha"
             OrdenReproductor.MenuElegir -> "elegir"
-            OrdenReproductor.MenuEditar -> "editar"
             OrdenReproductor.MenuCerrar -> "cerrar"
             else -> null
         }
@@ -378,6 +418,8 @@ private fun StreamItem.aFuente(i: Int): FuenteCine {
         if (!isTorrentStream && !isUsenet && serverTarget == null && playableDirectUrl != null) add("HTTP")
     }
     val etiquetas = buildList {
+        // las de tu JSON de etiquetas (Complementos › Etiquetas de streams)
+        badges.forEach { add(it.name) }
         calidadDe(texto)?.let { add(it) }
         if (Regex("""(?i)\b(DV|DoVi|Dolby ?Vision)\b""").containsMatchIn(texto)) add("DV")
         if (Regex("""(?i)\bHDR10\+""").containsMatchIn(texto)) add("HDR10+") else if (Regex("""(?i)\bHDR(10)?\b""").containsMatchIn(texto)) add("HDR10")
@@ -386,7 +428,7 @@ private fun StreamItem.aFuente(i: Int): FuenteCine {
         if (Regex("""(?i)\b(HEVC|x265|H\.?265)\b""").containsMatchIn(texto)) add("HEVC")
         if (Regex("""(?i)\bAV1\b""").containsMatchIn(texto)) add("AV1")
         if (isTorrentStream && debridCacheStatus == null) add("P2P")
-    }
+    }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }
     // el archivo (lo que da el complemento en su título o en las pistas) sin los renglones de tamaño y semillas
     val archivo = behaviorHints.filename?.takeIf { it.isNotBlank() }
         ?: (title ?: description)?.lines()?.firstOrNull { it.isNotBlank() }?.trim()
@@ -437,3 +479,6 @@ private fun motivoFuentes(m: com.nuvio.app.features.streams.StreamsEmptyStateRea
 /** La ventana de AIO (Lossless Scaling escala la que está al frente). */
 private fun ventanaAio(): java.awt.Window? =
     java.awt.Frame.getFrames().filter { it.isDisplayable && it.isVisible }.let { v -> v.firstOrNull { it.title == "AIO" } ?: v.firstOrNull() }
+
+private const val VideoDePrueba = "aio-video-de-prueba"
+private const val SinExterno = "En Windows solo está el reproductor de Cine."

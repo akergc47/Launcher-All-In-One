@@ -38,6 +38,20 @@ interface MotorCine {
 
     // ───────────── Acciones ─────────────
 
+    // ───────────── Configuración › Cine ─────────────
+
+    /** Los grupos de filas de [pagina], leídos de los ajustes de Nuvio. */
+    @Composable fun ajustes(pagina: PaginaCine): List<GrupoCineAjustes> = emptyList()
+
+    /** La compilación ya trae una clave de TMDB. */
+    val traeClaveTmdb: Boolean get() = false
+
+    /** Pasa a Nuvio las claves de General › Claves de servicios. */
+    fun ponerClaves(claves: ClavesCine) = Unit
+
+    /** Clave de reproducción de un video de muestra de Internet (para probar los 60 FPS); null si no se puede. */
+    fun videoDePrueba(): Long? = null
+
     fun instalarCinemeta()
 
     /** Guarda [texto] en las búsquedas recientes. */
@@ -165,8 +179,6 @@ enum class OrdenReproductor {
     /** Vista + Menú o Alt + Q: abre o cierra el menú rápido. */
     MenuRapido,
     MenuArriba, MenuAbajo, MenuIzquierda, MenuDerecha, MenuElegir,
-    /** A mantenido en el menú rápido: editar (aún no hace nada). */
-    MenuEditar,
     MenuCerrar,
 }
 
@@ -174,6 +186,10 @@ enum class OrdenReproductor {
 class ServiciosCine(
     /** El atajo que AIO envía a Lossless Scaling («ctrl+alt+s»), el de Configuración › Juegos. */
     val atajoLossless: () -> String = { "ctrl+alt+s" },
+    /** «Mostrar “60 FPS (LS)” en el menú rápido», «Activar al empezar» y el factor (2 o 3). */
+    val losslessEnMenu: () -> Boolean = { true },
+    val losslessAlEmpezar: () -> Boolean = { false },
+    val losslessFactor: () -> Int = { 2 },
     /** El color principal (ARGB) para la interfaz del reproductor. */
     val acento: () -> Int = { 0xFF7C5CFF.toInt() },
     /** «Ajustes de Cine» del menú rápido: Configuración › Cine. */

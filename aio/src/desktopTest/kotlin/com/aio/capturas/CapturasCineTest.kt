@@ -68,4 +68,32 @@ class CapturasCineTest {
     }
 
     @Test fun inicio() = capturar("CineInicio", EnFila("cinemeta:movie:top", 2)) { it.pestana = PestanaCine.Inicio }
+
+    /** Configuración › Cine como en AjustesCine.dc.html (1440×1480, «Probar con un video de muestra» enfocado). */
+    @Test fun ajustes() = capturarAjustes("AjustesCine", com.aio.cine.PaginaCine.SesentaFps, "ls:probar", 1480)
+
+    @Test fun ajustesDeSubtitulos() = capturarAjustes("AjustesCineSubtitulos", com.aio.cine.PaginaCine.Subtitulos, "aj:fuente", 900)
+
+    private fun capturarAjustes(nombre: String, pagina: com.aio.cine.PaginaCine, enfoque: Any, alto: Int) = enHiloUi {
+        val registro = RegistroMedidas()
+        val motor = MotorCineMuestra()
+        val preferencias = com.aio.juegos.PreferenciasJuegos()
+        val mapa = com.aio.entrada.MapaEnfoque().apply { enfocado = enfoque }
+        val escena = ImageComposeScene(1440, alto, Density(1f)) {
+            CompositionLocalProvider(LocalRegistroMedidas provides registro, com.aio.entrada.LocalMapaEnfoque provides mapa) {
+                ConEstiloBase {
+                    com.aio.configuracion.PantallaAjustesCine(pagina, motor.ajustes(pagina), preferencias, "Ctrl + Alt + S", capturando = false)
+                }
+            }
+        }
+        try {
+            escena.render(0)
+            escena.render(1_000_000L)
+            val imagen = escena.render(741_000_000L)
+            File(salida, "$nombre.png").writeBytes(imagen.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            File(salida, "$nombre.medidas.json").writeText(registro.json())
+        } finally {
+            escena.close()
+        }
+    }
 }

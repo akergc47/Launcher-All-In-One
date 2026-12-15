@@ -52,6 +52,16 @@ import com.nuvio.app.features.search.SearchRepository
 import com.nuvio.app.features.tracking.TrackingProviderId
 import com.nuvio.app.features.tracking.TrackingProviderRegistry
 import com.nuvio.app.features.tracking.TrackingSettingsRepository
+import com.nuvio.app.core.poster.CustomPosterScreen
+import com.nuvio.app.core.poster.CustomPosterUrlRepository
+import com.nuvio.app.core.poster.CustomPosterUrlResolver
+import com.nuvio.app.features.details.MetaScreenSectionKey
+import com.nuvio.app.features.details.MetaScreenSettingsRepository
+import com.nuvio.app.features.details.MetaScreenSettingsUiState
+import com.nuvio.app.features.trakt.TraktCommentsSettings
+import com.nuvio.app.features.watchprogress.ContinueWatchingClickAction
+import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepository
+import com.nuvio.app.features.watchprogress.ContinueWatchingSortMode
 import com.nuvio.app.features.watched.WatchedItem
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watched.watchedItemKeys
@@ -82,19 +92,34 @@ class MotorCineNuvio : MotorCine {
         val progreso by WatchProgressRepository.uiState.collectAsState()
         val vistos by WatchedRepository.uiState.collectAsState()
         val lib by LibraryRepository.uiState.collectAsState()
+        // Configuración › Cine › Seguir viendo y los pósteres propios
+        val sv by remember { ContinueWatchingPreferencesRepository.ensureLoaded(); ContinueWatchingPreferencesRepository.uiState }.collectAsState()
+        val posteres = posteresPropios(CustomPosterScreen.HOME)
         // «siguiente»: series cuyo último episodio visto se terminó (el que sigue, de su meta)
-        val siguientes by androidx.compose.runtime.produceState(emptyList<Pair<Long, SeguirViendoCine>>(), progreso.entries, vistos.watchedKeys) {
-            value = siguientesEpisodios(progreso.entries, progreso.hiddenContentIds, vistos.items, vistos.watchedKeys)
+        val siguientes by androidx.compose.runtime.produceState(
+            emptyList<Pair<Long, SeguirViendoCine>>(), progreso.entries, vistos.watchedKeys, sv.upNextFromFurthestEpisode, sv.showUnairedNextUp,
+        ) {
+            value = siguientesEpisodios(progreso.entries, progreso.hiddenContentIds, vistos.items, vistos.watchedKeys, sv.upNextFromFurthestEpisode, sv.showUnairedNextUp)
         }
-        return remember(listo, home, addons, progreso, siguientes, lib) {
+        return remember(listo, home, addons, progreso, siguientes, lib, sv, posteres) {
             val enCurso = progreso.continueWatchingEntries
                 .filter { it.parentMetaId !in progreso.hiddenContentIds }
                 .map { it.lastUpdatedEpochMs to it.aSeguirViendo() }
             val ids = enCurso.map { it.second.titulo.id }.toSet()
-            val seguir = (enCurso + siguientes.filter { it.second.titulo.id !in ids })
+            val juntos = (enCurso + siguientes.filter { it.second.titulo.id !in ids })
                 .sortedByDescending { it.first }.map { it.second }
+            val seguir = if (!sv.isVisible) emptyList() else juntos
+                // «Lo que aún no sale, al final»
+                .let { l -> if (sv.sortMode == ContinueWatchingSortMode.DEFAULT) l else l.sortedBy { it.sinEstrenar } }
+                .map { s ->
+                    s.copy(
+                        imagen = if (sv.useEpisodeThumbnails) s.imagen else s.titulo.fondo ?: s.titulo.poster,
+                        desenfocar = sv.blurNextUp && sv.useEpisodeThumbnails && s.posicionMs == 0L && s.temporada != null,
+                        abrirFicha = sv.clickAction == ContinueWatchingClickAction.DETAILS,
+                    )
+                }
             val filas = home.sections.map { s ->
-                FilaCine(s.key, s.title, s.subtitle, s.addonName, s.items.map { it.aTitulo() }, s.availableItemCount)
+                FilaCine(s.key, s.title, s.subtitle, s.addonName, s.items.map { posteres(it.aTitulo()) }, s.availableItemCount)
             }
             VistaInicioCine(
                 carga = when {
@@ -103,7 +128,7 @@ class MotorCineNuvio : MotorCine {
                     filas.isEmpty() -> EstadoCarga.Vacio
                     else -> EstadoCarga.Listo
                 },
-                destacados = home.heroItems.map { it.aTitulo() },
+                destacados = home.heroItems.map { posteres(it.aTitulo()) },
                 seguirViendo = seguir,
                 filas = filas,
                 mensaje = home.errorMessage,
@@ -129,8 +154,9 @@ class MotorCineNuvio : MotorCine {
         }
         val s by SearchRepository.uiState.collectAsState()
         val recientes by SearchHistoryRepository.uiState.collectAsState()
-        return remember(texto, s, recientes, personas, dePersona) {
-            val filas = s.sections.map { sec -> FilaCine(sec.key, sec.title, sec.subtitle, sec.addonName, sec.items.map { it.aTitulo() }, sec.availableItemCount) }
+        val posteres = posteresPropios(CustomPosterScreen.SEARCH)
+        return remember(texto, s, recientes, personas, dePersona, posteres) {
+            val filas = s.sections.map { sec -> FilaCine(sec.key, sec.title, sec.subtitle, sec.addonName, sec.items.map { posteres(it.aTitulo()) }, sec.availableItemCount) }
             VistaBuscarCine(
                 texto = texto,
                 carga = when {
@@ -156,7 +182,8 @@ class MotorCineNuvio : MotorCine {
         val progreso by WatchProgressRepository.uiState.collectAsState()
         val vistos by WatchedRepository.uiState.collectAsState()
         val propios by EstadosBiblioteca.estados.collectAsState()
-        return remember(lib, conectados, progreso, vistos, propios) {
+        val posteres = posteresPropios(CustomPosterScreen.LIBRARY)
+        return remember(lib, conectados, progreso, vistos, propios, posteres) {
             // lo que eligió el usuario (X) o, si no, lo que dice lo visto: a medias = Viendo, visto = Completado
             val estados = lib.items.associate { it ->
                 val clave = "${it.type}:${it.id}"
@@ -171,8 +198,8 @@ class MotorCineNuvio : MotorCine {
                 carga = if (!lib.isLoaded || lib.isLoading) EstadoCarga.Cargando else if (lib.items.isEmpty()) EstadoCarga.Vacio else EstadoCarga.Listo,
                 origen = if (lib.sourceMode == LibrarySourceMode.TRAKT) OrigenBiblioteca.Trakt else OrigenBiblioteca.Local,
                 traktConectado = TrackingProviderId.TRAKT in conectados,
-                secciones = lib.sections.map { sec -> FilaCine("lib:${sec.type}", sec.displayTitle, titulos = sec.items.map { it.aTitulo() }) },
-                titulos = lib.items.sortedByDescending { it.savedAtEpochMs }.map { it.aTitulo() },
+                secciones = lib.sections.map { sec -> FilaCine("lib:${sec.type}", sec.displayTitle, titulos = sec.items.map { posteres(it.aTitulo()) }) },
+                titulos = lib.items.sortedByDescending { it.savedAtEpochMs }.map { posteres(it.aTitulo()) },
                 mensaje = lib.errorMessage,
             )
         }
@@ -265,12 +292,15 @@ class MotorCineNuvio : MotorCine {
         val lib by LibraryRepository.uiState.collectAsState()
         val vistos by WatchedRepository.uiState.collectAsState()
         val progreso by WatchProgressRepository.uiState.collectAsState()
-        return remember(ui, lib, vistos, progreso, tipo, id) {
+        val secciones by remember { MetaScreenSettingsRepository.ensureLoaded(); MetaScreenSettingsRepository.uiState }.collectAsState()
+        val comentariosSi by remember { TraktCommentsSettings.ensureLoaded(); TraktCommentsSettings.enabled }.collectAsState()
+        return remember(ui, lib, vistos, progreso, tipo, id, secciones, comentariosSi) {
             val meta = ui.meta?.takeIf { it.id == id || !ui.isLoading }
             if (meta == null) {
                 VistaFichaCine(if (ui.isLoading || ui.errorMessage == null) EstadoCarga.Cargando else EstadoCarga.Error, mensaje = ui.errorMessage)
             } else {
-                VistaFichaCine(EstadoCarga.Listo, fichaDe(meta, lib.items.any { it.id == meta.id }, vistos.watchedKeys, progreso.entries))
+                val ficha = fichaDe(meta, lib.items.any { it.id == meta.id }, vistos.watchedKeys, progreso.entries)
+                VistaFichaCine(EstadoCarga.Listo, ficha.segun(secciones, comentariosSi))
             }
         }
     }
@@ -399,6 +429,19 @@ class MotorCineNuvio : MotorCine {
         runCatching { com.nuvio.app.features.player.SubtitleFonts.import(nombre, bytes) }.exceptionOrNull()?.let { "No es una tipografía .ttf u .otf que se pueda usar." }
 
     override fun conectar(servicios: ServiciosCine) { this.servicios = servicios }
+
+    // ───────────── Configuración › Cine ─────────────
+
+    private val ajustesCine = AjustesCineNuvio { servicios }
+
+    @Composable
+    override fun ajustes(pagina: com.aio.cine.PaginaCine): List<com.aio.cine.GrupoCineAjustes> = ajustesCine.pagina(pagina)
+
+    override fun ponerClaves(claves: com.aio.cine.ClavesCine) = ajustesCine.ponerClaves(claves)
+
+    override val traeClaveTmdb: Boolean get() = com.nuvio.app.features.tmdb.TmdbConfig.API_KEY.isNotBlank()
+
+    override fun videoDePrueba(): Long = fuentes.videoDePrueba()
 
     // ───────────── Fuentes y reproductor (FuentesYReproductor.kt) ─────────────
 
@@ -540,6 +583,8 @@ internal suspend fun siguientesEpisodios(
     ocultas: Set<String>,
     vistos: List<WatchedItem>,
     clavesVistas: Set<String>,
+    desdeElMasAvanzado: Boolean = true,
+    conNoEmitidos: Boolean = false,
 ): List<Pair<Long, SeguirViendoCine>> {
     val ultimas = entradas.filter { it.seasonNumber != null && it.episodeNumber != null && it.parentMetaId !in ocultas }
         .groupBy { it.parentMetaId }
@@ -550,7 +595,10 @@ internal suspend fun siguientesEpisodios(
     val hoy = com.nuvio.app.features.watchprogress.CurrentDateProvider.todayIsoDate()
     return ultimas.mapNotNull { e ->
         val meta = runCatching { MetaDetailsRepository.fetch(e.parentMetaType, e.parentMetaId) }.getOrNull() ?: return@mapNotNull null
-        val accion = runCatching { meta.seriesPrimaryAction(entries = entradas, watchedItems = vistos, todayIsoDate = hoy, watchedKeys = clavesVistas) }.getOrNull()
+        val accion = runCatching { meta.seriesPrimaryAction(
+            entries = entradas, watchedItems = vistos, todayIsoDate = hoy, watchedKeys = clavesVistas,
+            preferFurthestEpisode = desdeElMasAvanzado, showUnairedNextUp = conNoEmitidos,
+        ) }.getOrNull()
             ?: return@mapNotNull null
         if (accion.resumePositionMs != null || accion.seasonNumber == null || accion.episodeNumber == null) return@mapNotNull null
         val ep = "T${accion.seasonNumber} E${accion.episodeNumber}"
@@ -558,7 +606,22 @@ internal suspend fun siguientesEpisodios(
             titulo = meta.aTitulo(), videoId = accion.videoId, temporada = accion.seasonNumber, episodio = accion.episodeNumber,
             tituloEpisodio = accion.episodeTitle, detalle = "$ep · siguiente", progreso = 0f, posicionMs = 0L, duracionMs = 0L,
             imagen = accion.episodeThumbnail ?: meta.background ?: meta.poster,
+            sinEstrenar = meta.videos.firstOrNull { it.id == accion.videoId }?.released?.take(10)?.let { it > hoy } == true,
         )
+    }
+}
+
+/** Pone a cada título el póster de tu dirección de pósteres, si la usas en esa pantalla. */
+@Composable
+internal fun posteresPropios(pantalla: CustomPosterScreen): (TituloCine) -> TituloCine {
+    val patron by remember { CustomPosterUrlRepository.ensureLoaded(); CustomPosterUrlRepository.pattern }.collectAsState()
+    val pantallas by CustomPosterUrlRepository.enabledScreens.collectAsState()
+    return remember(patron, pantallas) {
+        val uso = if (pantalla in pantallas) patron else ""
+        if (uso.isBlank()) ({ t: TituloCine -> t }) else ({ t: TituloCine ->
+            val url = CustomPosterUrlResolver.resolve(uso, CustomPosterUrlResolver.extractIds(t.id), if (t.esSerie) "series" else "movie")
+            if (url == null) t else t.copy(poster = url)
+        })
     }
 }
 
@@ -625,6 +688,23 @@ private fun DownloadItem.aDescarga(velocidad: Long?): DescargaCine {
             DownloadStatus.Failed -> EstadoDescargaCine.Fallida
         },
         progreso = progressFraction, poster = episodeThumbnail ?: background ?: poster, tipo = parentMetaType, idPadre = parentMetaId, error = errorMessage,
+    )
+}
+
+/** La ficha con lo de Configuración › Cine › Pantalla meta (secciones, calificaciones, episodios sin ver). */
+private fun FichaCine.segun(a: MetaScreenSettingsUiState, comentarios: Boolean): FichaCine {
+    fun si(k: MetaScreenSectionKey) = a.items.firstOrNull { it.key == k }?.enabled != false
+    val conTrailers = si(MetaScreenSectionKey.TRAILERS)
+    return copy(
+        reparto = if (si(MetaScreenSectionKey.CAST)) reparto else emptyList(),
+        trailers = if (conTrailers) trailers else emptyList(),
+        conTrailer = conTrailers && conTrailer,
+        masComoEsto = if (si(MetaScreenSectionKey.MORE_LIKE_THIS)) masComoEsto else emptyList(),
+        conDetalles = si(MetaScreenSectionKey.DETAILS),
+        conComentarios = comentarios && si(MetaScreenSectionKey.COMMENTS),
+        calificaciones = if (a.showOverallRatings) calificaciones else emptyList(),
+        fuenteCalificaciones = fuenteCalificaciones.takeIf { a.showOverallRatings },
+        episodios = if (a.blurUnwatchedEpisodes) episodios.map { it.copy(desenfocar = !it.visto) } else episodios,
     )
 }
 

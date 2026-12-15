@@ -53,7 +53,14 @@ import com.aio.entrada.accion
  */
 
 /** Una entrada del menú de la izquierda. */
-data class EntradaMenu(val icono: () -> ImageVector, val nombre: String)
+data class EntradaMenu(
+    val icono: () -> ImageVector,
+    val nombre: String,
+    /** Título que abre un bloque del menú (Cine). */
+    val grupo: String? = null,
+    /** Va sangrada bajo la anterior, sin ícono (Cine). */
+    val sub: Boolean = false,
+)
 
 /** Las secciones de Configuración, con su ícono y su menú (en el orden de las ilustraciones). */
 enum class SeccionAjustes(val nombre: String, val icono: () -> ImageVector, val menu: List<EntradaMenu>) {
@@ -100,17 +107,8 @@ enum class SeccionAjustes(val nombre: String, val icono: () -> ImageVector, val 
     ),
     Cine(
         "Cine", { AioIconos.Cine },
-        listOf(
-            EntradaMenu({ AioIconos.i029 }, "60 FPS con Lossless Scaling"),
-            EntradaMenu({ AioIconos.Reproducir }, "Reproducción"),
-            EntradaMenu({ AioIconos.Complemento }, "Contenido y descubrimiento"),
-            EntradaMenu({ AioIconos.Enlace }, "Integraciones"),
-            EntradaMenu({ AioIconos.Ojo }, "Seguimiento (Trakt)"),
-            EntradaMenu({ AioIconos.Biblioteca }, "Diseño"),
-            EntradaMenu({ AioIconos.Campana }, "Notificaciones"),
-            EntradaMenu({ AioIconos.i035 }, "Avanzado"),
-            EntradaMenu({ AioIconos.Info }, "Acerca de Nuvio y licencias"),
-        ),
+        // las páginas de AjustesCine.dc.html, en su orden
+        com.aio.cine.PaginaCine.entries.map { p -> EntradaMenu({ iconoDe(p) }, p.nombre, p.grupo, p.sub) },
     ),
 }
 
@@ -150,13 +148,16 @@ fun MarcoConfiguracion(
         }
         // flex:1; align-items:flex-start; gap 24; padding 0 32; el menú mide 250 y la página hasta 900
         BoxWithConstraints(Modifier.pesoCss().fillMaxWidth()) {
-            val anchoPagina = minOf(900.dp, maxWidth - 64.dp - 250.dp - 24.dp)
+            val anchoMenu = if (seccion == SeccionAjustes.Cine) 330.dp else 250.dp
+            val anchoPagina = minOf(900.dp, maxWidth - 64.dp - anchoMenu - 24.dp)
             FilaCss(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp),
                 separacion = 24.dp,
                 alinear = AlinearCss.Inicio,
             ) {
-                ColumnaCss(Modifier.flexCss(encoger = 0f, base = 250.dp).width(250.dp), separacion = 2.dp) {
+                if (seccion == SeccionAjustes.Cine) {
+                    MenuCine(entrada, alElegirEntrada)
+                } else ColumnaCss(Modifier.flexCss(encoger = 0f, base = 250.dp).width(250.dp), separacion = 2.dp) {
                     seccion.menu.forEachIndexed { i, e ->
                         val activa = i == entrada
                         FilaCss(
@@ -174,6 +175,40 @@ fun MarcoConfiguracion(
                 }
                 ColumnaCss(Modifier.width(anchoPagina), separacion = 18.dp) { pagina() }
             }
+        }
+    }
+}
+
+/** El menú de Cine (330 px): bloques con título, subpáginas sangradas y lo que se quitó de Nuvio. */
+@Composable
+private fun MenuCine(entrada: Int, alElegirEntrada: (Int) -> Unit) {
+    ColumnaCss(Modifier.flexCss(encoger = 0f, base = 330.dp).width(330.dp), separacion = 1.dp) {
+        SeccionAjustes.Cine.menu.forEachIndexed { i, e ->
+            val activa = i == entrada
+            e.grupo?.let {
+                Texto(it.uppercase(), texto(12.sp, FontWeight.Bold, AioColores.Apagado, espaciado = 0.6.sp), Modifier.padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 4.dp), sinCorte = true)
+            }
+            FilaCss(
+                Modifier.fillMaxWidth().accion("menu:$i", 12.dp) { alElegirEntrada(i) }
+                    .clip(RoundedCornerShape(12.dp)).background(if (activa) AioColores.Boton else Color.Transparent)
+                    .padding(start = if (e.sub) 44.dp else 14.dp, end = 14.dp, top = if (e.sub) 7.dp else 9.dp, bottom = if (e.sub) 7.dp else 9.dp),
+                separacion = 12.dp,
+            ) {
+                val color = if (activa) Color.White else AioColores.TextoSecundario
+                if (!e.sub) AioIcono(e.icono(), color, 18.dp)
+                Texto(e.nombre, texto(if (e.sub) 13.sp else 14.sp, if (activa) FontWeight.Bold else FontWeight.Medium, color))
+            }
+        }
+        ColumnaCss(
+            Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(AioColores.Tarjeta)
+                .padding(vertical = 12.dp, horizontal = 14.dp),
+            separacion = 4.dp,
+        ) {
+            Texto("Quitado de Nuvio", texto(12.sp, FontWeight.Bold))
+            Texto(
+                "Cuenta, Watch Party y Simkl. Apariencia, idioma y temas los maneja AIO en General. Las claves (MDBList, TMDB, Debrid) están en General › Claves de servicios.",
+                texto(12.sp, color = AioColores.Apagado),
+            )
         }
     }
 }

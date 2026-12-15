@@ -106,8 +106,8 @@
     <span class="seccion">General</span>
     <div class="rejilla" data-f="3"></div>
     <div class="fila energia" data-r="energia"><button class="btn" data-i="suspender">Suspender</button><button class="btn" data-i="reiniciar">Reiniciar</button><button class="btn" data-i="apagar">Apagar</button><button class="btn" data-i="cancelar">Cancelar</button></div>
-    <div class="col info"><span class="sm" style="font-weight:700">60 FPS con Lossless Scaling</span><span class="sm" style="color:#C9D0DD" data-r="info">Perfil «Cine AIO» · LSFG 1.1 · ×2. Mientras ves este menú el efecto se pausa y vuelve al cerrarlo.</span></div>
-    <div class="pie"><span>${kbd("A")}Activar / desactivar</span><span>${kbd("A")}Mantener: editar</span><span>${kbd("B")}Cerrar</span></div>`;
+    <div class="col info"><span class="sm" style="font-weight:700">60 FPS con Lossless Scaling</span><span class="sm" style="color:#C9D0DD" data-r="info">AIO solo envía tu atajo de Lossless Scaling; el perfil y el factor se ponen allá. Mientras ves este menú el efecto se pausa y vuelve al cerrarlo.</span></div>
+    <div class="pie"><span>${kbd("A")}Activar / desactivar</span><span>${kbd("B")}Cerrar</span></div>`;
   root.append(menu);
   const r = n => menu.querySelector(`[data-r="${n}"]`);
   const opcion = (fila, id, nombre, icono) => {
@@ -131,7 +131,7 @@
   opcion(3, "energia", "Energía", Iconos.energia);
 
   // la rejilla del enfoque: [fila][columna]
-  const Filas = [["volver", "salir"], ["ls", "subs", "audio", "fuentes"], ["episodios", "velocidad", "saltar", "ajustes"], ["volumen", "brillo", "captura", "energia"]];
+  let Filas = [["volver", "salir"], ["ls", "subs", "audio", "fuentes"], ["episodios", "velocidad", "saltar", "ajustes"], ["volumen", "brillo", "captura", "energia"]];
   const FilaEnergia = ["suspender", "reiniciar", "apagar", "cancelar"];
   let fila = 1, col = 0, abierto = false, editando = null, conEnergia = false;
   const filas = () => conEnergia ? [...Filas, FilaEnergia] : Filas;
@@ -147,12 +147,17 @@
     col = Math.max(0, Math.min(f[fila].length - 1, col));
     el(f[fila][col])?.classList.add("foco");
     const ls = aio.ls || {};
+    // Configuración › Cine › 60 FPS: la opción se puede quitar del menú
+    const conLs = ls.show !== false;
+    if (el("ls")) el("ls").parentElement.style.display = conLs ? "" : "none";
+    Filas[1] = conLs ? ["ls", "subs", "audio", "fuentes"] : ["subs", "audio", "fuentes"];
+    const veces = Number(ls.factor) || 2;
     el("ls")?.classList.toggle("on", !!ls.active);
     el("saltar")?.classList.toggle("on", !!aio.skipIntro);
     const fps = Number(ls.fps) || 0;
     const estado = r("lsEstado");
     if (estado) {
-      estado.textContent = !ls.available ? "No disponible" : ls.active ? (fps ? `Activo · ${Math.round(fps * 2)} fps` : "Activo") : "Apagado";
+      estado.textContent = !ls.available ? "No disponible" : ls.active ? (fps ? `Activo · ${Math.round(fps * veces)} fps` : "Activo") : "Apagado";
       estado.style.color = ls.active ? "" : "#9AA3B5";
     }
     nombreOp("volumen", `Volumen ${Math.round((Number(state.volumeLevel) || 0) * 100)} %` + (editando === "volumen" ? " ←→" : ""));
@@ -161,7 +166,7 @@
     // insignia de arriba
     insignia.classList.toggle("visible", !!ls.active);
     insignia.classList.toggle("pausa", !!ls.paused);
-    const fpsTexto = fps ? `${Math.round(fps)} → ${Math.round(fps * 2)} fps` : "×2";
+    const fpsTexto = fps ? `${Math.round(fps)} → ${Math.round(fps * veces)} fps` : `×${veces}`;
     insignia.innerHTML = `<i></i><b>60 FPS · Lossless Scaling</b><em>${fpsTexto}${ls.paused ? " · en pausa mientras el menú está abierto" : ""}</em>`;
     // encabezado y «Viendo ahora»
     const ahora = new Date();

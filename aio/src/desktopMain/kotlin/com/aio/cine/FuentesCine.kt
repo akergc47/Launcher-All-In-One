@@ -71,7 +71,7 @@ internal fun FuentesCine(v: VistaFuentesCine, a: AccionesFuentesCine, mapa: Mapa
                 true
             }
             Boton.X -> { enfocada?.let(a.alCopiarEnlace); enfocada != null }
-            Boton.Y -> { enfocada?.let(a.alAbrirExterno); enfocada != null }
+            Boton.Y -> if (v.externoDisponible) { enfocada?.let(a.alAbrirExterno); enfocada != null } else false
             Boton.Vista -> { a.alRecargar(); true }
             else -> false
         }
@@ -121,8 +121,8 @@ internal fun FuentesCine(v: VistaFuentesCine, a: AccionesFuentesCine, mapa: Mapa
             }
         }
         CapasCine(
-            listOf(
-                Pista("A", "Reproducir"), Pista("X", "Copiar enlace del stream"), Pista("Y", "Abrir en reproductor externo"),
+            listOfNotNull(
+                Pista("A", "Reproducir"), Pista("X", "Copiar enlace del stream"), Pista("Y", "Abrir en reproductor externo").takeIf { v.externoDisponible },
                 Pista("LT", "/ RT Filtrar por complemento"), Pista("View", "Actualizar streams"), Pista("B", "Atrás"),
             ),
             listOfNotNull("Cine", v.titulo, "Fuentes", enfocada?.let { "${v.fuentes.indexOf(it) + 1} de $total" }),

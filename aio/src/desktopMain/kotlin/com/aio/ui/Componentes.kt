@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
@@ -292,6 +293,8 @@ fun PortadaBase(
     origenArriba: Boolean = false,
     /** Si la imagen es un GIF o WebP animado, se mueve (si no, su primer cuadro). */
     animada: Boolean = false,
+    /** La imagen se ve borrosa (episodios que aún no has visto). */
+    desenfocada: Boolean = false,
     contenido: @Composable () -> Unit,
 ) {
     val escala by animateFloatAsState(if (enfocada) 1.1f else 1f, tween(DuracionEnfoque, easing = CurvaEnfoque))
@@ -319,7 +322,9 @@ fun PortadaBase(
             .let { if (fondoMovil != null && imagen == null) it.fondoMovilCss(135f, *fondoMovil.toTypedArray()) else it.background(color) }
             .let { m -> if (alTocar != null) m.clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onClick = alTocar) else m },
     ) {
-        if (imagen != null) ImagenPortada(imagen, Modifier.fillMaxSize(), animada)
+        if (imagen != null) ImagenPortada(
+            imagen, Modifier.fillMaxSize().let { if (desenfocada) it.blur(16.dp) else it }, animada,
+        )
         // .cov: text-shadow 0 1px 3px rgba(0,0,0,.6) para todo el texto de adentro
         CompositionLocalProvider(LocalSombraTexto provides sombraTextoCss(Color.Black.copy(alpha = 0.6f), 0f, 1f, 3f)) {
             contenido()

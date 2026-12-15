@@ -170,11 +170,12 @@ internal fun PortadaConAvance(
     progreso: Float?,
     imagen: String? = null,
     insignia: (@Composable () -> Unit)? = null,
+    desenfocada: Boolean = false,
     alElegir: () -> Unit,
 ) {
     PortadaBase(
         color, enfocada, Modifier.accion(clave, 12.dp, anillo = false, alElegir = alElegir),
-        ancho = ancho, alto = alto, imagen = imagen,
+        ancho = ancho, alto = alto, imagen = imagen, desenfocada = desenfocada,
     ) {
         CajaCss(Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = if (progreso != null) 18.dp else 10.dp), alineacion = Alignment.BottomStart) {
             ColumnaCss {

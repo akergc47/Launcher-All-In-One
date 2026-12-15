@@ -193,7 +193,7 @@ fun PestanasCine(activa: PestanaCine, perfil: String?, modifier: Modifier = Modi
 }
 
 @Composable
-private fun AvisoCine(texto: String, alCerrar: () -> Unit) {
+internal fun AvisoCine(texto: String, alCerrar: () -> Unit) {
     LaunchedEffect(texto) { kotlinx.coroutines.delay(5000); alCerrar() }
     CajaCss(Modifier.fillMaxSize().padding(bottom = 58.dp), alineacion = Alignment.BottomCenter) {
         com.aio.ui.Vidrio(radio = 18.dp) {
