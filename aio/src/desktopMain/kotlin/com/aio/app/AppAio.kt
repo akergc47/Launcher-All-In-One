@@ -10,7 +10,6 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import com.aio.juegos.activo
 import com.aio.juegos.tiendaVisible
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -51,7 +50,6 @@ import com.aio.configuracion.PaginaClavesViva
 import com.aio.configuracion.SeccionAjustes
 import com.aio.datos.Muestra
 import com.aio.datos.MuestraCarrusel
-import com.aio.datos.MuestraPanel
 import com.aio.entrada.Boton
 import com.aio.entrada.Despachador
 import com.aio.entrada.LocalDespachador
@@ -60,30 +58,16 @@ import com.aio.entrada.ManejarEntrada
 import com.aio.entrada.ManejarMapa
 import com.aio.entrada.TipoEvento
 import com.aio.entrada.rememberMapaEnfoque
-import com.aio.inicio.EstiloInicio
 import com.aio.juegos.EstadoJuegos
 import com.aio.juegos.aBiblioteca
-import com.aio.datos.LocalAbrirJuego
 import com.aio.ui.CajaCss
 import com.aio.juegos.MotorJuegos
 import com.aio.juegos.PestanaJuegos
 import com.aio.inicio.InicioCarrusel
-import com.aio.inicio.InicioColumnas
-import com.aio.inicio.InicioConsola
-import com.aio.inicio.InicioEscritorio
-import com.aio.inicio.InicioMinimal
-import com.aio.inicio.InicioMosaico
-import com.aio.inicio.InicioPanel
 import com.aio.shell.AccionesBarra
 import com.aio.shell.BarraSuperior
 import com.aio.shell.LocalAccionesBarra
-import com.aio.shell.LocalModoEscritorio
 import com.aio.shell.Seccion
-import com.aio.temas.EditorTema
-import com.aio.temas.EstadoEditorTema
-import com.aio.temas.IdTema
-import com.aio.temas.InicioMiniEnPantalla
-import com.aio.temas.PaginaTemas
 import com.aio.ui.AioColores
 import com.aio.shell.EstadoSistema
 import com.aio.video.VideoInicioVivo
@@ -96,12 +80,21 @@ import com.aio.ui.pesoCss
 import com.aio.ui.texto
 import com.aio.ui.titulo
 
-/** Ancho de las ilustraciones: AIO se escala para que ocupen el ancho de la ventana. */
+/** Tamaño de las ilustraciones (1440 × 810 dp): AIO se escala para que ese tamaño quepa entero en la ventana. */
 private const val AnchoDiseno = 1440f
+private const val AltoDiseno = 810f
 
 /**
- * AIO: las secciones (Inicio, Juegos, Música, Cine), Configuración, los temas y el editor,
- * con control (XInput) y teclado. [cine] es el motor de Cine (Nuvio por dentro; null: Cine no está disponible).
+ * La escala de AIO para una ventana de [anchoPx] × [altoPx] píxeles: la mayor con la que el área de diseño
+ * (1440 × 810 dp) sigue cabiendo entera. En pantallas 16:9 y 16:10 (la Legion Go es 2560 × 1600) manda el ancho y en
+ * las más anchas (21:9) manda el alto, así nunca se recorta nada; el resto del alto o del ancho es espacio extra
+ * para el contenido. No depende del escalado de Windows (100 a 200 %): se parte de los píxeles reales de la ventana.
+ */
+internal fun escalaDeDiseno(anchoPx: Float, altoPx: Float): Float =
+    minOf(anchoPx / AnchoDiseno, altoPx / AltoDiseno).coerceAtLeast(0.5f)
+
+/**
+ * AIO: las secciones (Inicio, Juegos, Música, Cine) y Configuración, con control (XInput), teclado y mouse. [cine] es el motor de Cine (Nuvio por dentro; null: Cine no está disponible).
  * [musica] es el de Música (YouTube Music, «En mi PC» y libmpv; null: Música no está disponible).
  * [abrirEnlace] abre una página (en el navegador del sistema).
  */
@@ -143,33 +136,16 @@ fun AppAio(
     // la biblioteca de juegos (en las pruebas, en una carpeta temporal y sin buscar en las tiendas)
     val motores = remember { MotoresJuegos.crear(estado.persistir) }
     DisposableEffect(motores) { motores.iniciar(); onDispose { motores.detener() } }
-    // sonidos al navegar: los del tema del Inicio (o tus archivos), con el volumen de Configuración › Juegos
+    // sonidos al navegar: «Cristal», con el volumen de Configuración › Juegos; si la carpeta de sonidos tiene mover,
+    // elegir o atras (.wav u .ogg), suenan esos
     DisposableEffect(motores) {
         if (estado.persistir) com.aio.ui.SonidosNavegacion.ajustes = {
-            val t = estado.temaInicio ?: estado.temaElegido
-            val sonidos = com.aio.temas.OpcionesEditor.SonidosNavegar
-            val origen = estado.ajustesDe(t).sonidos ?: com.aio.temas.SonidosTema.DelTema
-            com.aio.ui.SonidosNavegacion.Ajustes(
-                sonido = sonidos[estado.personalizacionDe(t).sonido.coerceIn(sonidos.indices)],
-                volumen = motores.preferencias.sonidosVolumen,
-                misArchivos = if (origen == com.aio.temas.SonidosTema.MisArchivos) motores.carpetaSonidos.toFile() else null,
-                apagados = origen == com.aio.temas.SonidosTema.Apagados,
-            )
+            com.aio.ui.SonidosNavegacion.Ajustes(volumen = motores.preferencias.sonidosVolumen, misArchivos = motores.carpetaSonidos.toFile())
         }
         onDispose { com.aio.ui.SonidosNavegacion.ajustes = null }
     }
-    // Reglas de reproducción (PLAN-AIO.md): Cine, Juegos y Música. La música de fondo de los juegos se pausa según
-    // «Se pausa sola cuando» de Configuración › Juegos.
-    val reglas = remember {
-        com.aio.reproduccion.ReglasReproduccion { m ->
-            val p = motores.preferencias
-            when (m) {
-                com.aio.reproduccion.MotivoPausaFondo.Musica -> p.pausaMusica
-                com.aio.reproduccion.MotivoPausaFondo.Cine -> p.pausaCine
-                com.aio.reproduccion.MotivoPausaFondo.Juego -> p.pausaJuego
-            }
-        }
-    }
+    // Reglas de reproducción (PLAN-AIO.md): Cine, Juegos y Música
+    val reglas = remember { com.aio.reproduccion.ReglasReproduccion() }
     DisposableEffect(reglas, estadoCine, cine) {
         reglas.cine = object : com.aio.reproduccion.ControlCine {
             override val reproduciendo get() = estadoCine.reproduciendo
@@ -190,10 +166,7 @@ fun AppAio(
             }
             m.conectar(
                 com.aio.musica.ServiciosMusica(
-                    aviso = {
-                        estadoMusica.aviso = it
-                        avisoDeMotor(avisos, com.aio.avisos.CategoriaAviso.Musica, it, com.aio.avisos.IconoAviso.Musica, com.aio.avisos.DestinoAviso.Musica, fueraDe(estado, Seccion.Musica))
-                    },
+                    aviso = { estadoMusica.aviso = it },
                     copiar = { t -> runCatching { java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(java.awt.datatransfer.StringSelection(t), null) } },
                     alEmpezarMusica = { reglas.alEmpezarMusica() },
                     alPausarMusica = { reglas.alPausarMusica() },
@@ -222,10 +195,7 @@ fun AppAio(
                     estado.entradaAjustes = 0
                     estado.encima = Encima.Configuracion
                 },
-                aviso = {
-                    estadoCine.aviso = it
-                    avisoDeMotor(avisos, com.aio.avisos.CategoriaAviso.Cine, it, com.aio.avisos.IconoAviso.Cine, com.aio.avisos.DestinoAviso.Cine, fueraDe(estado, Seccion.Cine))
-                },
+                aviso = { estadoCine.aviso = it },
                 abrirEnlace = abrirEnlace,
                 alEmpezarReproduccion = { reglas.alEmpezarCine() },
                 alTerminarReproduccion = { reglas.alTerminarCine() },
@@ -249,7 +219,6 @@ fun AppAio(
             }
         }
         motores.biblioteca.alCerrarJuego = { ninguno ->
-            if (ninguno) alcance.launch { reglas.alCerrarJuego() }
             if (estado.persistir && ninguno && estado.generales.prioridadBajaEnJuego) com.aio.sistema.PrioridadProceso.poner(false)
             if (estado.persistir && ninguno && minimizadoPorJuego) {
                 minimizadoPorJuego = false
@@ -314,7 +283,7 @@ fun AppAio(
         onDispose { despachador.paraAio = { true }; despachador.menuRapidoFuera = null }
     }
     AtajoGlobalMenuRapido(estado.persistir && motores.preferencias.menuSobreJuegos && motores.biblioteca.abiertos.isNotEmpty(), despachador)
-    AvisosDeAio(avisos, estado, motores, musica, cine, despachador.hayControl)
+    AvisosDeAio(avisos, estado, motores, despachador.hayControl)
     // primer inicio y video de inicio: el asistente sale la primera vez; después, el video si está encendido
     var reproduccion by remember { mutableStateOf<ReproduccionVideo?>(null) }
     fun reproducirVideo(archivo: java.io.File) {
@@ -336,11 +305,11 @@ fun AppAio(
             .avisarSiUsaTecladoORaton(despachador)
             .onKeyEvent { despachador.tecla(it) }.focusRequester(foco).focusable(),
     ) {
-        // 1440 de diseño = el ancho de la ventana (en Big Picture y en escritorio)
-        val anchoPx = with(densidadOriginal) { maxWidth.toPx() }
-        val escala = Density((anchoPx / AnchoDiseno).coerceAtLeast(0.5f), if (estado.generales.textoGrande) 1.15f else 1f)
-        // «Modo Big Picture» (Configuración › Juegos › Menú rápido y Big Picture): al conectar un control, siempre o nunca
-        val escritorio = !motores.preferencias.modoBigPicture.activo(despachador.hayControl)
+        // AIO se dibuja a 1440 × 810 dp y se escala a los píxeles reales de la ventana (sea cual sea el escalado de Windows)
+        val escala = Density(
+            escalaDeDiseno(with(densidadOriginal) { maxWidth.toPx() }, with(densidadOriginal) { maxHeight.toPx() }),
+            if (estado.generales.textoGrande) 1.15f else 1f,
+        )
         val acciones = AccionesBarra(
             alElegirSeccion = { estado.seccion = it; estado.encima = Encima.Nada },
             alAbrirConfiguracion = { estado.encima = if (estado.encima == Encima.Configuracion) Encima.Nada else Encima.Configuracion },
@@ -351,7 +320,6 @@ fun AppAio(
             LocalAioTema provides AioTema(estado.acento),
             LocalDespachador provides despachador,
             LocalAccionesBarra provides acciones,
-            LocalModoEscritorio provides escritorio,
             LocalFocoRaiz provides foco,
             com.aio.shell.LocalEstadoSistema provides sistema,
             com.aio.avisos.LocalAvisos provides avisos,
@@ -391,14 +359,7 @@ fun AppAio(
                     else -> Box(Modifier.fillMaxSize()) {
                     when (estado.encima) {
                         Encima.Nada -> CajaCss(Modifier.fillMaxSize()) {
-                            // un clic (o A) en una portada del Inicio abre la página del juego
-                            CompositionLocalProvider(
-                                LocalAbrirJuego provides { j -> j.id?.let { juegos.ficha = it } },
-                                // una sugerencia del Inicio abre su página de Descubrir encima
-                                com.aio.datos.LocalAbrirSugerencia provides { id -> juegos.descarga = id },
-                            ) {
-                                SeccionActual(estado, motores, juegos, cine, estadoCine, densidadOriginal, abrirEnlace, musica, estadoMusica)
-                            }
+                            SeccionActual(estado, motores, juegos, cine, estadoCine, densidadOriginal, abrirEnlace, musica, estadoMusica)
                             CapasDeJuegos(motores, juegos, abrirEnlace)
                             // el mini reproductor de Música en las demás secciones
                             if (musica != null && estado.seccion != Seccion.Musica && (musica.ajustes.miniAlSalir || estadoMusica.miniPedido)) {
@@ -412,15 +373,13 @@ fun AppAio(
                             estado, abrirEnlace, motores, cine, estadoCine, musica, rutaLibmpv, version, ::reproducirVideo,
                             alEditarMenuRapido = { abrirMenuRapido(despachador.aparato, edicion = true) },
                         )
-                        Encima.Temas -> PantallaTemas(estado)
-                        Encima.Editor -> PantallaEditor(estado)
                         Encima.AnimacionInicio -> PantallaAnimacionInicio(estado, motores)
                     }
                     // encima de todo: los avisos, el centro de notificaciones y el menú principal
                     PilaAvisosViva(estado, avisos)
                     if (estado.centroAvisos) CentroAvisosVivo(estado, juegos, avisos)
                     if (estado.menuPrincipal) MenuPrincipalVivo(
-                        estado, motores, juegos, hayMusica = musica != null, hayCine = cine != null, enBigPicture = !escritorio,
+                        estado, motores, juegos, hayMusica = musica != null, hayCine = cine != null,
                         sistema = sistemaMenu, alCerrarAio = alCerrarAio,
                     )
                     }
@@ -432,7 +391,7 @@ fun AppAio(
                 if (apertura != null && enVideo == null && !estado.asistente) {
                     val menu: @Composable () -> Unit = {
                         MenuRapidoVivo(
-                            apertura, estado, motores, musica, avisos, sistemaMenu, despachador.hayControl, !escritorio, alcance,
+                            apertura, estado, motores, musica, avisos, sistemaMenu, despachador.hayControl, alcance,
                             alCerrar = ::cerrarMenuRapido, alIrAAio = ::irAAio,
                         )
                     }
@@ -495,7 +454,7 @@ private fun Pendiente(texto: String) {
     }
 }
 
-/** El Inicio: el tema puesto en el Inicio o, si no hay, el estilo elegido. Izquierda/derecha mueven el enfoque. */
+/** El Inicio (el Carrusel). Izquierda/derecha mueven el enfoque; A abre la página del juego enfocado. */
 @Composable
 private fun InicioActual(estado: EstadoAio, motores: MotoresJuegos, juegos: EstadoJuegos, musica: com.aio.musica.MotorMusica?) {
     val motor = motores.biblioteca
@@ -505,49 +464,13 @@ private fun InicioActual(estado: EstadoAio, motores: MotoresJuegos, juegos: Esta
         motor.juegos.filter { !it.hidden && (p?.tiendaVisible(it) ?: true) }.map { it.aBiblioteca(p?.horas ?: com.aio.juegos.HorasJugadas.Combinar) }
     }
     val reales = todos.isNotEmpty()
-    // de Juegos: la descarga que va y el catálogo de Descubrir (para «Para ti» y «Nuevo en tus fuentes»)
-    val dl = motores.descargas
-    val descarga = remember(dl.trabajos) { descargaReal(dl.trabajos) { dl.nombreJuego(it) } }
-    val md = motores.descubrir
-    val catalogo = remember(md.juegos, md.datos, md.precios, md.tipoCambio) {
-        md.juegos.map { j -> com.aio.juegos.VistaCatalogo.tarjeta(j, md.datos[j.clave], md.precio(j.clave)) }
-    }
-    val paraTi = remember(catalogo, todos) { paraTiReal(catalogo, todos) }
-    val nuevos = remember(catalogo) { catalogo.filter { it.portada != null }.sortedByDescending { it.agregado }.take(4) }
-    // Música: la canción del reproductor (una vez por segundo, no cuatro) y lo último que abriste
+    // Música: la canción del reproductor (una vez por segundo, no cuatro)
     val ultimaCancion by remember(musica) { androidx.compose.runtime.derivedStateOf(androidx.compose.runtime.structuralEqualityPolicy()) { musica?.ahora?.let(::ultimaCancionReal) } }
-    val estaSonando by remember(musica) { androidx.compose.runtime.derivedStateOf { musica?.ahora?.sonando == true } }
-    val recientesMusica = musica?.vistaInicio()?.recientes.orEmpty()
-    val columnaMusica = remember(ultimaCancion, estaSonando, recientesMusica) {
-        musica?.ahora?.let { columnaMusicaReal(it, recientesMusica) } ?: emptyList()
-    }
-    val datos = remember(todos, descarga, paraTi, ultimaCancion, columnaMusica) {
-        if (reales) datosInicioReales(todos, descarga, paraTi, ultimaCancion, columnaMusica) else Muestra.inicio
-    }
-    val panel = remember(todos, motor.sesiones, motor.amigos.amigos, motor.amigos.leida, descarga, nuevos) {
-        if (reales) panelReal(todos, motor.sesiones, descarga, nuevos, motor.amigos.amigos, motor.amigos.leida) else MuestraPanel.panel
-    }
+    val datos = remember(ultimaCancion) { com.aio.datos.DatosInicio(seguirViendo = null, ultimaCancion = ultimaCancion) }
     val carrusel = remember(todos) { if (reales) carruselReal(todos) else MuestraCarrusel.juegos }
-    val tema = estado.temaInicio
-    val total = when {
-        tema == null && estado.estiloInicio == EstiloInicio.Carrusel -> carrusel.size
-        else -> datos.recientes.size
-    }
+    val total = carrusel.size
     ManejarEntrada { e ->
         if (!e.baja) return@ManejarEntrada false
-        if (tema == null && estado.estiloInicio == EstiloInicio.Columnas) {
-            val c = datos.columnas ?: return@ManejarEntrada false
-            val filas = listOf(c.juegos, c.musica, c.cine).map { it.size }
-            when (e.boton) {
-                Boton.Izquierda -> estado.columnaInicio = (estado.columnaInicio - 1).coerceAtLeast(0)
-                Boton.Derecha -> estado.columnaInicio = (estado.columnaInicio + 1).coerceAtMost(2)
-                Boton.Arriba -> estado.enfocadoInicio = (estado.enfocadoInicio - 1).coerceAtLeast(0)
-                Boton.Abajo -> estado.enfocadoInicio = (estado.enfocadoInicio + 1).coerceAtMost(filas[estado.columnaInicio] - 1)
-                else -> return@ManejarEntrada false
-            }
-            estado.enfocadoInicio = estado.enfocadoInicio.coerceAtMost(filas[estado.columnaInicio] - 1)
-            return@ManejarEntrada true
-        }
         when (e.boton) {
             Boton.Izquierda -> { estado.enfocadoInicio = (estado.enfocadoInicio - 1).coerceAtLeast(0); true }
             Boton.Derecha -> { estado.enfocadoInicio = (estado.enfocadoInicio + 1).coerceAtMost(total - 1); true }
@@ -555,28 +478,14 @@ private fun InicioActual(estado: EstadoAio, motores: MotoresJuegos, juegos: Esta
             Boton.A -> {
                 if (e.tipo != TipoEvento.Pulsar) return@ManejarEntrada true
                 val f = estado.enfocadoInicio.coerceIn(0, (total - 1).coerceAtLeast(0))
-                val id = if (tema == null && estado.estiloInicio == EstiloInicio.Carrusel) carrusel.getOrNull(f)?.id
-                else if (tema == null && estado.estiloInicio == EstiloInicio.Mosaico) datos.recientes.firstOrNull()?.id
-                else datos.recientes.getOrNull(f)?.id
-                id?.let { juegos.ficha = it }
+                carrusel.getOrNull(f)?.id?.let { juegos.ficha = it }
                 true
             }
             else -> false
         }
     }
     val f = estado.enfocadoInicio.coerceIn(0, (total - 1).coerceAtLeast(0))
-    when {
-        tema != null -> InicioMiniEnPantalla(tema)
-        else -> when (estado.estiloInicio) {
-            EstiloInicio.Consola -> InicioConsola(datos, enfocado = f)
-            EstiloInicio.Escritorio -> InicioEscritorio(datos, enfocado = f)
-            EstiloInicio.Mosaico -> InicioMosaico(datos)
-            EstiloInicio.Panel -> InicioPanel(panel)
-            EstiloInicio.Carrusel -> InicioCarrusel(datos, carrusel, f, MuestraCarrusel.filtros)
-            EstiloInicio.Minimal -> InicioMinimal(datos, enfocado = f)
-            EstiloInicio.Columnas -> InicioColumnas(datos, columna = estado.columnaInicio, renglon = estado.enfocadoInicio)
-        }
-    }
+    InicioCarrusel(datos, carrusel, f, MuestraCarrusel.filtros)
 }
 
 /** Configuración con su enfoque: B cierra; LT/RT cambian de sección de Configuración. */
@@ -634,27 +543,22 @@ private fun PantallaConfiguracion(
                     }
                 estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 0 -> PaginaBibliotecaPortadas(motores.preferencias)
                 estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 1 -> PaginaTiendasViva(estado, motores)
-                estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 3 -> PaginaSonidosViva(estado, motores)
-                estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 5 -> com.aio.configuracion.PaginaMenuRapido(
-                    motores.preferencias, enBigPicture = !com.aio.shell.LocalModoEscritorio.current,
+                estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 2 -> PaginaSonidosViva(estado, motores)
+                estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 4 -> com.aio.configuracion.PaginaMenuRapido(
+                    motores.preferencias,
                     accesos = com.aio.menus.leerAccesos(motores.preferencias.menuRapido).size,
                     alEditarAccesos = alEditarMenuRapido,
                     alRestablecer = { motores.preferencias.menuRapido = "" },
                 )
                 estado.seccionAjustes == SeccionAjustes.General && estado.entradaAjustes == 8 -> PaginaNotificacionesViva(estado)
-                estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 6 -> PaginaRendimientoViva(motores)
-                estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 7 ->
+                estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 5 -> PaginaRendimientoViva(motores)
+                estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 6 ->
                     com.aio.configuracion.PaginaEstadisticasCalificaciones(
                         motores.preferencias,
                         conOpenCritic = remember(estado.entradaAjustes) { clavesPuestas() }.contains(com.aio.configuracion.ServicioClave.OpenCritic),
                         acciones = com.aio.configuracion.AccionesMasJuegos(alAbrirClave = { abrirClave(estado, it) }),
                     )
-                estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 4 -> PaginaFuentesViva(estado, motores)
-                estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 2 -> PaginaTemaDelInicio(
-                    estado,
-                    alVerTemas = { estado.encima = Encima.Temas },
-                    alEditar = { estado.encima = Encima.Editor },
-                )
+                estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 3 -> PaginaFuentesViva(estado, motores)
                 else -> Texto(
                     "Esta parte de Configuración llega en un próximo bloque.",
                     texto(14.sp, color = AioColores.Apagado), Modifier.padding(start = 4.dp, top = 8.dp),
@@ -664,58 +568,14 @@ private fun PantallaConfiguracion(
     }
 }
 
-/** Los 12 temas en pantalla completa: elegir una tarjeta pone ese tema; B regresa a Configuración. */
-@Composable
-private fun PantallaTemas(estado: EstadoAio) {
-    val mapa = rememberMapaEnfoque()
-    ManejarMapa(mapa) { e ->
-        if (e.tipo == TipoEvento.Pulsar && e.boton == Boton.B) { estado.encima = Encima.Configuracion; true } else false
-    }
-    CompositionLocalProvider(LocalMapaEnfoque provides mapa) {
-        PaginaTemas(
-            estado.ajustesDe(estado.temaElegido),
-            Modifier.fillMaxSize(),
-            alElegir = { estado.elegirTema(it) },
-            alCambiarAjustes = { estado.cambiarAjustesTema(estado.temaElegido, it) },
-        )
-    }
-}
-
-/** El editor del tema elegido. Guardar lo guarda y regresa; cancelar regresa sin guardar. */
-@Composable
-private fun PantallaEditor(estado: EstadoAio) {
-    val t = estado.temaElegido
-    val editor = remember(t) { EstadoEditorTema(estado.personalizacionDe(t)) }
-    fun salir() { estado.encima = Encima.Configuracion }
-    EditorTema(
-        editor,
-        nombre = "${t.nombre} (mi versión)",
-        alCambiarTema = { estado.encima = Encima.Temas },
-        alGuardar = { estado.personalizaciones[t] = editor.guardada; estado.guardar(); salir() },
-        alCancelar = { salir() },
-    )
-}
-
-/** Sonidos, música y animaciones con lo de verdad: el sonido y la animación de Jugar son los del tema que usas. */
+/** Sonidos y animaciones con lo de verdad. */
 @Composable
 private fun PaginaSonidosViva(estado: EstadoAio, motores: MotoresJuegos) {
-    val t = estado.temaInicio ?: estado.temaElegido
-    val p = estado.personalizacionDe(t)
-    val sonidos = com.aio.temas.OpcionesEditor.SonidosNavegar
-    val animaciones = com.aio.temas.OpcionesEditor.AnimacionesJugar
-    fun cambiar(nueva: com.aio.temas.PersonalizacionTema) {
-        estado.personalizaciones[t] = nueva
-        estado.guardar()
-    }
     PaginaSonidos(
         motores.preferencias,
-        sonidoTema = sonidos[p.sonido.coerceIn(sonidos.indices)],
-        animacionJugar = animaciones[p.animacion.coerceIn(animaciones.indices)],
         carpetaSonidos = motores.carpetaSonidos.toString(),
         animacionInicio = com.aio.juegos.AnimacionesInicio.first { it.n == motores.preferencias.animacionInicio }.nombre,
         acciones = com.aio.configuracion.AccionesAjustesJuegos(
-            alSonidoTema = { cambiar(p.copy(sonido = (p.sonido + 1) % sonidos.size)) },
-            alAnimacionJugar = { cambiar(p.copy(animacion = (p.animacion + 1) % animaciones.size)) },
             alAbrirSonidos = { runCatching { java.awt.Desktop.getDesktop().open(motores.carpetaSonidos.toFile()) } },
             alAnimacionInicio = { estado.encima = Encima.AnimacionInicio },
         ),
@@ -899,7 +759,7 @@ private fun PaginaCarpetasViva(motores: MotoresJuegos) {
     val alcance = rememberCoroutineScope()
     val raiz = motores.biblioteca.carpetas.root
     val rutas = listOf(
-        Triple("Datos de AIO", "Ajustes, temas y lo que AIO guarda", com.aio.datos.Rutas.datos.toPath()),
+        Triple("Datos de AIO", "Ajustes y lo que AIO guarda", com.aio.datos.Rutas.datos.toPath()),
         Triple("Juegos", "Tu biblioteca, portadas elegidas, sonidos y fuentes", raiz),
         Triple("Descargas de juegos", "Donde se guardan los juegos que bajas", java.nio.file.Paths.get(motores.descargas.carpetaJuegos)),
     )
@@ -942,19 +802,6 @@ private fun megasOGigas(bytes: Long): String {
     val mb = bytes / 1_048_576.0
     return if (mb >= 1024) "%.1f GB".format(java.util.Locale.US, mb / 1024) else "${Math.round(mb)} MB"
 }
-
-/** Un aviso de un motor («No se pudo bajar «x»: error» → título y detalle) para el centro de notificaciones. */
-private fun avisoDeMotor(
-    avisos: com.aio.avisos.ServicioAvisos, cat: com.aio.avisos.CategoriaAviso, texto: String, icono: com.aio.avisos.IconoAviso,
-    destino: com.aio.avisos.DestinoAviso, emergente: Boolean,
-) {
-    val i = texto.indexOf(": ")
-    val (titulo, detalle) = if (i in 1 until texto.length - 2) texto.substring(0, i) to texto.substring(i + 2) else texto to ""
-    avisos.mandar(cat, titulo, detalle, icono, abrir = destino, emergente = emergente)
-}
-
-/** No se está viendo esa sección (su propio aviso no se ve: el de AIO sí debe salir). */
-private fun fueraDe(estado: EstadoAio, s: Seccion) = estado.seccion != s || estado.encima != Encima.Nada
 
 /** La ventana de AIO (la que se llama «AIO»; si no, la primera ventana visible). */
 private fun ventanaAio(): java.awt.Frame? =

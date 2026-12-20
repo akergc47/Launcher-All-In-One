@@ -2,20 +2,15 @@ package com.aio.ui
 
 import java.io.File
 import kotlin.test.Test
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SonidosTest {
-    @Test fun losSonidosDeLosTemas() {
-        for (n in listOf("Cristal", "Clic", "Burbuja", "Retro 8-bit", "Campanita")) {
-            val pcm = assertNotNull(SonidosNavegacion.sintetizar(n, 1.0, 50), n)
-            assertTrue(pcm.size in 2_000..30_000, "$n: ${pcm.size}")
-            assertTrue(pcm.any { it != 0.toByte() }, n)
-        }
-        assertNull(SonidosNavegacion.sintetizar("Ninguno", 1.0, 50))
+    @Test fun elSonidoCristal() {
+        val pcm = SonidosNavegacion.cristal(1.0, 50)
+        assertTrue(pcm.size in 2_000..30_000, "${pcm.size}")
+        assertTrue(pcm.any { it != 0.toByte() })
         // sin volumen no suena
-        assertTrue(SonidosNavegacion.sintetizar("Cristal", 1.0, 0)!!.all { it == 0.toByte() })
+        assertTrue(SonidosNavegacion.cristal(1.0, 0).all { it == 0.toByte() })
     }
 
     private fun recurso(n: String) = File(SonidosTest::class.java.getResource("/sonidos/$n")!!.toURI())

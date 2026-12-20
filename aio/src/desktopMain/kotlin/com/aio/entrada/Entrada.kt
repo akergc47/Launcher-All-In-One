@@ -45,7 +45,7 @@ class Despachador {
     var aparato by mutableStateOf(Aparato.Control)
         private set
 
-    /** ¿Hay un control conectado? (cambia el modo Big Picture / escritorio). */
+    /** ¿Hay un control conectado? */
     var hayControl by mutableStateOf(false)
         internal set
 

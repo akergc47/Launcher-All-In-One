@@ -167,7 +167,7 @@ fun PaginaActualizacionesRespaldo(d: DatosRespaldo, a: AccionesRespaldo = Accion
     }
     Grupo("Respaldo") {
         FilaAjuste(
-            AioIconos.Descargar, "Guardar un respaldo", "Todos tus ajustes, temas, biblioteca de juegos y de Música en un solo archivo .zip", linea = true,
+            AioIconos.Descargar, "Guardar un respaldo", "Todos tus ajustes, biblioteca de juegos y de Música en un solo archivo .zip", linea = true,
             Modifier.accion("respaldoExportar", 12.dp, alElegir = a.alExportar),
         ) {
             Texto("Guardar…", texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)

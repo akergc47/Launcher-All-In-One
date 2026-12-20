@@ -60,7 +60,7 @@ class MenusTest {
         val propios = listOf(FuncionMenu.Captura, FuncionMenu.Volumen, FuncionMenu.Lossless)
         assertEquals(propios, leerAccesos(escribirAccesos(propios)))
         assertEquals(listOf(FuncionMenu.Brillo), leerAccesos("Brillo,NoExiste,Brillo"), "sin repetidos ni nombres viejos")
-        assertEquals(16, AccesosDeFabrica.size)
+        assertEquals(14, AccesosDeFabrica.size)
     }
 
     @Test fun edicionMueveQuitaYAgrega() {
@@ -138,8 +138,8 @@ class MenusTest {
         assertEquals(1, s.historial.size)
         assertEquals(1, s.enPantalla.size)
         assertEquals(1, s.sinLeer)
-        ajustes.apagadas = setOf(CategoriaAviso.Musica)
-        assertNull(s.mandar(CategoriaAviso.Musica, "Playlist importada"), "una categoría apagada no avisa")
+        ajustes.apagadas = setOf(CategoriaAviso.Descargas)
+        assertNull(s.mandar(CategoriaAviso.Descargas, "Otro juego está listo"), "una categoría apagada no avisa")
         ajustes.emergentes = false
         assertNotNull(s.mandar(CategoriaAviso.Juegos, "Algo falló"))
         assertEquals(1, s.enPantalla.size, "sin avisos emergentes solo queda en el centro")
@@ -157,12 +157,12 @@ class MenusTest {
         assertEquals(1, detras.historial.size)
         // se guardan
         val p = java.util.Properties()
-        val a = AjustesAvisos().apply { emergentes = false; duracion = 10; apagadas = setOf(CategoriaAviso.Cine) }
+        val a = AjustesAvisos().apply { emergentes = false; duracion = 10; apagadas = setOf(CategoriaAviso.Sistema) }
         a.escribir(p)
         val b = AjustesAvisos().apply { leer(p) }
         assertEquals(false, b.emergentes)
         assertEquals(10, b.duracion)
-        assertEquals(setOf(CategoriaAviso.Cine), b.apagadas)
+        assertEquals(setOf(CategoriaAviso.Sistema), b.apagadas)
     }
 
     private fun tecla(escena: ImageComposeScene, tecla: Key, alt: Boolean = false) {

@@ -16,7 +16,6 @@ import com.aio.juegos.EstadoJuegos
 import com.aio.juegos.PestanaJuegos
 import com.aio.juegos.OrdenDescubrir
 import com.aio.shell.Seccion
-import com.aio.temas.IdTema
 import com.aio.ui.LocalRegistroMedidas
 import com.aio.ui.RegistroMedidas
 import org.jetbrains.skia.EncodedImageFormat
@@ -145,7 +144,7 @@ class AppAioTest {
 
     /** Rendimiento en juego: «Atajo de Lossless Scaling» espera la combinación y la guarda; Esc cancela. */
     @Test fun atajoDeLosslessConElTeclado() = enHiloUi {
-        val estado = EstadoAio(persistir = false).apply { encima = Encima.Configuracion; seccionAjustes = SeccionAjustes.Juegos; entradaAjustes = 6 }
+        val estado = EstadoAio(persistir = false).apply { encima = Encima.Configuracion; seccionAjustes = SeccionAjustes.Juegos; entradaAjustes = 5 }
         val registro = RegistroMedidas()
         val e = escena(estado, registro)
         try {
@@ -175,15 +174,5 @@ class AppAioTest {
             tecla(e, Key.Escape)
             assertEquals(Encima.Nada, estado.encima, "después de esperar el atajo, B vuelve a cerrar Configuración")
         } finally { e.close() }
-    }
-
-    @Test fun paginasDeTemas() = enHiloUi {
-        val estado = EstadoAio(persistir = false).apply { encima = Encima.Configuracion; seccionAjustes = SeccionAjustes.Juegos; entradaAjustes = 2 }
-        val e = escena(estado)
-        try { e.render(0); guardar(e, "App_TemaDelInicio") } finally { e.close() }
-        val conTema = EstadoAio(persistir = false).apply { elegirTema(IdTema.Verde) }
-        val e2 = escena(conTema)
-        try { e2.render(0); guardar(e2, "App_InicioVerde") } finally { e2.close() }
-        assertEquals(IdTema.Verde, conTema.temaInicio)
     }
 }

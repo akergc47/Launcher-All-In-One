@@ -259,7 +259,7 @@ private fun PanelPortadas(d: FichaDatos, estado: EstadoFicha) {
         d.formatosPortada.forEach { ChipVidrio(it) }
     }
     Texto(
-        "Cada portada se descarga en todos los formatos para que se vea bien en cualquier tema. Animadas en WebP ligero (≈ 1–3 MB).",
+        "Cada portada se descarga en todos los formatos para que se vea bien en cualquier pantalla. Animadas en WebP ligero (≈ 1–3 MB).",
         texto(12.sp, color = AioColores.TextoSecundario),
     )
 }

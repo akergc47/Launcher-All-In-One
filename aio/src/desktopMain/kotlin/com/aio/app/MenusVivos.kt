@@ -34,7 +34,6 @@ import com.aio.entrada.ManejarMapa
 import com.aio.entrada.TipoEvento
 import com.aio.entrada.rememberMapaEnfoque
 import com.aio.juegos.EstadoJuegos
-import com.aio.juegos.ModoBigPicture
 import com.aio.juegos.PestanaJuegos
 import com.aio.juegos.motor.DownloadState
 import com.aio.menus.AccionEnergia
@@ -108,7 +107,6 @@ internal fun MenuRapidoVivo(
     avisos: ServicioAvisos,
     sistema: SistemaMenu,
     hayControl: Boolean,
-    enBigPicture: Boolean,
     alcance: CoroutineScope,
     alCerrar: (devolverFoco: Boolean) -> Unit,
     alIrAAio: (() -> Unit) -> Unit,
@@ -170,8 +168,6 @@ internal fun MenuRapidoVivo(
         when (f) {
             FuncionMenu.Wifi -> radios?.get("WiFi") == true
             FuncionMenu.Bluetooth -> radios?.get("Bluetooth") == true
-            FuncionMenu.BigPicture -> enBigPicture
-            FuncionMenu.ModoEscritorio -> !enBigPicture
             else -> false
         }
     }
@@ -307,8 +303,6 @@ internal fun MenuRapidoVivo(
                     if (error != null) aviso("Lossless Scaling", error, IconoAviso.Error, alerta = true, cat = CategoriaAviso.Juegos)
                 }
             }
-            FuncionMenu.BigPicture -> p.modoBigPicture = ModoBigPicture.Siempre
-            FuncionMenu.ModoEscritorio -> p.modoBigPicture = ModoBigPicture.Nunca
             FuncionMenu.Musica -> alIrAAio { estado.seccion = Seccion.Musica; estado.encima = Encima.Nada }
         }
     }
@@ -393,7 +387,6 @@ internal fun MenuPrincipalVivo(
     juegos: EstadoJuegos,
     hayMusica: Boolean,
     hayCine: Boolean,
-    enBigPicture: Boolean,
     sistema: SistemaMenu,
     alCerrarAio: (() -> Unit)?,
 ) {
@@ -433,8 +426,6 @@ internal fun MenuPrincipalVivo(
         add(EntradaPrincipal(
             "energia", "Energía", { AioIconos.Apagar },
             sub = buildList {
-                if (enBigPicture) add(EntradaPrincipal("modo", "Salir de Big Picture (modo escritorio)", { AioIconos.Monitor }) { p.modoBigPicture = ModoBigPicture.Nunca; cerrar() })
-                else add(EntradaPrincipal("modo", "Entrar a Big Picture", { AioIconos.Tv }) { p.modoBigPicture = ModoBigPicture.Siempre; cerrar() })
                 for (a in AccionEnergia.entries) add(EntradaPrincipal("e:${a.name}", a.nombre, a.icono, confirmar = a.confirmar) {
                     cerrar()
                     Thread { sistema.energia(a) }.apply { isDaemon = true }.start()
@@ -484,8 +475,6 @@ internal fun CentroAvisosVivo(estado: EstadoAio, juegos: EstadoJuegos, avisos: S
                 when (a.abrir) {
                     DestinoAviso.DescargasJuegos -> { estado.seccion = Seccion.Juegos; juegos.ficha = null; juegos.descarga = null; juegos.pestana = PestanaJuegos.Descargas }
                     DestinoAviso.Juegos -> estado.seccion = Seccion.Juegos
-                    DestinoAviso.Musica -> estado.seccion = Seccion.Musica
-                    DestinoAviso.Cine, DestinoAviso.DescargasCine -> estado.seccion = Seccion.Cine
                     null -> return@CentroNotificaciones
                 }
                 estado.encima = Encima.Nada
@@ -514,16 +503,14 @@ internal fun PilaAvisosViva(estado: EstadoAio, avisos: ServicioAvisos) {
 
 /**
  * Lo que ya pasa en AIO, como avisos: un control que se conecta o se suelta, las descargas de juegos que terminan o
- * fallan, lo que falla al abrir un juego, lo que avisa el motor de Música (y las playlists importadas) y las descargas
- * de Cine. Lo que la pantalla de donde viene ya muestra no sale abajo, solo queda en el centro.
+ * fallan y lo que falla al abrir un juego. Lo que la pantalla de donde viene ya muestra no sale abajo, solo queda en el
+ * centro. Música y Cine no mandan avisos: lo suyo se ve dentro de su propia pantalla.
  */
 @Composable
 internal fun AvisosDeAio(
     avisos: ServicioAvisos,
     estado: EstadoAio,
     motores: MotoresJuegos,
-    musica: com.aio.musica.MotorMusica?,
-    cine: com.aio.cine.MotorCine?,
     hayControl: Boolean,
 ) {
     // controles (XInput): solo los cambios después de abrir AIO
@@ -559,36 +546,6 @@ internal fun AvisosDeAio(
             CategoriaAviso.Juegos, "Algo falló en Juegos", error, IconoAviso.Error, alerta = true, abrir = DestinoAviso.Juegos,
             emergente = estado.seccion != Seccion.Juegos || estado.encima != Encima.Nada,
         )
-    }
-    // Música: las playlists importadas
-    if (musica != null) {
-        val imp = musica.vistaImportacion()
-        val terminada = imp?.terminada == true
-        LaunchedEffect(terminada, imp?.nombre) {
-            if (terminada && imp != null) {
-                if (imp.error != null) avisos.mandar(CategoriaAviso.Musica, "No se pudo importar «${imp.nombre}»", imp.error, IconoAviso.Error, alerta = true, abrir = DestinoAviso.Musica)
-                else avisos.mandar(CategoriaAviso.Musica, "Playlist importada", "«${imp.nombre}» · ${imp.encontradas} de ${imp.total} canciones", IconoAviso.Musica, abrir = DestinoAviso.Musica)
-            }
-        }
-    }
-    // Cine: las descargas que terminan o fallan
-    if (cine != null) DescargasCineAvisos(cine, avisos)
-}
-
-@Composable
-private fun DescargasCineAvisos(cine: com.aio.cine.MotorCine, avisos: ServicioAvisos) {
-    val v = cine.vistaDescargas()
-    val estados = remember { HashMap<String, com.aio.cine.EstadoDescargaCine>() }
-    LaunchedEffect(v.descargas) {
-        for (d in v.descargas) {
-            val antes = estados.put(d.id, d.estado)
-            if (antes == null || antes == d.estado) continue
-            when (d.estado) {
-                com.aio.cine.EstadoDescargaCine.Completa -> avisos.mandar(CategoriaAviso.Descargas, "${d.titulo} está listo", "Se puede ver sin conexión en Cine", IconoAviso.Cine, abrir = DestinoAviso.DescargasCine)
-                com.aio.cine.EstadoDescargaCine.Fallida -> avisos.mandar(CategoriaAviso.Descargas, "No se pudo bajar ${d.titulo}", d.error.orEmpty(), IconoAviso.Error, alerta = true, abrir = DestinoAviso.DescargasCine)
-                else -> {}
-            }
-        }
     }
 }
 

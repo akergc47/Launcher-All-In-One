@@ -85,9 +85,8 @@ fun SeccionMusica(
     enfoqueInicial: Any? = null,
 ) {
     val arriba = estado.arriba
-    val escritorio = com.aio.shell.LocalModoEscritorio.current
     // un mapa de enfoque por pantalla (al volver, cada una empieza sin nada marcado, como Juegos y Cine)
-    val mapa = remember(arriba, estado.pestana, escritorio) { MapaEnfoque().apply { enfocado = enfoqueInicial } }
+    val mapa = remember(arriba, estado.pestana) { MapaEnfoque().apply { enfocado = enfoqueInicial } }
     val objetivos = remember(mapa) { HashMap<Any, ObjetivoMenu>() }
     val focoRaiz = com.aio.app.LocalFocoRaiz.current
     val hayVentana = estado.menu != null || estado.elegirPlaylist != null || estado.importar != null || estado.nombrar != null || estado.menuCrear
@@ -98,36 +97,12 @@ fun SeccionMusica(
     }
     CompositionLocalProvider(LocalMapaEnfoque provides mapa, LocalObjetivos provides objetivos, com.aio.shell.LocalAccionesBarra provides accionesBarra) {
         Box(modifier.fillMaxSize()) {
-            val enLetras = escritorio && arriba == null && estado.pestana == PestanaMusica.Letras
-            ColumnaCss(
-                Modifier.fillMaxSize().let { m ->
-                    if (enLetras) m.fondoLetras(motor.ajustes.estiloLetras) else if (escritorio) m.background(Color.Black) else m.fondoBigPicture()
-                }.clipToBounds(),
-            ) {
+            ColumnaCss(Modifier.fillMaxSize().fondoBigPicture().clipToBounds()) {
                 BarraSuperior(activa = Seccion.Musica)
-                if (enLetras) {
-                    LetrasMusica(motor, estado, Modifier.pesoCss(1f).fillMaxWidth())
-                    BarraReproduccionMusica(motor, estado, alMini = { estado.miniPedido = true; alSalir() })
-                } else if (escritorio) {
-                    FilaCss(Modifier.pesoCss(1f).fillMaxWidth().padding(horizontal = 8.dp), separacion = 8.dp, alinear = com.aio.ui.AlinearCss.Estirar) {
-                        val abierta = (arriba as? PantallaMusica.Coleccion)?.ref
-                        BibliotecaMusica(motor, estado, abierta)
-                        val centro = Modifier.pesoCss(1f).fillMaxHeight()
-                        if (arriba == null && estado.pestana == PestanaMusica.Inicio) {
-                            CentroInicioMusica(motor, estado, centro)
-                            PanelAhoraMusica(motor, estado)
-                        } else Box(centro.clip(RoundedCornerShape(10.dp)).background(FondoPanelMusica)) {
-                            if (arriba == null && estado.pestana == PestanaMusica.Buscar) BuscarMusica(motor, estado)
-                            else if (arriba is PantallaMusica.Coleccion) AlbumMusica(motor, estado, arriba.ref)
-                            else if (arriba == null && estado.pestana == PestanaMusica.Descargas) AlbumMusica(motor, estado, RefColeccion.Descargas)
-                            else CentroMinimo(motor, estado, arriba)
-                        }
-                    }
-                    BarraReproduccionMusica(motor, estado, alMini = { estado.miniPedido = true; alSalir() })
-                } else ContenidoBigPicture(motor, estado, arriba, alAbrirAjustes)
+                ContenidoBigPicture(motor, estado, arriba, alAbrirAjustes)
             }
             if (estado.menuCrear) MenuCrearMusica(motor, estado)
-            estado.menu?.let { if (escritorio) MenuEscritorioMusica(motor, estado, it) else MenuVidrioMusica(motor, estado, it) }
+            estado.menu?.let { MenuVidrioMusica(motor, estado, it) }
             estado.elegirPlaylist?.let { ElegirPlaylistMinima(motor, estado, it) }
             estado.nombrar?.let { NombrarPlaylistVentana(motor, estado, it) }
             estado.importar?.let { ImportarMusica(motor, estado, it, focoRaiz) }

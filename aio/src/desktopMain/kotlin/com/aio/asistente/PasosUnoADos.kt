@@ -37,31 +37,14 @@ import com.aio.ui.tarjeta
 import com.aio.ui.texto
 import com.aio.ui.titulo
 
-/** «¿Cómo lo vas a usar más?»: decide el modo Big Picture (Configuración › Juegos › Menú rápido y Big Picture). */
-enum class ModoUso(val titulo: String) {
-    Control("Con control"),
-    TecladoMouse("Con teclado y mouse"),
-    Ambos("Con ambos"),
-    Tactil("Pantalla táctil"),
-}
-
-/** Lo que dice el paso 1 debajo de los botones, según lo elegido. */
-fun ModoUso.explicacion(): String = when (this) {
-    ModoUso.Control -> "AIO se maneja siempre con control (Big Picture), conectado o no."
-    ModoUso.TecladoMouse, ModoUso.Tactil -> "AIO se queda siempre en modo escritorio, con o sin control conectado."
-    ModoUso.Ambos -> "Esto decide si AIO abre en Big Picture o en modo escritorio. Cambia solo cuando conectas o sueltas el control."
-}
-
 /**
  * Paso 1: «Bienvenido a AIO» (PrimerInicioBienvenida). El idioma es solo informativo: AIO está en español (México).
  * [avisoRespaldo]: lo que pasó con «Traer mis ajustes de otra PC».
  */
 @Composable
 fun PrimerInicioBienvenida(
-    modo: ModoUso,
     modifier: Modifier = Modifier,
     avisoRespaldo: String? = null,
-    alElegirModo: (ModoUso) -> Unit = {},
     alTraerAjustes: () -> Unit = {},
     nav: NavegacionPaso = NavegacionPaso(alAtras = null),
 ) {
@@ -93,28 +76,6 @@ fun PrimerInicioBienvenida(
                     Texto("Único idioma de AIO", texto(12.sp, color = AioColores.Apagado), sinCorte = true)
                 }
             }
-        }
-        ColumnaCss(separacion = 10.dp) {
-            Texto("¿Cómo lo vas a usar más?", texto(14.sp, FontWeight.Bold))
-            FilaCss(separacion = 8.dp, envolver = true) {
-                for (m in ModoUso.entries) {
-                    val activo = m == modo
-                    Boton(
-                        Modifier.accion("modo:$m", 999.dp) { alElegirModo(m) },
-                        fondo = if (activo) Color(0xFFF2F4F8) else AioColores.Boton,
-                        forma = RoundedCornerShape(999.dp),
-                        relleno = PaddingValues(vertical = 9.dp, horizontal = 16.dp),
-                        clase = "chip",
-                    ) {
-                        Texto(
-                            m.titulo,
-                            texto(14.sp, if (activo) FontWeight.ExtraBold else FontWeight.Normal, if (activo) Color(0xFF0B0D12) else AioColores.TextoSecundario),
-                            sinCorte = true,
-                        )
-                    }
-                }
-            }
-            Texto(modo.explicacion(), texto(12.sp, color = AioColores.Apagado))
         }
         ColumnaCss(Modifier.alinearCss(AlinearCss.Inicio), separacion = 6.dp) {
             Boton(

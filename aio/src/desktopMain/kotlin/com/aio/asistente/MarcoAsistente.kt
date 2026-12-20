@@ -17,7 +17,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aio.configuracion.lineaAbajo
 import com.aio.entrada.accion
-import com.aio.inicio.PasosAsistente
 import com.aio.ui.AioColores
 import com.aio.ui.AlinearCss
 import com.aio.ui.Boton
@@ -31,7 +30,7 @@ import com.aio.ui.texto
 import com.aio.ui.titulo
 
 /*
- * El asistente de primer inicio (8 pasos): el marco común de PrimerInicio*.dc.html. Panel de pasos a la izquierda
+ * El asistente de primer inicio (7 pasos): el marco común de PrimerInicio*.dc.html. Panel de pasos a la izquierda
  * (300 px) y a la derecha el título, el contenido del paso y abajo Atrás, Omitir y Siguiente.
  */
 

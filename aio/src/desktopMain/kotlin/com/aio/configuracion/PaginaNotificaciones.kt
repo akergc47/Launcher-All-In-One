@@ -48,7 +48,5 @@ private fun iconoDe(c: CategoriaAviso) = when (c) {
     CategoriaAviso.Dispositivos -> AioIconos.Juegos
     CategoriaAviso.Descargas -> AioIconos.Descargar
     CategoriaAviso.Juegos -> AioIconos.Biblioteca
-    CategoriaAviso.Musica -> AioIconos.Musica
-    CategoriaAviso.Cine -> AioIconos.Cine
     CategoriaAviso.Sistema -> AioIconos.Camara
 }

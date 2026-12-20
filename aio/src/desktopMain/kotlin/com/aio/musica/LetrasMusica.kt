@@ -61,26 +61,8 @@ import com.aio.ui.titulo
 
 /*
  * MusicaLetras.dc.html: la letra de lo que suena en 4 estilos (Brillo, Bloque, Karaoke, Minimal), con la portada, los
- * ajustes de sincronía y tamaño y la traducción. El fondo cambia con el estilo.
+ * ajustes de sincronía y tamaño y la traducción.
  */
-
-/** El fondo de toda la pantalla (también detrás de la barra de arriba) según el estilo. */
-internal fun Modifier.fondoLetras(e: EstiloLetras): Modifier = when (e) {
-    EstiloLetras.Brillo -> this.background(Color(0xFF121527)).drawBehind {
-        val d = size
-        fun circulo(cx: Float, cy: Float, color: Color, parada: Float) {
-            val lejos = maxOf(
-                Offset(cx, cy).minus(Offset(0f, 0f)).getDistance(), Offset(cx, cy).minus(Offset(d.width, 0f)).getDistance(),
-                Offset(cx, cy).minus(Offset(0f, d.height)).getDistance(), Offset(cx, cy).minus(Offset(d.width, d.height)).getDistance(),
-            )
-            drawRect(Brush.radialGradient(0f to color, parada to color.copy(alpha = 0f), 1f to color.copy(alpha = 0f), center = Offset(cx, cy), radius = lejos))
-        }
-        circulo(d.width * 0.85f, d.height * 0.75f, Color(0xFF6B2E5A), 0.5f)
-        circulo(d.width * 0.18f, d.height * 0.22f, Color(0xFF3B4F8A), 0.55f)
-    }
-    EstiloLetras.Minimal -> this.background(Color.Black)
-    else -> this.background(Color(0xFF0B0D12))
-}
 
 private val SinCantar = Color(0xFF0E1424)
 

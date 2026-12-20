@@ -14,7 +14,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aio.datos.Tienda
 import com.aio.entrada.accion
-import com.aio.juegos.ModoBigPicture
 import com.aio.juegos.PreferenciasJuegos
 import com.aio.ui.AioColores
 import com.aio.ui.AioIconos
@@ -135,25 +134,16 @@ fun PaginaTiendas(
 }
 
 /**
- * Configuración › Juegos › Menú rápido y Big Picture. Big Picture: pistas de botones; por defecto cambia solo al
- * conectar o soltar un control. Menú rápido: si se abre encima de los juegos y sus accesos (se editan en el propio menú).
+ * Configuración › Juegos › Menú rápido: si se abre encima de los juegos y sus accesos (se editan en el propio menú).
  */
 @Composable
 fun PaginaMenuRapido(
     p: PreferenciasJuegos,
-    enBigPicture: Boolean,
     /** Cuántos accesos tiene el menú ahora. */
-    accesos: Int = 16,
+    accesos: Int = 14,
     alEditarAccesos: () -> Unit = {},
     alRestablecer: () -> Unit = {},
 ) {
-    Grupo("Big Picture") {
-        FilaValor(
-            "modoBigPicture", AioIconos.Monitor, "Modo Big Picture",
-            if (enBigPicture) "Ahora: Big Picture (todo con control)" else "Ahora: escritorio",
-            p.modoBigPicture.titulo,
-        ) { p.modoBigPicture = siguiente(p.modoBigPicture, ModoBigPicture.entries) }
-    }
     Grupo("Menú rápido") {
         FilaAjuste(
             AioIconos.Teclado, "Abrir el menú rápido", "Vista + Menú en el control o Alt + Q en el teclado; lo mismo lo cierra",
@@ -171,7 +161,7 @@ fun PaginaMenuRapido(
             "$accesos accesos. También se editan manteniendo A en el menú: mover, quitar y agregar",
             "Editar", alEditarAccesos,
         )
-        FilaValor("restablecerAccesos", AioIconos.Deshacer, "Restablecer los accesos", "Los 16 de fábrica, en su orden", "Restablecer", alRestablecer)
+        FilaValor("restablecerAccesos", AioIconos.Deshacer, "Restablecer los accesos", "Los de fábrica, en su orden", "Restablecer", alRestablecer)
     }
 }
 

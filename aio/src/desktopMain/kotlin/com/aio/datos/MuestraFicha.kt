@@ -36,7 +36,6 @@ object MuestraFicha {
         degradadoFondo = listOf(0f to c(0xFF7A2E2E), 0.55f to c(0xFF2E6B5A), 1f to c(0xFF2E4A7A)),
         recuadroLogo = true,
         etiquetaFondo = "Fondo: portada animada · Steam · 1.4 MB",
-        musicaSonando = true,
         calificacion = 4,
         datos = listOf(
             DatoFicha("Tiempo jugado", "2.6 h", "tomado de Steam"),

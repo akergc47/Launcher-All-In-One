@@ -318,7 +318,7 @@ private fun Logo(d: FichaDatos) {
     }
 }
 
-/** Tienda, dónde está instalado y la música de fondo del juego. */
+/** Tienda y dónde está instalado. */
 @Composable
 private fun FilaTienda(d: FichaDatos) {
     FilaCss(separacion = 10.dp, envolver = true) {
@@ -326,15 +326,6 @@ private fun FilaTienda(d: FichaDatos) {
             Texto(d.tienda.insignia, texto(11.sp, FontWeight.ExtraBold, AioColores.TextoSecundario), sinCorte = true)
         }
         Texto("${d.tienda.nombre} · ${d.ubicacion}", texto(14.sp, color = AioColores.TextoSecundario), sinCorte = true)
-        if (d.musicaSonando) {
-            FilaCss(
-                Modifier.clip(RoundedCornerShape(999.dp)).background(Color.Black.copy(alpha = 0.35f)).padding(vertical = 3.dp, horizontal = 9.dp),
-                separacion = 6.dp,
-            ) {
-                AioIcono(AioIconos.Musica, AioColores.TextoSecundario, 14.dp)
-                Texto("Música de fondo del juego · sonando", texto(14.sp, color = AioColores.TextoSecundario), sinCorte = true)
-            }
-        }
     }
 }
 

@@ -83,7 +83,6 @@ data class FichaDatos(
     val recuadroLogo: Boolean = false,
     /** «Fondo: portada animada · Steam · 1.4 MB» (null = no se muestra). */
     val etiquetaFondo: String? = null,
-    val musicaSonando: Boolean = false,
     val calificacion: Int = 0,
     val favorito: Boolean = false,
     val datos: List<DatoFicha>,
@@ -123,7 +122,7 @@ enum class PanelFicha { Ninguno, Editar, Portadas, Partidas, Similares }
 
 /** Lo que pasa en la página de un juego (calificación, favorito, paneles y animaciones). */
 class EstadoFicha(calificacion: Int = 0, favorito: Boolean = false) {
-    /** De Configuración › Juegos › Sonidos, música y animaciones (y «Animadas también en la página del juego»). */
+    /** De Configuración › Juegos › Sonidos y animaciones (y «Animadas también en la página del juego»). */
     var animarEntrada by mutableStateOf(true)
     var chispas by mutableStateOf(true)
     var portadaAnimada by mutableStateOf(false)

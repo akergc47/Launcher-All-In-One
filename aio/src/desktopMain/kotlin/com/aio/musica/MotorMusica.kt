@@ -167,7 +167,7 @@ class ServiciosMusica(
     val aviso: (String) -> Unit = {},
     /** Copia un texto (Compartir enlace). */
     val copiar: (String) -> Unit = {},
-    /** Empezó a sonar tu música (reglas: se pausa Cine en imagen en imagen y la música de fondo de los juegos). */
+    /** Empezó a sonar tu música (reglas: se pausa Cine en imagen en imagen). */
     val alEmpezarMusica: () -> Unit = {},
     /** Se pausó o se detuvo tu música (reglas: Cine sigue solo si se había pausado por ella). */
     val alPausarMusica: () -> Unit = {},

@@ -19,28 +19,13 @@ enum class HorasJugadas(val titulo: String) {
 /** «Transiciones entre páginas». */
 enum class Transiciones(val titulo: String) { Completas("Completas"), Sencillas("Sencillas"), Ninguna("Ninguna") }
 
-/** «Modo Big Picture»: cuándo AIO se maneja con control (pistas de botones). */
-enum class ModoBigPicture(val titulo: String) {
-    Automatico("Al conectar un control"),
-    Siempre("Siempre"),
-    Nunca("Nunca"),
-}
-
-/** Si AIO está en Big Picture con [hayControl]. */
-fun ModoBigPicture.activo(hayControl: Boolean): Boolean = when (this) {
-    ModoBigPicture.Automatico -> hayControl
-    ModoBigPicture.Siempre -> true
-    ModoBigPicture.Nunca -> false
-}
-
 /** «Fundido al cambiar de juego» (segundos). */
-val FundidosMusica = listOf(0, 1, 2, 3, 5)
 
 /** Volúmenes que se eligen con A (de 10 en 10, y vuelve a 0). */
 fun siguienteVolumen(v: Int): Int = if (v >= 100) 0 else ((v / 10) + 1) * 10
 
 /**
- * Configuración › Juegos (Biblioteca y portadas; Sonidos, música y animaciones), guardada en el Ajustes.json de la
+ * Configuración › Juegos (Biblioteca y portadas; Sonidos y animaciones), guardada en el Ajustes.json de la
  * carpeta de Juegos. Cada cambio se ve al momento y se guarda.
  */
 class PreferenciasJuegos internal constructor(private val almacen: KeyValueStore) {
@@ -87,13 +72,7 @@ class PreferenciasJuegos internal constructor(private val almacen: KeyValueStore
     var horas by opcion("aio_horas", HorasJugadas.Combinar)
     var mostrarOcultos by si("aio_mostrar_ocultos", false)
 
-    // ── Sonidos, música y animaciones
-    var musicaFondo by si("aio_musica_fondo", true)
-    var musicaVolumen by numero("aio_musica_volumen", 30, 0..100)
-    var fundido by numero("aio_musica_fundido", 2, 0..10)
-    var pausaMusica by si("aio_pausa_musica", true)
-    var pausaCine by si("aio_pausa_cine", true)
-    var pausaJuego by si("aio_pausa_juego", true)
+    // ── Sonidos y animaciones
     var sonidosVolumen by numero("aio_sonidos_volumen", 45, 0..100)
     var portadaAlAbrir by si("aio_portada_abrir", true)
     var favoritoChispas by si("aio_favorito_chispas", true)
@@ -109,8 +88,7 @@ class PreferenciasJuegos internal constructor(private val almacen: KeyValueStore
     /** «Agregar mis apps como juegos»: programas instalados que parecen juegos (fuera de las tiendas). */
     var appsComoJuegos by si("aio_apps_como_juegos", false)
 
-    // ── Menú rápido y Big Picture
-    var modoBigPicture by opcion("aio_modo_big_picture", ModoBigPicture.Automatico)
+    // ── Menú rápido
     /** Vista + Menú (y Alt + Q en todo Windows) abren el menú rápido aunque un juego esté al frente. */
     var menuSobreJuegos by si("aio_menu_sobre_juegos", true)
     /** Los accesos del menú rápido en su orden («Volumen,Brillo,…»; vacío: los de fábrica). */

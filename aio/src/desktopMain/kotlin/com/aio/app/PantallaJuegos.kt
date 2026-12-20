@@ -20,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aio.datos.JuegoReciente
 import com.aio.entrada.Boton
 import com.aio.entrada.LocalMapaEnfoque
 import com.aio.entrada.ManejarEntrada
@@ -178,27 +177,6 @@ private fun Aviso(texto: String, color: androidx.compose.ui.graphics.Color, alCe
         }
     }
 }
-
-/** Los últimos juegos (los más recientes primero) como los dibujan los Inicios. */
-internal fun recientesDe(todos: List<JuegoBiblioteca>, cuantos: Int = 8): List<JuegoReciente> =
-    todos.sortedWith(compareByDescending<JuegoBiblioteca> { it.ultimaVez ?: 0L }.thenByDescending { it.minutos })
-        .take(cuantos)
-        .map { j ->
-            JuegoReciente(
-                nombre = j.nombre,
-                horas = j.detalle,
-                color = j.color,
-                tienda = j.tienda,
-                estado = if (j.instalado) "Instalado" else "No instalado",
-                horasJugadas = if (j.esApp || j.minutos <= 0) j.detalle else "${textoHoras(j.minutos)} jugadas",
-                estrellas = j.miCalificacion ?: 0,
-                portada = j.portada,
-                id = j.id,
-                // «Te faltan ~48 h para la historia» (HowLongToBeat), solo si ya lo empezaste
-                faltan = j.faltanHoras?.takeIf { j.minutos > 0 }?.let { "Te faltan ~${Math.round(it)} h para la historia" },
-                faltanCorto = j.faltanHoras?.takeIf { j.minutos > 0 }?.let { "te faltan ~${Math.round(it)} h" },
-            )
-        }
 
 /**
  * Las pestañas de Juegos con su mapa de enfoque: LT/RT cambian de pestaña (en Descubrir cambian el orden, como dicen
@@ -545,7 +523,7 @@ private fun PestanaDescargas(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
     }
     val abrirFuentes = {
         app.seccionAjustes = com.aio.configuracion.SeccionAjustes.Juegos
-        app.entradaAjustes = 4
+        app.entradaAjustes = 3
         app.encima = Encima.Configuracion
     }
     DescargasJuegos(

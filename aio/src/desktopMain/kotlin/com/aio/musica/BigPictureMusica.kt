@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.aio.entrada.LocalMapaEnfoque
 import com.aio.entrada.accion
-import com.aio.shell.LocalModoEscritorio
 import com.aio.ui.AioColores
 import com.aio.ui.AioIcono
 import com.aio.ui.AioIconos
@@ -93,14 +92,6 @@ private fun PestanasBP(estado: EstadoMusica, alAbrirAjustes: () -> Unit) {
             PestanaBP(p.titulo, iconos.getValue(p), p == estado.pestana && estado.arriba == null, "pestana:${p.name}") { estado.irA(p) }
         }
         PestanaBP("Ajustes", AioIconos.i014, false, "pestana:ajustes") { alAbrirAjustes() }
-        Box(Modifier.pesoCss(1f))
-        FilaCss(
-            Modifier.clip(RoundedCornerShape(999.dp)).background(Color.White.copy(alpha = 0.08f)).padding(vertical = 6.dp, horizontal = 12.dp),
-            separacion = 8.dp,
-        ) {
-            AioIcono(AioIconos.Juegos, AioColores.TextoSecundario, 15.dp)
-            Texto("Modo Big Picture · cambia solo", texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
-        }
     }
 }
 

@@ -140,7 +140,7 @@ class CapturasControlesTest {
         capturar("PrimerInicioControl") {
             PrimerInicioControl(
                 DatosControl(
-                    true, true, "Al conectar un control", "Ctrl+Alt+S", false, nombre = "DualSense", detalle = "USB-C · 70 %",
+                    true, true, "Ctrl+Alt+S", false, nombre = "DualSense", detalle = "USB-C · 70 %",
                     botonA = "✕", menuRapido = "Crear + Opciones",
                 ),
             )
@@ -148,7 +148,7 @@ class CapturasControlesTest {
         capturar("App_PrimerInicioControlDualSense") {
             PrimerInicioControl(
                 DatosControl(
-                    true, false, "Al conectar un control", "Ctrl+Alt+S", false, nombre = "DualSense", detalle = "USB · batería 70 %", familia = FamiliaControl.PlayStation,
+                    true, false, "Ctrl+Alt+S", false, nombre = "DualSense", detalle = "USB · batería 70 %", familia = FamiliaControl.PlayStation,
                     presionados = setOf(Boton.A), botonA = "✕", menuRapido = "Crear + Opciones",
                 ),
             )
@@ -156,13 +156,13 @@ class CapturasControlesTest {
         capturar("App_PrimerInicioControlJoyCon") {
             PrimerInicioControl(
                 DatosControl(
-                    true, false, "Al conectar un control", "Ctrl+Alt+S", false, nombre = "Joy-Con (I) + (D)", familia = FamiliaControl.Nintendo,
+                    true, false, "Ctrl+Alt+S", false, nombre = "Joy-Con (I) + (D)", familia = FamiliaControl.Nintendo,
                     vibra = false, botonA = "B", menuRapido = "− y +",
                 ),
             )
         }
         capturar("App_PrimerInicioControlSinControl") {
-            PrimerInicioControl(DatosControl(false, false, "Al conectar un control", "Ctrl+Alt+S", false))
+            PrimerInicioControl(DatosControl(false, false, "Ctrl+Alt+S", false))
         }
     }
 }

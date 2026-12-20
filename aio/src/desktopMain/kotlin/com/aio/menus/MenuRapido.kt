@@ -93,8 +93,6 @@ enum class FuncionMenu(val nombre: String, val icono: () -> ImageVector, val chi
     Fps("FPS", { AioIconos.Velocimetro }),
     Captura("Captura", { AioIconos.Camara }),
     Teclado("Teclado", { AioIconos.Teclado }),
-    BigPicture("Big Picture", { AioIconos.Tv }),
-    ModoEscritorio("Modo escritorio", { AioIconos.Inicio }),
     Avisos("Avisos", { AioIconos.Campana }),
     Musica("Música", { AioIconos.Musica }),
     Energia("Energía", { AioIconos.Apagar }),
@@ -103,8 +101,8 @@ enum class FuncionMenu(val nombre: String, val icono: () -> ImageVector, val chi
     Lossless("Suavizar 60 FPS", { AioIconos.Rayo }, chip = "+ Suavizar 60 FPS (LS)"),
 }
 
-/** Los accesos de fábrica (los de la ilustración, en su orden). */
-val AccesosDeFabrica: List<FuncionMenu> = FuncionMenu.entries.take(16)
+/** Los accesos de fábrica (los de la ilustración, en su orden, sin Big Picture ni modo escritorio, que ya no existen). */
+val AccesosDeFabrica: List<FuncionMenu> = FuncionMenu.entries.take(14)
 
 /** «Volumen,Brillo,…» → la lista (sin repetidos ni nombres que ya no existen). */
 fun leerAccesos(texto: String?): List<FuncionMenu> {
@@ -161,7 +159,7 @@ class EstadoMenuRapido(accesos: List<FuncionMenu> = AccesosDeFabrica) {
     var confirmar by mutableStateOf<String?>(null)
     /** «Volumen 72 %»: lo que dice cada acceso ahora (null: su nombre). Lo pone quien abre el menú. */
     var etiquetaDe: (FuncionMenu) -> String? = { null }
-    /** Encendido (Wi‑Fi, Bluetooth, Big Picture…): el acceso va con el color principal. */
+    /** Encendido (Wi‑Fi, Bluetooth…): el acceso va con el color principal. */
     var activoDe: (FuncionMenu) -> Boolean = { false }
     val mapa = MapaEnfoque()
 

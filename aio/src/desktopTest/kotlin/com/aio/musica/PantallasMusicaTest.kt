@@ -39,14 +39,14 @@ class PantallasMusicaTest {
         fun textos(): String = registro.json()
     }
 
-    private fun probar(escritorio: Boolean = true, enfoque: Any? = null, preparar: (EstadoMusica, MotorMusicaMuestra) -> Unit = { _, _ -> }, cuerpo: Prueba.() -> Unit) = enHiloUi {
+    private fun probar(enfoque: Any? = null, preparar: (EstadoMusica, MotorMusicaMuestra) -> Unit = { _, _ -> }, cuerpo: Prueba.() -> Unit) = enHiloUi {
         val motor = MotorMusicaMuestra()
         val estado = EstadoMusica()
         preparar(estado, motor)
         val d = Despachador()
         val registro = RegistroMedidas()
         val escena = ImageComposeScene(1440, 810, Density(1f)) {
-            CompositionLocalProvider(LocalDespachador provides d, LocalRegistroMedidas provides registro, com.aio.shell.LocalModoEscritorio provides escritorio) {
+            CompositionLocalProvider(LocalDespachador provides d, LocalRegistroMedidas provides registro) {
                 ConEstiloBase { SeccionMusica(motor, estado, enfoqueInicial = enfoque) }
             }
         }
@@ -63,7 +63,7 @@ class PantallasMusicaTest {
     @Test fun clicDerechoDelRatonAbreElMenuDeLaCancionEnElPunto() = probar(preparar = ::abrirAlbum) {
         // la fila de la segunda canción: se busca su título en lo medido
         val titulo = MuestraMusica.album[1].titulo
-        val t = org.json.JSONArray(textos()).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.first { it.optString("valor") == titulo && it.getDouble("x") > 320 && it.getDouble("y") > 250 }
+        val t = org.json.JSONArray(textos()).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.last { it.optString("valor") == titulo }
         val p = Offset(t.getDouble("x").toFloat() + 5f, t.getDouble("y").toFloat() + 5f)
         escena.sendPointerEvent(PointerEventType.Press, p, button = PointerButton.Secondary)
         escena.sendPointerEvent(PointerEventType.Release, p, button = PointerButton.Secondary)
@@ -76,7 +76,7 @@ class PantallasMusicaTest {
 
     @Test fun elClicIzquierdoNoAbreElMenu() = probar(preparar = ::abrirAlbum) {
         val titulo = MuestraMusica.album[1].titulo
-        val t = org.json.JSONArray(textos()).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.first { it.optString("valor") == titulo && it.getDouble("x") > 320 && it.getDouble("y") > 250 }
+        val t = org.json.JSONArray(textos()).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.last { it.optString("valor") == titulo }
         val p = Offset(t.getDouble("x").toFloat() + 5f, t.getDouble("y").toFloat() + 5f)
         escena.sendPointerEvent(PointerEventType.Press, p, button = PointerButton.Primary)
         escena.sendPointerEvent(PointerEventType.Release, p, button = PointerButton.Primary)
@@ -118,14 +118,14 @@ class PantallasMusicaTest {
         }
     }
 
-    @Test fun enBigPictureMenuAbreElMenuDeLaTarjetaYBLoCierra() = probar(escritorio = false, enfoque = "sigue:1:RDmix1") {
+    @Test fun enBigPictureMenuAbreElMenuDeLaTarjetaYBLoCierra() = probar(enfoque = "sigue:1:RDmix1") {
         boton(Boton.Menu)
         assertNotNull(estado.menu, "Menú abre las opciones de la tarjeta enfocada")
         boton(Boton.B)
         assertNull(estado.menu)
     }
 
-    @Test fun bigPictureNoPrometeTransmitir() = probar(escritorio = false) {
+    @Test fun bigPictureNoPrometeTransmitir() = probar {
         assertFalse("Transmitir" in textos())
     }
 
@@ -159,8 +159,5 @@ class PantallasMusicaTest {
         assertEquals(c.titulo, u.titulo)
         assertEquals("1:42 de 3:58", u.posicion)
         assertTrue(u.progreso in 0.42f..0.44f)
-        val col = com.aio.app.columnaMusicaReal(VistaReproduccion(actual = c, estado = EstadoSonido.EnPausa), MuestraMusica.inicio.recientes)
-        assertTrue(col.first().detalle.startsWith("En pausa"), col.first().detalle)
-        assertTrue(col.size <= 4)
     }
 }

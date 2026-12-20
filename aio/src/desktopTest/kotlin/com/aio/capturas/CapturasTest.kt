@@ -44,16 +44,7 @@ import com.aio.juegos.OrdenBiblioteca
 import com.aio.juegos.PaginaJuegos
 import com.aio.juegos.PestanaJuegos
 import com.aio.datos.MuestraCarrusel
-import com.aio.datos.MuestraPanel
 import com.aio.inicio.InicioCarrusel
-import com.aio.inicio.InicioColumnas
-import com.aio.inicio.InicioConsola
-import com.aio.inicio.InicioEscritorio
-import com.aio.inicio.InicioMinimal
-import com.aio.inicio.InicioMosaico
-import com.aio.inicio.InicioPanel
-import com.aio.inicio.EstiloInicio
-import com.aio.inicio.PrimerInicioInicio
 import com.aio.configuracion.AjustesApariencia
 import com.aio.configuracion.Clave
 import com.aio.configuracion.EstadoClave
@@ -67,13 +58,8 @@ import com.aio.configuracion.ServicioDescarga
 import com.aio.configuracion.AjustesAlDescargar
 import com.aio.configuracion.SeccionAjustes
 import com.aio.configuracion.ServicioClave
-import com.aio.temas.AjustesDeTema
 import com.aio.ui.EfectoCapas
 import com.aio.ui.TinteCapas
-import com.aio.temas.EditorTema
-import com.aio.temas.EstadoEditorTema
-import com.aio.temas.TemasJuegos
-import com.aio.temas.TemasMas
 import com.aio.ui.ConEstiloBase
 import com.aio.ui.LocalRegistroMedidas
 import com.aio.ui.RegistroMedidas
@@ -109,35 +95,9 @@ class CapturasTest {
         }
     }
 
-    @Test fun inicioConsola() = capturar("Main", 1440, 810) { InicioConsola(Muestra.inicio) }
-
-    @Test fun inicioEscritorio() = capturar("InicioEscritorio", 1440, 810) { InicioEscritorio(Muestra.inicio) }
-
-    @Test fun inicioMosaico() = capturar("InicioMosaico", 1440, 810) { InicioMosaico(Muestra.inicio) }
-
-    @Test fun inicioMinimal() = capturar("InicioMinimal", 1440, 810) { InicioMinimal(Muestra.inicio) }
-
-    @Test fun inicioColumnas() = capturar("InicioColumnas", 1440, 810) { InicioColumnas(Muestra.inicio) }
-
-    @Test fun inicioPanel() = capturar("InicioPanel", 1440, 810) { InicioPanel(MuestraPanel.panel) }
-
     @Test fun inicioCarrusel() = capturar("InicioCarrusel", 1440, 810) {
         InicioCarrusel(Muestra.inicio, MuestraCarrusel.juegos, MuestraCarrusel.enfocado, MuestraCarrusel.filtros)
     }
-
-    @Test fun temasJuegos() = capturar("TemasJuegos", 1440, 1700) { TemasJuegos(AjustesDeTema()) }
-
-    @Test fun temasMas() = capturar("TemasMas", 1440, 2050) { TemasMas() }
-
-    @Test fun editorTema() = capturar("EditorTema", 1440, 900) { EditorTema(EstadoEditorTema()) }
-
-    @Test fun editorTemaPestanas() {
-        for (i in 1..6) capturar("EditorTema__pestana$i", 1440, 900) { EditorTema(EstadoEditorTema().apply { pestana = i }) }
-    }
-
-    @Test fun editorTemaEditando() = capturar("EditorTema__editando", 1440, 900) { EditorTema(EstadoEditorTema().apply { editando = true }) }
-
-    @Test fun editorTemaVistaInicio() = capturar("EditorTema__vista_inicio", 1440, 900) { EditorTema(EstadoEditorTema().apply { vista = 1 }) }
 
     private fun apariencia(nombre: String, a: AjustesApariencia) =
         capturar(nombre, 1440, 1040) { MarcoConfiguracion(SeccionAjustes.General, 0) { PaginaApariencia(a) } }
@@ -152,7 +112,7 @@ class CapturasTest {
     }
 
     @Test fun ajustesFuentes() = capturar("AjustesFuentes", 1440, 900) {
-        MarcoConfiguracion(SeccionAjustes.Juegos, 4) {
+        MarcoConfiguracion(SeccionAjustes.Juegos, 3) {
             PaginaFuentes(
                 listOf(
                     FuenteAjuste("1", "Mi fuente 1", "https://ejemplo.com/fuente-1.json", "2 431 juegos · hace 3 h"),
@@ -174,14 +134,14 @@ class CapturasTest {
     }
 
     @Test fun ajustesSonidos() = capturar("AjustesSonidos", 1440, 1130) {
-        MarcoConfiguracion(SeccionAjustes.Juegos, 3) {
-            PaginaSonidos(PreferenciasJuegos(), "Cristal", "Despegue", "D:\\AIO\\Juegos\\Sonidos", "CD a consola")
+        MarcoConfiguracion(SeccionAjustes.Juegos, 2) {
+            PaginaSonidos(PreferenciasJuegos(), "D:\\AIO\\Juegos\\Sonidos", "Despegue")
         }
     }
 
     @Test fun ajustesAnimInicio() = capturar("AjustesAnimInicio", 1440, 1240) { PaginaAnimacionInicio(elegida = 1) }
 
-    /** Sin ilustración: se revisan a ojo (Tiendas y cuentas, Menú rápido y Big Picture, Rendimiento, Estadísticas). */
+    /** Sin ilustración: se revisan a ojo (Tiendas y cuentas, Menú rápido, Rendimiento, Estadísticas). */
     @Test fun ajustesTiendas() = capturar("App_AjustesTiendas", 1440, 1160) {
         val p = com.aio.juegos.PreferenciasJuegos().apply { tiendasApagadas = setOf("UBISOFT", "BATTLENET") }
         MarcoConfiguracion(SeccionAjustes.Juegos, 1) {
@@ -203,15 +163,15 @@ class CapturasTest {
     }
 
     @Test fun ajustesMenuRapido() = capturar("App_AjustesMenuRapido", 1440, 810) {
-        MarcoConfiguracion(SeccionAjustes.Juegos, 5) { com.aio.configuracion.PaginaMenuRapido(com.aio.juegos.PreferenciasJuegos(), enBigPicture = true) }
+        MarcoConfiguracion(SeccionAjustes.Juegos, 4) { com.aio.configuracion.PaginaMenuRapido(com.aio.juegos.PreferenciasJuegos()) }
     }
 
     @Test fun ajustesRendimiento() = capturar("App_AjustesRendimiento", 1440, 810) {
-        MarcoConfiguracion(SeccionAjustes.Juegos, 6) { com.aio.configuracion.PaginaRendimiento(com.aio.juegos.PreferenciasJuegos(), "Ctrl+Alt+S", capturando = false) }
+        MarcoConfiguracion(SeccionAjustes.Juegos, 5) { com.aio.configuracion.PaginaRendimiento(com.aio.juegos.PreferenciasJuegos(), "Ctrl+Alt+S", capturando = false) }
     }
 
     @Test fun ajustesEstadisticasCalificaciones() = capturar("App_AjustesEstadisticas", 1440, 810) {
-        MarcoConfiguracion(SeccionAjustes.Juegos, 7) {
+        MarcoConfiguracion(SeccionAjustes.Juegos, 6) {
             com.aio.configuracion.PaginaEstadisticasCalificaciones(com.aio.juegos.PreferenciasJuegos(), conOpenCritic = false)
         }
     }
@@ -221,7 +181,7 @@ class CapturasTest {
         MarcoConfiguracion(SeccionAjustes.General, 4) {
             com.aio.configuracion.PaginaCarpetas(
                 listOf(
-                    com.aio.configuracion.CarpetaAio("Datos de AIO", "Ajustes, temas y lo que AIO guarda", "C:\\Users\\Ana\\AppData\\Roaming\\AIO", "1.6 GB"),
+                    com.aio.configuracion.CarpetaAio("Datos de AIO", "Ajustes y lo que AIO guarda", "C:\\Users\\Ana\\AppData\\Roaming\\AIO", "1.6 GB"),
                     com.aio.configuracion.CarpetaAio("Juegos", "Tu biblioteca, portadas elegidas, sonidos y fuentes", "C:\\Users\\Ana\\AppData\\Roaming\\AIO\\Juegos", "1.5 GB"),
                     com.aio.configuracion.CarpetaAio("Descargas de juegos", "Donde se guardan los juegos que bajas", "D:\\Juegos", "212.4 GB"),
                 ),
@@ -237,8 +197,6 @@ class CapturasTest {
         )
         MarcoConfiguracion(SeccionAjustes.General, 11) { PaginaClaves(EstadoClaves(claves)) }
     }
-
-    @Test fun primerInicioInicio() = capturar("PrimerInicioInicio", 1440, 810) { PrimerInicioInicio(EstiloInicio.Consola) }
 
     @Test fun juegosBiblioteca() = capturar("JuegosBiblioteca", 1440, 900) {
         val estado = EstadoBiblioteca(mostrar = Mostrar.Instalados, orden = OrdenBiblioteca.MasJugados, panelAbierto = true).apply { tiendas = setOf(FiltroTienda.Steam, FiltroTienda.Epic) }

@@ -86,10 +86,9 @@ enum class SeccionAjustes(val nombre: String, val icono: () -> ImageVector, val 
         listOf(
             EntradaMenu({ AioIconos.Biblioteca }, "Biblioteca y portadas"),
             EntradaMenu({ AioIconos.Cuadricula }, "Tiendas y cuentas"),
-            EntradaMenu({ AioIconos.Imagen }, "Tema del inicio"),
-            EntradaMenu({ AioIconos.Musica }, "Sonidos, música y animaciones"),
+            EntradaMenu({ AioIconos.Musica }, "Sonidos y animaciones"),
             EntradaMenu({ AioIconos.Descargar }, "Descargas de otras fuentes"),
-            EntradaMenu({ AioIconos.Teclado }, "Menú rápido y Big Picture"),
+            EntradaMenu({ AioIconos.Teclado }, "Menú rápido"),
             EntradaMenu({ AioIconos.Velocimetro }, "Rendimiento en juego"),
             EntradaMenu({ AioIconos.Grafica }, "Estadísticas y calificaciones"),
         ),
@@ -168,7 +167,7 @@ fun MarcoConfiguracion(
                         ) {
                             val color = if (activa) Color.White else AioColores.TextoSecundario
                             AioIcono(e.icono(), color, 18.dp)
-                            // si no cabe se parte en dos renglones (como «Sonidos, música y animaciones»)
+                            // si no cabe se parte en dos renglones (como «Sonidos y animaciones»)
                             Texto(e.nombre, texto(14.sp, if (activa) FontWeight.Bold else FontWeight.Medium, color))
                         }
                     }
@@ -206,7 +205,7 @@ private fun MenuCine(entrada: Int, alElegirEntrada: (Int) -> Unit) {
         ) {
             Texto("Quitado de Nuvio", texto(12.sp, FontWeight.Bold))
             Texto(
-                "Cuenta, Watch Party y Simkl. Apariencia, idioma y temas los maneja AIO en General. Las claves (MDBList, TMDB, Debrid) están en General › Claves de servicios.",
+                "Cuenta, Watch Party y Simkl. Apariencia e idioma los maneja AIO en General. Las claves (MDBList, TMDB, Debrid) están en General › Claves de servicios.",
                 texto(12.sp, color = AioColores.Apagado),
             )
         }

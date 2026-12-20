@@ -25,10 +25,10 @@ import com.aio.ui.contornoCss
 import kotlin.math.abs
 
 /**
- * Enfoque con la cruceta o las flechas en pantallas de muchos controles (Configuración, temas): cada control se
+ * Enfoque con la cruceta o las flechas en pantallas de muchos controles (Configuración): cada control se
  * anota con [enfocable] y la cruceta va al más cercano en esa dirección. Nada se marca hasta que se pulsa una
  * dirección (así la pantalla se ve igual que la ilustración mientras se usa el ratón); el enfocado lleva el anillo
- * blanco de 3 px a 2 px, como en el editor de temas.
+ * blanco de 3 px a 2 px, como en el resto de AIO.
  */
 class MapaEnfoque {
     private class Lugar(var rect: Rect, var elegir: () -> Unit, val traer: BringIntoViewRequester)

@@ -24,8 +24,6 @@ import com.aio.musica.motor.Reproductor
 import com.aio.prueba.enHiloUi
 import com.aio.reproduccion.ControlCine
 import com.aio.reproduccion.ControlMusica
-import com.aio.reproduccion.ControlMusicaFondo
-import com.aio.reproduccion.MotivoPausaFondo
 import com.aio.reproduccion.ReglasReproduccion
 import com.aio.shell.Seccion
 import org.jetbrains.skia.EncodedImageFormat
@@ -260,10 +258,8 @@ class MusicaTest {
 
     // ───────────── Reglas ─────────────
 
-    @Test fun laMusicaPausaACineEnImagenEnImagenYLaMusicaDeFondo() {
-        val fondo = mutableListOf<String>()
-        var pausaConMusica = true
-        val r = ReglasReproduccion { m -> if (m == MotivoPausaFondo.Musica) pausaConMusica else true }
+    @Test fun laMusicaPausaACineEnImagenEnImagen() {
+        val r = ReglasReproduccion()
         var cineSonando = true
         var pip = true
         r.cine = object : ControlCine {
@@ -273,17 +269,12 @@ class MusicaTest {
             override fun pausar(): Boolean { val era = cineSonando; cineSonando = false; return era }
             override fun reanudar() { cineSonando = true }
         }
-        r.musicaFondo = object : ControlMusicaFondo {
-            override fun pausar() { fondo += "pausa" }
-            override fun reanudar() { fondo += "sigue" }
-        }
         r.alEmpezarMusica()
         assertFalse(cineSonando, "con Cine en imagen en imagen, tu música lo pausa")
         assertTrue(r.cinePausadoPorMusica)
         r.alPausarMusica()
         assertTrue(cineSonando, "al pausar la música, Cine sigue solo")
         assertFalse(r.cinePausadoPorMusica)
-        assertEquals(listOf("pausa", "sigue"), fondo, "la música de fondo de los juegos se pausa mientras suena tu música")
         // sin imagen en imagen, Cine no se toca
         pip = false
         r.alEmpezarMusica()
@@ -295,11 +286,6 @@ class MusicaTest {
         r.alEmpezarMusica()
         r.alPausarMusica()
         assertFalse(cineSonando)
-        // «Se pausa sola cuando: Escuchas música» apagado: la música de fondo sigue
-        fondo.clear()
-        pausaConMusica = false
-        r.alEmpezarMusica()
-        assertTrue(fondo.isEmpty())
         // al empezar Cine se pausa tu música guardando el lugar
         var musicaPausada = false
         r.musica = object : ControlMusica {

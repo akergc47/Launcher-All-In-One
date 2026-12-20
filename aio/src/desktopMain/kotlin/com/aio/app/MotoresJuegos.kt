@@ -18,7 +18,7 @@ internal class MotoresJuegos(raiz: Path, val enLinea: Boolean) {
     val descargas = MotorDescargas(raiz, descubrir.almacen)
     /** Ajustes de Juegos (en el mismo Ajustes.json de la carpeta de datos). */
     val ajustes = com.aio.juegos.motor.GamesSettings(descubrir.almacen)
-    /** Configuración › Juegos (Biblioteca y portadas; Sonidos, música y animaciones). */
+    /** Configuración › Juegos (Biblioteca y portadas; Sonidos y animaciones). */
     val preferencias = com.aio.juegos.PreferenciasJuegos(descubrir.almacen)
 
     init {

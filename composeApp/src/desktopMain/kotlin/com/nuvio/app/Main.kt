@@ -11,8 +11,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.window.WindowPlacement
@@ -33,8 +33,6 @@ import com.nuvio.app.features.plugins.configureDesktopQuickJsLibrary
 import com.nuvio.app.features.player.PlatformPlayerSurface
 import com.nuvio.app.features.player.desktop.DesktopAppFullscreenController
 import com.nuvio.app.features.player.desktop.DesktopHostOs
-import com.nuvio.app.features.player.desktop.DesktopWindowGeometry
-import com.nuvio.app.features.player.desktop.DesktopWindowModeStorage
 import com.nuvio.app.features.player.desktop.NativePlayerBridge
 import com.nuvio.app.features.player.desktop.applyNativeDesktopWindowChrome
 import com.nuvio.app.features.player.desktop.configureMacosWindowBeforePeer
@@ -85,46 +83,20 @@ fun main(args: Array<String>) {
                 ?: System.getenv("NUVIO_DESKTOP_SMOKE_PLAYER_URL")
             )
             ?.takeIf { it.isNotBlank() }
-        val wasFullscreenOnLastExit = remember { DesktopWindowModeStorage.loadWasFullscreen() }
-        val wasMaximizedOnLastExit = remember { DesktopWindowModeStorage.loadWasMaximized() }
-        val savedGeometry = remember { DesktopWindowModeStorage.loadWindowedGeometry() }
-        val restoresMaximizedWindowPlacement = DesktopHostOs.current != DesktopHostOs.MACOS
-        val initialPlacement = when {
-            wasFullscreenOnLastExit && DesktopHostOs.current != DesktopHostOs.WINDOWS -> {
-                WindowPlacement.Fullscreen
-            }
-            wasMaximizedOnLastExit == false && savedGeometry != null -> {
-                WindowPlacement.Floating
-            }
-            restoresMaximizedWindowPlacement -> {
-                WindowPlacement.Maximized
-            }
-            else -> WindowPlacement.Floating
-        }
-        val isStartingMaximizedOrFullscreen =
-            initialPlacement == WindowPlacement.Maximized || initialPlacement == WindowPlacement.Fullscreen
+        // AIO abre siempre en pantalla completa, sin bordes, en el monitor principal que detecta Windows (no recuerda
+        // una posición ni un tamaño anteriores: ese era el origen de ventanas más grandes que la pantalla).
+        val principal = remember { pantallaPrincipal() }
         val maxScreenBounds = remember {
             runCatching {
                 java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
             }.getOrNull()
         }
-        val initialWidth = when {
-            isStartingMaximizedOrFullscreen && maxScreenBounds != null -> maxScreenBounds.width.dp
-            savedGeometry != null -> savedGeometry.width.dp
-            else -> 1280.dp
-        }
-        val initialHeight = when {
-            isStartingMaximizedOrFullscreen && maxScreenBounds != null -> maxScreenBounds.height.dp
-            savedGeometry != null -> savedGeometry.height.dp
-            else -> 820.dp
-        }
+        // Maximizada al empezar: si luego se sale de la pantalla completa (F11), vuelve a quedar dentro del monitor
+        val initialPlacement = if (DesktopHostOs.current == DesktopHostOs.MACOS) WindowPlacement.Floating else WindowPlacement.Maximized
         val windowState = rememberWindowState(
-            width = initialWidth,
-            height = initialHeight,
-            position = savedGeometry?.let { WindowPosition.Absolute(x = it.x.dp, y = it.y.dp) }
-                ?: WindowPosition.PlatformDefault,
-            // Windows fullscreen is emulated natively (see DesktopAppFullscreenController)
-            // rather than driven by WindowPlacement, so it's restored separately below.
+            width = (maxScreenBounds?.width ?: principal?.ancho ?: 1280).dp,
+            height = (maxScreenBounds?.height ?: principal?.alto ?: 820).dp,
+            position = principal?.let { WindowPosition.Absolute(x = it.x.dp, y = it.y.dp) } ?: WindowPosition.PlatformDefault,
             placement = initialPlacement,
         )
         val fullscreenController = remember { DesktopAppFullscreenController() }
@@ -174,50 +146,35 @@ fun main(args: Array<String>) {
                 applyNativeDesktopWindowChrome(window)
                 installLinuxExtendedMouseButtons()
                 installWindowsTouchScroll()
-                // Windows fullscreen is emulated natively and isn't reflected by
-                // WindowPlacement, so it must be re-applied once the window peer exists.
-                fullscreenController.applyRestoredFullscreenState(window, windowState, wasFullscreenOnLastExit)
+                // AIO: pantalla completa sin bordes en el monitor donde está la ventana (el principal). En Windows se
+                // emula de forma nativa y no la refleja WindowPlacement, así que se aplica cuando ya existe la ventana.
+                fullscreenController.applyRestoredFullscreenState(window, windowState, true)
             }
-            LaunchedEffect(windowState) {
-                // Covers OS-driven placement changes too (e.g. the native macOS
-                // green-button fullscreen toggle), not just our own shortcuts.
-                if (DesktopHostOs.current != DesktopHostOs.WINDOWS) {
-                    snapshotFlow { windowState.placement }
-                        .collect { placement ->
-                            DesktopWindowModeStorage.saveWasFullscreen(placement == WindowPlacement.Fullscreen)
-                        }
+            LaunchedEffect(window) {
+                // Si cambia el monitor principal de Windows (se conecta o se quita una pantalla, se cambia cuál es la
+                // principal, su resolución…) AIO se reacomoda a él; si no cambia, no se toca la ventana.
+                var firma = pantallaPrincipal()
+                while (true) {
+                    delay(2_000)
+                    val ahora = pantallaPrincipal() ?: continue
+                    if (ahora == firma) continue
+                    // minimizada (por ejemplo, mientras corre un juego): se reacomoda al volver
+                    val minimizada = windowState.isMinimized ||
+                        ((window as? java.awt.Frame)?.extendedState ?: 0) and java.awt.Frame.ICONIFIED != 0
+                    if (minimizada) continue
+                    firma = ahora
+                    // si se salió de la pantalla completa con F11 no se mueve nada: la ventana sigue en su monitor
+                    if (!fullscreenController.isFullscreen(window, windowState)) continue
+                    window.bounds = ahora.rectanguloInterior()
+                    delay(150)
+                    fullscreenController.refitToScreen(window, windowState)
                 }
-            }
-            LaunchedEffect(windowState) {
-                // Only persist geometry while windowed: fullscreen/native-Windows-fullscreen
-                // coordinates aren't a meaningful "windowed position" to restore later.
-                snapshotFlow { Triple(windowState.placement, windowState.position, windowState.size) }
-                    .collect { (placement, position, size) ->
-                        val isFullscreen = fullscreenController.isFullscreen(window, windowState)
-                        if (!isFullscreen && restoresMaximizedWindowPlacement) {
-                            DesktopWindowModeStorage.saveWasMaximized(placement == WindowPlacement.Maximized)
-                        }
-                        val isWindowed = placement == WindowPlacement.Floating && !isFullscreen && !windowState.isMinimized
-                        if (isWindowed && position.isSpecified) {
-                            DesktopWindowModeStorage.saveWindowedGeometry(
-                                DesktopWindowGeometry(
-                                    x = position.x.value,
-                                    y = position.y.value,
-                                    width = size.width.value,
-                                    height = size.height.value,
-                                ),
-                            )
-                        }
-                    }
             }
             DisposableEffect(window, windowState) {
                 val unregisterFullscreenToggle = registerDesktopAppFullscreenToggle(
                     handler = { targetWindow ->
                         if (targetWindow == null || targetWindow === window) {
                             fullscreenController.toggle(window, windowState)
-                            DesktopWindowModeStorage.saveWasFullscreen(
-                                fullscreenController.isFullscreen(window, windowState),
-                            )
                         }
                     },
                     isFullscreen = { targetWindow ->

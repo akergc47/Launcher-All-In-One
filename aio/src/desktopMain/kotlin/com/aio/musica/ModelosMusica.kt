@@ -104,9 +104,6 @@ enum class FiltroBiblioteca(val titulo: String) {
     Playlists("Playlists"), Albumes("Álbumes"), Artistas("Artistas"), Descargado("Descargado"), EnMiPc("En mi PC")
 }
 
-/** Los chips de arriba del Inicio: qué se muestra (Todo, lo de YouTube Music, lo descargado o lo de tu PC). */
-enum class FiltroInicio(val titulo: String) { Todo("Todo"), Musica("Música"), Descargado("Descargado"), EnMiPc("En mi PC") }
-
 /** «Tu biblioteca»: Me gusta, Descargas, tus playlists, álbumes y artistas guardados, En mi PC. */
 data class VistaBibliotecaMusica(val tarjetas: List<TarjetaMusica>)
 

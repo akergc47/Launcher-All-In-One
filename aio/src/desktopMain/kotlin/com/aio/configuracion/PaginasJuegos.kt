@@ -19,13 +19,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aio.entrada.accion
-import com.aio.juegos.FundidosMusica
 import com.aio.juegos.HorasJugadas
 import com.aio.juegos.Mostrar
 import com.aio.juegos.OrdenBiblioteca
 import com.aio.juegos.PreferenciasJuegos
 import com.aio.juegos.TamanoPortadas
-import com.aio.juegos.Transiciones
 import com.aio.juegos.siguienteVolumen
 import com.aio.ui.AioColores
 import com.aio.ui.AioIcono
@@ -42,12 +40,8 @@ import com.aio.ui.pesoCss
 import com.aio.ui.tarjeta
 import com.aio.ui.texto
 
-/** Lo que una página de ajustes de Juegos no resuelve sola (abrir carpetas, el tema, otra página). */
+/** Lo que una página de ajustes de Juegos no resuelve sola (abrir carpetas, otra página). */
 class AccionesAjustesJuegos(
-    /** «Sonido del tema»: el siguiente sonido del tema que usas. */
-    val alSonidoTema: () -> Unit = {},
-    /** «Al pulsar Jugar»: la siguiente animación del tema que usas. */
-    val alAnimacionJugar: () -> Unit = {},
     val alAbrirSonidos: () -> Unit = {},
     /** «Animación al iniciar un juego»: abre la página de las 9 animaciones. */
     val alAnimacionInicio: () -> Unit = {},
@@ -129,7 +123,7 @@ fun PaginaBibliotecaPortadas(p: PreferenciasJuegos) {
     Grupo("Portadas") {
         FilaSi("animadas", AioIconos.i055, "Descargar portadas animadas", "WebP animado ligero (≈ 1–3 MB), sin pixeles", p.portadasAnimadas) { p.portadasAnimadas = it }
         FilaSi("animadasFicha", AioIconos.i038, "Animadas también en la página del juego", "", p.animadasEnFicha) { p.animadasEnFicha = it }
-        FilaSi("formatos", AioIconos.i056, "Bajar todos los formatos", "Vertical, horizontal, cuadrada, fondo, logo e ícono: sirven en cualquier tema", p.todosLosFormatos) { p.todosLosFormatos = it }
+        FilaSi("formatos", AioIconos.i056, "Bajar todos los formatos", "Vertical, horizontal, cuadrada, fondo, logo e ícono: así se ven bien en cualquier pantalla", p.todosLosFormatos) { p.todosLosFormatos = it }
         FilaSi("amigos", AioIconos.i057, "Amigos que lo tienen en cada portada", "Fotos de perfil en la esquina inferior derecha", p.amigosEnPortada) { p.amigosEnPortada = it }
         FilaSi("iconoTienda", AioIconos.i058, "Ícono de la tienda en la esquina", "Arriba a la derecha de cada portada", p.iconoTienda) { p.iconoTienda = it }
         FilaSi("buscarPortadas", AioIconos.i021, "Buscar portadas que falten", "Para juegos y apps agregados a mano", p.buscarPortadas) { p.buscarPortadas = it }
@@ -149,69 +143,26 @@ fun PaginaBibliotecaPortadas(p: PreferenciasJuegos) {
 }
 
 /**
- * Configuración › Juegos › Sonidos, música y animaciones (ilustración AjustesSonidos). [sonidoTema] y
- * [animacionJugar] son los del tema que usas (se cambian aquí o en su editor). Al final, la entrada a «Animación al
- * iniciar un juego» (las ilustraciones no dibujan desde dónde se abre).
+ * Configuración › Juegos › Sonidos y animaciones (ilustración AjustesSonidos). Al final, la entrada a
+ * «Animación al iniciar un juego» (las ilustraciones no dibujan desde dónde se abre).
  */
 @Composable
 fun PaginaSonidos(
     p: PreferenciasJuegos,
-    sonidoTema: String,
-    animacionJugar: String,
     carpetaSonidos: String,
     animacionInicio: String,
     acciones: AccionesAjustesJuegos = AccionesAjustesJuegos(),
 ) {
-    Grupo("Música de fondo de cada juego") {
-        FilaSi("musicaFondo", AioIconos.i002, "Música de fondo", "Suena el tema del juego enfocado en tu biblioteca", p.musicaFondo) { p.musicaFondo = it }
-        FilaAjuste(AioIconos.i011, "Volumen", "", linea = true, Modifier.accion("musicaVolumen", 12.dp) { p.musicaVolumen = siguienteVolumen(p.musicaVolumen) }) {
-            ValorVolumen(p.musicaVolumen)
-        }
-        FilaValor("fundido", AioIconos.i064, "Fundido al cambiar de juego", "Una canción se desvanece y entra la otra", "${p.fundido} s") {
-            p.fundido = FundidosMusica[(FundidosMusica.indexOf(p.fundido) + 1) % FundidosMusica.size]
-        }
-        FilaValor("origen", AioIconos.i006, "De dónde sale", "Banda sonora oficial en YouTube Music; no se descarga", "Banda sonora oficial") {}
-    }
-    ColumnaCss(separacion = 8.dp) {
-        EtiquetaGrupo("Se pausa sola cuando")
-        FilaCss(Modifier.fillMaxWidth(), separacion = 8.dp, envolver = true) {
-            Pausa("pausaMusica", "Escuchas música", p.pausaMusica) { p.pausaMusica = it }
-            Pausa("pausaCine", "Ves Cine", p.pausaCine) { p.pausaCine = it }
-            Pausa("pausaJuego", "Abres un juego", p.pausaJuego) { p.pausaJuego = it }
-        }
-        Texto(
-            "Tu música siempre tiene prioridad: al pausarla, la música del juego vuelve poco a poco.",
-            texto(12.sp, color = AioColores.Apagado), Modifier.padding(start = 4.dp),
-        )
-    }
     Grupo("Sonidos al navegar") {
-        FilaValor("sonidoTema", AioIconos.i065, "Sonido del tema", "Cada tema trae el suyo; puedes cambiarlo", sonidoTema, acciones.alSonidoTema)
         FilaAjuste(AioIconos.i011, "Volumen", "", linea = true, Modifier.accion("sonidosVolumen", 12.dp) { p.sonidosVolumen = siguienteVolumen(p.sonidosVolumen) }) {
             ValorVolumen(p.sonidosVolumen)
         }
-        FilaValor("misSonidos", AioIconos.i066, "Mis sonidos", "Carpeta: $carpetaSonidos (.wav, .ogg)", "Abrir carpeta", acciones.alAbrirSonidos)
+        FilaValor("misSonidos", AioIconos.i066, "Mis sonidos", "Con mover, elegir y atras (.wav u .ogg) en $carpetaSonidos cambian los sonidos de AIO", "Abrir carpeta", acciones.alAbrirSonidos)
     }
     Grupo("Animaciones") {
         FilaSi("portadaAbrir", AioIconos.i038, "Portada al abrir un juego", "Se acerca y brilla al entrar a la página", p.portadaAlAbrir) { p.portadaAlAbrir = it }
-        FilaValor("animacionJugar", AioIconos.i028, "Al pulsar Jugar", "Despegue · Destello · Zoom · Ninguna", animacionJugar, acciones.alAnimacionJugar)
         FilaSi("favorito", AioIconos.i067, "Al marcar favorito", "Corazón con chispas", p.favoritoChispas) { p.favoritoChispas = it }
-        FilaValor("transiciones", AioIconos.i056, "Transiciones entre páginas", "Banda sonora baja desde arriba a Música", p.transiciones.titulo) {
-            p.transiciones = siguiente(p.transiciones, Transiciones.entries)
-        }
-        FilaSi("reducir", AioIconos.i020, "Reducir animaciones sin cargador", "Ahorra batería y procesador", p.reducirSinCargador) { p.reducirSinCargador = it }
         FilaValor("animacionInicio", AioIconos.i055, "Animación al iniciar un juego", "Se reproduce al presionar Start", animacionInicio, acciones.alAnimacionInicio)
     }
 }
 
-/** Una de «Se pausa sola cuando»: interruptor y texto en una pastilla (relleno 8 12, radio 12, #141821). */
-@Composable
-private fun Pausa(clave: String, t: String, valor: Boolean, cambiar: (Boolean) -> Unit) {
-    FilaCss(
-        Modifier.accion(clave, 12.dp) { cambiar(!valor) }.clip(RoundedCornerShape(12.dp)).background(AioColores.Tarjeta)
-            .padding(vertical = 8.dp, horizontal = 12.dp),
-        separacion = 8.dp,
-    ) {
-        Interruptor(valor)
-        Texto(t, texto(12.sp), sinCorte = true)
-    }
-}

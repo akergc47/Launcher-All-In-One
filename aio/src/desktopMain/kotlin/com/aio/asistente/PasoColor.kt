@@ -25,7 +25,6 @@ import com.aio.configuracion.EtiquetaGrupo
 import com.aio.configuracion.Interruptor
 import com.aio.datos.Tienda
 import com.aio.entrada.accion
-import com.aio.temas.IdTema
 import com.aio.ui.AioColores
 import com.aio.ui.medida
 import com.aio.ui.AioIcono
@@ -47,7 +46,7 @@ import com.aio.ui.tarjeta
 import com.aio.ui.texto
 import com.aio.ui.titulo
 
-/** Los colores principales del paso 4 y cómo se llaman (lo que dice «Todo listo»). */
+/** Los colores principales del paso 3 y cómo se llaman (lo que dice «Todo listo»). */
 val ColoresPrincipales = listOf(
     Color(0xFF7C5CFF) to "Morado", Color(0xFF2F7BFF) to "Azul", Color(0xFF00B8D9) to "Turquesa", Color(0xFF3FCF8E) to "Verde",
     Color(0xFFF5A524) to "Ámbar", Color(0xFFFF7A45) to "Naranja", Color(0xFFE5484D) to "Rojo", Color(0xFFEC4899) to "Rosa",
@@ -56,29 +55,26 @@ val ColoresPrincipales = listOf(
 /** El nombre del color principal ([acento]): el de la lista o «Personalizado». */
 fun nombreDeColor(acento: Color): String = ColoresPrincipales.firstOrNull { it.first == acento }?.second ?: "Personalizado"
 
-/** Una portada de la vista previa del paso 4 (de tus juegos si ya se encontraron). */
+/** Una portada de la vista previa del paso 3 (de tus juegos si ya se encontraron). */
 class PortadaVistaPrevia(val nombre: String, val tienda: Tienda, val color: Color)
 
-/** Lo que cambia el paso 4. */
+/** Lo que cambia el paso 3. */
 class AccionesColor(
     val alElegirColor: (Color) -> Unit = {},
     val alElegirColorPropio: () -> Unit = {},
     val alElegirFondo: (negroPuro: Boolean) -> Unit = {},
-    val alElegirTema: (IdTema) -> Unit = {},
-    val alVerTemas: () -> Unit = {},
     val alCambiarSonidos: (Boolean) -> Unit = {},
     val alCambiarAnimaciones: (Boolean) -> Unit = {},
     val alCambiarTextoGrande: (Boolean) -> Unit = {},
 )
 
 /**
- * Paso 4: «Hazlo tuyo» (PrimerInicioColor): color principal, fondo (Oscuro o Negro puro), tema del Inicio y de Juegos,
- * tres interruptores y la vista previa. [tema]: el tema que tiene el Inicio (null: un estilo A–G, sin tema).
+ * Paso 3: «Hazlo tuyo» (PrimerInicioColor): color principal, fondo (Oscuro o Negro puro), tres interruptores y la
+ * vista previa.
  */
 @Composable
 fun PrimerInicioColor(
     negroPuro: Boolean,
-    tema: IdTema?,
     sonidos: Boolean,
     animaciones: Boolean,
     textoGrande: Boolean,
@@ -88,7 +84,7 @@ fun PrimerInicioColor(
     nav: NavegacionPaso = NavegacionPaso(),
 ) {
     val acento = LocalAioTema.current.acento
-    MarcoPaso(3, "Hazlo tuyo", "Elige el color principal, el fondo y el tema del Inicio y de Juegos.", nav, modifier) {
+    MarcoPaso(2, "Hazlo tuyo", "Elige el color principal y el fondo.", nav, modifier) {
         FilaCss(separacion = 28.dp, alinear = AlinearCss.Inicio) {
             ColumnaCss(Modifier.pesoCss(), separacion = 20.dp) {
                 ColumnaCss(separacion = 10.dp) {
@@ -136,19 +132,6 @@ fun PrimerInicioColor(
                         }
                     }
                 }
-                ColumnaCss(separacion = 10.dp) {
-                    Texto("Tema de AIO · Inicio y Juegos", texto(14.sp, FontWeight.Bold))
-                    FilaCss(separacion = 10.dp) {
-                        for (t in IdTema.Principales) MiniaturaTema(t, t == tema) { acciones.alElegirTema(t) }
-                    }
-                    Boton(
-                        Modifier.alinearCss(AlinearCss.Inicio).accion("verTemas", 12.dp, alElegir = acciones.alVerTemas),
-                        relleno = PaddingValues(vertical = 7.dp, horizontal = 12.dp),
-                    ) {
-                        AioIcono(AioIconos.Capas, AioColores.Texto, 15.dp)
-                        Texto("Ver los 12 temas", texto(13.sp), sinCorte = true)
-                    }
-                }
                 FilaCss(separacion = 24.dp) {
                     InterruptorConTexto("Sonidos al navegar", sonidos, "sonidos") { acciones.alCambiarSonidos(it) }
                     InterruptorConTexto("Animaciones completas", animaciones, "animaciones") { acciones.alCambiarAnimaciones(it) }
@@ -168,31 +151,6 @@ internal fun InterruptorConTexto(texto: String, encendido: Boolean, clave: Strin
         Texto(texto, texto(14.sp), sinCorte = true)
     }
 }
-
-/** La miniatura de un tema (98 × 62, radio 10) con su nombre: fondo y bloques como en PrimerInicioColor. */
-@Composable
-private fun MiniaturaTema(t: IdTema, elegida: Boolean, alElegir: () -> Unit) {
-    val acento = LocalAioTema.current.acento
-    val (fondo, bloques) = when (t) {
-        IdTema.Verde -> Color(0xFF1A1D21) to Bloques(8, 10, 3, 30, 18, 2)
-        IdTema.Toque -> Color(0xFFE8E8E8) to Bloques(8, 22, 4, 22, 22, 5)
-        IdTema.GranPantalla -> Color(0xFF16233A) to Bloques(8, 26, 3, 26, 14, 2)
-        IdTema.SoloLogo -> Color(0xFF4A1E1E) to Bloques(8, 28, 1, 40, 12, 3)
-        else -> Color(0xFF191630) to Bloques(8, 8, 6, 14, 22, 2) // Vitrina
-    }
-    ColumnaCss(Modifier.accion("tema:$t", 12.dp, alElegir = alElegir), separacion = 6.dp) {
-        val forma = RoundedCornerShape(10.dp)
-        CajaCss(Modifier.size(98.dp, 62.dp).clip(forma).background(fondo).border(2.dp, if (elegida) acento else AioColores.Circulo, forma)) {
-            // «left:8px; top:…» dentro del borde de 2: el contenido empieza después del borde
-            FilaCss(Modifier.absolutoCss(izquierda = bloques.x.dp, arriba = bloques.y.dp), separacion = 4.dp) {
-                repeat(bloques.n) { Box(Modifier.size(bloques.w.dp, bloques.h.dp).clip(RoundedCornerShape(bloques.r.dp)).background(Color.White.copy(alpha = 0.35f))) }
-            }
-        }
-        Texto(t.nombre, texto(12.sp, if (elegida) FontWeight.Bold else FontWeight.Medium), sinCorte = true)
-    }
-}
-
-private class Bloques(val x: Int, val y: Int, val n: Int, val w: Int, val h: Int, val r: Int)
 
 /** «VISTA PREVIA»: la barra, tres portadas, Jugar y un interruptor, con el color principal. Nada de esto es de tu biblioteca salvo los nombres. */
 @Composable

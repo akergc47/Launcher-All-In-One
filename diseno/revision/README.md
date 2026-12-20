@@ -3,6 +3,15 @@
 Cada pantalla de la app se compara con su ilustración (captura a 1440 px de ancho) y con esta lista. Una pantalla está lista cuando la captura coincide y cada casilla está marcada.
 
 
+## Listas que quedaron obsoletas (etapa 1 de las correcciones, diciembre de 2026)
+
+AIO ya no tiene temas, estilos de Inicio ni modo Big Picture / escritorio: el único Inicio es el Carrusel, la app siempre se ve como antes en Big Picture y Música solo tiene la variante de Big Picture. Estas listas (y sus ilustraciones en `diseno/ilustraciones`, que no se borran) describen cosas que ya no existen o que cambiaron; no se deben usar para dar una pantalla por lista:
+
+- Sin pantalla en la app: [Main](Main.md) (Inicio Consola), [InicioEscritorio](InicioEscritorio.md), [InicioMosaico](InicioMosaico.md), [InicioPanel](InicioPanel.md), [InicioMinimal](InicioMinimal.md), [InicioColumnas](InicioColumnas.md), los tres de «Temas de juegos» (TemasJuegos, TemasMas, [EditorTema](EditorTema.md)) y [PrimerInicioInicio](PrimerInicioInicio.md).
+- Cambiadas: [PrimerInicioBienvenida](PrimerInicioBienvenida.md) (ya no pregunta cómo se usa), [PrimerInicioColor](PrimerInicioColor.md) (solo color y fondo; el asistente es de 7 pasos y todos los pasos de después cambiaron de número), [PrimerInicioControl](PrimerInicioControl.md) (sin «Modo Big Picture»), [MenuRapido](MenuRapido.md) y [MenuPrincipal](MenuPrincipal.md) (sin Big Picture ni modo escritorio), [Notificaciones](Notificaciones.md) (sin avisos de Música ni de Cine), [AjustesSonidos](AjustesSonidos.md) (sin «Sonido del tema», «Al pulsar Jugar» ni la lista de sonidos; queda «Cristal»).
+- Música: [MusicaInicio](MusicaInicio.md), [MusicaAlbum](MusicaAlbum.md), [MusicaBuscar](MusicaBuscar.md) y [MusicaLetras](MusicaLetras.md) son del diseño de escritorio, que se quitó; Música solo tiene la de [MusicaBigPicture](MusicaBigPicture.md).
+- Ya estaban quitadas: TV en vivo y Navegador.
+
 ## Inicio
 
 - [ ] [Inicio · A: Consola (predeterminado)](Main.md) — 21 de 39 casillas sin marcar

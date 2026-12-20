@@ -20,13 +20,13 @@ import kotlin.test.Test
 class CapturasMusicaTest {
     private val salida = File(System.getProperty("aio.capturas") ?: "build/aio-capturas").apply { mkdirs() }
 
-    private fun capturar(nombre: String, alto: Int = 810, escritorio: Boolean = true, enfoque: Any? = null, preparar: (EstadoMusica, MotorMusicaMuestra) -> Unit = { _, _ -> }) = enHiloUi {
+    private fun capturar(nombre: String, alto: Int = 810, enfoque: Any? = null, preparar: (EstadoMusica, MotorMusicaMuestra) -> Unit = { _, _ -> }) = enHiloUi {
         val registro = RegistroMedidas()
         val motor = MotorMusicaMuestra()
         val estado = EstadoMusica()
         preparar(estado, motor)
         val escena = ImageComposeScene(1440, alto, Density(1f)) {
-            CompositionLocalProvider(LocalRegistroMedidas provides registro, com.aio.shell.LocalModoEscritorio provides escritorio) {
+            CompositionLocalProvider(LocalRegistroMedidas provides registro) {
                 ConEstiloBase { SeccionMusica(motor, estado, enfoqueInicial = enfoque) }
             }
         }
@@ -70,7 +70,7 @@ class CapturasMusicaTest {
     @Test fun letrasKaraoke() = letras("MusicaLetras__estilo2", com.aio.musica.EstiloLetras.Karaoke)
     @Test fun letrasMinimal() = letras("MusicaLetras__estilo3", com.aio.musica.EstiloLetras.Minimal)
 
-    @Test fun bigPicture() = capturar("MusicaBigPicture", escritorio = false, enfoque = "sigue:1:RDmix1") { e, _ ->
+    @Test fun bigPicture() = capturar("MusicaBigPicture", enfoque = "sigue:1:RDmix1") { e, _ ->
         e.menu = com.aio.musica.MenuMusica(
             com.aio.musica.ObjetivoMenu.Lista(com.aio.datos.MuestraMusica.inicio.sigueEscuchando.getOrNull(1) ?: com.aio.datos.MuestraMusica.inicio.sigueEscuchando[0], conEnlace = false),
             enfocada = 0, ancla = androidx.compose.ui.geometry.Offset(470f, 260f),

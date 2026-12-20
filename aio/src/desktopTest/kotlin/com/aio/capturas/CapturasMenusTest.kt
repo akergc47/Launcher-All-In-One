@@ -213,7 +213,7 @@ class CapturasMenusTest {
                 a(4, CategoriaAviso.Dispositivos, "Batería baja del control Xbox", "15 % · conéctalo pronto", IconoAviso.Control, 12, alerta = true),
                 a(5, CategoriaAviso.Descargas, "Bodycam está listo", "Se agregó a tu biblioteca", IconoAviso.Descarga, 20),
                 a(6, CategoriaAviso.Descargas, "Portadas animadas", "Se descargaron 34 portadas (61 MB)", IconoAviso.Info, 60),
-                a(7, CategoriaAviso.Musica, "Playlist importada", "«Para manejar» · 48 de 52 canciones", IconoAviso.Musica, 120),
+                a(7, CategoriaAviso.Juegos, "No se pudo bajar Bodycam", "Revisa la conexión o la fuente", IconoAviso.Info, 120, alerta = true),
             )
             CentroNotificaciones(avisos, { com.aio.avisos.textoHace(ahora - it.momento) }, EstiloCapa())
         }

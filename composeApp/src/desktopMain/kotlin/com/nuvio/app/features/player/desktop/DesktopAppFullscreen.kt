@@ -118,9 +118,8 @@ internal class DesktopAppFullscreenController {
     }
 
     /**
-     * Applies a fullscreen state restored from a previous session, before the
-     * window has been interacted with. Only acts when [fullscreen] is true;
-     * windowed is already the default state for a freshly created window.
+     * Pone la ventana en pantalla completa al abrir (AIO siempre abre así), antes de que se
+     * toque. Solo actúa con [fullscreen] en true.
      */
     fun applyRestoredFullscreenState(window: Window, windowState: WindowState, fullscreen: Boolean) {
         if (!fullscreen) return
@@ -133,6 +132,21 @@ internal class DesktopAppFullscreenController {
                 .takeUnless { it == WindowPlacement.Fullscreen }
                 ?: WindowPlacement.Floating
             windowState.placement = WindowPlacement.Fullscreen
+        }
+    }
+
+    /**
+     * Vuelve a ajustar la pantalla completa al monitor donde está ahora la ventana (el principal tras un cambio de
+     * pantallas). En Windows se repite la orden nativa, que lee el rectángulo exacto de ese monitor; en otros sistemas
+     * se sale y se vuelve a entrar. No hace nada si la ventana no estaba en pantalla completa.
+     */
+    fun refitToScreen(window: Window, windowState: WindowState) {
+        if (!isFullscreen(window, windowState)) return
+        if (DesktopHostOs.current == DesktopHostOs.WINDOWS) {
+            SwingUtilities.invokeLater { enterWindowsFullscreen(window, windowState) }
+        } else {
+            windowState.placement = WindowPlacement.Floating
+            SwingUtilities.invokeLater { windowState.placement = WindowPlacement.Fullscreen }
         }
     }
 

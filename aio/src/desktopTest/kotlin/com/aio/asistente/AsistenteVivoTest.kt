@@ -22,7 +22,6 @@ import com.aio.app.aplicarCarpetaPrincipal
 import com.aio.entrada.Despachador
 import com.aio.entrada.LocalDespachador
 import com.aio.entrada.MapaEnfoque
-import com.aio.juegos.ModoBigPicture
 import com.aio.prueba.enHiloUi
 import com.aio.ui.AioTema
 import com.aio.ui.ConEstiloBase
@@ -53,7 +52,7 @@ class AsistenteVivoTest {
             CompositionLocalProvider(LocalDespachador provides d, LocalAioTema provides AioTema(estado.acento)) {
                 ConEstiloBase {
                     Box(Modifier.fillMaxSize().onKeyEvent { d.tecla(it) }.focusRequester(foco).focusable()) {
-                        // sin Música (null) el paso 6 se salta
+                        // sin Música (null) el paso 4 se salta
                         AsistenteVivo(estado, motores, null, mapa, pasoInicial = 2, alCambiarPaso = { paso = it }) { terminado = true; estado.asistente = false }
                     }
                 }
@@ -69,37 +68,16 @@ class AsistenteVivoTest {
             assertEquals(3, paso, "Enter en Siguiente avanza")
             tecla(escena, Key.Escape)
             assertEquals(2, paso, "Esc vuelve al paso de antes")
-            mapa.enfocado = "siguiente"; tecla(escena, Key.Enter); mapa.enfocado = "siguiente"; tecla(escena, Key.Enter) // 3 y 4
-            assertEquals(4, paso)
-            mapa.enfocado = "omitir"; tecla(escena, Key.Enter)
-            assertEquals(6, paso, "sin Música se salta de Tiendas a Control")
             mapa.enfocado = "siguiente"; tecla(escena, Key.Enter)
-            assertEquals(7, paso)
+            assertEquals(3, paso)
+            mapa.enfocado = "omitir"; tecla(escena, Key.Enter)
+            assertEquals(5, paso, "sin Música se salta de Tiendas a Control")
+            mapa.enfocado = "siguiente"; tecla(escena, Key.Enter)
+            assertEquals(6, paso)
             assertFalse(terminado)
             mapa.enfocado = "entrar"; tecla(escena, Key.Enter)
             assertTrue(terminado, "Entrar a AIO termina el asistente")
             assertTrue(estado.generales.primerInicioHecho)
-        } finally { escena.close() }
-    }
-
-    @Test fun elPrimerPasoAplicaElModoDeUso() = enHiloUi {
-        val estado = EstadoAio(persistir = false)
-        val motores = MotoresJuegos.crear(false)
-        val mapa = MapaEnfoque()
-        val d = Despachador()
-        val foco = FocusRequester()
-        val escena = ImageComposeScene(1440, 810, Density(1f)) {
-            CompositionLocalProvider(LocalDespachador provides d, LocalAioTema provides AioTema(estado.acento)) {
-                ConEstiloBase { Box(Modifier.fillMaxSize().onKeyEvent { d.tecla(it) }.focusRequester(foco).focusable()) { AsistenteVivo(estado, motores, null, mapa) { } } }
-            }
-        }
-        try {
-            escena.render(0); escena.render(1_000_000L)
-            runCatching { foco.requestFocus() }; escena.render(2_000_000L)
-            mapa.enfocado = "modo:${ModoUso.Control}"; tecla(escena, Key.Enter)
-            assertEquals(ModoBigPicture.Siempre, motores.preferencias.modoBigPicture)
-            mapa.enfocado = "modo:${ModoUso.TecladoMouse}"; tecla(escena, Key.Enter)
-            assertEquals(ModoBigPicture.Nunca, motores.preferencias.modoBigPicture)
         } finally { escena.close() }
     }
 

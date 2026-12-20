@@ -8,19 +8,17 @@ import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.Clip
 import kotlin.math.PI
 import kotlin.math.exp
-import kotlin.math.sign
 import kotlin.math.sin
 
 /**
- * Los sonidos al navegar: al mover el enfoque, al elegir (A) y al regresar (B). Cada tema trae el suyo («Cristal»,
- * «Clic», «Burbuja», «Retro 8-bit», «Campanita» o «Ninguno»), hechos aquí mismo; con «Mis archivos» suenan los de la
- * carpeta Sonidos (mover, elegir y atras, en .wav u .ogg). El volumen es el de Configuración › Juegos.
+ * Los sonidos al navegar: al mover el enfoque, al elegir (A) y al regresar (B). Suena «Cristal», hecho aquí mismo; si
+ * la carpeta Sonidos tiene mover, elegir o atras (en .wav u .ogg), suenan esos. El volumen es el de Configuración › Juegos.
  */
 object SonidosNavegacion {
     enum class Momento(val archivo: String, val tono: Double) { Mover("mover", 1.0), Elegir("elegir", 1.26), Atras("atras", 0.8) }
 
     /** Lo que decide qué suena (lo pone la app; null: no suena nada, como en las pruebas). */
-    class Ajustes(val sonido: String, val volumen: Int, val misArchivos: File?, val apagados: Boolean)
+    class Ajustes(val volumen: Int, val misArchivos: File?)
 
     @Volatile var ajustes: (() -> Ajustes)? = null
 
@@ -35,14 +33,14 @@ object SonidosNavegacion {
 
     private fun sonar(m: Momento) {
         val a = runCatching { ajustes?.invoke() }.getOrNull() ?: return
-        if (a.apagados || a.volumen <= 0) return
+        if (a.volumen <= 0) return
         hilo.execute {
             runCatching {
                 val propio = a.misArchivos?.let { dir -> listOf("wav", "ogg").map { File(dir, "${m.archivo}.$it") }.firstOrNull { it.isFile } }
-                val clave = if (propio != null) "archivo:${propio.absolutePath}:${propio.lastModified()}:${a.volumen}" else "${a.sonido}:${m.name}:${a.volumen}"
+                val clave = if (propio != null) "archivo:${propio.absolutePath}:${propio.lastModified()}:${a.volumen}" else "cristal:${m.name}:${a.volumen}"
                 val clip = clips.getOrPut(clave) {
                     val audio = if (propio != null) leerArchivo(propio, a.volumen)
-                    else Audio(formato, sintetizar(a.sonido, m.tono, a.volumen) ?: return@runCatching)
+                    else Audio(formato, cristal(m.tono, a.volumen))
                     AudioSystem.getClip().apply {
                         open(AudioInputStream(ByteArrayInputStream(audio.pcm), audio.formato, audio.pcm.size.toLong() / audio.formato.frameSize))
                     }
@@ -88,30 +86,21 @@ object SonidosNavegacion {
         return salida
     }
 
-    /** Los sonidos de los temas, hechos con ondas simples (16 bits, mono). null: «Ninguno». */
-    internal fun sintetizar(nombre: String, tono: Double, volumen: Int): ByteArray? {
+    /** «Cristal»: dos tonos agudos que se apagan rápido (16 bits, mono). */
+    internal fun cristal(tono: Double, volumen: Int): ByteArray {
         val v = volumen / 100.0
-        fun pcm(segundos: Double, f: (Double) -> Double): ByteArray {
-            val n = (segundos * Muestras).toInt()
-            val b = ByteArray(n * 2)
-            for (i in 0 until n) {
-                val t = i / Muestras.toDouble()
-                // 3 ms de entrada y salida suaves (sin chasquidos)
-                val borde = minOf(1.0, t / 0.003, (segundos - t) / 0.003)
-                val s = (f(t) * borde * v * 0.5 * 32767).toInt().coerceIn(-32768, 32767)
-                b[2 * i] = (s and 0xFF).toByte(); b[2 * i + 1] = (s shr 8).toByte()
-            }
-            return b
+        val segundos = 0.12
+        val n = (segundos * Muestras).toInt()
+        val b = ByteArray(n * 2)
+        for (i in 0 until n) {
+            val t = i / Muestras.toDouble()
+            // 3 ms de entrada y salida suaves (sin chasquidos)
+            val borde = minOf(1.0, t / 0.003, (segundos - t) / 0.003)
+            val onda = (0.7 * sin(2 * PI * 1760.0 * tono * t) + 0.3 * sin(2 * PI * 2640.0 * tono * t)) * exp(-t * 38)
+            val s = (onda * borde * v * 0.5 * 32767).toInt().coerceIn(-32768, 32767)
+            b[2 * i] = (s and 0xFF).toByte(); b[2 * i + 1] = (s shr 8).toByte()
         }
-        fun seno(hz: Double, t: Double) = sin(2 * PI * hz * tono * t)
-        return when (nombre) {
-            "Cristal" -> pcm(0.12) { t -> (0.7 * seno(1760.0, t) + 0.3 * seno(2640.0, t)) * exp(-t * 38) }
-            "Clic" -> pcm(0.03) { t -> seno(2000.0, t) * exp(-t * 180) }
-            "Burbuja" -> pcm(0.08) { t -> sin(2 * PI * (420.0 * tono * t + 3000.0 * tono * t * t)) * exp(-t * 30) }
-            "Retro 8-bit" -> pcm(0.09) { t -> sign(seno(if (t < 0.045) 880.0 else 1320.0, t)) * 0.45 }
-            "Campanita" -> pcm(0.25) { t -> (0.6 * seno(2093.0, t) + 0.25 * seno(4186.0, t) + 0.15 * seno(6279.0, t)) * exp(-t * 14) }
-            else -> null
-        }
+        return b
     }
 }
 

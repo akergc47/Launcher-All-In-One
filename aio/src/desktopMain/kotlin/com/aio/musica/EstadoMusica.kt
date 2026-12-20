@@ -5,7 +5,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-/** Las pestañas de Música (las de MusicaBigPicture; en escritorio son la columna y la barra de abajo). LT/RT las cambian. */
+/** Las pestañas de Música (las de MusicaBigPicture). LT/RT las cambian. */
 enum class PestanaMusica(val titulo: String) {
     Inicio("Inicio"), Buscar("Buscar"), Biblioteca("Biblioteca"), Descargas("Descargas"), Descubrir("Descubrir"), Letras("Letras")
 }
@@ -66,8 +66,6 @@ class EstadoMusica {
     var menuCrear by mutableStateOf(false)
     /** La ventana para nombrar o renombrar una playlist. */
     var nombrar by mutableStateOf<NombrarPlaylist?>(null)
-    /** Chip elegido arriba del Inicio. */
-    var filtroInicio by mutableStateOf(FiltroInicio.Todo)
     /** En la ventana Importar: se está revisando lo que no se halló con seguridad. */
     var revisando by mutableStateOf(false)
     /** Se pidió el mini reproductor desde Música (se ve aunque «Mostrar al salir de Música» esté apagado). */

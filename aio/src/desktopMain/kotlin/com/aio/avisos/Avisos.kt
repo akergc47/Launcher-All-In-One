@@ -9,23 +9,21 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import java.util.Properties
 
 /*
- * Avisos de AIO: lo que pasa mientras usas AIO (un control que se conecta, una descarga lista, algo que falló en
- * Juegos, Música o Cine). Cada aviso sale un momento abajo a la izquierda (si AIO está al frente) y se queda en el
+ * Avisos de AIO: lo que pasa mientras usas AIO (un control que se conecta, una descarga de un juego lista, algo que
+ * falló en Juegos). Cada aviso sale un momento abajo a la izquierda (si AIO está al frente) y se queda en el
  * centro de notificaciones (la campana de la barra) hasta que cierras AIO o lo vacías.
  */
 
 /** De dónde viene un aviso: los grupos del centro de notificaciones y lo que se apaga en Configuración › Notificaciones. */
 enum class CategoriaAviso(val titulo: String, val explicacion: String) {
     Dispositivos("Dispositivos", "Cuando conectas o desconectas un control"),
-    Descargas("Descargas", "Juegos y episodios que terminan de bajar o no se pudieron bajar"),
+    Descargas("Descargas", "Juegos que terminan de bajar o no se pudieron bajar"),
     Juegos("Juegos", "Un juego que no se pudo abrir o Lossless Scaling que no respondió"),
-    Musica("Música", "Playlists importadas y canciones que no se pudieron bajar o reproducir"),
-    Cine("Cine", "Lo que avisa el motor de Cine (complementos, servidores, fuentes)"),
     Sistema("Sistema", "Capturas de pantalla y lo que hace el menú rápido"),
 }
 
 /** El dibujo del aviso. */
-enum class IconoAviso { Control, Descarga, Error, Musica, Cine, Juego, Captura, Info }
+enum class IconoAviso { Control, Descarga, Error, Juego, Captura, Info }
 
 /** Un aviso. [momento]: cuándo pasó (ms). [abrir]: a dónde lleva A o un clic en el centro (null: a ningún lado). */
 class Aviso(
@@ -41,7 +39,7 @@ class Aviso(
 )
 
 /** A dónde lleva un aviso. */
-enum class DestinoAviso { DescargasJuegos, DescargasCine, Musica, Cine, Juegos }
+enum class DestinoAviso { DescargasJuegos, Juegos }
 
 /** Cuánto dura un aviso en pantalla (segundos). */
 val DuracionesAviso = listOf(4, 6, 10)

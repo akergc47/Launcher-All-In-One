@@ -60,9 +60,6 @@ class AccionesBarra(
 
 val LocalAccionesBarra = androidx.compose.runtime.staticCompositionLocalOf { AccionesBarra() }
 
-/** Modo escritorio (sin control conectado); en Big Picture (con control) vale falso. */
-val LocalModoEscritorio = androidx.compose.runtime.compositionLocalOf { true }
-
 /** Clic sin efecto de onda (como en las ilustraciones). */
 private fun Modifier.alTocar(accion: () -> Unit): Modifier = this.composed {
     this.clickable(androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onClick = accion)
