@@ -54,7 +54,7 @@ import com.aio.ui.titulo
 
 /*
  * MusicaBigPicture.dc.html (con control): las pestañas de arriba, «Sigue escuchando» y «Tus artistas» con tarjetas
- * grandes, la barra de abajo con las pistas del control y el menú de vidrio de Menú.
+ * grandes, la barra de abajo con las pistas del control y el menú de vidrio de RB (opciones).
  */
 
 /** El fondo `radial-gradient(90% 70% at 20% 0%, #2A2050, #0B0D12 60%)` de Big Picture. */
@@ -196,6 +196,7 @@ internal fun MenuVidrioMusica(motor: MotorMusica, estado: EstadoMusica, m: MenuM
                 val d = if (e.boton == com.aio.entrada.Boton.Arriba) -1 else 1
                 estado.menu = if (actual.submenu) actual.copy(enfocadaSub = (actual.enfocadaSub + d).coerceIn(sub.indices))
                 else actual.copy(enfocada = (actual.enfocada + d).coerceIn(opciones.indices))
+                com.aio.ui.SonidosNavegacion.mover()
             }
             com.aio.entrada.Boton.Derecha -> if (!actual.submenu && opciones.getOrNull(actual.enfocada) == OpcionMenuMusica.Buscar && c != null) estado.menu = actual.copy(submenu = true)
             com.aio.entrada.Boton.Izquierda -> if (actual.submenu) estado.menu = actual.copy(submenu = false)
@@ -206,7 +207,7 @@ internal fun MenuVidrioMusica(motor: MotorMusica, estado: EstadoMusica, m: MenuM
                     if (op == OpcionMenuMusica.Buscar && c != null) estado.menu = actual.copy(submenu = true) else ejecutarOpcion(op, actual.objetivo, motor, estado)
                 }
             }
-            com.aio.entrada.Boton.B, com.aio.entrada.Boton.Menu -> if (e.tipo == com.aio.entrada.TipoEvento.Pulsar) estado.volver()
+            com.aio.entrada.Boton.B, com.aio.entrada.Boton.RB -> if (e.tipo == com.aio.entrada.TipoEvento.Pulsar) estado.volver()
             else -> Unit
         }
         true
@@ -253,7 +254,8 @@ internal fun BarraBP(motor: MotorMusica, estado: EstadoMusica) {
     val c = r.actual
     FilaCss(
         Modifier.fillMaxWidth().background(Color(0xFF141821).copy(alpha = 0.92f)).bordeArribaCss(1.dp, AioColores.BordeTarjeta)
-            .padding(vertical = 14.dp, horizontal = 32.dp),
+            // abajo a la izquierda va el acceso al menú lateral: la barra deja su renglón libre debajo de la portada
+            .padding(start = 32.dp, end = 32.dp, top = 14.dp, bottom = if (com.aio.shell.LocalReservaMenu.current > 0.dp) 40.dp else 14.dp),
         separacion = 16.dp,
     ) {
         if (c != null) {
@@ -275,14 +277,14 @@ internal fun BarraBP(motor: MotorMusica, estado: EstadoMusica) {
             DeslizadorMusica(r.progreso, { f -> motor.irA((f * r.duracionMs).toLong()) }, Modifier.fillMaxWidth(), alto = 5.dp, areaAlto = 5.dp, alSoltar = true)
         }
         FilaCss(separacion = 14.dp, alinear = AlinearCss.Centro) {
-            listOf("Y" to "Letras", "X" to "Descargar", "LT · RT" to "Canción", "Menú" to "Opciones").forEach { (b, t) ->
+            listOf("Y" to "Letras", "X" to "Descargar", "LT · RT" to "Canción", "RB" to "Opciones").forEach { (b, t) ->
                 FilaCss(separacion = 6.dp) { Kbd(b); Texto(t, texto(13.sp, color = AioColores.TextoSecundario), sinCorte = true) }
             }
         }
     }
 }
 
-/** Todo Big Picture: la barra de arriba, las pestañas, la pestaña (o lo abierto) y la barra de abajo. */
+/** Todo Big Picture: las pestañas, la pestaña (o lo abierto) y la barra de abajo. */
 @Composable
 internal fun ContenidoBigPicture(motor: MotorMusica, estado: EstadoMusica, arriba: PantallaMusica?, alAbrirAjustes: () -> Unit) {
     PestanasBP(estado, alAbrirAjustes)

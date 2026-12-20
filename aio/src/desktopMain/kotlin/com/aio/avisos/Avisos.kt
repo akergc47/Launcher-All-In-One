@@ -11,7 +11,7 @@ import java.util.Properties
 /*
  * Avisos de AIO: lo que pasa mientras usas AIO (un control que se conecta, una descarga de un juego lista, algo que
  * falló en Juegos). Cada aviso sale un momento abajo a la izquierda (si AIO está al frente) y se queda en el
- * centro de notificaciones (la campana de la barra) hasta que cierras AIO o lo vacías.
+ * centro de notificaciones (Notificaciones del menú lateral) hasta que cierras AIO o lo vacías.
  */
 
 /** De dónde viene un aviso: los grupos del centro de notificaciones y lo que se apaga en Configuración › Notificaciones. */

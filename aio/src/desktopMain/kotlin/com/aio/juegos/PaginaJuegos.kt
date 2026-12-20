@@ -1,5 +1,7 @@
 package com.aio.juegos
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,18 +16,17 @@ import com.aio.ui.LocalFondoCompartido
 import com.aio.ui.absolutoCss
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import com.aio.shell.BarraSuperior
 import com.aio.shell.Seccion
 import com.aio.ui.AioColores
 import com.aio.ui.ColumnaCss
 import com.aio.ui.pesoCss
 
 /**
- * Página de Juegos con sus pestañas: la barra de arriba (Juegos activa), las pestañas y el [contenido], que llena lo
+ * Página de Juegos con sus pestañas (sin barra arriba: a 20 del borde) y el [contenido], que llena lo
  * que queda (recibe el Modifier con ese alto).
  *
- * [encima]: una capa sobre toda la página (p. ej. el panel de filtros de Descubrir, que tapa también la barra de
- * arriba); su vidrio desenfoca una copia de la página.
+ * [encima]: una capa sobre toda la página (p. ej. el panel de filtros de Descubrir, que tapa también las
+ * pestañas); su vidrio desenfoca una copia de la página.
  */
 @Composable
 fun PaginaJuegos(
@@ -39,7 +40,7 @@ fun PaginaJuegos(
 ) {
     val pagina: @Composable () -> Unit = {
         ColumnaCss(Modifier.fillMaxSize().background(AioColores.Fondo).clipToBounds()) {
-            BarraSuperior(activa = Seccion.Juegos)
+            Spacer(Modifier.height(com.aio.shell.MargenSuperior))
             PestanasJuegos(pestana, alElegir = alElegirPestana, conAgregar = conAgregar)
             contenido(Modifier.pesoCss(1f).fillMaxWidth())
         }

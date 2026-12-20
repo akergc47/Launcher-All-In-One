@@ -64,8 +64,8 @@ private val FondoEspecial = Color(0xFF2A3142)
 
 /** Lo que pasa con cada botón del control mientras el teclado está abierto (A y la cruceta las maneja el mapa de enfoque). */
 internal fun TecladoPantallaBoton(t: EstadoTeclado, e: com.aio.entrada.EventoEntrada): Boolean {
-    // Guía y el menú rápido siguen abriendo sus menús
-    if (e.boton == Boton.Guia || e.boton == Boton.MenuRapido) return false
+    // Guía, Menú (el menú lateral) y el menú rápido siguen abriendo sus menús
+    if (e.boton == Boton.Guia || e.boton == Boton.Menu || e.boton == Boton.MenuRapido) return false
     if (e.tipo != TipoEvento.Pulsar) return true
     when (e.boton) {
         Boton.B -> t.cerrar(true)
@@ -75,7 +75,8 @@ internal fun TecladoPantallaBoton(t: EstadoTeclado, e: com.aio.entrada.EventoEnt
         Boton.RT -> t.alternarSimbolos()
         Boton.LB -> t.moverCursor(-1)
         Boton.RB -> t.moverCursor(1)
-        Boton.Menu -> t.confirmar()
+        // Vista: confirmar (antes era Menú, que ahora abre el menú lateral)
+        Boton.Vista -> t.confirmar()
         else -> {}
     }
     return true
@@ -139,7 +140,7 @@ fun TecladoPantalla(
                 FilaPistas(
                     listOf(
                         Pista("X", "Borrar"), Pista("Y", "Espacio"), Pista("LT", "Mayúsculas"), Pista("RT", "Símbolos"),
-                        Pista("LB · RB", "Mover cursor"), Pista("Menú", objetivo.etiquetaListo), Pista("B", "Cerrar"),
+                        Pista("LB · RB", "Mover cursor"), Pista("Vista", objetivo.etiquetaListo), Pista("B", "Cerrar"),
                     ),
                     Modifier.padding(top = 2.dp), color = AioColores.TextoSecundario, relleno = androidx.compose.foundation.layout.PaddingValues(0.dp),
                     justificar = Justificar.Centro, separacion = 16.dp,

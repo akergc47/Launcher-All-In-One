@@ -1,5 +1,6 @@
 package com.aio.juegos
 
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
@@ -46,7 +47,6 @@ import com.aio.entrada.ManejarMapa
 import com.aio.entrada.TipoEvento
 import com.aio.entrada.accion
 import com.aio.entrada.rememberMapaEnfoque
-import com.aio.shell.BarraSuperior
 import com.aio.shell.FilaPistas
 import com.aio.shell.Pista
 import com.aio.shell.Seccion
@@ -96,12 +96,13 @@ class AccionesFicha(
     val alAbrirSimilar: (JuegoBiblioteca) -> Unit = {},
 )
 
-/** Botones que siempre llegan a la app (cambiar de sección, menús). */
-private val BotonesGlobales = setOf(Boton.LB, Boton.RB, Boton.Menu, Boton.Guia, Boton.MenuRapido, Boton.Vista)
+/** Botones que siempre llegan a la app (los menús). */
+private val BotonesGlobales = setOf(Boton.Menu, Boton.Guia, Boton.MenuRapido, Boton.Vista)
 
 /** Pistas de la página del juego. */
 private val PistasFicha = listOf(
     Pista("A", "Elegir"), Pista("B", "Atrás"), Pista("X", "Calificar"), Pista("Y", "Editar datos"), Pista("LT", "Similares"),
+    Pista("RT", "Jugar"),
 )
 
 /**
@@ -120,7 +121,7 @@ fun FichaJuego(
     val mapaPagina = rememberMapaEnfoque()
     val mapaPanel = rememberMapaEnfoque()
     val hayPanel = estado.panel != PanelFicha.Ninguno
-    // lo que no usa la página no pasa a la pantalla de atrás (salvo LB/RB, Menú, Guía y el menú rápido)
+    // lo que no usa la página no pasa a la pantalla de atrás (salvo Menú, Guía y el menú rápido; RT, jugar, sin panel abierto)
     fun propio(e: com.aio.entrada.EventoEntrada) = e.boton !in BotonesGlobales
     ManejarMapa(mapaPagina, activa = !hayPanel && !estado.musica && !estado.iniciando) { e ->
         if (e.tipo != TipoEvento.Pulsar) return@ManejarMapa propio(e)
@@ -132,6 +133,8 @@ fun FichaJuego(
             }
             Boton.Y -> { estado.panel = PanelFicha.Editar; true }
             Boton.LT -> { estado.panel = PanelFicha.Similares; true }
+            // RT: jugar (lo hace la app, con la animación de inicio)
+            Boton.RT -> false
             else -> propio(e)
         }
     }
@@ -173,10 +176,10 @@ internal fun PaginaFicha(d: FichaDatos, estado: EstadoFicha, acciones: AccionesF
                 .background(Brush.verticalGradient(0.3f to AioColores.Fondo.copy(alpha = 0f), 1f to AioColores.Fondo)),
         )
         ColumnaCss(Modifier.fillMaxSize()) {
-            BarraSuperior(activa = Seccion.Juegos)
+            Spacer(Modifier.height(com.aio.shell.MargenSuperior))
             PestanasJuegos(PestanaJuegos.Biblioteca)
-            // fondo grande del juego (position:absolute, top 96, 330 de alto): queda encima de lo que no está posicionado
-            FondoGrande(d, Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, arriba = 96.dp, alto = 330.dp).zIndex(1f))
+            // fondo grande del juego (position:absolute, top 96 con la barra de antes, 330 de alto): queda encima de lo que no está posicionado
+            FondoGrande(d, Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, arriba = 96.dp - com.aio.shell.AltoQuitado, alto = 330.dp).zIndex(1f))
             // portada e información (position:relative; z-index 1: encima del fondo grande)
             FilaCss(
                 Modifier.zIndex(2f).fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 6.dp),

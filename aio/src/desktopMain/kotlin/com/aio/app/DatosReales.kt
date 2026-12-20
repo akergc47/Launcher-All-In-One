@@ -12,12 +12,18 @@ internal fun ultimaCancionReal(v: com.aio.musica.VistaReproduccion): com.aio.dat
     val c = v.actual ?: return null
     return com.aio.datos.UltimaCancion(
         c.titulo, c.artista, "${com.aio.musica.formatoTiempo(v.posicionMs)} de ${com.aio.musica.formatoTiempo(v.duracionMs)}",
-        com.aio.musica.colorMusica(c.id, c.color), v.progreso,
+        com.aio.musica.colorMusica(c.id, c.color), v.progreso, sonando = v.sonando,
     )
 }
 
-/** Los juegos del Carrusel: los últimos que abriste (los más recientes primero; sin abrir, los más jugados). */
-internal fun carruselReal(todos: List<JuegoBiblioteca>, cuantos: Int = 12): List<JuegoCarrusel> =
-    todos.sortedWith(compareByDescending<JuegoBiblioteca> { it.ultimaVez ?: 0L }.thenByDescending { it.minutos })
-        .take(cuantos)
-        .map { j -> JuegoCarrusel(j.nombre, j.color, j.tienda, portada = j.portada, id = j.id) }
+/**
+ * Los juegos del Carrusel: los de la biblioteca con los filtros y el orden del panel (de fábrica, todos, los que abriste
+ * más recientemente primero; sin abrir, los más jugados). Solo se dibujan las portadas cercanas al enfoque.
+ */
+internal fun carruselReal(visibles: List<JuegoBiblioteca>): List<JuegoCarrusel> =
+    visibles.map { j ->
+        JuegoCarrusel(
+            j.nombre, j.color, j.tienda, portada = j.portada, id = j.id, favorito = j.favorito,
+            generos = com.aio.juegos.Categoria.entries.filter { it in j.categorias }.take(3).joinToString(" · ") { it.titulo },
+        )
+    }

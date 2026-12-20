@@ -60,7 +60,8 @@ import com.aio.entrada.accion
 /** Capas a las que se les aplica el efecto («Se aplica a»). */
 enum class CapaConEfecto(val nombre: String) {
     Notificaciones("Notificaciones"), MiniReproductor("Mini reproductor"), MenuRapido("Menú rápido"),
-    MenusYTeclado("Menús y teclado"), BarraSuperior("Barra superior"),
+    // (la barra de arriba ya no existe; un «BarraSuperior» guardado en aio.properties se ignora al leerlo)
+    MenusYTeclado("Menús y teclado"),
 }
 
 /** Configuración › General › Apariencia y efectos. De fábrica: Liquid Glass, intensidad media, tinte neutro. */

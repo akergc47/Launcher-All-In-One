@@ -95,8 +95,35 @@ class CapturasTest {
         }
     }
 
+    /**
+     * Para medir.py y comparar.py: las piezas en el lugar de la ilustración (con el panel de filtros abierto y el hueco
+     * de la barra de antes, que ya no existe). Así se comprueba que portadas, ficha y panel miden lo mismo.
+     */
     @Test fun inicioCarrusel() = capturar("InicioCarrusel", 1440, 810) {
-        InicioCarrusel(Muestra.inicio, MuestraCarrusel.juegos, MuestraCarrusel.enfocado, MuestraCarrusel.filtros)
+        InicioCarrusel(
+            Muestra.inicio, MuestraCarrusel.juegos, MuestraCarrusel.enfocado, MuestraCarrusel.filtros,
+            estado = com.aio.inicio.EstadoCarrusel(panelAbierto = true), animar = false, comoIlustracion = true,
+        )
+    }
+
+    /**
+     * Como se ve en la app: sin barra arriba (todo sube 50), el panel de filtros escondido y el carrusel a todo lo
+     * ancho; y con el panel abierto (sale del botón de filtro, el carrusel se corre a la izquierda).
+     */
+    @Test fun inicioCarruselComoEnLaApp() {
+        capturar("App_InicioCarrusel", 1440, 810) {
+            InicioCarrusel(Muestra.inicio, MuestraCarrusel.juegos, MuestraCarrusel.enfocado, MuestraCarrusel.filtros, animar = false)
+        }
+        capturar("App_InicioCarrusel_filtros", 1440, 810) {
+            InicioCarrusel(
+                Muestra.inicio, MuestraCarrusel.juegos, MuestraCarrusel.enfocado, MuestraCarrusel.filtros,
+                estado = com.aio.inicio.EstadoCarrusel(panelAbierto = true), animar = false,
+            )
+        }
+        // en pantallas 16:10 (la Legion Go) el bloque del carrusel queda centrado en el alto que sobra
+        capturar("App_InicioCarrusel_1610", 1440, 900) {
+            InicioCarrusel(Muestra.inicio, MuestraCarrusel.juegos, MuestraCarrusel.enfocado, MuestraCarrusel.filtros, animar = false)
+        }
     }
 
     private fun apariencia(nombre: String, a: AjustesApariencia) =
@@ -249,7 +276,7 @@ class CapturasTest {
         PaginaJuegos(PestanaJuegos.Estadisticas) { m -> EstadisticasJuegos(estadisticasDe(emptyList(), emptyList(), e), e, m) }
     }
 
-    // la ilustración tiene la barra de arriba de antes, 6 px más baja: se captura 6 px más alta (ver medir.py)
+    // la ilustración mide 816 de alto (tiene la barra de arriba de antes, que ya no existe)
     @Test fun juegosAgregarEditar() = capturar("JuegosAgregarEditar", 1440, 816) {
         PaginaJuegos(PestanaJuegos.Agregar, conAgregar = true) { m -> AgregarJuegos(MuestraAgregar.datos, EstadoAgregar(), m) }
     }

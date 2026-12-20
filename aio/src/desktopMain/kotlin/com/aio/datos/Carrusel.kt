@@ -16,6 +16,8 @@ data class JuegoCarrusel(
     val portada: String? = null,
     /** Id del juego en la biblioteca (null en los datos de ejemplo). */
     val id: String? = null,
+    /** Lo marcaste como favorito (el corazón de los botones se ve lleno). */
+    val favorito: Boolean = false,
 )
 
 /** Cómo se ve lo elegido en un grupo de filtros: con el color principal, con ✓ o solo resaltado. */

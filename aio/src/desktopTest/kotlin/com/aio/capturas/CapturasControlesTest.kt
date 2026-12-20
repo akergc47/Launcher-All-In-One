@@ -30,7 +30,6 @@ import com.aio.entrada.NivelVibracion
 import com.aio.entrada.ZonaMuertaNav
 import com.aio.entrada.rememberMapaEnfoque
 import com.aio.prueba.enHiloUi
-import com.aio.shell.BarraSuperior
 import com.aio.shell.Seccion
 import com.aio.teclado.EstadoTeclado
 import com.aio.teclado.ObjetivoTexto
@@ -115,7 +114,7 @@ class CapturasControlesTest {
         val t = EstadoTeclado().apply { abrir(CampoMuestra("red dea")) }
         val mapa = rememberMapaEnfoque().apply { enfocado = "t:d" }
         Box(Modifier.fillMaxSize().background(AioColores.Fondo)) {
-            BarraSuperior(Seccion.Inicio)
+            // (la ilustración tiene arriba la barra de antes; ya no existe)
             Texto("red dea", texto(20.sp, color = AioColores.TextoSecundario), Modifier.padding(start = 84.dp, top = 90.dp))
         }
         TecladoPantalla(t, mapa = mapa, sinAnimacion = true)

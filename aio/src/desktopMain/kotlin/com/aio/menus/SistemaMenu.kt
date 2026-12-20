@@ -15,7 +15,7 @@ import com.sun.jna.platform.win32.WinDef
 import com.sun.jna.ptr.IntByReference
 
 /*
- * Lo de Windows que usan el menú rápido y el menú principal: volumen y salida de audio (Core Audio), brillo (WMI),
+ * Lo de Windows que usan el menú rápido y el menú lateral: volumen y salida de audio (Core Audio), brillo (WMI),
  * Wi‑Fi y Bluetooth (radios de WinRT), la proyección (DisplaySwitch), CPU y memoria, los FPS de RivaTuner, la captura,
  * el teclado y la lupa de Windows, y la energía. Todo puede fallar (sin esa pieza, sin permiso): entonces se dice.
  * Se llama fuera del hilo de la interfaz.

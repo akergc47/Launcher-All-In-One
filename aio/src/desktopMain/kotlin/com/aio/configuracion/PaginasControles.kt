@@ -53,8 +53,9 @@ import com.aio.ui.texto
  * Configuración › General › Controles, Teclado en pantalla y Puntero con el stick. Controles sigue a Controles.dc.html
  * (los botones a la izquierda, el control activo a la derecha) con lo que AIO de verdad hace: cambiar de lugar A, B, X e
  * Y, los íconos de botones, la vibración al navegar, la zona muerta de la palanca, probar la vibración y los botones, y
- * elegir cuál de los controles conectados es el activo. Lo que la ilustración trae y AIO no hace (cambiar LB/RB, Guía y
- * las combinaciones, la luz del DualSense) se muestra sin su botón «Cambiar» o no se muestra.
+ * elegir cuál de los controles conectados es el activo. Lo que la ilustración trae y AIO no hace (cambiar LT/RT, Guía y
+ * las combinaciones, la luz del DualSense) se muestra sin su botón «Cambiar» o no se muestra. LB/RB ya no cambian de
+ * sección (se va de una a otra con el menú lateral: Guía o Menú).
  */
 
 /** Lo que muestra la página de Controles. */
@@ -164,8 +165,8 @@ private fun GrupoBotones(d: DatosControles, a: AccionesControles) {
         FilaBotonControl("btn:B", kbdDe(d, Boton.B), "Atrás", true, if (cambiar) ({ a.alCambiarBoton(Boton.B) }) else null, d.esperando == Boton.B)
         FilaBotonControl("btn:X", kbdDe(d, Boton.X), "Opciones del elemento", true, if (cambiar) ({ a.alCambiarBoton(Boton.X) }) else null, d.esperando == Boton.X)
         FilaBotonControl("btn:Y", kbdDe(d, Boton.Y), "Buscar", true, if (cambiar) ({ a.alCambiarBoton(Boton.Y) }) else null, d.esperando == Boton.Y)
-        FilaBotonControl("btn:LR", GlifosBotones.etiqueta("LB · RB", f), "Pestaña anterior / siguiente", true, null)
-        FilaBotonControl("btn:G", GlifosBotones.etiqueta("Guía", f), "Menú principal", true, null)
+        FilaBotonControl("btn:LR", GlifosBotones.etiqueta("LT · RT", f), "Pestaña anterior / siguiente", true, null)
+        FilaBotonControl("btn:G", GlifosBotones.etiqueta("Guía · Menú", f), "Menú lateral (también la tecla Inicio)", true, null)
     }
 }
 

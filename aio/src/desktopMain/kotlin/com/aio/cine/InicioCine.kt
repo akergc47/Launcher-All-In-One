@@ -169,7 +169,7 @@ internal fun InicioCine(motor: MotorCine, estado: EstadoCine, mapa: MapaEnfoque)
         CapasCine(
             listOf(
                 Pista("A", "Abrir"), Pista("X", "Más acciones"), Pista("Y", "Buscar"),
-                Pista("LT", "/ RT Pestañas de Cine"), Pista("LB", "/ RB Secciones de AIO"), Pista("B", "Atrás"),
+                Pista("LT", "/ RT Pestañas de Cine"), Pista("B", "Atrás"),
             ),
             ubicacion,
             riel = filaActual to filas.size + 1,

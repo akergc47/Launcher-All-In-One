@@ -63,8 +63,8 @@ import androidx.compose.ui.zIndex
  * (.where), el riel de filas (.rail), las etiquetas (.tag), las pistas de abajo con su degradado y los botones.
  */
 
-/** Dónde empieza el contenido de la pantalla (debajo de la barra y las pestañas), en px de la ventana. Lo pone SeccionCine. */
-internal val LocalArribaContenidoCine = staticCompositionLocalOf { 112.dp }
+/** Dónde empieza el contenido de la pantalla (debajo de las pestañas), en px de la ventana. Lo pone SeccionCine. */
+internal val LocalArribaContenidoCine = staticCompositionLocalOf { 112.dp - com.aio.shell.AltoQuitado }
 
 /** Un color estable por título para cuando no hay imagen (o el de la muestra). */
 internal fun colorDe(id: String, propio: Long? = null): Color {
@@ -326,7 +326,7 @@ internal fun CapasCine(
     rielArriba: Dp = 0.dp,
 ) {
     val arribaContenido = LocalArribaContenidoCine.current
-    if (riel != null) RielCine(riel.first, riel.second, Modifier.absolutoCss(derecha = 12.dp, arriba = rielArriba - arribaContenido))
+    if (riel != null) RielCine(riel.first, riel.second, Modifier.absolutoCss(derecha = 12.dp, arriba = rielArriba - com.aio.shell.AltoQuitado - arribaContenido))
     UbicacionCine(ubicacion, Modifier.absolutoCss(derecha = 32.dp, abajo = 52.dp))
     Box(
         Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, abajo = 0.dp).drawBehind {

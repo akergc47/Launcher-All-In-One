@@ -118,9 +118,11 @@ class PantallasMusicaTest {
         }
     }
 
-    @Test fun enBigPictureMenuAbreElMenuDeLaTarjetaYBLoCierra() = probar(enfoque = "sigue:1:RDmix1") {
+    @Test fun enBigPictureRBAbreElMenuDeLaTarjetaYBLoCierra() = probar(enfoque = "sigue:1:RDmix1") {
         boton(Boton.Menu)
-        assertNotNull(estado.menu, "Menú abre las opciones de la tarjeta enfocada")
+        assertNull(estado.menu, "Menú es del menú lateral de AIO: no abre las opciones")
+        boton(Boton.RB)
+        assertNotNull(estado.menu, "RB abre las opciones de la tarjeta enfocada")
         boton(Boton.B)
         assertNull(estado.menu)
     }

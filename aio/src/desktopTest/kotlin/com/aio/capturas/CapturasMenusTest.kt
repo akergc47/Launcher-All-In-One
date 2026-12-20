@@ -40,8 +40,7 @@ import com.aio.menus.OpcionPanel
 import com.aio.menus.PanelMenuRapido
 import com.aio.menus.PerfilMenu
 import com.aio.prueba.enHiloUi
-import com.aio.shell.BarraSuperior
-import com.aio.shell.EstadoSistema
+import com.aio.menus.EstadoSistema
 import com.aio.shell.Seccion
 import com.aio.ui.AioIconos
 import com.aio.ui.CajaCss
@@ -162,17 +161,19 @@ class CapturasMenusTest {
                 EntradaPrincipal("descargas", "Descargas", { AioIconos.Descargar }, accion = nada),
                 EntradaPrincipal("musica", "Música", { AioIconos.Musica }, accion = nada),
                 EntradaPrincipal("cine", "Cine", { AioIconos.Cine }, accion = nada),
+                EntradaPrincipal("buscar", "Buscar", { AioIconos.Buscar }, sub = emptyList()),
+                EntradaPrincipal("notificaciones", "Notificaciones", { AioIconos.Campana }, insignia = 2, accion = nada),
                 EntradaPrincipal("configuracion", "Configuración", { AioIconos.Engrane }, sub = emptyList()),
                 EntradaPrincipal("controles", "Controles", { AioIconos.Juegos }, accion = nada),
                 EntradaPrincipal(
                     "energia", "Energía", { AioIconos.Apagar },
-                    sub = listOf(EntradaPrincipal("modo", "Salir de Big Picture (modo escritorio)", { AioIconos.Monitor })) +
-                        AccionEnergia.entries.filter { it != AccionEnergia.CerrarSesion }.map { EntradaPrincipal(it.name, it.nombre, it.icono) } +
+                    sub = AccionEnergia.entries.filter { it != AccionEnergia.CerrarSesion }.map { EntradaPrincipal(it.name, it.nombre, it.icono) } +
                         EntradaPrincipal("salir", "Cerrar AIO", { AioIconos.Cerrar }),
                 ),
             )
-            val estado = EstadoMenuPrincipal().apply { foco = 7; abierto = 7; subFoco = 0 }
-            MenuPrincipal(PerfilMenu("Jugador", "En línea", true), entradas, estado)
+            // como en la ilustración: Energía enfocada con su menú abierto; se está en el Inicio
+            val estado = EstadoMenuPrincipal().apply { foco = 10; abierto = 10; subFoco = 0 }
+            MenuPrincipal(PerfilMenu("Jugador", "En línea", true), entradas, estado, sistema = EstadoSistema(82, "7:24 p. m."), actual = "inicio")
         }
     }
 
@@ -186,9 +187,6 @@ class CapturasMenusTest {
                     }
                     .background(degradadoLinealCss(180f, 0f to Color(11, 13, 18).copy(alpha = 0.1f), 1f to Color(11, 13, 18).copy(alpha = 0.75f))),
             )
-            CompositionLocalProvider(com.aio.shell.LocalEstadoSistema provides EstadoSistema()) {
-                BarraSuperior(Seccion.Inicio)
-            }
             FilaCss(Modifier.absolutoCss(izquierda = 32.dp, arriba = 100.dp), separacion = 14.dp) {
                 listOf(
                     Triple("Red Dead Redemption 2", Tienda.Steam, 0xFF7A2E2E), Triple("HELLDIVERS 2", Tienda.Steam, 0xFF2E4A7A),

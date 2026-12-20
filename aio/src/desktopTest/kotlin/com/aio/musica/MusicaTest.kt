@@ -334,21 +334,23 @@ class MusicaTest {
             repeat(30) { if (em.menuCrear) tecla(e, Key.Escape) else if (em.arriba == null) { tecla(e, Key.DirectionDown); if (em.arriba == null && em.pestana == PestanaMusica.Inicio && !em.menuCrear) tecla(e, Key.Enter) } }
             assertNotNull(em.arriba, "A en una tarjeta del Inicio abre su lista")
             e.render(0)
-            // en la lista: abajo hasta una canción, Menú (F10) abre sus opciones y Esc las cierra
+            // en la lista: abajo hasta una canción, RB (E) abre sus opciones y Esc las cierra
             assertEquals(com.aio.app.Encima.Nada, estado.encima)
             tecla(e, Key.DirectionRight)
             repeat(5) { tecla(e, Key.DirectionDown) }
             captura(e, "Lista")
-            tecla(e, Key.F10)
-            assertEquals(com.aio.app.Encima.Nada, estado.encima, "Menú sobre una canción no abre Configuración")
-            assertNotNull(em.menu, "Menú sobre una canción abre sus opciones")
+            tecla(e, Key.E)
+            assertEquals(com.aio.app.Encima.Nada, estado.encima, "RB sobre una canción no abre Configuración")
+            assertNotNull(em.menu, "RB sobre una canción abre sus opciones")
             captura(e, "Menu")
             tecla(e, Key.Escape)
             assertNull(em.menu)
             tecla(e, Key.Escape)
             assertNull(em.arriba)
             tecla(e, Key.Escape)
-            assertEquals(Seccion.Inicio, estado.seccion, "B sin nada abierto regresa al Inicio de AIO")
+            assertEquals(Seccion.Musica, estado.seccion, "B sin nada abierto no se sale de Música…")
+            assertTrue(estado.menuPrincipal, "…abre el menú lateral de AIO")
+            tecla(e, Key.Escape)
             // en otra sección se ve el mini reproductor
             estado.seccion = Seccion.Juegos
             e.render(0)

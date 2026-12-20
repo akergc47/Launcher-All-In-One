@@ -21,6 +21,8 @@ class EstadoJuegos {
     var ficha by mutableStateOf<String?>(null)
     /** La página de descarga abierta (juego del catálogo de Descubrir), encima de las pestañas. */
     var descarga by mutableStateOf<String?>(null)
+    /** Buscar del menú lateral: al abrir Biblioteca o Descubrir, el enfoque va a su caja de búsqueda (una vez). */
+    var pedirBusqueda by mutableStateOf(false)
     /** Aviso de algo que salió bien (abajo al centro, 5 s). */
     var aviso by mutableStateOf<String?>(null)
 

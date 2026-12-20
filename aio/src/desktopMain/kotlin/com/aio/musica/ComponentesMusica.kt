@@ -266,7 +266,7 @@ internal fun MenuCrearMusica(motor: MotorMusica, estado: EstadoMusica) {
     // su propio enfoque: la cruceta o las flechas eligen, A abre, B cierra
     val mapa = remember { com.aio.entrada.MapaEnfoque().apply { enfocado = "crear:nueva" } }
     ManejarMapa(mapa) { e ->
-        if (e.tipo == com.aio.entrada.TipoEvento.Pulsar && (e.boton == com.aio.entrada.Boton.B || e.boton == com.aio.entrada.Boton.Menu)) { estado.menuCrear = false; true } else false
+        if (e.tipo == com.aio.entrada.TipoEvento.Pulsar && (e.boton == com.aio.entrada.Boton.B || e.boton == com.aio.entrada.Boton.RB)) { estado.menuCrear = false; true } else false
     }
     CompositionLocalProvider(com.aio.entrada.LocalMapaEnfoque provides mapa) {
         CajaCss(Modifier.fillMaxSize().clicSuelto { estado.menuCrear = false }) {

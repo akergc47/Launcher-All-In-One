@@ -48,7 +48,7 @@ import com.aio.ui.titulo
 
 /*
  * Avisos y centro de notificaciones (diseno/ilustraciones/Notificaciones.dc.html): los avisos salen abajo a la
- * izquierda (vidrio de 400 de ancho, radio 22) y el centro es una capa de 430 a la derecha, debajo de la barra.
+ * izquierda, encima del acceso al menú (vidrio de 400 de ancho, radio 22) y el centro es una capa de 430 a la derecha.
  */
 
 /** El efecto de la capa (Configuración › General › Apariencia y efectos, «Se aplica a»). */
@@ -93,7 +93,8 @@ fun PilaAvisos(
 ) {
     if (avisos.isEmpty()) return
     CajaCss(modifier.fillMaxSize()) {
-        ColumnaCss(Modifier.absolutoCss(izquierda = 32.dp, abajo = 30.dp), separacion = 12.dp) {
+        // encima del acceso al menú lateral (abajo a la izquierda)
+        ColumnaCss(Modifier.absolutoCss(izquierda = 32.dp, abajo = 52.dp), separacion = 12.dp) {
             for (a in avisos) androidx.compose.runtime.key(a.id) {
                 val t = remember { Animatable(0f) }
                 LaunchedEffect(a.id) {
@@ -138,7 +139,7 @@ private fun TarjetaAviso(a: Aviso, estilo: EstiloCapa) {
 }
 
 /**
- * El centro de notificaciones (430 de ancho, radio 26, relleno 18, separación 10), a la derecha debajo de la barra:
+ * El centro de notificaciones (430 de ancho, radio 26, relleno 18, separación 10), a la derecha (se abre desde el menú lateral):
  * título, «Vaciar», los avisos de la sesión por grupo (el más nuevo arriba) y abajo el efecto de las capas.
  * [hace]: «hace 12 min». [efecto]: el nombre del efecto de Apariencia y efectos.
  */
@@ -154,7 +155,7 @@ fun CentroNotificaciones(
 ) {
     CajaCss(modifier.fillMaxSize()) {
         CapaFlotante(
-            Modifier.absolutoCss(derecha = 24.dp, arriba = 76.dp, abajo = 24.dp, ancho = 430.dp),
+            Modifier.absolutoCss(derecha = 24.dp, arriba = 24.dp, abajo = 24.dp, ancho = 430.dp),
             estilo.efecto, estilo.nivel, estilo.tinte, radio = 26.dp,
         ) {
             ColumnaCss(Modifier.fillMaxSize().padding(18.dp), separacion = 10.dp) {
@@ -214,7 +215,7 @@ private fun FilaAvisoCentro(a: Aviso, hace: String, alElegir: () -> Unit) {
     }
 }
 
-/** El punto de la campana: hay avisos que no se han visto (se dibuja encima del botón de la barra). */
+/** El punto de avisos sin ver (se dibuja sobre el acceso al menú lateral, abajo a la izquierda). */
 @Composable
 fun PuntoSinLeer(modifier: Modifier = Modifier) {
     Box(modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(AioColores.Rojo).border(1.dp, AioColores.Fondo, RoundedCornerShape(4.dp)))

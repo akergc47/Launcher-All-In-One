@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -53,22 +54,29 @@ import com.aio.ui.sombras
 import com.aio.ui.texto
 
 /*
- * Menú principal (botón Guía o la tecla Inicio; diseno/ilustraciones/MenuPrincipal.dc.html): una barra de 340 a la
- * izquierda sobre AIO oscurecida, con tu nombre, las secciones, Configuración y Energía; las dos últimas abren un
- * menú al lado. Lo que apaga, reinicia o cierra se confirma eligiéndolo otra vez.
+ * El menú lateral de AIO (el «Menú principal» de diseno/ilustraciones/MenuPrincipal.dc.html, como el de Steam Big
+ * Picture): una barra de 340 que entra desde la izquierda sobre AIO oscurecida, con tu nombre, las secciones, Buscar,
+ * Notificaciones, Configuración, Controles y Energía, y abajo la hora y la batería. Es la única forma de cambiar de
+ * sección (no hay barra arriba). Se abre con Guía, con Menú (≡) solo, con la tecla Inicio o con el acceso de abajo a la
+ * izquierda. Buscar, Configuración y Energía abren un menú al lado; lo que apaga, reinicia o cierra se confirma
+ * eligiéndolo otra vez.
  */
 
-/** Una entrada del menú principal. [sub]: abre un menú al lado. [confirmar]: se elige dos veces (con este texto). */
+/**
+ * Una entrada del menú lateral. [sub]: abre un menú al lado. [confirmar]: se elige dos veces (con este texto).
+ * [insignia]: un número a la derecha (avisos sin ver; 0 = nada).
+ */
 class EntradaPrincipal(
     val clave: String,
     val nombre: String,
     val icono: () -> ImageVector,
     val sub: List<EntradaPrincipal>? = null,
     val confirmar: String? = null,
+    val insignia: Int = 0,
     val accion: () -> Unit = {},
 )
 
-/** Dónde está el enfoque del menú principal. */
+/** Dónde está el enfoque del menú lateral. */
 class EstadoMenuPrincipal {
     var foco by mutableIntStateOf(0)
     /** La entrada con su menú abierto al lado. */
@@ -80,6 +88,9 @@ class EstadoMenuPrincipal {
 
 /** El perfil de arriba: la inicial, el nombre y el estado (verde si hay conexión). */
 class PerfilMenu(val nombre: String, val estado: String, val enLinea: Boolean)
+
+/** La hora y la batería de la PC (null: no tiene o no se sabe), abajo del menú lateral. */
+data class EstadoSistema(val bateriaPc: Int? = 82, val hora: String = "7:24 p. m.")
 
 /** Elige [e]: abre su menú, pide confirmación o hace lo suyo. */
 private fun EstadoMenuPrincipal.elegir(e: EntradaPrincipal, indice: Int, esSub: Boolean) {
@@ -95,29 +106,44 @@ private fun EstadoMenuPrincipal.elegir(e: EntradaPrincipal, indice: Int, esSub: 
     e.accion()
 }
 
-/** La barra de 340 (relleno 24 16, separación 4), el menú de al lado (380, relleno 10) y las pistas de abajo. */
+/**
+ * La barra de 340 (relleno 24 16, separación 4), el menú de al lado (380, relleno 10) y las pistas de abajo.
+ * [actual]: la clave de la entrada de donde estás (lleva una marca del color principal). [animar]: entra deslizándose
+ * desde la izquierda (las capturas la dibujan quieta).
+ */
 @Composable
 fun MenuPrincipal(
     perfil: PerfilMenu,
     entradas: List<EntradaPrincipal>,
     estado: EstadoMenuPrincipal,
     modifier: Modifier = Modifier,
+    sistema: EstadoSistema? = null,
+    actual: String? = null,
+    animar: Boolean = false,
     alCerrar: () -> Unit = {},
 ) {
     val acento = LocalAioTema.current.acento
+    val entrada = remember { androidx.compose.animation.core.Animatable(if (animar) 0f else 1f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        entrada.animateTo(1f, androidx.compose.animation.core.tween(200, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+    }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val altoPantalla = maxHeight.value
         CajaCss(Modifier.fillMaxSize()) {
             // AIO detrás, oscurecida (rgba(5,7,10,.55)); un clic fuera cierra
             Box(
-                Modifier.absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp).background(Color(5, 7, 10).copy(alpha = 0.55f))
+                Modifier.absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp)
+                    .graphicsLayer { alpha = entrada.value }
+                    .background(Color(5, 7, 10).copy(alpha = 0.55f))
                     .clickable(remember { MutableInteractionSource() }, null, onClick = alCerrar),
             )
             val posiciones = remember { androidx.compose.runtime.mutableStateMapOf<Int, Float>() }
             var altoSub by remember { mutableStateOf(0f) }
             val densidad = LocalDensity.current.density
             ColumnaCss(
-                Modifier.absolutoCss(izquierda = 0.dp, arriba = 0.dp, abajo = 0.dp, ancho = 340.dp).background(Color(0xFF0F131A))
+                Modifier.absolutoCss(izquierda = 0.dp, arriba = 0.dp, abajo = 0.dp, ancho = 340.dp)
+                    .graphicsLayer { translationX = -(1f - entrada.value) * size.width }
+                    .background(Color(0xFF0F131A))
                     .bordeDerecho().padding(vertical = 24.dp, horizontal = 16.dp)
                     .clickable(remember { MutableInteractionSource() }, null) { },
                 separacion = 4.dp,
@@ -139,14 +165,26 @@ fun MenuPrincipal(
                             .clip(RoundedCornerShape(12.dp))
                             .background(if (marcada) AioColores.Texto else Color.Transparent)
                             .clickable(remember { MutableInteractionSource() }, null) { estado.elegir(e, i, false) }
+                            .let { if (e.clave == actual && !marcada) it.marcaActual(acento) else it }
                             .padding(vertical = 12.dp, horizontal = 16.dp),
                         separacion = 14.dp,
                     ) {
-                        val color = if (marcada) AioColores.FondoOscuro else AioColores.Texto
+                        val color = if (marcada) AioColores.FondoOscuro else if (e.clave == actual) acento else AioColores.Texto
                         AioIcono(e.icono(), color, 21.dp)
-                        Texto(e.nombre, texto(16.sp, if (marcada) FontWeight.Bold else FontWeight.Normal, color), Modifier.pesoCss(), sinCorte = true)
+                        Texto(
+                            e.nombre, texto(16.sp, if (marcada) FontWeight.Bold else FontWeight.Normal, if (marcada) AioColores.FondoOscuro else AioColores.Texto),
+                            Modifier.pesoCss(), sinCorte = true,
+                        )
+                        if (e.insignia > 0) CajaCss(
+                            Modifier.clip(RoundedCornerShape(999.dp)).background(AioColores.Rojo).padding(horizontal = 7.dp, vertical = 1.dp),
+                            alineacion = Alignment.Center,
+                        ) { Texto(if (e.insignia > 99) "99+" else "${e.insignia}", texto(11.sp, FontWeight.Bold, Color.White), sinCorte = true) }
                         if (e.sub != null) AioIcono(AioIconos.FlechaDerecha, color, 16.dp)
                     }
+                }
+                if (sistema != null) {
+                    Box(Modifier.pesoCss(1f))
+                    PieSistema(sistema)
                 }
             }
             val abierto = estado.abierto
@@ -182,9 +220,36 @@ fun MenuPrincipal(
                 }
             }
             FilaPistas(
-                listOf(Pista("A", "Elegir"), Pista("B", "Cerrar menú"), Pista("Guía", "Abrir / cerrar")),
-                Modifier.absolutoCss(izquierda = 340.dp, derecha = 0.dp, abajo = 0.dp),
+                listOf(Pista("A", "Elegir"), Pista("B", "Cerrar menú"), Pista("Menú", "Abrir / cerrar")),
+                Modifier.absolutoCss(izquierda = 340.dp, derecha = 0.dp, abajo = 0.dp).graphicsLayer { alpha = entrada.value },
+                reservarMenu = false,
             )
+        }
+    }
+}
+
+/** La marca de la sección donde estás: una rayita del color principal a la izquierda. */
+private fun Modifier.marcaActual(acento: Color): Modifier = this.drawBehind {
+    val alto = 20.dp.toPx()
+    drawRoundRect(
+        acento, Offset(4.dp.toPx(), (size.height - alto) / 2f), Size(3.dp.toPx(), alto),
+        androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()),
+    )
+}
+
+/** Abajo del menú lateral: la hora y la batería de la PC (si tiene). */
+@Composable
+private fun PieSistema(s: EstadoSistema) {
+    FilaCss(
+        Modifier.fillMaxWidth().drawBehind { drawRect(AioColores.BordeTarjeta, Offset.Zero, Size(size.width, 1f)) }
+            .padding(start = 16.dp, end = 16.dp, top = 14.dp),
+        separacion = 10.dp,
+    ) {
+        AioIcono(AioIconos.Reloj, AioColores.TextoSecundario, 18.dp)
+        Texto(s.hora, texto(15.sp, FontWeight.SemiBold), Modifier.pesoCss(), sinCorte = true)
+        if (s.bateriaPc != null) {
+            AioIcono(AioIconos.BateriaPc, AioColores.TextoSecundario, 18.dp)
+            Texto("${s.bateriaPc}%", texto(13.sp, color = AioColores.TextoSecundario), sinCorte = true)
         }
     }
 }
@@ -194,8 +259,8 @@ private fun Modifier.bordeDerecho(): Modifier =
     this.drawBehind { drawRect(AioColores.BordeTarjeta, Offset(size.width - 1f, 0f), Size(1f, size.height)) }.padding(end = 1.dp)
 
 /**
- * Los botones del menú principal: ↑↓ recorren, → o A abren el menú de al lado, ← o B lo cierran, A elige; B o Guía
- * cierran el menú. Todo botón se queda aquí.
+ * Los botones del menú lateral: ↑↓ recorren, → o A abren el menú de al lado, ← o B lo cierran, A elige; B, Guía o
+ * Menú cierran el menú. Todo botón se queda aquí (LB/RB, LT/RT y los demás no hacen nada mientras está abierto).
  */
 @Composable
 fun ManejarMenuPrincipal(entradas: List<EntradaPrincipal>, estado: EstadoMenuPrincipal, alCerrar: () -> Unit) {
@@ -231,7 +296,7 @@ fun ManejarMenuPrincipal(entradas: List<EntradaPrincipal>, estado: EstadoMenuPri
                     else -> alCerrar()
                 }
             }
-            Boton.Guia -> if (pulsar) alCerrar()
+            Boton.Guia, Boton.Menu -> if (pulsar) alCerrar()
             else -> {}
         }
         true

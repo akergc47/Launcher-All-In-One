@@ -101,7 +101,7 @@ internal fun PantallaJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJueg
     PestanasDeJuegos(app, m, estado, todos, abrirEnlace)
 }
 
-/** Start sobre un juego: lo abre y encima se ve la animación de inicio elegida, con su sonido. */
+/** Jugar rápido sobre un juego (X en la Biblioteca, RT en su página, Jugar en el Inicio): lo abre y encima se ve la animación de inicio elegida, con su sonido. */
 internal fun iniciarConStart(m: MotoresJuegos, estado: EstadoJuegos, id: String) {
     if (m.biblioteca.juego(id) == null) return
     estado.iniciandoConStart = id
@@ -141,9 +141,9 @@ private fun PantallaFicha(m: MotoresJuegos, estado: EstadoJuegos, g: Game) {
             transiciones = if (reducir) com.aio.juegos.Transiciones.Ninguna else p.transiciones
         }
     }
-    // Start: abrir el juego con la animación de inicio (la página no usa Start)
+    // RT: abrir el juego con la animación de inicio (antes era Start; Menú ahora abre el menú lateral)
     ManejarEntrada { e ->
-        if (e.tipo == TipoEvento.Pulsar && e.boton == Boton.Menu) { iniciarConStart(m, estado, g.id); true } else false
+        if (e.tipo == TipoEvento.Pulsar && e.boton == Boton.RT) { iniciarConStart(m, estado, g.id); true } else false
     }
     // calificaciones (con OpenCritic si tienes su clave) y cuánto dura, si aún no se saben
     LaunchedEffect(g.id) { if (m.enLinea) motor.completarFicha(g.id) }
@@ -180,7 +180,8 @@ private fun Aviso(texto: String, color: androidx.compose.ui.graphics.Color, alCe
 
 /**
  * Las pestañas de Juegos con su mapa de enfoque: LT/RT cambian de pestaña (en Descubrir cambian el orden, como dicen
- * sus pistas); B sale de la caja de búsqueda, cierra el panel abierto y, si no hay nada abierto, regresa al Inicio.
+ * sus pistas); B sale de la caja de búsqueda, cierra el panel abierto y, si no hay nada abierto, abre el menú lateral
+ * (de ahí se va a otra sección). X sobre una portada de la Biblioteca la abre con la animación de inicio.
  */
 @Composable
 private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuegos, todos: List<JuegoBiblioteca>, abrirEnlace: (String) -> Unit) {
@@ -195,6 +196,10 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
     val libre = estado.ficha == null && estado.descarga == null && !estado.lossless && estado.iniciandoConStart == null
     val enAgregar = estado.pestana == PestanaJuegos.Agregar
     val catalogo = rememberCatalogo(m, d)
+    // Buscar desde el menú lateral: el enfoque va a la caja de búsqueda (A escribe)
+    LaunchedEffect(estado.pedirBusqueda, estado.pestana) {
+        if (estado.pedirBusqueda && libre) { mapa.enfocado = "buscar"; estado.pedirBusqueda = false }
+    }
     ManejarMapa(mapa, activa = libre && !panelDescubrir) { e ->
         if (e.tipo != TipoEvento.Pulsar) return@ManejarMapa false
         when (e.boton) {
@@ -216,16 +221,12 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
                 }
                 true
             }
-            // Start sobre una portada de la Biblioteca: abrir el juego con la animación de inicio (si no, Configuración)
-            Boton.Menu -> {
-                val k = mapa.enfocado as? String
-                if (estado.pestana != PestanaJuegos.Biblioteca || k == null || !k.startsWith("juego:")) return@ManejarMapa false
-                iniciarConStart(m, estado, k.removePrefix("juego:"))
-                true
-            }
             Boton.X -> {
                 val k = mapa.enfocado as? String
                 when (estado.pestana) {
+                    // Biblioteca: X abre el juego enfocado con la animación de inicio (antes era Start)
+                    PestanaJuegos.Biblioteca ->
+                        if (k != null && k.startsWith("juego:")) iniciarConStart(m, estado, k.removePrefix("juego:")) else return@ManejarMapa false
                     // Descubrir: X descarga el juego enfocado desde su mejor fuente
                     PestanaJuegos.Descubrir ->
                         if (k != null && k.startsWith("catalogo:")) descargarMejor(m, estado, k.removePrefix("catalogo:").substringBefore(':'))
@@ -246,7 +247,7 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
                     estado.pestana == PestanaJuegos.Biblioteca && b.panelAbierto -> b.panelAbierto = false
                     // la edición sigue abierta: B solo regresa a la Biblioteca
                     enAgregar -> estado.pestana = PestanaJuegos.Biblioteca
-                    else -> app.seccion = Seccion.Inicio
+                    else -> app.abrirMenuLateral()
                 }
                 true
             }

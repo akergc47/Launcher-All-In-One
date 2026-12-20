@@ -42,7 +42,9 @@ data class InfoControl(
  * y soltar, y repetir las direcciones mientras se mantienen (la primera vez al pulsar, luego a los 400 ms y cada 120 ms).
  * Dos aparatos que dicen lo mismo (p. ej. un control de PlayStation y el Xbox virtual de Steam) no duplican nada.
  * Las palancas izquierdas valen como cruceta: entran a [zonaMuerta] de su recorrido y salen a dos tercios de eso.
- * Vista + Menú juntos se vuelven el botón del menú rápido.
+ * Vista + Menú juntos se vuelven el botón del menú rápido. Por eso Vista y Menú solos cuentan al soltarlos (se mandan
+ * Pulsar y Soltar juntos), y solo si no se juntaron con el otro mientras estaban presionados: así Vista + Menú abre el
+ * menú rápido y nada más, sin importar cuál se presionó primero (Menú solo abre el menú lateral).
  */
 class MezcladorControles(private val zonaMuerta: () -> Float = { ZonaMuertaDeFabrica }) {
     private val antes = mutableSetOf<Boton>()
@@ -50,6 +52,9 @@ class MezcladorControles(private val zonaMuerta: () -> Float = { ZonaMuertaDeFab
     private val ultimaRepeticion = HashMap<Boton, Long>()
     private var palancaX = 0
     private var palancaY = 0
+    /** Vista y Menú presionados en la lectura anterior y los que ya se usaron en Vista + Menú (no cuentan al soltarlos). */
+    private val toquesAntes = mutableSetOf<Boton>()
+    private val gastados = mutableSetOf<Boton>()
 
     /** Palanca derecha de lo último leído (la usa el puntero). */
     var derechaX = 0f
@@ -82,10 +87,20 @@ class MezcladorControles(private val zonaMuerta: () -> Float = { ZonaMuertaDeFab
         if (palancaX < 0) ahora += Boton.Izquierda
         if (palancaY > 0) ahora += Boton.Arriba
         if (palancaY < 0) ahora += Boton.Abajo
-        // Vista + Menú juntos: menú rápido
-        if (Boton.Vista in ahora && Boton.Menu in ahora) { ahora -= Boton.Vista; ahora -= Boton.Menu; ahora += Boton.MenuRapido }
-
         val eventos = mutableListOf<EventoEntrada>()
+        // Vista + Menú juntos: menú rápido; Vista o Menú solos, al soltarlos
+        val toques = ahora.filterTo(mutableSetOf()) { it in Toques }
+        ahora -= Toques
+        if (toques.containsAll(Toques)) { ahora += Boton.MenuRapido; gastados += Toques }
+        for (b in toquesAntes - toques) {
+            if (b !in gastados) {
+                eventos += EventoEntrada(b, TipoEvento.Pulsar, Aparato.Control)
+                eventos += EventoEntrada(b, TipoEvento.Soltar, Aparato.Control)
+            }
+            gastados -= b
+        }
+        toquesAntes.clear(); toquesAntes += toques
+
         for (b in ahora - antes) { eventos += EventoEntrada(b, TipoEvento.Pulsar, Aparato.Control); desde[b] = ahoraMs; ultimaRepeticion[b] = ahoraMs }
         for (b in antes - ahora) { eventos += EventoEntrada(b, TipoEvento.Soltar, Aparato.Control); desde.remove(b) }
         for (b in ahora intersect antes) {
@@ -102,6 +117,8 @@ class MezcladorControles(private val zonaMuerta: () -> Float = { ZonaMuertaDeFab
         /** Entra a la mitad del recorrido (16000 de 32768, como siempre). */
         const val ZonaMuertaDeFabrica = 0.49f
         private val Direcciones = setOf(Boton.Arriba, Boton.Abajo, Boton.Izquierda, Boton.Derecha)
+        /** Los que forman el menú rápido: solos cuentan al soltarlos. */
+        private val Toques = setOf(Boton.Vista, Boton.Menu)
     }
 }
 

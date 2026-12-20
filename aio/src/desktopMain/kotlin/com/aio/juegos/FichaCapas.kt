@@ -1,5 +1,6 @@
 package com.aio.juegos
 
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Animatable
@@ -51,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.aio.entrada.accion
-import com.aio.shell.BarraSuperior
 import com.aio.shell.Seccion
 import com.aio.ui.AioColores
 import com.aio.ui.AioIcono
@@ -375,7 +375,7 @@ private fun BandaSonoraFicha(d: FichaDatos, estado: EstadoFicha) {
             .sombras(0f, Sombra(Color.Black.copy(alpha = 0.6f), y = 30f, desenfoque = 60f))
             .background(Color.Black),
     ) {
-        BarraSuperior(activa = Seccion.Musica)
+        Spacer(Modifier.height(com.aio.shell.MargenSuperior))
         FilaCss(
             Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF5A1A1A), Color.Black)))
                 .padding(start = 32.dp, end = 32.dp, top = 10.dp, bottom = 18.dp),

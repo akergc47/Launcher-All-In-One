@@ -41,9 +41,9 @@ class EstadoAio(val persistir: Boolean = true) {
     var asistente by mutableStateOf(false)
     /** El menú rápido abierto (null: cerrado). */
     internal var menuRapido by mutableStateOf<AperturaMenuRapido?>(null)
-    /** El menú principal (Guía) abierto. */
+    /** El menú lateral abierto (Guía, Menú, la tecla Inicio o el acceso de abajo a la izquierda). */
     var menuPrincipal by mutableStateOf(false)
-    /** El centro de notificaciones abierto (la campana). */
+    /** El centro de notificaciones abierto (Notificaciones del menú lateral). */
     var centroAvisos by mutableStateOf(false)
     /** Configuración › General › Notificaciones. */
     val avisos = com.aio.avisos.AjustesAvisos()
@@ -52,6 +52,14 @@ class EstadoAio(val persistir: Boolean = true) {
 
     /** Portada enfocada en el Inicio (con el control o el teclado). */
     var enfocadoInicio by mutableIntStateOf(0)
+    /** El Inicio Carrusel: enfoque en los botones, panel de filtros y filtros puestos (mientras AIO está abierto). */
+    val carrusel = com.aio.inicio.EstadoCarrusel()
+
+    /** Abre el menú lateral (cierra el centro de notificaciones si estaba). */
+    fun abrirMenuLateral() {
+        centroAvisos = false
+        menuPrincipal = true
+    }
 
     // ───────────── Guardado ─────────────
 

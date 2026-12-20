@@ -1,6 +1,8 @@
 package com.aio.shell
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -21,9 +23,12 @@ import com.aio.ui.texto
 /** Una pista de abajo: el botón del control y lo que hace. */
 data class Pista(val boton: String, val accion: String)
 
+/** Pistas del Inicio con el enfoque en el carrusel y en la fila de botones del juego. */
 val PistasInicio = listOf(
-    Pista("A", "Elegir"), Pista("B", "Atrás"), Pista("Y", "Buscar"),
-    Pista("Vista + Menú", "Menú rápido"), Pista("Guía", "Menú principal"),
+    Pista("A", "Ver juego"), Pista("↓", "Jugar y más"), Pista("Y", "Filtros"), Pista("Vista + Menú", "Menú rápido"),
+)
+val PistasInicioAcciones = listOf(
+    Pista("A", "Elegir"), Pista("↑", "Volver a los juegos"), Pista("Y", "Filtros"), Pista("Vista + Menú", "Menú rápido"),
 )
 
 /** Fila de pistas: 12 px, #C9D0DD, 18 entre pistas, 6 entre botón y texto, relleno 10×32, pasa a otra línea si no cabe. */
@@ -40,9 +45,22 @@ fun FilaPistas(
     separacion: androidx.compose.ui.unit.Dp = 18.dp,
     /** Algo al final de la fila, empujado a la derecha (un span con flex:1 antes). */
     final: (@Composable () -> Unit)? = null,
+    /**
+     * Una fila pegada a la izquierda empieza después del acceso al menú lateral (abajo a la izquierda en toda la app)
+     * para no quedar debajo de él. false: la fila no está abajo a la izquierda.
+     */
+    reservarMenu: Boolean = true,
 ) {
+    val reserva = LocalReservaMenu.current
+    val margen = if (reservarMenu && justificar == Justificar.Inicio && reserva > 0.dp) {
+        val dir = androidx.compose.ui.unit.LayoutDirection.Ltr
+        PaddingValues(
+            start = maxOf(relleno.calculateStartPadding(dir), reserva), top = relleno.calculateTopPadding(),
+            end = relleno.calculateEndPadding(dir), bottom = relleno.calculateBottomPadding(),
+        )
+    } else relleno
     FilaCss(
-        modifier.let { if (llenar) it.fillMaxWidth() else it }.padding(relleno),
+        modifier.let { if (llenar) it.fillMaxWidth() else it }.padding(margen),
         separacion = separacion,
         envolver = true,
         justificar = justificar,

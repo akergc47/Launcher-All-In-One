@@ -31,22 +31,45 @@ object SonidosNavegacion {
     fun elegir() = sonar(Momento.Elegir)
     fun atras() = sonar(Momento.Atras)
 
+    /** Cuántas veces se pidió un sonido (lo leen las pruebas: el carrusel y los menús deben pedirlo al moverse). */
+    @Volatile var pedidos = 0
+        private set
+
+    /**
+     * Deja abiertos los tres sonidos con el volumen de ahora (lo llama la app al arrancar): el primer movimiento suena
+     * al momento, sin esperar a que Windows abra la salida de audio.
+     */
+    fun precargar() {
+        val a = runCatching { ajustes?.invoke() }.getOrNull() ?: return
+        if (a.volumen <= 0) return
+        hilo.execute { Momento.entries.forEach { m -> runCatching { clipDe(m, a) } } }
+    }
+
+    private fun clipDe(m: Momento, a: Ajustes): Clip {
+        val propio = a.misArchivos?.let { dir -> listOf("wav", "ogg").map { File(dir, "${m.archivo}.$it") }.firstOrNull { it.isFile } }
+        val clave = if (propio != null) "archivo:${propio.absolutePath}:${propio.lastModified()}:${a.volumen}" else "cristal:${m.name}:${a.volumen}"
+        val clip = clips.getOrPut(clave) {
+            val audio = if (propio != null) leerArchivo(propio, a.volumen)
+            else Audio(formato, cristal(m.tono, a.volumen))
+            AudioSystem.getClip().apply {
+                open(AudioInputStream(ByteArrayInputStream(audio.pcm), audio.formato, audio.pcm.size.toLong() / audio.formato.frameSize))
+            }
+        }
+        if (clips.size > 24) clips.entries.firstOrNull { it.key != clave }?.let { (k, c) -> c.close(); clips.remove(k) }
+        return clip
+    }
+
     private fun sonar(m: Momento) {
+        pedidos++
         val a = runCatching { ajustes?.invoke() }.getOrNull() ?: return
         if (a.volumen <= 0) return
         hilo.execute {
             runCatching {
-                val propio = a.misArchivos?.let { dir -> listOf("wav", "ogg").map { File(dir, "${m.archivo}.$it") }.firstOrNull { it.isFile } }
-                val clave = if (propio != null) "archivo:${propio.absolutePath}:${propio.lastModified()}:${a.volumen}" else "cristal:${m.name}:${a.volumen}"
-                val clip = clips.getOrPut(clave) {
-                    val audio = if (propio != null) leerArchivo(propio, a.volumen)
-                    else Audio(formato, cristal(m.tono, a.volumen))
-                    AudioSystem.getClip().apply {
-                        open(AudioInputStream(ByteArrayInputStream(audio.pcm), audio.formato, audio.pcm.size.toLong() / audio.formato.frameSize))
-                    }
-                }
-                if (clips.size > 24) clips.entries.firstOrNull { it.key != clave }?.let { (k, c) -> c.close(); clips.remove(k) }
+                val clip = clipDe(m, a)
+                // detenerlo y vaciarlo antes de volver al principio: si no, en Windows a veces no vuelve a sonar al
+                // moverse rápido (el clip anterior sigue «terminando»)
                 clip.stop()
+                clip.flush()
                 clip.framePosition = 0
                 clip.start()
             }

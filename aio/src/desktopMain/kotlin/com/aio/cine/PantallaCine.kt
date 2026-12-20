@@ -1,5 +1,6 @@
 package com.aio.cine
 
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
@@ -45,7 +46,6 @@ import com.aio.entrada.TipoEvento
 import com.aio.entrada.accion
 import com.aio.juegos.CampoTexto
 import com.aio.juegos.ChipJuegos
-import com.aio.shell.BarraSuperior
 import com.aio.shell.FilaPistas
 import com.aio.shell.Pista
 import com.aio.shell.Seccion
@@ -74,7 +74,7 @@ import kotlinx.coroutines.launch
 val LocalDensidadVentana = staticCompositionLocalOf<Density?> { null }
 
 /**
- * La sección Cine: la barra de arriba, las pestañas (LT/RT) y lo de la pestaña o, encima, la ficha, las fuentes o el
+ * La sección Cine: las pestañas (LT/RT; no hay barra arriba) y lo de la pestaña o, encima, la ficha, las fuentes o el
  * reproductor (B regresa). Cada pantalla sigue su ilustración (Cine*.dc.html) y lee solo el contrato ([MotorCine]).
  *
  * [alSalir]: B sin nada abierto (la app regresa al Inicio de AIO). [enfoqueInicial]: lo enfocado al abrir (las
@@ -99,12 +99,12 @@ fun SeccionCine(
     ManejarMapa(mapa) { e -> manejarCine(e, estado, mapa, alSalir, focoRaiz) }
     // sin nada encima van las pestañas con el perfil (34 de alto); en la ficha y las fuentes, sin el perfil (30)
     val conPerfil = arriba == null
-    CompositionLocalProvider(LocalMapaEnfoque provides mapa, LocalArribaContenidoCine provides if (conPerfil) 112.dp else 108.dp) {
+    CompositionLocalProvider(LocalMapaEnfoque provides mapa, LocalArribaContenidoCine provides (if (conPerfil) 112.dp else 108.dp) - com.aio.shell.AltoQuitado) {
       CajaCss(modifier.fillMaxSize().background(AioColores.Fondo).clipToBounds()) {
         ColumnaCss(Modifier.fillMaxSize()) {
-            BarraSuperior(activa = Seccion.Cine)
+            Spacer(Modifier.height(com.aio.shell.MargenSuperior))
             PestanasCine(estado.pestana, if (conPerfil) motor.perfil() else null, alElegir = { estado.irA(it) })
-            // detrás de la barra: la ficha pinta su fondo desde arriba de la ventana
+            // detrás de las pestañas: la ficha pinta su fondo desde arriba de la ventana
             CajaCss(Modifier.pesoCss(1f).fillMaxWidth().zIndex(-1f)) {
                 when (arriba) {
                     is PantallaCine.Ficha -> FichaTituloCine(motor, estado, arriba, mapa)
@@ -206,9 +206,10 @@ internal fun AvisoCine(texto: String, alCerrar: () -> Unit) {
 }
 
 /**
- * El reproductor a pantalla completa (sin barra de arriba). Con el control: A pausa, ←→ 10 s, ↑↓ volumen, X audio,
- * Y subtítulos, Menú episodios, Vista fuentes, B salir y Vista + Menú (Alt + Q) el menú rápido; con el menú abierto
- * la cruceta, A y B lo recorren. Todo botón se queda aquí (LB/RB no cambian de sección mientras se ve algo).
+ * El reproductor a pantalla completa. Con el control: A pausa, ←→ y LT/RT 10 s, ↑↓ volumen, X audio, Y subtítulos,
+ * RB episodios (antes Menú), Vista fuentes, B salir y Vista + Menú (Alt + Q) el menú rápido; con el menú abierto la
+ * cruceta, A y B lo recorren. Todo botón se queda aquí: LB no hace nada, y Guía y Menú no abren el menú lateral
+ * mientras se ve algo (un botón apretado por accidente no saca de la película).
  */
 @Composable
 private fun ReproductorCine(motor: MotorCine, estado: EstadoCine, p: PantallaCine.Reproductor) {
@@ -225,13 +226,13 @@ private fun ReproductorCine(motor: MotorCine, estado: EstadoCine, p: PantallaCin
             else -> null
         } else when (e.boton) {
             Boton.A -> if (pulsar) OrdenReproductor.Pausa else null
-            Boton.Izquierda, Boton.LB, Boton.LT -> OrdenReproductor.Retroceder
-            Boton.Derecha, Boton.RB, Boton.RT -> OrdenReproductor.Adelantar
+            Boton.Izquierda, Boton.LT -> OrdenReproductor.Retroceder
+            Boton.Derecha, Boton.RT -> OrdenReproductor.Adelantar
             Boton.Arriba -> OrdenReproductor.SubirVolumen
             Boton.Abajo -> OrdenReproductor.BajarVolumen
             Boton.X -> if (pulsar) OrdenReproductor.Audio else null
             Boton.Y -> if (pulsar) OrdenReproductor.Subtitulos else null
-            Boton.Menu -> if (pulsar) OrdenReproductor.Episodios else null
+            Boton.RB -> if (pulsar) OrdenReproductor.Episodios else null
             Boton.Vista -> if (pulsar) OrdenReproductor.Fuentes else null
             Boton.MenuRapido -> if (pulsar) OrdenReproductor.MenuRapido else null
             Boton.B -> if (pulsar) OrdenReproductor.Salir else null

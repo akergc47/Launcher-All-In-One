@@ -28,7 +28,7 @@ private fun Nota(t: String) = Texto(t, texto(12.sp, color = AioColores.Apagado),
 
 /**
  * Idioma y región. AIO está en español de México y no tiene otros idiomas (se dice así, sin un selector que no cambia
- * nada); lo que sí se cambia es cómo se escribe la hora de la barra de arriba.
+ * nada); lo que sí se cambia es cómo se escribe la hora del menú lateral.
  */
 @Composable
 fun PaginaIdiomaRegion(
@@ -52,7 +52,7 @@ fun PaginaIdiomaRegion(
     }
     Grupo("Hora") {
         FilaValor(
-            "formatoHora", AioIconos.Reloj, "Formato de hora", "La hora de la barra de arriba. Ahora se ve «$horaAhora»",
+            "formatoHora", AioIconos.Reloj, "Formato de hora", "La hora del menú lateral. Ahora se ve «$horaAhora»",
             formato.titulo, alCambiarFormato,
         )
     }

@@ -28,7 +28,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aio.shell.BarraSuperior
 import com.aio.ui.AioColores
 import com.aio.ui.AioIcono
 import com.aio.ui.AioIconos
@@ -47,7 +46,7 @@ import com.aio.ui.titulo
 import com.aio.entrada.accion
 
 /*
- * Configuración (se entra con el engrane de la barra de arriba): el título con las seis secciones en chips, el menú
+ * Configuración (se entra desde el menú lateral): el título con las seis secciones en chips, el menú
  * de cada sección a la izquierda (250 px) y la página a la derecha (hasta 900 px). Igual en todas las ilustraciones
  * Ajustes*.dc.html.
  */
@@ -112,7 +111,7 @@ enum class SeccionAjustes(val nombre: String, val icono: () -> ImageVector, val 
 }
 
 /**
- * El marco de Configuración: barra de arriba (con el engrane marcado), título y secciones, menú de la [seccion] con
+ * El marco de Configuración: título y secciones, menú de la [seccion] con
  * [entrada] marcada, y la página. Todo lo de abajo del título se desplaza si no cabe.
  */
 @Composable
@@ -126,8 +125,8 @@ fun MarcoConfiguracion(
 ) {
     val acento = LocalAioTema.current.acento
     ColumnaCss(modifier.fillMaxSize().background(AioColores.Fondo)) {
-        BarraSuperior(null, enConfiguracion = true)
-        FilaCss(Modifier.padding(start = 32.dp, end = 32.dp, bottom = 14.dp), separacion = 8.dp, envolver = true) {
+        // sin barra arriba: el título queda a 20 del borde (se entra desde el menú lateral)
+        FilaCss(Modifier.padding(start = 32.dp, end = 32.dp, top = com.aio.shell.MargenSuperior, bottom = 14.dp), separacion = 8.dp, envolver = true) {
             Texto("Configuración", titulo(26.sp), Modifier.padding(end = 14.dp), sinCorte = true)
             for (s in SeccionAjustes.entries) {
                 val activa = s == seccion

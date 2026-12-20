@@ -61,20 +61,21 @@ class AppAioTest {
         try {
             e.render(0)
             tecla(e, Key.E)
-            assertEquals(Seccion.Juegos, estado.seccion, "E (RB) va a la sección siguiente")
             tecla(e, Key.Q)
-            tecla(e, Key.Q)
-            assertEquals(Seccion.Cine, estado.seccion, "Q (LB) da la vuelta")
-            tecla(e, Key.E)
-            assertEquals(Seccion.Inicio, estado.seccion)
+            assertEquals(Seccion.Inicio, estado.seccion, "LB/RB (Q/E) ya no cambian de sección")
             tecla(e, Key.DirectionRight)
             tecla(e, Key.DirectionRight)
             assertEquals(2, estado.enfocadoInicio, "la cruceta mueve el enfoque del Inicio")
-            tecla(e, Key.F10)
-            assertEquals(Encima.Configuracion, estado.encima, "Menú abre Configuración")
+            // Configuración se abre desde el menú lateral (Configuración › General)
+            tecla(e, Key.MoveHome)
+            assertEquals(true, estado.menuPrincipal, "Inicio (Guía) abre el menú lateral")
+            // sin Música en esta prueba: Inicio, Biblioteca, Descubrir, Descargas, Cine, Buscar, Notificaciones, Configuración
+            repeat(7) { tecla(e, Key.DirectionDown) }
+            tecla(e, Key.Enter)
+            tecla(e, Key.Enter)
+            assertEquals(Encima.Configuracion, estado.encima, "Configuración › General")
             tecla(e, Key.E)
             assertEquals(SeccionAjustes.Juegos, estado.seccionAjustes, "RB cambia de sección de Configuración")
-            // en Juegos, bajar por el menú hasta «Tema del inicio» y elegirlo
             tecla(e, Key.DirectionDown)
             repeat(3) { tecla(e, Key.DirectionDown) }
             guardar(e, "App_Configuracion_enfoque")
@@ -89,8 +90,8 @@ class AppAioTest {
         val e = escena(estado, juegos = juegos)
         try {
             e.render(0)
-            tecla(e, Key.E)
-            assertEquals(Seccion.Juegos, estado.seccion)
+            estado.seccion = Seccion.Juegos
+            e.render(0)
             assertEquals(PestanaJuegos.Biblioteca, juegos.pestana, "Juegos abre directo en la biblioteca (sin pantalla de tema)")
             tecla(e, Key.F)
             assertEquals(true, juegos.biblioteca.panelAbierto, "Y abre y cierra «Filtrar y ordenar»")
@@ -138,7 +139,8 @@ class AppAioTest {
             tecla(e, Key.Escape)
             assertEquals(false, juegos.biblioteca.panelAbierto, "B primero cierra el panel")
             tecla(e, Key.Escape)
-            assertEquals(Seccion.Inicio, estado.seccion, "B sin nada abierto regresa al Inicio")
+            assertEquals(Seccion.Juegos, estado.seccion, "B sin nada abierto no cambia de sección…")
+            assertEquals(true, estado.menuPrincipal, "…abre el menú lateral")
         } finally { e.close() }
     }
 

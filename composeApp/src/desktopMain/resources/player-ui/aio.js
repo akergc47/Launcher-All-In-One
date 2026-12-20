@@ -81,7 +81,7 @@
   if (progress) {
     const pistas = document.createElement("div");
     pistas.className = "aio-pistas";
-    pistas.innerHTML = [["A", "Pausa"], ["←→", "10 s"], ["↑↓", "Volumen"], ["X", "Audio"], ["Y", "Subtítulos"], ["Menú", "Episodios"], ["View", "Fuentes"], ["B", "Salir"]]
+    pistas.innerHTML = [["A", "Pausa"], ["←→", "10 s"], ["↑↓", "Volumen"], ["X", "Audio"], ["Y", "Subtítulos"], ["RB", "Episodios"], ["View", "Fuentes"], ["B", "Salir"]]
       .map(([b, t]) => `<span>${kbd(b)}${t}</span>`).join("");
     progress.append(pistas);
   }

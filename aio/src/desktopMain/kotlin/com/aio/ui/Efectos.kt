@@ -333,9 +333,13 @@ fun Modifier.fondoMovilCss(
  * [brillo] ≠ 1, filter: brightness(brillo) para el elemento y su reflejo. El reflejo es la parte de abajo del
  * elemento volteada, justo debajo, que se desvanece hacia el elemento.
  */
-fun Modifier.reflejoCss(separacion: Dp, corte: Float, alfa: Float, brillo: Float = 1f): Modifier = this.drawWithContent {
+fun Modifier.reflejoCss(separacion: Dp, corte: Float, alfa: Float, brillo: Float = 1f): Modifier = reflejoCss(separacion, corte, alfa) { brillo }
+
+/** Lo mismo, con el brillo leído al dibujar (cambia cuadro a cuadro sin volver a componer, como en el carrusel). */
+fun Modifier.reflejoCss(separacion: Dp, corte: Float, alfa: Float, brilloAlDibujar: () -> Float): Modifier = this.drawWithContent {
     val h = size.height
     val gap = separacion.toPx()
+    val brillo = brilloAlDibujar()
     val capa = androidx.compose.ui.graphics.Paint().apply {
         if (brillo != 1f) {
             colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(

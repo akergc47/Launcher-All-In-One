@@ -63,7 +63,8 @@ fun MiniReproductor(
     val acento = LocalAioTema.current.acento
     val alinear = when (esquina) { 0 -> Alignment.TopStart; 1 -> Alignment.TopEnd; 2 -> Alignment.BottomStart; else -> Alignment.BottomEnd }
     val gusta = motor.esMeGusta(c.id)
-    CajaCss(modifier.fillMaxSize().padding(28.dp), alineacion = alinear) {
+    // abajo queda encima de la fila de pistas y del acceso al menú lateral (abajo a la izquierda)
+    CajaCss(modifier.fillMaxSize().padding(start = 28.dp, top = 28.dp, end = 28.dp, bottom = if (esquina >= 2) 52.dp else 28.dp), alineacion = alinear) {
         Vidrio(Modifier.width(380.dp), radio = 26.dp) {
             ColumnaCss(Modifier.fillMaxWidth().padding(14.dp), separacion = 10.dp) {
                 FilaCss(Modifier.fillMaxWidth(), separacion = 12.dp) {

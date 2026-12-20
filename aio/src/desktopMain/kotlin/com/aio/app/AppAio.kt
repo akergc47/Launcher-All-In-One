@@ -63,13 +63,9 @@ import com.aio.juegos.aBiblioteca
 import com.aio.ui.CajaCss
 import com.aio.juegos.MotorJuegos
 import com.aio.juegos.PestanaJuegos
-import com.aio.inicio.InicioCarrusel
-import com.aio.shell.AccionesBarra
-import com.aio.shell.BarraSuperior
-import com.aio.shell.LocalAccionesBarra
 import com.aio.shell.Seccion
 import com.aio.ui.AioColores
-import com.aio.shell.EstadoSistema
+import com.aio.menus.EstadoSistema
 import com.aio.video.VideoInicioVivo
 import com.aio.ui.AioTema
 import com.aio.ui.ColumnaCss
@@ -111,10 +107,11 @@ fun AppAio(
     rutaLibmpv: () -> String? = { null },
     /** El número de versión de AIO (Configuración › Actualizaciones y respaldo). */
     version: String = "",
-    /** Cierra AIO (menú principal › Energía › Cerrar AIO); null: no se ofrece. */
+    /** Cierra AIO (menú lateral › Energía › Cerrar AIO); null: no se ofrece. */
     alCerrarAio: (() -> Unit)? = null,
+    /** Por donde llegan los botones (las pruebas mandan los del control por aquí). */
+    despachador: Despachador = remember { Despachador() },
 ) {
-    val despachador = remember { Despachador() }
     val alcance = rememberCoroutineScope()
     // lo de Windows de los menús (en las pruebas, nada)
     val sistemaMenu: com.aio.menus.SistemaMenu = remember {
@@ -142,6 +139,7 @@ fun AppAio(
         if (estado.persistir) com.aio.ui.SonidosNavegacion.ajustes = {
             com.aio.ui.SonidosNavegacion.Ajustes(volumen = motores.preferencias.sonidosVolumen, misArchivos = motores.carpetaSonidos.toFile())
         }
+        if (estado.persistir) com.aio.ui.SonidosNavegacion.precargar()
         onDispose { com.aio.ui.SonidosNavegacion.ajustes = null }
     }
     // Reglas de reproducción (PLAN-AIO.md): Cine, Juegos y Música
@@ -240,12 +238,12 @@ fun AppAio(
         juegos.biblioteca.orden = motores.preferencias.ordenAlAbrir
         juegos.biblioteca.tamano = motores.preferencias.tamano
     }
-    // la hora y la bateria de verdad en la barra de arriba (la del control: AIO aún no la lee y no se muestra)
+    // la hora y la batería de verdad, abajo del menú lateral
     val formatoHora = estado.generales.formatoHora
-    val sistema by produceState(EstadoSistema(null, null, ""), formatoHora) {
+    val sistema by produceState(EstadoSistema(null, com.aio.sistema.Hora.texto(formatoHora, java.time.LocalTime.now())), formatoHora) {
         while (true) {
             val bateria = withContext(Dispatchers.IO) { com.aio.juegos.motor.SystemActions.stats().batteryPercent }
-            value = EstadoSistema(null, bateria, com.aio.sistema.Hora.texto(formatoHora, java.time.LocalTime.now()))
+            value = EstadoSistema(bateria, com.aio.sistema.Hora.texto(formatoHora, java.time.LocalTime.now()))
             kotlinx.coroutines.delay(15_000)
         }
     }
@@ -310,43 +308,36 @@ fun AppAio(
             escalaDeDiseno(with(densidadOriginal) { maxWidth.toPx() }, with(densidadOriginal) { maxHeight.toPx() }),
             if (estado.generales.textoGrande) 1.15f else 1f,
         )
-        val acciones = AccionesBarra(
-            alElegirSeccion = { estado.seccion = it; estado.encima = Encima.Nada },
-            alAbrirConfiguracion = { estado.encima = if (estado.encima == Encima.Configuracion) Encima.Nada else Encima.Configuracion },
-            alAbrirNotificaciones = { estado.centroAvisos = !estado.centroAvisos },
-        )
         CompositionLocalProvider(
             LocalDensity provides escala,
             LocalAioTema provides AioTema(estado.acento),
             LocalDespachador provides despachador,
-            LocalAccionesBarra provides acciones,
             LocalFocoRaiz provides foco,
-            com.aio.shell.LocalEstadoSistema provides sistema,
             com.aio.avisos.LocalAvisos provides avisos,
+            // las filas de pistas pegadas a la izquierda dejan lugar al acceso al menú lateral
+            com.aio.shell.LocalReservaMenu provides com.aio.shell.ReservaAccesoMenu,
             com.aio.entrada.LocalControlesAio provides control,
             com.aio.teclado.LocalTeclado provides teclado,
             com.aio.ui.GlifosBotones.Local provides control.familiaDeBotones(),
         ) {
             ConEstiloBase {
-                // atrás de todo: LB/RB cambian de sección y Menú abre Configuración
+                // atrás de todo: Guía, Menú (≡) solo o la tecla Inicio abren el menú lateral; B sin nada que regresar también.
+                // LB/RB ya no cambian de sección: no hacen nada (así un LB/RB por accidente no saca de Cine ni de Música).
                 ManejarEntrada { e ->
                     if (e.tipo != TipoEvento.Pulsar) return@ManejarEntrada false
-                    // en el asistente y en el video de inicio, LB/RB y Menú no sacan de ahí
+                    // en el asistente y en el video de inicio, Guía y Menú no sacan de ahí
                     if (estado.asistente || reproduccion != null) return@ManejarEntrada false
                     when (e.boton) {
-                        Boton.LB, Boton.RB -> {
-                            val secciones = Seccion.entries
-                            val i = secciones.indexOf(estado.seccion).coerceAtLeast(0)
-                            val d = if (e.boton == Boton.LB) -1 else 1
-                            estado.seccion = secciones[(i + d + secciones.size) % secciones.size]
-                            true
-                        }
-                        Boton.Menu -> { estado.encima = Encima.Configuracion; true }
+                        Boton.LB, Boton.RB -> true
+                        Boton.Guia, Boton.Menu -> { if (estado.menuPrincipal) estado.menuPrincipal = false else estado.abrirMenuLateral(); true }
                         Boton.MenuRapido -> { if (estado.menuRapido == null) abrirMenuRapido(e.aparato) else cerrarMenuRapido(true); true }
-                        Boton.Guia -> { estado.menuPrincipal = !estado.menuPrincipal; if (estado.menuPrincipal) estado.centroAvisos = false; true }
+                        // la raíz de una sección (nadie más usó B): el menú lateral, para ir a otra parte
+                        Boton.B -> if (estado.encima == Encima.Nada) { estado.abrirMenuLateral(); true } else false
                         else -> false
                     }
                 }
+                // al abrir el menú lateral se cierra el teclado en pantalla
+                LaunchedEffect(estado.menuPrincipal) { if (estado.menuPrincipal && teclado.objetivo != null) teclado.cerrar(true) }
                 val enVideo = reproduccion
                 when {
                     // el video de inicio va encima de todo; al terminar, AIO sigue donde estaba
@@ -375,12 +366,25 @@ fun AppAio(
                         )
                         Encima.AnimacionInicio -> PantallaAnimacionInicio(estado, motores)
                     }
-                    // encima de todo: los avisos, el centro de notificaciones y el menú principal
+                    // encima de todo: los avisos, el centro de notificaciones, el acceso al menú lateral y el menú lateral
                     PilaAvisosViva(estado, avisos)
                     if (estado.centroAvisos) CentroAvisosVivo(estado, juegos, avisos)
+                    // el acceso de abajo a la izquierda (no sobre una película a pantalla completa ni sobre la animación de un juego)
+                    val viendoCine = estado.encima == Encima.Nada && estado.seccion == Seccion.Cine && estadoCine.arriba is com.aio.cine.PantallaCine.Reproductor
+                    if (!estado.menuPrincipal && !viendoCine && juegos.iniciandoConStart == null) {
+                        com.aio.shell.AccesoMenu(
+                            control.familiaDeBotones(), conTeclado = despachador.aparato == com.aio.entrada.Aparato.Teclado,
+                            sinLeer = avisos.sinLeer > 0,
+                            modifier = Modifier.align(Alignment.BottomStart).padding(start = 32.dp, bottom = 10.dp),
+                            alAbrir = { estado.abrirMenuLateral() },
+                        )
+                    }
                     if (estado.menuPrincipal) MenuPrincipalVivo(
-                        estado, motores, juegos, hayMusica = musica != null, hayCine = cine != null,
-                        sistema = sistemaMenu, alCerrarAio = alCerrarAio,
+                        estado, motores, juegos, avisos, hayMusica = musica != null, hayCine = cine != null,
+                        sistema = sistemaMenu, estadoSistema = sistema,
+                        alBuscarMusica = if (musica != null) ({ estadoMusica.irA(com.aio.musica.PestanaMusica.Buscar) }) else null,
+                        alBuscarCine = if (cine != null) ({ estadoCine.irA(com.aio.cine.PestanaCine.Buscar) }) else null,
+                        alCerrarAio = alCerrarAio,
                     )
                     }
                 }
@@ -422,27 +426,22 @@ private fun SeccionActual(
     // al volver a Música el «Mini reproductor» pedido ya no hace falta
     LaunchedEffect(estado.seccion) { if (estado.seccion == Seccion.Musica) estadoMusica.miniPedido = false }
     when (estado.seccion) {
-        Seccion.Inicio -> InicioActual(estado, motores, juegos, musica)
+        Seccion.Inicio -> InicioVivo(estado, motores, juegos, musica)
         Seccion.Juegos -> PantallaJuegos(estado, motores, juegos, abrirEnlace)
         // Cine con el diseño de AIO; lo que dibuja Nuvio (el reproductor) usa la densidad de la ventana
         Seccion.Cine -> if (cine != null) CompositionLocalProvider(com.aio.cine.LocalDensidadVentana provides densidadOriginal) {
-            com.aio.cine.SeccionCine(cine, estadoCine, alSalir = { estado.seccion = Seccion.Inicio })
-        } else ColumnaCss(Modifier.fillMaxSize()) {
-            BarraSuperior(Seccion.Cine)
-            Pendiente("Cine no está disponible en esta compilación.")
-        }
+            // B sin nada que regresar: el menú lateral
+            com.aio.cine.SeccionCine(cine, estadoCine, alSalir = { estado.abrirMenuLateral() })
+        } else Pendiente("Cine no está disponible en esta compilación.")
         Seccion.Musica -> if (musica != null) com.aio.musica.SeccionMusica(
             musica, estadoMusica,
-            alSalir = { estado.seccion = Seccion.Inicio },
+            alSalir = { estado.abrirMenuLateral() },
             alAbrirAjustes = {
                 estado.seccionAjustes = SeccionAjustes.Musica
                 estado.entradaAjustes = 0
                 estado.encima = Encima.Configuracion
             },
-        ) else ColumnaCss(Modifier.fillMaxSize()) {
-            BarraSuperior(Seccion.Musica)
-            Pendiente("Música no está disponible en esta compilación.")
-        }
+        ) else Pendiente("Música no está disponible en esta compilación.")
     }
 }
 
@@ -452,40 +451,6 @@ private fun Pendiente(texto: String) {
     Box(Modifier.fillMaxSize().padding(48.dp), contentAlignment = Alignment.Center) {
         Texto(texto, texto(16.sp, color = AioColores.Apagado))
     }
-}
-
-/** El Inicio (el Carrusel). Izquierda/derecha mueven el enfoque; A abre la página del juego enfocado. */
-@Composable
-private fun InicioActual(estado: EstadoAio, motores: MotoresJuegos, juegos: EstadoJuegos, musica: com.aio.musica.MotorMusica?) {
-    val motor = motores.biblioteca
-    // como en la Biblioteca: sin ocultos ni juegos de tiendas apagadas, con las horas de Configuración › Juegos
-    val p = motor.preferencias
-    val todos = remember(motor.juegos, p?.tiendasApagadas, p?.appsComoJuegos, p?.horas) {
-        motor.juegos.filter { !it.hidden && (p?.tiendaVisible(it) ?: true) }.map { it.aBiblioteca(p?.horas ?: com.aio.juegos.HorasJugadas.Combinar) }
-    }
-    val reales = todos.isNotEmpty()
-    // Música: la canción del reproductor (una vez por segundo, no cuatro)
-    val ultimaCancion by remember(musica) { androidx.compose.runtime.derivedStateOf(androidx.compose.runtime.structuralEqualityPolicy()) { musica?.ahora?.let(::ultimaCancionReal) } }
-    val datos = remember(ultimaCancion) { com.aio.datos.DatosInicio(seguirViendo = null, ultimaCancion = ultimaCancion) }
-    val carrusel = remember(todos) { if (reales) carruselReal(todos) else MuestraCarrusel.juegos }
-    val total = carrusel.size
-    ManejarEntrada { e ->
-        if (!e.baja) return@ManejarEntrada false
-        when (e.boton) {
-            Boton.Izquierda -> { estado.enfocadoInicio = (estado.enfocadoInicio - 1).coerceAtLeast(0); true }
-            Boton.Derecha -> { estado.enfocadoInicio = (estado.enfocadoInicio + 1).coerceAtMost(total - 1); true }
-            // A: la página del juego enfocado
-            Boton.A -> {
-                if (e.tipo != TipoEvento.Pulsar) return@ManejarEntrada true
-                val f = estado.enfocadoInicio.coerceIn(0, (total - 1).coerceAtLeast(0))
-                carrusel.getOrNull(f)?.id?.let { juegos.ficha = it }
-                true
-            }
-            else -> false
-        }
-    }
-    val f = estado.enfocadoInicio.coerceIn(0, (total - 1).coerceAtLeast(0))
-    InicioCarrusel(datos, carrusel, f, MuestraCarrusel.filtros)
 }
 
 /** Configuración con su enfoque: B cierra; LT/RT cambian de sección de Configuración. */

@@ -379,26 +379,51 @@ internal fun VentanaMenuRapido(despachador: Despachador, alPedirCerrar: () -> Un
     }
 }
 
-/** El menú principal (Guía) con lo de verdad. */
+/** Dónde estás, como la clave de su entrada del menú lateral (lleva la marca del color principal). */
+internal fun entradaActual(estado: EstadoAio, juegos: EstadoJuegos): String = when {
+    estado.encima == Encima.Configuracion || estado.encima == Encima.AnimacionInicio -> "configuracion"
+    estado.centroAvisos -> "notificaciones"
+    else -> when (estado.seccion) {
+        Seccion.Inicio -> "inicio"
+        Seccion.Juegos -> when (juegos.pestana) {
+            PestanaJuegos.Descubrir -> "descubrir"
+            PestanaJuegos.Descargas -> "descargas"
+            else -> "biblioteca"
+        }
+        Seccion.Musica -> "musica"
+        Seccion.Cine -> "cine"
+    }
+}
+
+/**
+ * El menú lateral (Guía, Menú, la tecla Inicio o el acceso de abajo a la izquierda) con lo de verdad: las secciones,
+ * Buscar (en tu biblioteca, en Descubrir, en Música o en Cine), Notificaciones, Configuración, Controles y Energía,
+ * con la hora y la batería abajo. Abre con el enfoque en donde estás.
+ */
 @Composable
 internal fun MenuPrincipalVivo(
     estado: EstadoAio,
     motores: MotoresJuegos,
     juegos: EstadoJuegos,
+    avisos: ServicioAvisos,
     hayMusica: Boolean,
     hayCine: Boolean,
     sistema: SistemaMenu,
+    estadoSistema: com.aio.menus.EstadoSistema,
+    /** Música › Buscar y Cine › Buscar (null: esa sección no está). */
+    alBuscarMusica: (() -> Unit)?,
+    alBuscarCine: (() -> Unit)?,
     alCerrarAio: (() -> Unit)?,
 ) {
-    val menu = remember { EstadoMenuPrincipal() }
     fun cerrar() { estado.menuPrincipal = false }
     fun ir(s: Seccion, pestana: PestanaJuegos? = null) {
         estado.seccion = s
         estado.encima = Encima.Nada
+        estado.centroAvisos = false
         if (pestana != null) { juegos.ficha = null; juegos.descarga = null; juegos.pestana = pestana }
         cerrar()
     }
-    val p = motores.preferencias
+    val actual = remember { entradaActual(estado, juegos) }
     val entradas = buildList {
         add(EntradaPrincipal("inicio", "Inicio", { AioIconos.Inicio }) { ir(Seccion.Inicio) })
         add(EntradaPrincipal("biblioteca", "Biblioteca", { AioIconos.Biblioteca }) { ir(Seccion.Juegos, PestanaJuegos.Biblioteca) })
@@ -407,12 +432,30 @@ internal fun MenuPrincipalVivo(
         if (hayMusica) add(EntradaPrincipal("musica", "Música", { AioIconos.Musica }) { ir(Seccion.Musica) })
         if (hayCine) add(EntradaPrincipal("cine", "Cine", { AioIconos.Cine }) { ir(Seccion.Cine) })
         add(EntradaPrincipal(
+            "buscar", "Buscar", { AioIconos.Buscar },
+            sub = buildList {
+                add(EntradaPrincipal("b:biblioteca", "En tu biblioteca de juegos", { AioIconos.Biblioteca }) {
+                    ir(Seccion.Juegos, PestanaJuegos.Biblioteca); juegos.pedirBusqueda = true
+                })
+                add(EntradaPrincipal("b:descubrir", "En Descubrir (tus fuentes)", { AioIconos.Destello }) {
+                    ir(Seccion.Juegos, PestanaJuegos.Descubrir); juegos.pedirBusqueda = true
+                })
+                if (alBuscarMusica != null) add(EntradaPrincipal("b:musica", "En Música", { AioIconos.Musica }) { ir(Seccion.Musica); alBuscarMusica() })
+                if (alBuscarCine != null) add(EntradaPrincipal("b:cine", "En Cine", { AioIconos.Cine }) { ir(Seccion.Cine); alBuscarCine() })
+            },
+        ))
+        add(EntradaPrincipal("notificaciones", "Notificaciones", { AioIconos.Campana }, insignia = avisos.sinLeer) {
+            estado.centroAvisos = true
+            cerrar()
+        })
+        add(EntradaPrincipal(
             "configuracion", "Configuración", { AioIconos.Engrane },
             sub = SeccionAjustes.entries.filter { (it != SeccionAjustes.Musica || hayMusica) && (it != SeccionAjustes.Cine || hayCine) }.map { s ->
                 EntradaPrincipal("cfg:${s.name}", s.nombre, s.icono) {
                     estado.seccionAjustes = s
                     estado.entradaAjustes = 0
                     estado.encima = Encima.Configuracion
+                    estado.centroAvisos = false
                     cerrar()
                 }
             },
@@ -421,6 +464,7 @@ internal fun MenuPrincipalVivo(
             estado.seccionAjustes = SeccionAjustes.General
             estado.entradaAjustes = SeccionAjustes.General.menu.indexOfFirst { it.nombre == "Controles" }
             estado.encima = Encima.Configuracion
+            estado.centroAvisos = false
             cerrar()
         })
         add(EntradaPrincipal(
@@ -434,12 +478,13 @@ internal fun MenuPrincipalVivo(
             },
         ))
     }
+    val menu = remember { EstadoMenuPrincipal().apply { foco = entradas.indexOfFirst { it.clave == actual }.coerceAtLeast(0) } }
     val perfil by produceState(PerfilMenu(nombreUsuario(), "", false)) {
         val red = withContext(Dispatchers.IO) { hayRed() }
         value = PerfilMenu(nombreUsuario(), if (red) "En línea" else "Sin conexión", red)
     }
     ManejarMenuPrincipal(entradas, menu, ::cerrar)
-    MenuPrincipal(perfil, entradas, menu, alCerrar = ::cerrar)
+    MenuPrincipal(perfil, entradas, menu, sistema = estadoSistema, actual = actual, animar = estado.persistir, alCerrar = ::cerrar)
 }
 
 /** El nombre de la cuenta de Windows («jugador» → «Jugador»). */
@@ -459,11 +504,12 @@ internal fun CentroAvisosVivo(estado: EstadoAio, juegos: EstadoJuegos, avisos: S
     LaunchedEffect(Unit) { avisos.marcarLeidos() }
     LaunchedEffect(avisos.sinLeer) { if (avisos.sinLeer > 0) avisos.marcarLeidos() }
     ManejarMapa(mapa) { e ->
-        if (e.tipo != TipoEvento.Pulsar) return@ManejarMapa e.boton != Boton.LB && e.boton != Boton.RB
+        if (e.tipo != TipoEvento.Pulsar) return@ManejarMapa true
         when (e.boton) {
             Boton.B -> { cerrar(); true }
             Boton.X -> { avisos.vaciar(); true }
-            Boton.MenuRapido, Boton.Guia, Boton.LB, Boton.RB -> { cerrar(); false }
+            // el menú lateral (Guía, Menú) y el menú rápido: se cierra el centro y se abren ellos
+            Boton.MenuRapido, Boton.Guia, Boton.Menu -> { cerrar(); false }
             else -> true
         }
     }

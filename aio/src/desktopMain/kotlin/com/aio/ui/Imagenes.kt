@@ -58,15 +58,71 @@ suspend fun cargarImagen(ubicacion: String): ImageBitmap? {
     cacheImagenes[ubicacion]?.let { return it }
     if (ubicacion in fallidas) return null
     return withContext(Dispatchers.IO) {
-        val archivo = archivoDe(ubicacion)
-        if (!archivo.isFile && esRemota(ubicacion)) {
-            descargas.withPermit {
-                if (!archivo.isFile) runCatching { Http.download(ubicacion, archivo.toPath()) }.onFailure { fallidas += ubicacion }
-            }
-        }
-        if (!archivo.isFile) return@withContext null
+        val archivo = archivoListo(ubicacion) ?: return@withContext null
         leerImagen(archivo)?.also { cacheImagenes[ubicacion] = it } ?: run { fallidas += ubicacion; null }
     }
+}
+
+/** El archivo de la imagen ya en disco (si es una dirección, la baja una vez). null si no hay. Bloquea: en IO. */
+private suspend fun archivoListo(ubicacion: String): File? {
+    val archivo = archivoDe(ubicacion)
+    if (!archivo.isFile && esRemota(ubicacion)) {
+        descargas.withPermit {
+            if (!archivo.isFile) runCatching { Http.download(ubicacion, archivo.toPath()) }.onFailure { fallidas += ubicacion }
+        }
+    }
+    return archivo.takeIf { it.isFile }
+}
+
+/** Imágenes ya decodificadas y reducidas al tamaño en que se dibujan (clave «ubicación@ancho×alto»; las últimas 160). */
+private val cacheEscaladas: MutableMap<String, ImageBitmap> = Collections.synchronizedMap(
+    object : LinkedHashMap<String, ImageBitmap>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>?) = size > 160
+    },
+)
+
+/** La que ya está lista en la caché (sin leer nada). */
+fun imagenEscaladaEnCache(ubicacion: String, ancho: Int, alto: Int): ImageBitmap? = cacheEscaladas["$ubicacion@${ancho}x$alto"]
+
+/**
+ * La imagen recortada como object-fit: cover y reducida a [ancho] × [alto] píxeles, decodificada fuera del hilo de la
+ * interfaz: al dibujarla no hay que decodificar ni reducir nada (las portadas del carrusel se mueven sin tirones).
+ */
+suspend fun cargarImagenEscalada(ubicacion: String, ancho: Int, alto: Int): ImageBitmap? {
+    if (ancho <= 0 || alto <= 0) return null
+    val clave = "$ubicacion@${ancho}x$alto"
+    cacheEscaladas[clave]?.let { return it }
+    if (ubicacion in fallidas) return null
+    return withContext(Dispatchers.IO) {
+        val archivo = archivoListo(ubicacion) ?: return@withContext null
+        runCatching {
+            val original = org.jetbrains.skia.Image.makeFromEncoded(archivo.readBytes())
+            val escala = maxOf(ancho.toFloat() / original.width, alto.toFloat() / original.height)
+            val sw = ancho / escala
+            val sh = alto / escala
+            val origen = org.jetbrains.skia.Rect.makeXYWH((original.width - sw) / 2f, (original.height - sh) / 2f, sw, sh)
+            val lienzo = org.jetbrains.skia.Surface.makeRasterN32Premul(ancho, alto)
+            lienzo.canvas.drawImageRect(
+                original, origen, org.jetbrains.skia.Rect.makeWH(ancho.toFloat(), alto.toFloat()),
+                org.jetbrains.skia.FilterMipmap(org.jetbrains.skia.FilterMode.LINEAR, org.jetbrains.skia.MipmapMode.LINEAR), null, true,
+            )
+            lienzo.makeImageSnapshot().toComposeImageBitmap().also { cacheEscaladas[clave] = it }
+        }.getOrNull() ?: run { fallidas += ubicacion; null }
+    }
+}
+
+/**
+ * Una portada que se dibuja a [ancho] × [alto] (o más chica): se decodifica una sola vez a ese tamaño en píxeles, fuera
+ * del hilo de la interfaz, y se guarda. Mientras se lee no dibuja nada (se ve el color de la portada).
+ */
+@Composable
+fun ImagenPortadaEscalada(ubicacion: String, ancho: androidx.compose.ui.unit.Dp, alto: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+    val densidad = androidx.compose.ui.platform.LocalDensity.current
+    val w = with(densidad) { ancho.roundToPx() }
+    val h = with(densidad) { alto.roundToPx() }
+    var imagen by remember(ubicacion, w, h) { mutableStateOf(imagenEscaladaEnCache(ubicacion, w, h)) }
+    LaunchedEffect(ubicacion, w, h) { if (imagen == null) imagen = cargarImagenEscalada(ubicacion, w, h) }
+    imagen?.let { Image(it, contentDescription = null, modifier = modifier, contentScale = ContentScale.FillBounds) }
 }
 
 /**

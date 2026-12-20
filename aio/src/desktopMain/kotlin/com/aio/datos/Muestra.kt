@@ -32,6 +32,8 @@ data class UltimaCancion(
     val color: Color,
     /** Avance de la canción (0–1). */
     val progreso: Float = 0f,
+    /** Está sonando (el botón de la tarjeta pausa); si no, la sigue. */
+    val sonando: Boolean = false,
 )
 
 /** Lo que muestra el Inicio junto a los juegos. Mientras no hay datos reales se usan los de las ilustraciones. */

@@ -150,7 +150,8 @@ class CineTest {
             tecla(e, Key.Escape)
             assertNull(cine.arriba)
             tecla(e, Key.Escape)
-            assertEquals(Seccion.Inicio, estado.seccion, "B sin nada abierto regresa al Inicio de AIO")
+            assertEquals(Seccion.Cine, estado.seccion, "B sin nada abierto no se sale de Cine…")
+            assertTrue(estado.menuPrincipal, "…abre el menú lateral de AIO")
         } finally { e.close() }
     }
 }

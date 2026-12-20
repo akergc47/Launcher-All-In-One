@@ -7,7 +7,7 @@ import androidx.compose.runtime.setValue
 import com.aio.ui.AioColores
 import java.util.Properties
 
-/** Cómo se escribe la hora de la barra de arriba (Configuración › General › Idioma y región). */
+/** Cómo se escribe la hora del menú lateral (Configuración › General › Idioma y región). */
 enum class FormatoHora(val titulo: String) {
     Sistema("Como en Windows"),
     Doce("12 horas"),

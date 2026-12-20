@@ -40,7 +40,6 @@ import com.aio.entrada.TipoEvento
 import com.aio.entrada.accion
 import com.aio.juegos.CampoTexto
 import com.aio.juegos.ChipJuegos
-import com.aio.shell.BarraSuperior
 import com.aio.shell.FilaPistas
 import com.aio.shell.Pista
 import com.aio.shell.Seccion
@@ -64,10 +63,10 @@ import com.aio.ui.titulo
  * cada pantalla sigue su ilustración (MusicaInicio, MusicaAlbum, MusicaBuscar, MusicaLetras, MusicaBigPicture,
  * MiniReproductor) y lo pone quien las dibuje, sin cambiar el contrato ([MotorMusica], [EstadoMusica]).
  *
- * Botones (los de MusicaBigPicture): A elegir, B atrás (sin nada abierto, al Inicio de AIO), Y letras, X descargar lo
- * enfocado, LT/RT canción anterior/siguiente, Menú opciones de lo enfocado (si no hay nada enfocado, Configuración),
- * Vista pausa o sigue. LB/RB siguen cambiando de sección de AIO. Teclado: flechas, Enter, Esc, X, F (Y), RePág/AvPág
- * (LT/RT) y F10 (Menú).
+ * Botones (los de MusicaBigPicture): A elegir, B atrás (sin nada abierto, abre el menú lateral de AIO), Y letras, X
+ * descargar lo enfocado, LT/RT canción anterior/siguiente, RB opciones de lo enfocado (Menú es del menú lateral), Vista
+ * pausa o sigue. LB no hace nada: ya no se cambia de sección con LB/RB y Música no cambia de pestaña por un LB/RB
+ * accidental. Teclado: flechas, Enter, Esc, X, F (Y), RePág/AvPág (LT/RT) y E (RB).
  */
 
 /** La caja de texto de Buscar e Importar: B la deja. */
@@ -91,14 +90,9 @@ fun SeccionMusica(
     val focoRaiz = com.aio.app.LocalFocoRaiz.current
     val hayVentana = estado.menu != null || estado.elegirPlaylist != null || estado.importar != null || estado.nombrar != null || estado.menuCrear
     ManejarMapa(mapa, activa = !hayVentana) { e -> manejarMusica(e, motor, estado, mapa, objetivos, alSalir, focoRaiz) }
-    val barra = com.aio.shell.LocalAccionesBarra.current
-    val accionesBarra = remember(barra, estado) {
-        com.aio.shell.AccionesBarra(barra.alElegirSeccion, barra.alAbrirConfiguracion, { estado.irA(PestanaMusica.Buscar) }, barra.alAbrirNotificaciones)
-    }
-    CompositionLocalProvider(LocalMapaEnfoque provides mapa, LocalObjetivos provides objetivos, com.aio.shell.LocalAccionesBarra provides accionesBarra) {
+    CompositionLocalProvider(LocalMapaEnfoque provides mapa, LocalObjetivos provides objetivos) {
         Box(modifier.fillMaxSize()) {
-            ColumnaCss(Modifier.fillMaxSize().fondoBigPicture().clipToBounds()) {
-                BarraSuperior(activa = Seccion.Musica)
+            ColumnaCss(Modifier.fillMaxSize().fondoBigPicture().clipToBounds().padding(top = com.aio.shell.MargenSuperior)) {
                 ContenidoBigPicture(motor, estado, arriba, alAbrirAjustes)
             }
             if (estado.menuCrear) MenuCrearMusica(motor, estado)
@@ -140,7 +134,7 @@ private fun manejarMusica(
     focoRaiz: FocusRequester?,
 ): Boolean {
     if (e.tipo != TipoEvento.Pulsar) return false
-    // en la barra de abajo, X y Menú son para la canción que suena
+    // en la barra de abajo, X y RB son para la canción que suena
     val objetivo = mapa.enfocado?.let { objetivos[it] }
         ?: (mapa.enfocado as? String)?.takeIf { it.startsWith("rep:") }?.let { motor.ahora.actual?.let { c -> ObjetivoMenu.Cancion(c) } }
     return when (e.boton) {
@@ -158,8 +152,9 @@ private fun manejarMusica(
             }
             true
         }
-        Boton.Menu -> {
-            objetivo ?: return false
+        // RB: las opciones de lo enfocado (antes era Menú, que ahora abre el menú lateral)
+        Boton.RB -> {
+            objetivo ?: return true
             estado.menu = MenuMusica(objetivo)
             true
         }
@@ -632,11 +627,12 @@ private fun MenuMusicaMinimo(motor: MotorMusica, estado: EstadoMusica, m: MenuMu
                 val d = if (e.boton == Boton.Arriba) -1 else 1
                 estado.menu = if (actual.submenu) actual.copy(enfocadaSub = (actual.enfocadaSub + d).coerceIn(sub.indices))
                 else actual.copy(enfocada = (actual.enfocada + d).coerceIn(opciones.indices))
+                com.aio.ui.SonidosNavegacion.mover()
             }
             Boton.Derecha -> if (!actual.submenu && opciones.getOrNull(actual.enfocada) == OpcionMenuMusica.Buscar && c != null) estado.menu = actual.copy(submenu = true)
             Boton.Izquierda -> if (actual.submenu) estado.menu = actual.copy(submenu = false)
             Boton.A -> if (e.tipo == TipoEvento.Pulsar) elegir()
-            Boton.B, Boton.Menu -> if (e.tipo == TipoEvento.Pulsar) estado.volver()
+            Boton.B, Boton.RB -> if (e.tipo == TipoEvento.Pulsar) estado.volver()
             else -> Unit
         }
         true
@@ -683,8 +679,8 @@ private fun ElegirPlaylistMinima(motor: MotorMusica, estado: EstadoMusica, e0: E
         if (!e.baja) return@ManejarEntrada true
         val a = estado.elegirPlaylist ?: return@ManejarEntrada true
         when (e.boton) {
-            Boton.Arriba -> estado.elegirPlaylist = a.copy(enfocada = (a.enfocada - 1).coerceAtLeast(0))
-            Boton.Abajo -> estado.elegirPlaylist = a.copy(enfocada = (a.enfocada + 1).coerceAtMost(total - 1))
+            Boton.Arriba -> { estado.elegirPlaylist = a.copy(enfocada = (a.enfocada - 1).coerceAtLeast(0)); com.aio.ui.SonidosNavegacion.mover() }
+            Boton.Abajo -> { estado.elegirPlaylist = a.copy(enfocada = (a.enfocada + 1).coerceAtMost(total - 1)); com.aio.ui.SonidosNavegacion.mover() }
             Boton.A -> if (e.tipo == TipoEvento.Pulsar) hacer(a.enfocada)
             Boton.B -> if (e.tipo == TipoEvento.Pulsar) estado.volver()
             else -> Unit
