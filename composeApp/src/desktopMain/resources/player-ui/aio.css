@@ -150,3 +150,24 @@ body, .player { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
 /* íconos de trazo (los de la ilustración), aunque controls.css rellene los svg de los botones */
 #playerRoot svg.aio-trazo, .aio-menu svg.aio-trazo { fill: none !important; stroke: currentColor; }
 .aio-menu .op button.foco { margin-bottom: 6px; }
+
+/* «mantener para activar» (B para salir, R3 o P para la imagen en imagen, Esc o Retroceso): el círculo de AIO con las
+   mismas medidas que CirculoMantener.kt (96, arco de 7, riel .22, fondo .62), encima del video */
+.aio-mantener {
+  position: fixed; inset: 0; z-index: 2147483000; display: none; flex-direction: column; align-items: center; justify-content: center;
+  pointer-events: none;
+}
+.aio-mantener.visible { display: flex; }
+.aio-mantener .disco {
+  width: 96px; height: 96px; border-radius: 50%; background: rgba(0, 0, 0, .62); display: flex; align-items: center; justify-content: center;
+}
+.aio-mantener svg { width: 68px; height: 68px; transform: rotate(-90deg); }
+.aio-mantener circle { fill: none; stroke-width: 7; }
+.aio-mantener .riel { stroke: rgba(255, 255, 255, .22); }
+.aio-mantener .arco { stroke: var(--aio-accent); stroke-linecap: round; stroke-dasharray: 191.64; stroke-dashoffset: 191.64; }
+.aio-mantener.visible .arco { animation: aio-mantener linear forwards; }
+.aio-mantener .etiqueta {
+  margin-top: 12px; padding: 6px 14px; border-radius: 999px; background: rgba(0, 0, 0, .62); color: var(--aio-texto);
+  font-size: 14px; font-weight: 700; white-space: nowrap;
+}
+@keyframes aio-mantener { from { stroke-dashoffset: 191.64; } to { stroke-dashoffset: 0; } }

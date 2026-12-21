@@ -559,7 +559,7 @@ private fun AnimacionInicio(d: FichaDatos, estado: EstadoFicha) {
                 })
                 ColumnaCss {
                     Texto("Iniciando ${d.nombre}…", texto(20.sp, FontWeight.ExtraBold), sinCorte = true)
-                    Texto(d.notaInicio, texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
+                    Texto(com.aio.ui.GlifosBotones.texto(d.notaInicio, com.aio.ui.GlifosBotones.Local.current, com.aio.ui.GlifosBotones.Combinacion.current), texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
                 }
             }
         }

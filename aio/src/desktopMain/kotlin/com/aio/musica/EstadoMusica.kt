@@ -77,6 +77,26 @@ class EstadoMusica {
     /** El mini reproductor en las demás secciones (se cierra con su ✕; vuelve al poner otra canción). */
     var miniCerrado by mutableStateOf(false)
     var aviso by mutableStateOf<String?>(null)
+    /** Se pidió el mini reproductor con L3 (o M): se ve en toda la app, también dentro de Música, hasta que se vuelva a pedir. */
+    var miniPorAtajo by mutableStateOf(false)
+
+    /**
+     * ¿Se ve el mini reproductor? [hayCancion]: hay algo cargado. [fueraDeMusica]: estás en otra sección y sin nada encima
+     * (así se veía antes de L3); [miniAlSalir]: «Mostrar al salir de Música» de Configuración › Música.
+     */
+    fun miniVisible(hayCancion: Boolean, fueraDeMusica: Boolean, miniAlSalir: Boolean): Boolean =
+        hayCancion && !miniCerrado && (miniPorAtajo || (fueraDeMusica && (miniAlSalir || miniPedido)))
+
+    /**
+     * L3 o M mantenidos: abre el mini reproductor si no se ve y lo cierra si se ve (sin detener la música). false (sin hacer
+     * nada) si Música no tiene nada cargado.
+     */
+    fun alternarMini(hayCancion: Boolean, fueraDeMusica: Boolean, miniAlSalir: Boolean): Boolean {
+        if (!hayCancion) return false
+        if (miniVisible(true, fueraDeMusica, miniAlSalir)) { miniCerrado = true; miniPorAtajo = false; miniPedido = false }
+        else { miniCerrado = false; miniPorAtajo = true }
+        return true
+    }
 
     val arriba: PantallaMusica? get() = pila.lastOrNull()
 

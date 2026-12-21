@@ -173,9 +173,18 @@ internal fun MenuRapidoVivo(
     }
 
     fun info(t: String) = ContenidoPanel(listOf(OpcionPanel("info", t, apagada = true)))
+    // el volumen y el brillo con ←/→ mantenidos cambian muchas veces por segundo: Windows recibe solo el último valor
+    val escribirVolumen = remember(apertura) {
+        com.aio.menus.UltimoValor<Int>(alcance) { v -> withContext(Dispatchers.IO) { sistema.ponerVolumen(v) } }
+    }
+    val escribirBrillo = remember(apertura) {
+        com.aio.menus.UltimoValor<Int>(alcance) { v -> withContext(Dispatchers.IO) { sistema.ponerBrillo(v) } }
+    }
     fun ponerVolumen(v: Int) {
+        // cambiar el volumen con la PC en silencio la saca del silencio (una sola vez)
+        if (audio?.silencio == true) enSegundoPlano { withContext(Dispatchers.IO) { sistema.ponerSilencio(false) } }
         audio = audio?.copy(volumen = v, silencio = false)
-        enSegundoPlano { withContext(Dispatchers.IO) { sistema.ponerVolumen(v); if (audio?.silencio == false) sistema.ponerSilencio(false) } }
+        escribirVolumen.poner(v)
     }
     fun alternarRadio(tipo: String) {
         val r = radios ?: return
@@ -217,14 +226,17 @@ internal fun MenuRapidoVivo(
         FuncionMenu.Brillo -> brillo?.let { v ->
             ContenidoPanel(emptyList(), deslizador = Deslizador(v, AioIconos.Brillo) { n ->
                 brillo = n
-                enSegundoPlano { withContext(Dispatchers.IO) { sistema.ponerBrillo(n) } }
+                escribirBrillo.poner(n)
             })
         } ?: info(if (brilloLeido) "Esta pantalla no deja cambiar el brillo desde Windows (los monitores de escritorio casi nunca)." else "Leyendo el brillo…")
         FuncionMenu.Wifi -> info(if (radios == null) "Leyendo el Wi‑Fi…" else "Esta PC no tiene Wi‑Fi o Windows no deja cambiarlo desde AIO.")
         FuncionMenu.Bluetooth -> info(if (radios == null) "Leyendo el Bluetooth…" else "Esta PC no tiene Bluetooth o Windows no deja cambiarlo desde AIO.")
         FuncionMenu.Pantalla -> ContenidoPanel(ModoPantalla.entries.map { m ->
             OpcionPanel("pantalla:${m.name}", m.nombre, AioIconos.Monitor) {
-                enSegundoPlano { if (!withContext(Dispatchers.IO) { sistema.pantalla(m) }) aviso("No se pudo cambiar la pantalla", m.nombre, IconoAviso.Error, alerta = true) }
+                enSegundoPlano {
+                    if (withContext(Dispatchers.IO) { sistema.pantalla(m) }) aviso("Pantalla: ${m.nombre}")
+                    else aviso("No se pudo cambiar la pantalla", m.nombre, IconoAviso.Error, alerta = true)
+                }
             }
         })
         FuncionMenu.Rendimiento -> rendimiento?.let { r ->

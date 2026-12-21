@@ -457,6 +457,23 @@ class MotorCineNuvio : MotorCine {
     override fun Reproductor(clave: Long, navegacion: com.aio.cine.NavegacionCine) = fuentes.Reproductor(clave, navegacion)
 
     override fun ordenReproductor(orden: com.aio.cine.OrdenReproductor): Boolean = fuentes.orden(orden)
+
+    // imagen en imagen: la ventana pequeña de Nuvio (DesktopPlayerPictureInPicture), solo en Windows y macOS
+    override val admiteImagenEnImagen: Boolean
+        get() = com.nuvio.app.features.player.desktop.DesktopHostOs.current.let {
+            it == com.nuvio.app.features.player.desktop.DesktopHostOs.WINDOWS || it == com.nuvio.app.features.player.desktop.DesktopHostOs.MACOS
+        }
+
+    override fun alternarImagenEnImagen(): Boolean {
+        if (!admiteImagenEnImagen || !ReproductorAio.conectado) return false
+        com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture.toggle()
+        return true
+    }
+
+    override fun indicarMantener(m: com.aio.entrada.Mantenido?) {
+        ReproductorAio.mantener = m
+        ReproductorAio.refrescar()
+    }
     override val menuRapidoAbierto: Boolean get() = ReproductorAio.menuAbierto
 
     // reglas de reproducción: tu música pausa Cine cuando está en imagen en imagen

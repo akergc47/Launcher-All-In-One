@@ -11,6 +11,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -38,6 +40,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -129,7 +133,10 @@ class OpcionPanel(
     val accion: (() -> Unit)? = null,
 )
 
-/** Un deslizador (volumen, brillo): ←/→ de 5 en 5. */
+/**
+ * Un deslizador (volumen, brillo). Con el control: A en su fila entra a ajustar (la fila se marca), ←/→ lo cambian de 5
+ * en 5 (mantenidos se repiten) y A o B salen. Con el teclado igual; con el ratón, un clic o arrastrar en la barra.
+ */
 class Deslizador(val valor: Int, val icono: ImageVector, val alCambiar: (Int) -> Unit)
 
 /** Lo que se ve debajo del acceso abierto. [mas]: «+ 2 salidas más». */
@@ -155,6 +162,8 @@ class EstadoMenuRapido(accesos: List<FuncionMenu> = AccesosDeFabrica) {
     var abierto by mutableStateOf<FuncionMenu?>(null)
     /** En la edición: el acceso que se está moviendo. */
     var levantado by mutableStateOf<FuncionMenu?>(null)
+    /** Se está ajustando el deslizador del panel abierto (←/→ cambian el valor; A o B salen). */
+    var ajustando by mutableStateOf(false)
     /** Una acción que pide confirmación (se elige otra vez). */
     var confirmar by mutableStateOf<String?>(null)
     /** «Volumen 72 %»: lo que dice cada acceso ahora (null: su nombre). Lo pone quien abre el menú. */
@@ -178,6 +187,9 @@ class EstadoMenuRapido(accesos: List<FuncionMenu> = AccesosDeFabrica) {
         accesos.add(j, f)
         return true
     }
+
+    /** Pone [f] en el lugar [indice] (con el ratón: se levanta uno y se hace clic en otro). */
+    fun moverA(f: FuncionMenu, indice: Int): Boolean = mover(f, indice.coerceIn(0, accesos.lastIndex) - accesos.indexOf(f))
 
     fun quitar(f: FuncionMenu) {
         val i = accesos.indexOf(f)
@@ -249,15 +261,22 @@ fun PanelMenuRapido(
                 if (estado.edicion) AgregarFunciones(estado)
             }
             FilaPistas(
-                if (estado.edicion) listOf(Pista("A", "Mover / soltar"), Pista("X", "Quitar"), Pista("B", "Listo"))
-                else listOf(Pista("A", "Abrir"), Pista("A", "Mantener: editar"), Pista("B", "Cerrar")),
+                when {
+                    estado.edicion -> listOf(Pista("A", "Mover / soltar"), Pista("X", "Quitar"), Pista("B", "Listo"))
+                    estado.ajustando -> listOf(Pista("←→", "Cambiar"), Pista("A", "Listo"), Pista("B", "Listo"))
+                    else -> listOf(Pista("A", "Abrir"), Pista("A", "Mantener: editar"), Pista("B", "Cerrar"))
+                },
             )
         }
     }
-    if (estilo.efecto == EfectoCapas.LiquidGlass) {
-        Vidrio(modifier.width(440.dp), radio = 30.dp, nivel = estilo.nivel, fondoPropio = FondoPanel, contenido = contenido)
-    } else {
-        CapaFlotante(modifier.width(440.dp), estilo.efecto, estilo.nivel, estilo.tinte, radio = 30.dp, contenido = contenido)
+    // todo lo que se elige con A en el menú (accesos, filas de los paneles, deslizadores, Listo, los botones del juego y de la
+    // música) vive en el mapa de enfoque del menú: si no, quedaría en el de la pantalla de atrás y la cruceta no lo alcanzaría
+    androidx.compose.runtime.CompositionLocalProvider(com.aio.entrada.LocalMapaEnfoque provides estado.mapa) {
+        if (estilo.efecto == EfectoCapas.LiquidGlass) {
+            Vidrio(modifier.width(440.dp), radio = 30.dp, nivel = estilo.nivel, fondoPropio = FondoPanel, contenido = contenido)
+        } else {
+            CapaFlotante(modifier.width(440.dp), estilo.efecto, estilo.nivel, estilo.tinte, radio = 30.dp, contenido = contenido)
+        }
     }
 }
 
@@ -353,7 +372,7 @@ private fun Accesos(estado: EstadoMenuRapido, panel: ContenidoPanel?, acciones: 
             androidx.compose.runtime.key(f) { Acceso(estado, f, n, acciones) }
             if (n == finFila && panel != null) androidx.compose.runtime.key("panel") {
                 // flex-basis 100 %: ocupa su propia línea
-                PanelAbierto(panel, Modifier.flexCss(base = 398.dp).fillMaxWidth())
+                PanelAbierto(panel, estado.ajustando, { estado.ajustando = !estado.ajustando }, Modifier.flexCss(base = 398.dp).fillMaxWidth())
             }
         }
     }
@@ -379,8 +398,10 @@ private fun Acceso(estado: EstadoMenuRapido, f: FuncionMenu, indice: Int, accion
     } else 0f
     fun elegir() {
         if (!estado.edicion) { acciones.alElegir(f); return }
-        // edición: A levanta el acceso y A lo suelta
-        estado.levantado = if (estado.levantado == f) null else f
+        // edición: A levanta el acceso y A lo suelta; con uno levantado, elegir otro (un clic) pone el levantado en su lugar
+        val lev = estado.levantado
+        if (lev != null && lev != f) { estado.moverA(lev, estado.accesos.indexOf(f)); return }
+        estado.levantado = if (lev == f) null else f
     }
     ColumnaCss(
         Modifier.width(86.dp).graphicsLayer { rotationZ = meneo },
@@ -423,9 +444,12 @@ private fun Acceso(estado: EstadoMenuRapido, f: FuncionMenu, indice: Int, accion
     }
 }
 
-/** El panel de un acceso abierto: relleno 8, separación 2, radio 16, negro al 28 %. */
+/**
+ * El panel de un acceso abierto: relleno 8, separación 2, radio 16, negro al 28 %. [ajustando]: la fila del deslizador
+ * está en ajuste (marcada con el color principal y con ‹ ›); [alAjustar]: A en esa fila.
+ */
 @Composable
-private fun PanelAbierto(p: ContenidoPanel, modifier: Modifier) {
+private fun PanelAbierto(p: ContenidoPanel, ajustando: Boolean, alAjustar: () -> Unit, modifier: Modifier) {
     val acento = LocalAioTema.current.acento
     ColumnaCss(
         modifier.clip(RoundedCornerShape(16.dp)).background(Color.Black.copy(alpha = 0.28f)).padding(8.dp),
@@ -433,14 +457,31 @@ private fun PanelAbierto(p: ContenidoPanel, modifier: Modifier) {
     ) {
         p.deslizador?.let { d ->
             FilaCss(
-                Modifier.fillMaxWidth().accion("deslizador", 10.dp) { }.padding(vertical = 8.dp, horizontal = 10.dp),
+                Modifier.fillMaxWidth().accion("deslizador", 10.dp, alElegir = alAjustar)
+                    .let { if (ajustando) it.clip(RoundedCornerShape(10.dp)).background(acento.copy(alpha = 0.22f)).border(2.dp, acento, RoundedCornerShape(10.dp)) else it }
+                    .padding(vertical = 8.dp, horizontal = 10.dp),
                 separacion = 10.dp,
             ) {
                 AioIcono(d.icono, AioColores.Texto, 16.dp)
-                Box(Modifier.pesoCss().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.16f))) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth(d.valor / 100f).clip(RoundedCornerShape(3.dp)).background(acento))
+                // con el ratón: un clic o arrastrar en la barra pone el valor ahí
+                var ancho by remember { mutableStateOf(1f) }
+                fun valorEn(x: Float) = (x / ancho * 100f).toInt().coerceIn(0, 100)
+                Box(
+                    Modifier.pesoCss().height(22.dp)
+                        .onSizeChanged { ancho = it.width.toFloat().coerceAtLeast(1f) }
+                        .pointerInput(d.alCambiar) {
+                            detectTapGestures { d.alCambiar(valorEn(it.x)) }
+                        }
+                        .pointerInput(d.alCambiar) {
+                            detectHorizontalDragGestures { c, _ -> d.alCambiar(valorEn(c.position.x)) }
+                        },
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.16f))) {
+                        Box(Modifier.fillMaxHeight().fillMaxWidth(d.valor / 100f).clip(RoundedCornerShape(3.dp)).background(acento))
+                    }
                 }
-                Texto("${d.valor} %", texto(12.sp), sinCorte = true)
+                Texto(if (ajustando) "‹ ${d.valor} % ›" else "${d.valor} %", texto(12.sp, if (ajustando) FontWeight.Bold else FontWeight.Normal), sinCorte = true)
             }
         }
         for (o in p.opciones) {
@@ -488,9 +529,10 @@ private fun AgregarFunciones(estado: EstadoMenuRapido) {
 
 /**
  * Los botones mientras el menú está abierto (todos se quedan aquí: lo de atrás no se mueve). Fuera de la edición: la
- * cruceta mueve, A (al soltarla) elige y mantener A 0.6 s en un acceso pasa a la edición; ←/→ en un deslizador lo
- * cambian; B cierra el panel abierto o el menú. En la edición: A levanta o suelta, la cruceta mueve lo levantado,
- * X quita y B termina. Vista + Menú (o Alt + Q) cierra.
+ * cruceta mueve, A (al soltarla) elige y mantener A 0.6 s en un acceso pasa a la edición; al abrir un panel el enfoque
+ * pasa a su primera fila; en la fila de un deslizador (volumen, brillo) A entra a ajustar: ←/→ (cruceta, palanca o
+ * flechas; mantenidas se repiten) lo cambian de 5 en 5 y A o B salen del ajuste; B cierra el panel abierto o el menú. En la edición: A levanta o suelta, la cruceta mueve lo levantado,
+ * X quita y B termina. La combinación del menú rápido (de fábrica Vista + Menú) o Alt + Q cierra.
  */
 @Composable
 fun ManejarMenuRapido(
@@ -502,6 +544,20 @@ fun ManejarMenuRapido(
     val alcance = androidx.compose.runtime.rememberCoroutineScope()
     val pulsada = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }
     val usada = remember { booleanArrayOf(false) }
+    // el ajuste termina solo si el deslizador ya no está o el enfoque se fue a otra parte
+    val hayDeslizador = panel?.deslizador != null
+    androidx.compose.runtime.LaunchedEffect(hayDeslizador, estado.mapa.enfocado) {
+        if (estado.ajustando && (!hayDeslizador || estado.mapa.enfocado != "deslizador")) estado.ajustando = false
+    }
+    // al abrir un panel el enfoque pasa a su primera fila (con el control no hay que bajar a buscarla)
+    val primera = panel?.let { p ->
+        if (p.deslizador != null) "deslizador"
+        else (p.opciones.firstOrNull { it.accion != null } ?: p.mas?.takeIf { it.accion != null })?.let { "p:${it.clave}" }
+    }
+    androidx.compose.runtime.LaunchedEffect(estado.abierto, primera) {
+        val a = estado.abierto
+        if (a != null && !estado.edicion && primera != null && estado.mapa.enfocado == "f:${a.name}") estado.mapa.enfocado = primera
+    }
     com.aio.entrada.ManejarEntrada { e ->
         val pulsar = e.tipo == com.aio.entrada.TipoEvento.Pulsar
         val b = e.boton
@@ -512,11 +568,13 @@ fun ManejarMenuRapido(
                 val lev = estado.levantado
                 val horizontal = b == com.aio.entrada.Boton.Izquierda || b == com.aio.entrada.Boton.Derecha
                 val signo = if (b == com.aio.entrada.Boton.Izquierda || b == com.aio.entrada.Boton.Arriba) -1 else 1
+                val d = panel?.deslizador
                 when {
                     estado.edicion && lev != null -> if (estado.mover(lev, signo * (if (horizontal) 1 else 4))) com.aio.ui.SonidosNavegacion.mover()
-                    !estado.edicion && horizontal && mapa.enfocado == "deslizador" && panel?.deslizador != null -> {
-                        val d = panel.deslizador
-                        d.alCambiar((d.valor + 5 * signo).coerceIn(0, 100))
+                    // ajustando: ←/→ cambian el valor (derecha sube, izquierda baja); ↑/↓ no sacan del ajuste
+                    estado.ajustando && d != null -> if (horizontal) {
+                        val nuevo = (d.valor + 5 * signo).coerceIn(0, 100)
+                        if (nuevo != d.valor) d.alCambiar(nuevo)
                     }
                     mapa.mover(b) -> com.aio.ui.SonidosNavegacion.mover()
                 }
@@ -551,6 +609,7 @@ fun ManejarMenuRapido(
             com.aio.entrada.Boton.B -> if (pulsar) {
                 com.aio.ui.SonidosNavegacion.atras()
                 when {
+                    estado.ajustando -> estado.ajustando = false
                     estado.edicion && estado.levantado != null -> estado.levantado = null
                     estado.edicion -> acciones.alTerminarEdicion()
                     estado.confirmar != null -> estado.confirmar = null

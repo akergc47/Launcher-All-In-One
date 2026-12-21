@@ -19,7 +19,7 @@ enum class CategoriaAviso(val titulo: String, val explicacion: String) {
     Dispositivos("Dispositivos", "Cuando conectas o desconectas un control"),
     Descargas("Descargas", "Juegos que terminan de bajar o no se pudieron bajar"),
     Juegos("Juegos", "Un juego que no se pudo abrir o Lossless Scaling que no respondió"),
-    Sistema("Sistema", "Capturas de pantalla y lo que hace el menú rápido"),
+    Sistema("Sistema", "Capturas de pantalla, el menú rápido y los botones que se mantienen (música, imagen en imagen)"),
 }
 
 /** El dibujo del aviso. */

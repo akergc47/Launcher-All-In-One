@@ -77,6 +77,8 @@ class DatosControles(
     val elegido: Boolean = false,
     /** Una línea de lo que pasó al probar la vibración. */
     val avisoVibracion: String? = null,
+    /** Cine puede pasar la película a imagen en imagen (R3 mantenido); si no, la fila ni se muestra. */
+    val conImagenEnImagen: Boolean = false,
 )
 
 class AccionesControles(
@@ -167,6 +169,9 @@ private fun GrupoBotones(d: DatosControles, a: AccionesControles) {
         FilaBotonControl("btn:Y", kbdDe(d, Boton.Y), "Buscar", true, if (cambiar) ({ a.alCambiarBoton(Boton.Y) }) else null, d.esperando == Boton.Y)
         FilaBotonControl("btn:LR", GlifosBotones.etiqueta("LT · RT", f), "Pestaña anterior / siguiente", true, null)
         FilaBotonControl("btn:G", GlifosBotones.etiqueta("Guía · Menú", f), "Menú lateral (también la tecla Inicio)", true, null)
+        FilaBotonControl("btn:L3", "Mantener " + GlifosBotones.etiqueta("L3", f), "Mini reproductor de Música (también M mantenida)", true, null)
+        FilaBotonControl("btn:B3", "Mantener " + kbdDe(d, Boton.B), "Salir de una película en Cine (un toque solo cierra paneles)", d.conImagenEnImagen, null)
+        if (d.conImagenEnImagen) FilaBotonControl("btn:R3", "Mantener " + GlifosBotones.etiqueta("R3", f), "Imagen en imagen de Cine; mantenido de nuevo, vuelve (también P)", false, null)
     }
 }
 
@@ -174,7 +179,7 @@ private fun GrupoBotones(d: DatosControles, a: AccionesControles) {
 @androidx.compose.ui.UiComposable
 private fun GrupoCombinaciones(d: DatosControles) {
     Grupo("Combinaciones") {
-        FilaBotonControl("combo:menuRapido", GlifosBotones.etiqueta("Vista + Menú", d.familia), "Menú rápido (también dentro de los juegos)", true, null)
+        FilaBotonControl("combo:menuRapido", GlifosBotones.etiqueta("Vista + Menú", d.familia, GlifosBotones.Combinacion.current), "Menú rápido (también dentro de los juegos)", true, null)
         FilaBotonControl("combo:editar", "Mantener " + kbdDe(d, Boton.A), "Editar el menú rápido", true, null)
     }
 }

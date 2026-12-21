@@ -115,8 +115,10 @@ class CineTest {
         val estado = EstadoAio(persistir = false).apply { seccion = Seccion.Cine }
         val cine = EstadoCine()
         val motor = MotorCineMuestra()
+        var reloj = 0L
+        val d = com.aio.entrada.Despachador { reloj }
         val e = ImageComposeScene(1440, 810, Density(1f)) {
-            AppAio(cine = motor, abrirEnlace = {}, estado = estado, estadoCine = cine)
+            AppAio(cine = motor, abrirEnlace = {}, estado = estado, estadoCine = cine, despachador = d)
         }
         try {
             e.render(0)
@@ -143,9 +145,15 @@ class CineTest {
             tecla(e, Key.Escape)
             assertFalse(motor.menuAbierto)
             assertTrue(cine.arriba is PantallaCine.Reproductor)
-            // B sale del reproductor (el motor de muestra no tiene reproductor que lo haga: lo hace Cine)
+            // un toque de B (Esc) ya no saca de la película: solo B mantenido (el motor de muestra no tiene reproductor que lo haga: lo hace Cine)
             tecla(e, Key.Escape)
-            assertTrue(cine.arriba is PantallaCine.Fuentes)
+            assertTrue(cine.arriba is PantallaCine.Reproductor, "un toque de B no sale de la película")
+            e.sendKeyEvent(KeyEvent(Key.Escape, KeyEventType.KeyDown))
+            reloj += 900
+            d.mantenedor.paso()
+            e.sendKeyEvent(KeyEvent(Key.Escape, KeyEventType.KeyUp))
+            e.render(0)
+            assertTrue(cine.arriba is PantallaCine.Fuentes, "B mantenida sale")
             tecla(e, Key.Escape)
             tecla(e, Key.Escape)
             assertNull(cine.arriba)

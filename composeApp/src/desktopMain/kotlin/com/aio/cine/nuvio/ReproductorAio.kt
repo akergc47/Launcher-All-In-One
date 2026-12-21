@@ -39,6 +39,12 @@ internal object ReproductorAio {
     var losslessEnMenu = true
     var losslessFactor = 2
 
+    /** Lo que mantiene el usuario (B para salir, R3 para la imagen en imagen): la página dibuja el círculo encima del video. */
+    var mantener: com.aio.entrada.Mantenido? = null
+
+    /** La imagen en imagen se puede (Windows y macOS): la página muestra su pista solo si es cierto. */
+    var imagenEnImagenPosible = false
+
     private var secuencia = 0
     private var orden = ""
 
@@ -89,6 +95,13 @@ internal object ReproductorAio {
         bateria?.let { append(",\"battery\":").append(it) }
         brillo?.let { append(",\"brightness\":").append(it) }
         append(",\"skipIntro\":").append(saltarIntro)
+        append(",\"pip\":").append(imagenEnImagenPosible)
+        mantener?.let { m ->
+            // id: cuándo empezó (la página arranca el círculo una vez por id); elapsed: lo que ya llevaba al mandarse
+            val llevaba = (System.currentTimeMillis() - m.desdeMs).coerceIn(0L, m.duracionMs)
+            append(",\"hold\":{\"id\":").append(m.desdeMs).append(",\"label\":\"").append(escapar(m.etiqueta))
+            append("\",\"ms\":").append(m.duracionMs).append(",\"elapsed\":").append(llevaba).append('}')
+        }
         append(",\"ls\":{")
         append("\"available\":").append(losslessPosible)
         append(",\"active\":").append(losslessActivo)

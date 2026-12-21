@@ -2,9 +2,11 @@
  * AIO: el reproductor de Cine con el diseño de CineReproductor.dc.html, encima de controls.js de Nuvio.
  *
  * - Agrega Retroceder/Adelantar 10 s, los tiempos a los lados de la barra, las pistas del control, la insignia de
- *   60 FPS (Lossless Scaling) y el menú rápido (Alt + Q, o Vista + Menú en el control).
+ *   60 FPS (Lossless Scaling) y el menú rápido (Alt + Q, o la combinación que se eligió en el control).
+ * - Salir de la película solo se hace mantenido (B, Esc o Retroceso, con el círculo de progreso encima del video); un
+ *   toque solo cierra el menú o el panel abierto. P mantenida (o R3) pasa a imagen en imagen.
  * - Lee lo de AIO de los controles que manda Kotlin (`state.aio`: color, Lossless Scaling, batería, brillo y la
- *   última orden del control con su número `seq`).
+ *   última orden del control con su número `seq`, lo que se mantiene `hold` y si hay imagen en imagen `pip`).
  * - Manda a AIO los eventos «aio…» (ReproductorAio.kt): aioMenu (1 abierto, 0 cerrado), aioLossless, aioExit,
  *   aioCineSettings, aioCapture, aioBrightness (±), aioPower (1 suspender, 2 reiniciar, 3 apagar), aioSkipIntro.
  *
@@ -78,13 +80,90 @@
   // ───── Pistas del control ─────
   const progress = root.querySelector(".progress");
   const kbd = t => `<span class="aio-kbd">${t}</span>`;
-  if (progress) {
-    const pistas = document.createElement("div");
-    pistas.className = "aio-pistas";
-    pistas.innerHTML = [["A", "Pausa"], ["←→", "10 s"], ["↑↓", "Volumen"], ["X", "Audio"], ["Y", "Subtítulos"], ["RB", "Episodios"], ["View", "Fuentes"], ["B", "Salir"]]
-      .map(([b, t]) => `<span>${kbd(b)}${t}</span>`).join("");
-    progress.append(pistas);
-  }
+  const pistas = document.createElement("div");
+  pistas.className = "aio-pistas";
+  // B solo sale mantenido (un toque cierra paneles); R3 solo se anuncia si la imagen en imagen existe en este equipo
+  const pintarPistas = (conPip) => {
+    const lista = [["A", "Pausa"], ["←→", "10 s"], ["↑↓", "Volumen"], ["X", "Audio"], ["Y", "Subtítulos"], ["RB", "Episodios"], ["View", "Fuentes"]];
+    if (conPip) lista.push(["R3 (mantener)", "Imagen en imagen"]);
+    lista.push(["B (mantener)", "Salir"]);
+    const html = lista.map(([b, t]) => `<span>${kbd(b)}${t}</span>`).join("");
+    if (pistas.dataset.pip !== String(!!conPip)) { pistas.dataset.pip = String(!!conPip); pistas.innerHTML = html; }
+  };
+  pintarPistas(false);
+  if (progress) progress.append(pistas);
+
+  // ───── El círculo de «mantener para activar» (encima del video; el de Compose queda debajo de la ventana del video) ─────
+  const circulo = document.createElement("div");
+  circulo.className = "aio-mantener";
+  circulo.innerHTML = '<div class="disco"><svg viewBox="0 0 68 68" aria-hidden="true"><circle class="riel" cx="34" cy="34" r="30.5"/><circle class="arco" cx="34" cy="34" r="30.5"/></svg></div><span class="etiqueta"></span>';
+  root.append(circulo);
+  const arco = circulo.querySelector(".arco");
+  const etiquetaCirculo = circulo.querySelector(".etiqueta");
+  let local = null;       // lo que se mantiene con el teclado de esta página: { id, label, ms, desde }
+  let dibujado = null;    // id del que ya está dibujado
+  const pintarCirculo = () => {
+    const h = local ? { id: "k" + local.id, label: local.label, ms: local.ms, elapsed: 0 } : (aio.hold ? { id: "a" + aio.hold.id, label: aio.hold.label, ms: aio.hold.ms, elapsed: aio.hold.elapsed || 0 } : null);
+    if (!h || state.isInPip) { circulo.classList.remove("visible"); dibujado = null; return; }
+    if (dibujado === h.id) return;
+    dibujado = h.id;
+    etiquetaCirculo.textContent = h.label;
+    // se reinicia la animación (un id nuevo es un mantener nuevo); lo que ya llevaba se descuenta con un retraso negativo
+    circulo.classList.remove("visible");
+    arco.style.animationDuration = `${h.ms}ms`;
+    arco.style.animationDelay = `-${h.elapsed}ms`;
+    void circulo.offsetWidth;
+    circulo.classList.add("visible");
+  };
+
+  // ───── El teclado de esta página: Esc o Retroceso mantenidos salen; P mantenida pasa a imagen en imagen ─────
+  const Tiempos = { salir: 800, pip: 600 };
+  let temporizador = 0;
+  const soltarLocal = () => { window.clearTimeout(temporizador); temporizador = 0; local = null; pintarCirculo(); };
+  const empezarLocal = (tecla, label, ms, alActivar, alToque) => {
+    if (local) return;
+    local = { id: Date.now(), tecla, label, ms, alToque, activada: false };
+    pintarCirculo();
+    temporizador = window.setTimeout(() => {
+      temporizador = 0;
+      const l = local;
+      if (!l) return;
+      l.activada = true;
+      circulo.classList.remove("visible"); dibujado = null;
+      alActivar();
+    }, ms);
+  };
+  // un toque de Esc o Retroceso nunca saca de la película: solo cierra el menú rápido o el panel abierto
+  const cerrarPanel = () => {
+    if (abierto) { if (editando) { editando = null; pintar(); } else cerrar(); return; }
+    if (activeModal) { try { closePlayerModal(true); } catch (_) {} }
+  };
+  const textoEscrito = t => !!(t && t.closest && t.closest("input, textarea, select, [contenteditable='true']"));
+  window.addEventListener("keydown", e => {
+    const esc = e.code === "Escape", atras = e.code === "Backspace", pip = e.code === "KeyP";
+    if (!esc && !atras && !pip) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (textoEscrito(e.target) && !esc) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (e.repeat) return;
+    if (state.isInPip) {
+      // en la ventanita: Esc o P la devuelven a la ventana principal; Retroceso no hace nada
+      if (esc || pip) enviar("pictureInPicture", 0);
+      return;
+    }
+    if (pip) { if (aio.pip) empezarLocal(e.code, "Imagen en imagen", Tiempos.pip, () => enviar("pictureInPicture", 0)); return; }
+    empezarLocal(e.code, "Salir de la película", Tiempos.salir, () => enviar("back"), cerrarPanel);
+  }, true);
+  window.addEventListener("keyup", e => {
+    if (!local || local.tecla !== e.code) return;
+    const l = local;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    soltarLocal();
+    if (!l.activada && l.alToque) l.alToque();
+  }, true);
+  window.addEventListener("blur", () => { if (local && !local.activada) soltarLocal(); });
 
   // ───── Insignia de 60 FPS ─────
   const insignia = document.createElement("div");
@@ -254,6 +333,8 @@
     switch (cmd) {
       case "abrir": abrir(); break;
       case "cerrar": if (editando) { editando = null; pintar(); } else cerrar(); break;
+      // un toque de B: el menú rápido o el panel abierto; nunca sale de la película
+      case "panel": cerrarPanel(); break;
       case "arriba": if (abierto) mover(-1, 0); break;
       case "abajo": if (abierto) mover(1, 0); break;
       case "izquierda": if (abierto) mover(0, -1); break;
@@ -273,25 +354,24 @@
   });
   menu.addEventListener("pointerdown", e => e.stopPropagation());
 
-  // con el teclado (cuando la página tiene el foco): Alt + Q abre o cierra; con el menú abierto, flechas, Enter y Esc
+  // con el teclado (cuando la página tiene el foco): Alt + Q abre o cierra; con el menú abierto, flechas y Enter (Esc cierra con un toque)
   window.addEventListener("keydown", e => {
     const altQ = e.altKey && e.code === "KeyQ";
     if (altQ) { e.preventDefault(); e.stopImmediatePropagation(); abierto ? cerrar() : abrir(); return; }
     if (abierto) {
-      const mapa = { ArrowUp: "arriba", ArrowDown: "abajo", ArrowLeft: "izquierda", ArrowRight: "derecha", Enter: "elegir", Space: "elegir", Escape: "cerrar", Backspace: "cerrar" };
+      const mapa = { ArrowUp: "arriba", ArrowDown: "abajo", ArrowLeft: "izquierda", ArrowRight: "derecha", Enter: "elegir", Space: "elegir" };
       const cmd = mapa[e.code];
       e.preventDefault();
       e.stopImmediatePropagation();
       if (cmd) ordenar(cmd);
       return;
     }
-    // las pistas de abajo también con el teclado de AIO: X audio, F10 episodios, Retroceso salir
+    // las pistas de abajo también con el teclado de AIO: X audio, F10 episodios (Esc y Retroceso mantenidos salen: arriba)
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const t = e.target;
     if (t && t.closest && t.closest("input, textarea, [contenteditable='true']")) return;
     if (e.code === "KeyX") { e.preventDefault(); e.stopImmediatePropagation(); root.querySelector('.action[data-command="audio"]')?.click(); }
     else if (e.code === "F10") { e.preventDefault(); e.stopImmediatePropagation(); root.querySelector("#episodesButton")?.click(); }
-    else if (e.code === "Backspace") { e.preventDefault(); e.stopImmediatePropagation(); enviar("back"); }
   }, true);
 
   // ───── Lo que manda Kotlin ─────
@@ -306,6 +386,8 @@
     const seq = Number(a.seq) || 0;
     if (ultimaOrden < 0) ultimaOrden = a.cmd ? seq - 1 : seq;
     if (seq > ultimaOrden) { ultimaOrden = seq; ordenar(a.cmd); }
+    pintarPistas(!!a.pip);
+    pintarCirculo();
     pintar();
   };
   const actualizar = window.playerUpdate;

@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import com.aio.entrada.marcarCampoDeTexto
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -227,6 +228,7 @@ fun CampoTexto(
             textStyle = estilo.copy(color = Color.Transparent),
             cursorBrush = SolidColor(AioColores.Texto),
             modifier = Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, arriba = 0.dp, abajo = 0.dp)
+                .marcarCampoDeTexto()
                 .let { if (tecladoEnPantalla) it.then(teclado.modificador) else it }
                 .let { if (pedir != null) it.focusRequester(pedir) else it }
                 .let { m ->

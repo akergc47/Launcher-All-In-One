@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +39,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aio.entrada.Boton
 import com.aio.entrada.EventoEntrada
+import com.aio.entrada.LocalDespachador
+import com.aio.entrada.ReglaMantener
+import com.aio.entrada.TiemposMantener
 import com.aio.entrada.LocalMapaEnfoque
 import com.aio.entrada.ManejarEntrada
 import com.aio.entrada.ManejarMapa
@@ -78,7 +82,8 @@ val LocalDensidadVentana = staticCompositionLocalOf<Density?> { null }
  * reproductor (B regresa). Cada pantalla sigue su ilustración (Cine*.dc.html) y lee solo el contrato ([MotorCine]).
  *
  * [alSalir]: B sin nada abierto (la app regresa al Inicio de AIO). [enfoqueInicial]: lo enfocado al abrir (las
- * capturas de revisión lo ponen como en la ilustración).
+ * capturas de revisión lo ponen como en la ilustración). [reproductorAfuera]: el reproductor lo compone quien llama (AppAio
+ * lo mantiene vivo aunque cambies de sección, para la imagen en imagen) y aquí solo se atienden sus botones.
  */
 @Composable
 fun SeccionCine(
@@ -87,10 +92,11 @@ fun SeccionCine(
     modifier: Modifier = Modifier,
     alSalir: () -> Unit = {},
     enfoqueInicial: Any? = null,
+    reproductorAfuera: Boolean = false,
 ) {
     val arriba = estado.arriba
     if (arriba is PantallaCine.Reproductor) {
-        ReproductorCine(motor, estado, arriba)
+        ReproductorCine(motor, estado, arriba, alojar = !reproductorAfuera)
         return
     }
     // un mapa de enfoque por pantalla (al volver, cada una empieza sin nada marcado, como Juegos)
@@ -207,12 +213,30 @@ internal fun AvisoCine(texto: String, alCerrar: () -> Unit) {
 
 /**
  * El reproductor a pantalla completa. Con el control: A pausa, ←→ y LT/RT 10 s, ↑↓ volumen, X audio, Y subtítulos,
- * RB episodios (antes Menú), Vista fuentes, B salir y Vista + Menú (Alt + Q) el menú rápido; con el menú abierto la
- * cruceta, A y B lo recorren. Todo botón se queda aquí: LB no hace nada, y Guía y Menú no abren el menú lateral
+ * RB episodios, Vista fuentes, R3 mantenido imagen en imagen y Vista + Menú (Alt + Q) el menú rápido; con el menú abierto
+ * la cruceta, A y B lo recorren. Todo botón se queda aquí: LB no hace nada, y Guía y Menú no abren el menú lateral
  * mientras se ve algo (un botón apretado por accidente no saca de la película).
+ *
+ * Salir: solo manteniendo B (o Esc, o Retroceso) casi un segundo, con un círculo que se llena encima del video. Un toque
+ * de B solo cierra el menú rápido o el panel que esté abierto (al soltarlo); si se mantiene, no cierra nada.
  */
 @Composable
-private fun ReproductorCine(motor: MotorCine, estado: EstadoCine, p: PantallaCine.Reproductor) {
+private fun ReproductorCine(motor: MotorCine, estado: EstadoCine, p: PantallaCine.Reproductor, alojar: Boolean) {
+    val despachador = LocalDespachador.current
+    DisposableEffect(despachador, motor, estado, p) {
+        val quitar = despachador?.mantenedor?.registrar(
+            ReglaMantener(
+                Boton.B, TiemposMantener.Salir, { "Salir de la película" },
+                alActivar = { if (!motor.ordenReproductor(OrdenReproductor.Salir)) estado.volver() },
+                alToque = { motor.ordenReproductor(OrdenReproductor.CerrarPanel) },
+            ),
+        )
+        onDispose { quitar?.invoke() }
+    }
+    // el círculo se dibuja encima del video (la interfaz del reproductor es una ventana nativa: Compose queda debajo)
+    val manteniendo = despachador?.mantenedor?.visible
+    LaunchedEffect(manteniendo, motor) { motor.indicarMantener(manteniendo) }
+    DisposableEffect(motor) { onDispose { motor.indicarMantener(null) } }
     ManejarEntrada { e ->
         if (!e.baja) return@ManejarEntrada true
         val pulsar = e.tipo == TipoEvento.Pulsar
@@ -222,7 +246,7 @@ private fun ReproductorCine(motor: MotorCine, estado: EstadoCine, p: PantallaCin
             Boton.Izquierda -> OrdenReproductor.MenuIzquierda
             Boton.Derecha -> OrdenReproductor.MenuDerecha
             Boton.A -> if (pulsar) OrdenReproductor.MenuElegir else null
-            Boton.B, Boton.MenuRapido -> if (pulsar) OrdenReproductor.MenuCerrar else null
+            Boton.MenuRapido -> if (pulsar) OrdenReproductor.MenuCerrar else null
             else -> null
         } else when (e.boton) {
             Boton.A -> if (pulsar) OrdenReproductor.Pausa else null
@@ -235,13 +259,13 @@ private fun ReproductorCine(motor: MotorCine, estado: EstadoCine, p: PantallaCin
             Boton.RB -> if (pulsar) OrdenReproductor.Episodios else null
             Boton.Vista -> if (pulsar) OrdenReproductor.Fuentes else null
             Boton.MenuRapido -> if (pulsar) OrdenReproductor.MenuRapido else null
-            Boton.B -> if (pulsar) OrdenReproductor.Salir else null
+            // B no está aquí: su toque (cerrar paneles) y su mantener (salir) los lleva MantenedorBotones
             else -> null
         }
-        if (orden != null && !motor.ordenReproductor(orden) && orden == OrdenReproductor.Salir) estado.volver()
+        if (orden != null) motor.ordenReproductor(orden)
         true
     }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        motor.Reproductor(p.clave, estado.navegacion(p))
+        if (alojar) motor.Reproductor(p.clave, estado.navegacion(p))
     }
 }

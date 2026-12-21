@@ -230,12 +230,14 @@ fun Pagina60Fps(p: PreferenciasJuegos, atajo: String, capturando: Boolean, accio
     ColumnaCss(separacion = 8.dp) {
         EtiquetaGrupo("Menú rápido y Lossless Scaling juntos (sin probar)")
         ColumnaCss(Modifier.fillMaxWidth().tarjeta().padding(vertical = 12.dp, horizontal = 16.dp), separacion = 6.dp) {
+            val familia = com.aio.ui.GlifosBotones.Local.current
+            val combinacion = com.aio.ui.GlifosBotones.Combinacion.current
             Texto(
-                "Al abrir el menú rápido (Vista + Menú), AIO envía el atajo para pausar Lossless Scaling, así el menú no se deforma ni se genera encima. Al cerrarlo, lo reactiva. Puede verse un parpadeo breve al cambiar de estado.",
+                com.aio.ui.GlifosBotones.texto("Al abrir el menú rápido (Vista + Menú), AIO envía el atajo para pausar Lossless Scaling, así el menú no se deforma ni se genera encima. Al cerrarlo, lo reactiva. Puede verse un parpadeo breve al cambiar de estado.", familia, combinacion),
                 texto(12.sp, color = AioColores.TextoVidrio, interlineado = 18.sp),
             )
             Texto(
-                "Vista + Menú lo atrapa AIO antes que Cine: el reproductor no recibe Menú (Episodios) ni Vista (Fuentes) cuando los pulsas juntos.",
+                "La combinación del menú rápido (${com.aio.ui.GlifosBotones.combinacion(combinacion, familia)}) la atrapa AIO antes que Cine: el reproductor no recibe sus botones (por ejemplo Menú para Episodios o Vista para Fuentes) cuando la haces.",
                 texto(12.sp, color = AioColores.Apagado),
             )
         }

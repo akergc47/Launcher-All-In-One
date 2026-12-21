@@ -18,6 +18,7 @@ import com.aio.juegos.PreferenciasJuegos
 import com.aio.ui.AioColores
 import com.aio.ui.AioIconos
 import com.aio.ui.CajaCss
+import com.aio.ui.GlifosBotones
 import com.aio.ui.ColumnaCss
 import com.aio.ui.FilaCss
 import com.aio.ui.Texto
@@ -143,14 +144,16 @@ fun PaginaMenuRapido(
     accesos: Int = 14,
     alEditarAccesos: () -> Unit = {},
     alRestablecer: () -> Unit = {},
+    /** La combinación del control que abre (y cierra) el menú rápido, y el cambio a la siguiente. */
+    combinacion: com.aio.entrada.CombinacionMenuRapido = com.aio.entrada.CombinacionMenuRapido.VistaMenu,
+    alCambiarCombinacion: () -> Unit = {},
 ) {
     Grupo("Menú rápido") {
-        FilaAjuste(
-            AioIconos.Teclado, "Abrir el menú rápido", "Vista + Menú en el control o Alt + Q en el teclado; lo mismo lo cierra",
-            linea = true,
-        ) {
-            Texto("Vista + Menú", texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
-        }
+        FilaValor(
+            "combinacionMenuRapido", AioIconos.Teclado, "Combinación para abrirlo",
+            combinacion.explicacion + " Alt + Q en el teclado siempre lo abre. Se escucha también con un juego al frente: elige una que tu juego no use.",
+            GlifosBotones.combinacion(combinacion, GlifosBotones.Local.current), alCambiarCombinacion,
+        )
         FilaSi(
             "menuSobreJuegos", AioIconos.Juegos, "Abrirlo encima de los juegos",
             "Con un juego al frente se abre a la derecha, sin salir del juego (en pantalla completa exclusiva Windows puede taparlo)",

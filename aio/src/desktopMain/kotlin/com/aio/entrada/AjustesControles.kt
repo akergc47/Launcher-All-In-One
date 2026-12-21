@@ -28,6 +28,33 @@ enum class ZonaMuertaNav(val titulo: String, val entra: Float) {
     Grande("Grande", 0.65f),
 }
 
+/**
+ * Cómo se abre el menú rápido con el control (Configuración › Juegos › Menú rápido › «Combinación para abrirlo»). Alt + Q
+ * del teclado siempre funciona. Se escucha en todo Windows (también encima de un juego), así que conviene una que el
+ * juego no use. Ninguna choca con el mapa de botones de AIO: Guía y Menú solos son del menú lateral, B mantenido sale
+ * del reproductor, L3 y R3 mantenidos abren la música y la imagen en imagen.
+ *
+ * [texto]: cómo se nombra en las pistas con los botones de Xbox (cada marca lo cambia por los suyos).
+ */
+enum class CombinacionMenuRapido(val titulo: String, val texto: String, val explicacion: String) {
+    VistaMenu(
+        "Vista + Menú", "Vista + Menú",
+        "Los dos botones pequeños del centro, juntos. Es la de fábrica; Vista o Menú solos no la activan.",
+    ),
+    MantenerVista(
+        "Mantener Vista", "Mantener Vista",
+        "Vista presionado casi un segundo (un círculo se llena). Soltarlo antes cuenta como un toque normal de Vista.",
+    ),
+    L3R3(
+        "L3 + R3 juntos", "L3 + R3",
+        "Presionar las dos palancas a la vez. Mantener solo una abre la música (L3) o la imagen en imagen (R3).",
+    ),
+    LbRbAbajo(
+        "LB + RB + Abajo", "LB + RB + Abajo",
+        "Con LB y RB presionados, pulsar Abajo en la cruceta. Ninguno de los tres hace otra cosa en AIO.",
+    ),
+}
+
 enum class PosicionTeclado(val titulo: String) { Automatica("Automática"), Abajo("Abajo"), Arriba("Arriba") }
 
 /** Velocidad del puntero con la palanca derecha, en píxeles por segundo con la palanca a fondo. */
@@ -65,6 +92,8 @@ class AjustesControles {
     var zonaMuertaNav by mutableStateOf(ZonaMuertaNav.Media)
     /** Botón físico (en lenguaje de Xbox) → botón que AIO entiende, solo para A, B, X e Y. Vacío: los de siempre. */
     var remapeo by mutableStateOf<Map<Boton, Boton>>(emptyMap())
+    /** La combinación del control que abre el menú rápido. */
+    var menuRapido by mutableStateOf(CombinacionMenuRapido.VistaMenu)
 
     // teclado en pantalla
     var tecladoAbrirSolo by mutableStateOf(true)
@@ -82,6 +111,7 @@ class AjustesControles {
         vibracion = NivelVibracion.entries.find { it.name == p.getProperty("controles.vibracion") } ?: NivelVibracion.Suave
         zonaMuertaNav = ZonaMuertaNav.entries.find { it.name == p.getProperty("controles.zona") } ?: ZonaMuertaNav.Media
         remapeo = leerRemapeo(p.getProperty("controles.remapeo").orEmpty())
+        menuRapido = CombinacionMenuRapido.entries.find { it.name == p.getProperty("controles.menuRapido") } ?: CombinacionMenuRapido.VistaMenu
         tecladoAbrirSolo = p.getProperty("teclado.abrirSolo")?.toBooleanStrictOrNull() ?: true
         tecladoPosicion = PosicionTeclado.entries.find { it.name == p.getProperty("teclado.posicion") } ?: PosicionTeclado.Automatica
         punteroActivo = p.getProperty("puntero.activo")?.toBooleanStrictOrNull() ?: true
@@ -96,6 +126,7 @@ class AjustesControles {
         p.setProperty("controles.vibracion", vibracion.name)
         p.setProperty("controles.zona", zonaMuertaNav.name)
         p.setProperty("controles.remapeo", escribirRemapeo(remapeo))
+        p.setProperty("controles.menuRapido", menuRapido.name)
         p.setProperty("teclado.abrirSolo", tecladoAbrirSolo.toString())
         p.setProperty("teclado.posicion", tecladoPosicion.name)
         p.setProperty("puntero.activo", punteroActivo.toString())

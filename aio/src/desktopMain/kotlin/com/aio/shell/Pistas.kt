@@ -68,7 +68,7 @@ fun FilaPistas(
         pistas.forEach { p ->
             FilaCss(separacion = 6.dp) {
                 Kbd(p.boton)
-                Texto(GlifosBotones.texto(p.accion, GlifosBotones.Local.current), texto(12.sp, color = color), sinCorte = true)
+                Texto(GlifosBotones.texto(p.accion, GlifosBotones.Local.current, GlifosBotones.Combinacion.current), texto(12.sp, color = color), sinCorte = true)
             }
         }
         if (final != null) {

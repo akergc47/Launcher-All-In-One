@@ -38,7 +38,7 @@ import kotlinx.coroutines.delay
 
 /** Configuración › General › Controles con los controles de verdad. */
 @Composable
-internal fun PaginaControlesViva(estado: EstadoAio) {
+internal fun PaginaControlesViva(estado: EstadoAio, conImagenEnImagen: Boolean = false) {
     val controles = LocalControlesAio.current
     val despachador = LocalDespachador.current
     val aj = estado.controles
@@ -64,6 +64,11 @@ internal fun PaginaControlesViva(estado: EstadoAio) {
     }
     // «Probar botones»: mientras dura, los botones del control no mueven AIO (solo se ven en el dibujo); se apaga a los 8 s sin tocar nada
     ManejarEntrada(probando) { e -> e.aparato == Aparato.Control }
+    // y L3 y R3 mantenidos tampoco abren la música ni la imagen en imagen mientras se prueban
+    DisposableEffect(probando, despachador) {
+        despachador?.mantenedor?.suspendido = probando
+        onDispose { despachador?.mantenedor?.suspendido = false }
+    }
     LaunchedEffect(probando, presionados) { if (probando) { delay(8000); probando = false } }
 
     PaginaControles(
@@ -80,6 +85,7 @@ internal fun PaginaControlesViva(estado: EstadoAio) {
             esperando = esperando,
             elegido = aj.controlElegido != null,
             avisoVibracion = aviso,
+            conImagenEnImagen = conImagenEnImagen,
         ),
         AccionesControles(
             alElegirControl = { aj.controlElegido = it; estado.guardar() },
@@ -130,9 +136,9 @@ internal fun PaginaPunteroViva(estado: EstadoAio) {
 
 /** Configuración › General › Controles, Teclado en pantalla o Puntero con el stick (las entradas 5, 6 y 7). */
 @Composable
-internal fun PaginaControlesDeGeneral(estado: EstadoAio) {
+internal fun PaginaControlesDeGeneral(estado: EstadoAio, conImagenEnImagen: Boolean = false) {
     when (estado.entradaAjustes) {
-        5 -> PaginaControlesViva(estado)
+        5 -> PaginaControlesViva(estado, conImagenEnImagen)
         6 -> PaginaTecladoViva(estado)
         else -> PaginaPunteroViva(estado)
     }

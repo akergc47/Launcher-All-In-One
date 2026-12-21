@@ -241,7 +241,7 @@ fun InicioCarrusel(
 private fun PistaCarrusel(p: Pista) {
     FilaCss(separacion = 6.dp) {
         Kbd(p.boton)
-        Texto(GlifosBotones.texto(p.accion, GlifosBotones.Local.current), texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
+        Texto(GlifosBotones.texto(p.accion, GlifosBotones.Local.current, GlifosBotones.Combinacion.current), texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
     }
 }
 

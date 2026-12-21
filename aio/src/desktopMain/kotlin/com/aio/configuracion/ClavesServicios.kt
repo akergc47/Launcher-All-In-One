@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
+import com.aio.entrada.marcarCampoDeTexto
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -325,7 +326,7 @@ private fun FilaClaveAbierta(
                     textStyle = estiloCampo.copy(color = Color.Transparent),
                     cursorBrush = SolidColor(AioColores.Texto),
                     visualTransformation = ClaveTapada(mostrar),
-                    modifier = Modifier.fillMaxWidth().then(teclado.modificador),
+                    modifier = Modifier.fillMaxWidth().marcarCampoDeTexto().then(teclado.modificador),
                     decorationBox = { campo ->
                         CajaCss(alineacion = Alignment.CenterStart) {
                             Texto(ClaveTapada(mostrar).filter(AnnotatedString(c.valor)).text.text, estiloCampo, sinCorte = true)

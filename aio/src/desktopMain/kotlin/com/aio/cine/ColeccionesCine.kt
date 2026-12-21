@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import com.aio.entrada.marcarCampoDeTexto
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -197,7 +198,7 @@ private fun VentanaImportar(motor: MotorCine, estado: EstadoCine, mapa: MapaEnfo
                 onValueChange = { estado.importarColecciones = it },
                 textStyle = estilo.copy(color = Color.Transparent),
                 cursorBrush = SolidColor(AioColores.Texto),
-                modifier = Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, arriba = 0.dp, abajo = 0.dp).focusRequester(pedir),
+                modifier = Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, arriba = 0.dp, abajo = 0.dp).marcarCampoDeTexto().focusRequester(pedir),
             )
         }
         if (r?.valido == true) Aviso(

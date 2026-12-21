@@ -82,6 +82,8 @@ object DualSense {
         if (b1 and 0x08 != 0) botones += Boton.RT
         if (b1 and 0x10 != 0) botones += Boton.Vista // Crear
         if (b1 and 0x20 != 0) botones += Boton.Menu // Opciones
+        if (b1 and 0x40 != 0) botones += Boton.L3 // clic de la palanca izquierda
+        if (b1 and 0x80 != 0) botones += Boton.R3 // clic de la palanca derecha
         if (b2 and 0x01 != 0) botones += Boton.Guia // PS
         val bateria = if (completo && largo > inicio + 52) bateria(r[inicio + 52].toInt() and 0xFF) else null
         return Entrada(LecturaPad(botones, lx, ly, rx, ry), bateria)

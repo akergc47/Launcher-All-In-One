@@ -57,6 +57,9 @@ object ControlNintendo {
         if (comp and 0x01 != 0) botones += Boton.Vista // −
         if (comp and 0x02 != 0) botones += Boton.Menu // +
         if (comp and 0x10 != 0) botones += Boton.Guia // Inicio
+        // el clic de cada palanca lo manda su propio Joy-Con (con dos, cada uno el suyo; el Pro Controller, los dos)
+        if (comp and 0x08 != 0) botones += Boton.L3
+        if (comp and 0x04 != 0) botones += Boton.R3
         val (lx, ly) = palanca12(r, 6)
         val (rx, ry) = palanca12(r, 9)
         return Entrada(LecturaPad(botones, lx, ly, rx, ry), bateria(b(2)))

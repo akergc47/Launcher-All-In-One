@@ -12,6 +12,10 @@ AIO ya no tiene temas, estilos de Inicio ni modo Big Picture / escritorio: el ú
 - Música: [MusicaInicio](MusicaInicio.md), [MusicaAlbum](MusicaAlbum.md), [MusicaBuscar](MusicaBuscar.md) y [MusicaLetras](MusicaLetras.md) son del diseño de escritorio, que se quitó; Música solo tiene la de [MusicaBigPicture](MusicaBigPicture.md).
 - Ya estaban quitadas: TV en vivo y Navegador.
 
+## Cambios de la etapa 3 (entrada y mando, diciembre de 2026)
+
+La combinación que abre el menú rápido ya se elige en Configuración › Juegos › Menú rápido (Vista + Menú, Mantener Vista, L3 + R3 o LB + RB + Abajo), así que lo que dicen [MenuRapido](MenuRapido.md), [AjustesJuegos](AjustesJuegos.md), [PrimerInicioControl](PrimerInicioControl.md) y las pistas con «Vista + Menú» es solo la combinación de fábrica. El volumen y el brillo del menú rápido se ajustan con el control (A entra, ←/→ cambian, A o B salen) y L3 y R3 mantenidos (mini reproductor de Música, imagen en imagen de Cine) y B mantenido para salir del reproductor no están en ninguna ilustración: no hay casilla que marcar para ellos, se revisan con las pruebas.
+
 ## Inicio
 
 - [ ] [Inicio · A: Consola (predeterminado)](Main.md) — 21 de 39 casillas sin marcar

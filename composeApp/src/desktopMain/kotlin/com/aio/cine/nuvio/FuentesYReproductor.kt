@@ -277,6 +277,8 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
         val s = motor.servicios
         DisposableEffect(clave) {
             ReproductorAio.poster = posters[clave]
+            ReproductorAio.imagenEnImagenPosible = motor.admiteImagenEnImagen
+            ReproductorAio.mantener = null
             ReproductorAio.acento = s.acento()
             ReproductorAio.losslessPosible = LosslessScaling.compatible
             ReproductorAio.losslessEnMenu = s.losslessEnMenu()
@@ -288,6 +290,7 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
                 lossless.alSalir(s.atajoLossless())
                 actualizarLossless()
                 ReproductorAio.menuAbierto = false
+                ReproductorAio.mantener = null
                 ReproductorAio.alEvento = { _, _ -> }
                 s.alTerminarReproduccion()
             }
@@ -302,6 +305,12 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
             if (!lossless.activo && !ReproductorAio.menuAbierto) {
                 lossless.alternar(s.atajoLossless(), false)?.let(s.aviso)
                 actualizarLossless()
+            }
+        }
+        // la imagen en imagen de Nuvio entra o sale (R3, P, o la X de su ventana): AIO lo sabe para mover el reproductor
+        LaunchedEffect(clave) {
+            com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture.changes.collect {
+                nav.imagenEnImagen(com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture.isEnabled)
             }
         }
         LaunchedEffect(ajustes.autoSkipSegmentTypes) {
@@ -389,6 +398,7 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
             OrdenReproductor.MenuDerecha -> "derecha"
             OrdenReproductor.MenuElegir -> "elegir"
             OrdenReproductor.MenuCerrar -> "cerrar"
+            OrdenReproductor.CerrarPanel -> "panel"
             else -> null
         }
         if (menu != null) { ReproductorAio.ordenar(menu); return true }

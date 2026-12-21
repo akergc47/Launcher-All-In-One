@@ -143,6 +143,26 @@ interface MotorCine {
     /** ¿El reproductor está en imagen en imagen? (reglas de reproducción: tu música pausa Cine). */
     val enImagenEnImagen: Boolean get() = false
 
+    /**
+     * ¿Este motor sabe pasar el reproductor a imagen en imagen? Si no, R3 y P no hacen nada en Cine y AIO no pone ninguna
+     * pista que lo prometa.
+     */
+    val admiteImagenEnImagen: Boolean get() = false
+
+    /**
+     * EL punto de entrada de la imagen en imagen (R3 o P mantenidos): pasa el reproductor abierto a una ventana pequeña
+     * siempre encima, o lo devuelve a la ventana si ya estaba así. El motor avisa el cambio por
+     * [NavegacionCine.imagenEnImagen]. false si no se pudo pedir.
+     */
+    fun alternarImagenEnImagen(): Boolean = false
+
+    /**
+     * Lo que se está manteniendo (B para salir, R3 para la imagen en imagen) mientras se ve la película: la interfaz del
+     * reproductor dibuja el círculo encima del video (lo que dibuja Compose queda debajo de la ventana nativa del video).
+     * null: nada.
+     */
+    fun indicarMantener(m: com.aio.entrada.Mantenido?) = Unit
+
     /** Pausa la película o serie; true si estaba sonando y se pausó. */
     fun pausarReproduccion(): Boolean = false
 
@@ -166,6 +186,12 @@ interface NavegacionCine {
 
     /** Atrás (cierra Fuentes o el reproductor). */
     fun volver()
+
+    /**
+     * El reproductor de esta navegación pasó a imagen en imagen ([activa]) o volvió a la ventana. Lo avisa el propio
+     * reproductor cuando cambia (por R3, por P o desde la ventana pequeña).
+     */
+    fun imagenEnImagen(activa: Boolean) = Unit
 }
 
 /** Lo que se puede hacer en la pantalla de fuentes. */
@@ -189,6 +215,11 @@ enum class OrdenReproductor {
     MenuRapido,
     MenuArriba, MenuAbajo, MenuIzquierda, MenuDerecha, MenuElegir,
     MenuCerrar,
+    /**
+     * Un toque de B: cierra el menú rápido o el panel abierto (subtítulos, audio, episodios, fuentes, velocidad). Nunca
+     * saca de la película: eso es [Salir], que solo se pide manteniendo B.
+     */
+    CerrarPanel,
 }
 
 /** Lo que AIO pone a disposición de Cine. */

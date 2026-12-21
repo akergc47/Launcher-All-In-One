@@ -37,18 +37,28 @@ internal object XInputWin {
 
     val disponible get() = lib != null
 
+    /**
+     * Los botones de la máscara `wButtons` de XINPUT_GAMEPAD (los gatillos van aparte): cruceta 0x0001 a 0x0008, Menú 0x0010,
+     * Vista 0x0020, clic de la palanca izquierda (L3) 0x0040, clic de la derecha (R3) 0x0080, LB 0x0100, RB 0x0200,
+     * Guía 0x0400 (solo con XInputGetStateEx) y A, B, X, Y 0x1000 a 0x8000.
+     */
+    internal fun botonesDe(b: Int): Set<Boton> {
+        val botones = mutableSetOf<Boton>()
+        fun si(mascara: Int, boton: Boton) { if (b and mascara != 0) botones += boton }
+        si(0x0001, Boton.Arriba); si(0x0002, Boton.Abajo); si(0x0004, Boton.Izquierda); si(0x0008, Boton.Derecha)
+        si(0x0010, Boton.Menu); si(0x0020, Boton.Vista)
+        si(0x0040, Boton.L3); si(0x0080, Boton.R3)
+        si(0x0100, Boton.LB); si(0x0200, Boton.RB); si(0x0400, Boton.Guia)
+        si(0x1000, Boton.A); si(0x2000, Boton.B); si(0x4000, Boton.X); si(0x8000, Boton.Y)
+        return botones
+    }
+
     /** Lee el control [i] (0 a 3); null si no hay uno conectado ahí. */
     fun leer(i: Int, estado: Memory): LecturaPad? {
         val l = lib ?: return null
         val r = conGuia?.let { f -> runCatching { f.invokeInt(arrayOf<Any>(i, estado)) }.getOrNull() } ?: l.XInputGetState(i, estado)
         if (r != 0) return null
-        val b = estado.getShort(4).toInt() and 0xFFFF
-        val botones = mutableSetOf<Boton>()
-        fun si(mascara: Int, boton: Boton) { if (b and mascara != 0) botones += boton }
-        si(0x0001, Boton.Arriba); si(0x0002, Boton.Abajo); si(0x0004, Boton.Izquierda); si(0x0008, Boton.Derecha)
-        si(0x0010, Boton.Menu); si(0x0020, Boton.Vista)
-        si(0x0100, Boton.LB); si(0x0200, Boton.RB); si(0x0400, Boton.Guia)
-        si(0x1000, Boton.A); si(0x2000, Boton.B); si(0x4000, Boton.X); si(0x8000, Boton.Y)
+        val botones = botonesDe(estado.getShort(4).toInt() and 0xFFFF).toMutableSet()
         if ((estado.getByte(6).toInt() and 0xFF) > 127) botones += Boton.LT
         if ((estado.getByte(7).toInt() and 0xFF) > 127) botones += Boton.RT
         return LecturaPad(

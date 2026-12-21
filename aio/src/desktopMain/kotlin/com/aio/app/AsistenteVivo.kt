@@ -224,12 +224,14 @@ internal fun AsistenteVivo(
                             vibracion = aj.vibracion.titulo,
                             vibra = activo?.vibra != false,
                             botonA = com.aio.ui.GlifosBotones.etiqueta("A", familia),
-                            menuRapido = com.aio.ui.GlifosBotones.etiqueta("Vista + Menú", familia),
+                            menuRapido = com.aio.ui.GlifosBotones.etiqueta("Vista + Menú", familia, aj.menuRapido),
+                            menuRapidoNota = "Funciona también dentro de los juegos · ${com.aio.ui.GlifosBotones.etiqueta("A", familia)} la cambia",
                         ),
                         acciones = AccionesControl(
                             alCambiarAtajo = capturarAtajo,
                             alCambiarIconos = { aj.estiloBotones = siguiente(aj.estiloBotones, com.aio.entrada.EstiloBotones.entries); estado.guardar() },
                             alCambiarTeclado = { aj.tecladoAbrirSolo = it; estado.guardar() },
+                            alCambiarCombinacion = { aj.menuRapido = siguiente(aj.menuRapido, com.aio.entrada.CombinacionMenuRapido.entries); estado.guardar() },
                             alCambiarVibracion = {
                                 aj.vibracion = if (it) com.aio.entrada.NivelVibracion.Suave else com.aio.entrada.NivelVibracion.Apagada
                                 estado.guardar()

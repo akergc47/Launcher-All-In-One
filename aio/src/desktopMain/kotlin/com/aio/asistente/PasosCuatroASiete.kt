@@ -193,14 +193,17 @@ class DatosControl(
     val vibra: Boolean = true,
     /** El botón A del control activo («A», «✕», «B»). */
     val botonA: String = "A",
-    /** Vista + Menú del control activo («Vista + Menú», «Crear + Opciones», «− y +»). */
+    /** La combinación que abre el menú rápido, con los botones del control activo («Vista + Menú», «Crear + Opciones», «− y +», «L3 + R3»…). */
     val menuRapido: String = "Vista + Menú",
+    /** Lo que dice la combinación elegida debajo del nombre (para quien no la conoce). */
+    val menuRapidoNota: String = "Funciona también dentro de los juegos",
 )
 
 class AccionesControl(
     val alCambiarAtajo: () -> Unit = {},
     val alCambiarIconos: () -> Unit = {},
     val alCambiarTeclado: (Boolean) -> Unit = {},
+    val alCambiarCombinacion: () -> Unit = {},
     val alCambiarVibracion: (Boolean) -> Unit = {},
 )
 
@@ -246,7 +249,10 @@ fun PrimerInicioControl(
             }
             ColumnaCss(Modifier.flexCss(crecer = 1f, base = 380.dp)) {
                 ColumnaCss(Modifier.tarjeta().padding(vertical = 4.dp, horizontal = 6.dp)) {
-                    FilaPlana("Abrir el menú rápido", "Funciona también dentro de los juegos") { KbdFila(datos.menuRapido) }
+                    FilaPlana(
+                        "Abrir el menú rápido", datos.menuRapidoNota,
+                        Modifier.accion("combinacion", 12.dp, alElegir = acciones.alCambiarCombinacion),
+                    ) { KbdFila(datos.menuRapido) }
                     FilaPlana(
                         "Íconos de botones", "Cambian solos según tu control",
                         Modifier.accion("iconos", 12.dp, alElegir = acciones.alCambiarIconos),

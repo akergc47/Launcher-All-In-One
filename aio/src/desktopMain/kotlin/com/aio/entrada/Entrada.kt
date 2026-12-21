@@ -2,6 +2,9 @@ package com.aio.entrada
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
@@ -21,11 +24,18 @@ import androidx.compose.ui.input.key.type
  * cambian de sección desde cualquier lugar).
  *
  * Teclado: flechas = cruceta; Enter o Espacio = A; Esc o Retroceso = B; X = X; F = Y (buscar); Q / E = LB / RB;
- * Re Pág / Av Pág = LT / RT; Alt + Q = menú rápido (Vista + Menú); Inicio = Guía; F10 = Menú.
+ * Re Pág / Av Pág = LT / RT; Alt + Q = menú rápido (Vista + Menú); Inicio = Guía; F10 = Menú; M = L3 y P = R3 (se usan
+ * mantenidos: ver MantenerParaActivar). Con una caja de texto enfocada, las letras (M, P, Q, E, X, F), el Espacio y
+ * Inicio son del texto: no llegan como botones (Inicio mueve el cursor al principio de la línea).
  */
 
 /** Botones de AIO (los de un control de Xbox). */
-enum class Boton { Arriba, Abajo, Izquierda, Derecha, A, B, X, Y, LB, RB, LT, RT, Vista, Menu, Guia, MenuRapido }
+enum class Boton {
+    Arriba, Abajo, Izquierda, Derecha, A, B, X, Y, LB, RB, LT, RT, Vista, Menu, Guia, MenuRapido,
+
+    /** El clic de la palanca izquierda (L3) y el de la derecha (R3). Se usan solo mantenidos (ver MantenerParaActivar). */
+    L3, R3,
+}
 
 /** Con qué se pulsó (las pistas de abajo muestran los botones del último aparato usado). */
 enum class Aparato { Control, Teclado }
@@ -38,8 +48,22 @@ data class EventoEntrada(val boton: Boton, val tipo: TipoEvento, val aparato: Ap
 }
 
 /** Recibe los botones y se los pasa a la pantalla activa, de la más nueva a la más vieja. */
-class Despachador {
+class Despachador(reloj: () -> Long = System::currentTimeMillis) {
     private val pila = mutableListOf<(EventoEntrada) -> Boolean>()
+
+    /**
+     * Los botones que solo valen mantenidos (L3, R3, B en el reproductor…): ven cada botón antes que las pantallas.
+     * Sus reglas las registra quien las usa ([MantenedorBotones.registrar]).
+     */
+    val mantenedor = MantenedorBotones(reloj)
+
+    private val camposConFoco = mutableSetOf<Any>()
+
+    /** Hay una caja de texto con el foco: el teclado escribe, no navega (M, P, Inicio… son del texto). */
+    val escribiendo: Boolean get() = camposConFoco.isNotEmpty()
+
+    /** Una caja de texto ([campo]) ganó o perdió el foco (ver [marcarCampoDeTexto]). */
+    fun campoConFoco(campo: Any, tiene: Boolean) { if (tiene) camposConFoco.add(campo) else camposConFoco.remove(campo) }
 
     /** Último aparato usado. */
     var aparato by mutableStateOf(Aparato.Control)
@@ -91,12 +115,14 @@ class Despachador {
             remapeo()[e.boton]?.let { e = e.copy(boton = it) }
         }
         if (!paraAio()) {
+            mantenedor.cancelar() // lo que se mantenía en AIO no se completa si AIO ya no está al frente
             val fuera = menuRapidoFuera
             if (e.boton != Boton.MenuRapido || fuera == null) return false
             if (e.tipo == TipoEvento.Pulsar) { aparato = e.aparato; fuera(e.aparato) }
             return true
         }
         aparato = e.aparato
+        if (mantenedor.evento(e)) return true
         if (e.aparato == Aparato.Control && interceptor?.invoke(e) == true) return true
         for (m in pila.asReversed().toList()) if (m(e)) {
             if (e.aparato == Aparato.Control && e.baja) alUsarControl?.invoke(e)
@@ -122,6 +148,8 @@ class Despachador {
             else -> return false
         }
         if (ev.isCtrlPressed) return false
+        // con el cursor en una caja de texto, esas teclas son del texto (Inicio lleva el cursor al principio)
+        if (escribiendo && ev.key in TeclasDelTexto) return false
         val boton = when (ev.key) {
             Key.DirectionUp -> Boton.Arriba
             Key.DirectionDown -> Boton.Abajo
@@ -137,6 +165,9 @@ class Despachador {
             Key.PageDown -> Boton.RT
             Key.MoveHome -> Boton.Guia
             Key.F10 -> Boton.Menu
+            // los clics de las palanchas, con el teclado: M = L3 (música) y P = R3 (imagen en imagen), mantenidos
+            Key.M -> if (ev.isAltPressed) return false else Boton.L3
+            Key.P -> if (ev.isAltPressed) return false else Boton.R3
             else -> return false
         }
         // mantener una tecla repite el KeyDown: se manda como Repetir
@@ -146,6 +177,23 @@ class Despachador {
     }
 
     private val teclasAbajo = mutableSetOf<Boton>()
+
+    private companion object {
+        /** Las teclas que escriben o mueven el cursor: con una caja de texto enfocada no son botones. */
+        val TeclasDelTexto = setOf(Key.M, Key.P, Key.Q, Key.E, Key.X, Key.F, Key.Spacebar, Key.MoveHome)
+    }
+}
+
+/**
+ * Se pone en cada caja de texto (BasicTextField): mientras tiene el foco, el [Despachador] deja el teclado para escribir
+ * (la tecla Inicio mueve el cursor en lugar de abrir el menú lateral; M y P escriben en lugar de mantenerse).
+ */
+@Composable
+fun Modifier.marcarCampoDeTexto(): Modifier {
+    val d = LocalDespachador.current ?: return this
+    val clave = remember { Any() }
+    DisposableEffect(d, clave) { onDispose { d.campoConFoco(clave, false) } }
+    return this.onFocusChanged { d.campoConFoco(clave, it.isFocused) }
 }
 
 val LocalDespachador = staticCompositionLocalOf<Despachador?> { null }

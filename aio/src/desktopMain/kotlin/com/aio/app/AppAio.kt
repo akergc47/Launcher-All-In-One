@@ -111,6 +111,8 @@ fun AppAio(
     alCerrarAio: (() -> Unit)? = null,
     /** Por donde llegan los botones (las pruebas mandan los del control por aquí). */
     despachador: Despachador = remember { Despachador() },
+    /** Los avisos de AIO (las pruebas dan el suyo para leer lo que salió). */
+    avisos: com.aio.avisos.ServicioAvisos = remember { com.aio.avisos.ServicioAvisos(estado.avisos, alFrente = { !estado.persistir || com.aio.menus.PrimerPlano.esDeAio() }) },
 ) {
     val alcance = rememberCoroutineScope()
     // lo de Windows de los menús (en las pruebas, nada)
@@ -123,7 +125,6 @@ fun AppAio(
     }
     DisposableEffect(Unit) { onDispose { if (estado.persistir) runCatching { com.aio.juegos.motor.WinControls.shutdown() } } }
     // avisos de toda AIO (salen abajo solo si AIO está al frente; si no, quedan en el centro)
-    val avisos = remember { com.aio.avisos.ServicioAvisos(estado.avisos, alFrente = { !estado.persistir || com.aio.menus.PrimerPlano.esDeAio() }) }
     val foco = remember { FocusRequester() }
     // los controles (XInput, DualSense, Joy-Con), el puntero con la palanca, los botones cambiados y el teclado en pantalla
     val conjunto = rememberControlesYTeclado(estado, despachador, alcance, foco)
@@ -272,7 +273,7 @@ fun AppAio(
         }
     }
     DisposableEffect(despachador) {
-        // detrás de un juego, del control solo pasa Vista + Menú (y Alt + Q, con el atajo global)
+        // detrás de un juego, del control solo pasa la combinación del menú rápido (y Alt + Q, con el atajo global)
         despachador.paraAio = { !estado.persistir || estado.menuRapido != null || com.aio.menus.PrimerPlano.esDeAio() }
         despachador.menuRapidoFuera = { aparato ->
             if (estado.menuRapido != null) cerrarMenuRapido(true)
@@ -288,6 +289,8 @@ fun AppAio(
         val v = com.aio.video.VideoMpv(rutaLibmpv)
         if (v.disponible) reproduccion = ReproduccionVideo(archivo, v) else v.cerrar()
     }
+    // L3 y R3 (y M y P) mantenidos: la música y la imagen en imagen
+    AtajosMantenidos(estado, despachador, musica, estadoMusica, cine, estadoCine, avisos, bloqueado = { reproduccion != null })
     LaunchedEffect(Unit) {
         if (!estado.persistir) return@LaunchedEffect
         val g = estado.generales
@@ -319,6 +322,7 @@ fun AppAio(
             com.aio.entrada.LocalControlesAio provides control,
             com.aio.teclado.LocalTeclado provides teclado,
             com.aio.ui.GlifosBotones.Local provides control.familiaDeBotones(),
+            com.aio.ui.GlifosBotones.Combinacion provides estado.controles.menuRapido,
         ) {
             ConEstiloBase {
                 // atrás de todo: Guía, Menú (≡) solo o la tecla Inicio abren el menú lateral; B sin nada que regresar también.
@@ -352,19 +356,27 @@ fun AppAio(
                         Encima.Nada -> CajaCss(Modifier.fillMaxSize()) {
                             SeccionActual(estado, motores, juegos, cine, estadoCine, densidadOriginal, abrirEnlace, musica, estadoMusica)
                             CapasDeJuegos(motores, juegos, abrirEnlace)
-                            // el mini reproductor de Música en las demás secciones
-                            if (musica != null && estado.seccion != Seccion.Musica && (musica.ajustes.miniAlSalir || estadoMusica.miniPedido)) {
-                                com.aio.musica.MiniReproductor(
-                                    musica, estadoMusica, reglas.cinePausadoPorMusica, musica.ajustes.esquinaMini,
-                                    alAbrirMusica = { estado.seccion = Seccion.Musica },
-                                )
-                            }
                         }
                         Encima.Configuracion -> PantallaConfiguracion(
                             estado, abrirEnlace, motores, cine, estadoCine, musica, rutaLibmpv, version, ::reproducirVideo,
                             alEditarMenuRapido = { abrirMenuRapido(despachador.aparato, edicion = true) },
                         )
                         Encima.AnimacionInicio -> PantallaAnimacionInicio(estado, motores)
+                    }
+                    // el reproductor de Cine: un solo lugar para toda la app, así sigue vivo (en una esquina) si lo pasas a
+                    // imagen en imagen y sigues navegando
+                    ReproductorDeCine(estado, cine, estadoCine, densidadOriginal)
+                    // el mini reproductor de Música: en las demás secciones o donde lo pidas con L3 (M)
+                    if (musica != null && estadoMusica.miniVisible(
+                            hayCancion = musica.ahora.actual != null,
+                            fueraDeMusica = estado.encima == Encima.Nada && estado.seccion != Seccion.Musica,
+                            miniAlSalir = musica.ajustes.miniAlSalir,
+                        )
+                    ) {
+                        com.aio.musica.MiniReproductor(
+                            musica, estadoMusica, reglas.cinePausadoPorMusica, musica.ajustes.esquinaMini,
+                            alAbrirMusica = { estado.seccion = Seccion.Musica; estado.encima = Encima.Nada },
+                        )
                     }
                     // encima de todo: los avisos, el centro de notificaciones, el acceso al menú lateral y el menú lateral
                     PilaAvisosViva(estado, avisos)
@@ -386,6 +398,12 @@ fun AppAio(
                         alBuscarCine = if (cine != null) ({ estadoCine.irA(com.aio.cine.PestanaCine.Buscar) }) else null,
                         alCerrarAio = alCerrarAio,
                     )
+                    // la película en imagen en imagen mientras ves otra parte de AIO (un clic o R3 mantenido la regresan)
+                    if (estadoCine.enImagenEnImagen && !viendoPelicula(estado, estadoCine) && !estado.menuPrincipal) {
+                        PildoraImagenEnImagen(alVolver = { cine?.alternarImagenEnImagen() })
+                    }
+                    // el círculo de lo que se está manteniendo (L3, R3, M, P, Mantener Vista…)
+                    com.aio.entrada.CapaMantener(despachador.mantenedor)
                     }
                 }
                 // el teclado en pantalla, encima de todo lo de AIO (menos del menú rápido, que es otra ventana)
@@ -431,7 +449,7 @@ private fun SeccionActual(
         // Cine con el diseño de AIO; lo que dibuja Nuvio (el reproductor) usa la densidad de la ventana
         Seccion.Cine -> if (cine != null) CompositionLocalProvider(com.aio.cine.LocalDensidadVentana provides densidadOriginal) {
             // B sin nada que regresar: el menú lateral
-            com.aio.cine.SeccionCine(cine, estadoCine, alSalir = { estado.abrirMenuLateral() })
+            com.aio.cine.SeccionCine(cine, estadoCine, alSalir = { estado.abrirMenuLateral() }, reproductorAfuera = true)
         } else Pendiente("Cine no está disponible en esta compilación.")
         Seccion.Musica -> if (musica != null) com.aio.musica.SeccionMusica(
             musica, estadoMusica,
@@ -498,7 +516,7 @@ private fun PantallaConfiguracion(
                 estado.seccionAjustes == SeccionAjustes.General && estado.entradaAjustes == 9 -> PaginaRendimientoAhorroViva(estado, motores)
                 estado.seccionAjustes == SeccionAjustes.General && estado.entradaAjustes == 10 -> PaginaRespaldoViva(estado, version, abrirEnlace)
                 estado.seccionAjustes == SeccionAjustes.General && estado.entradaAjustes == 4 -> PaginaCarpetasViva(motores)
-                estado.seccionAjustes == SeccionAjustes.General && estado.entradaAjustes in 5..7 -> PaginaControlesDeGeneral(estado)
+                estado.seccionAjustes == SeccionAjustes.General && estado.entradaAjustes in 5..7 -> PaginaControlesDeGeneral(estado, cine?.admiteImagenEnImagen == true)
                 estado.seccionAjustes == SeccionAjustes.Musica && musica != null -> com.aio.musica.PaginaAjustesMusica(musica, estado.entradaAjustes)
                 estado.seccionAjustes == SeccionAjustes.General && estado.entradaAjustes == 11 ->
                     CompositionLocalProvider(com.aio.configuracion.LocalUsosDeClaves provides usosDeClaves(cine)) {
@@ -514,6 +532,11 @@ private fun PantallaConfiguracion(
                     accesos = com.aio.menus.leerAccesos(motores.preferencias.menuRapido).size,
                     alEditarAccesos = alEditarMenuRapido,
                     alRestablecer = { motores.preferencias.menuRapido = "" },
+                    combinacion = estado.controles.menuRapido,
+                    alCambiarCombinacion = {
+                        estado.controles.menuRapido = com.aio.configuracion.siguiente(estado.controles.menuRapido, com.aio.entrada.CombinacionMenuRapido.entries)
+                        estado.guardar()
+                    },
                 )
                 estado.seccionAjustes == SeccionAjustes.General && estado.entradaAjustes == 8 -> PaginaNotificacionesViva(estado)
                 estado.seccionAjustes == SeccionAjustes.Juegos && estado.entradaAjustes == 5 -> PaginaRendimientoViva(motores)
@@ -769,7 +792,7 @@ private fun megasOGigas(bytes: Long): String {
 }
 
 /** La ventana de AIO (la que se llama «AIO»; si no, la primera ventana visible). */
-private fun ventanaAio(): java.awt.Frame? =
+internal fun ventanaAio(): java.awt.Frame? =
     java.awt.Frame.getFrames().filter { it.isDisplayable && it.isVisible }.let { v -> v.firstOrNull { it.title == "AIO" } ?: v.firstOrNull() }
 
 /** Un video de inicio que está sonando: el archivo y su reproductor (uno nuevo cada vez). */

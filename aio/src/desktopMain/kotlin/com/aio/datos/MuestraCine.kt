@@ -355,16 +355,42 @@ class MotorCineMuestra : MotorCine {
         ))
     }
 
+    /** La navegación del reproductor que está compuesto (para simular la imagen en imagen). */
+    private var navegacionReproductor: NavegacionCine? = null
+    /** La navegación que le dio Cine al reproductor abierto (las pruebas simulan con ella lo que haría el motor de verdad). */
+    fun navegacionDelReproductor(): NavegacionCine? = navegacionReproductor
+    var enPip by mutableStateOf(false)
+        private set
+    /** Lo último que AIO pidió dibujar como «mantener» sobre el video (null: nada). */
+    var mantenidoIndicado: com.aio.entrada.Mantenido? = null
+        private set
+
     @Composable
     override fun Reproductor(clave: Long, navegacion: NavegacionCine) {
+        androidx.compose.runtime.SideEffect { navegacionReproductor = navegacion }
+        androidx.compose.runtime.DisposableEffect(clave) {
+            onDispose { navegacionReproductor = null; enPip = false }
+        }
         Box(Modifier.fillMaxSize())
     }
+
+    override val enImagenEnImagen: Boolean get() = enPip
+    override val admiteImagenEnImagen: Boolean get() = true
+    override fun alternarImagenEnImagen(): Boolean {
+        val n = navegacionReproductor ?: return false
+        enPip = !enPip
+        pedidos += "pip:$enPip"
+        n.imagenEnImagen(enPip)
+        return true
+    }
+
+    override fun indicarMantener(m: com.aio.entrada.Mantenido?) { mantenidoIndicado = m }
 
     override fun ordenReproductor(orden: OrdenReproductor): Boolean {
         pedidos += "orden:$orden"
         when (orden) {
             OrdenReproductor.MenuRapido -> menuAbierto = !menuAbierto
-            OrdenReproductor.MenuCerrar -> menuAbierto = false
+            OrdenReproductor.MenuCerrar, OrdenReproductor.CerrarPanel -> menuAbierto = false
             OrdenReproductor.Salir -> return false
             else -> {}
         }
