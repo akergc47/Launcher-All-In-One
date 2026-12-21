@@ -2,8 +2,11 @@ package com.aio.reproduccion
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import com.aio.juegos.motor.DetectorLossless
 import com.aio.juegos.motor.ExternalApps
 import com.aio.juegos.motor.HotkeySender
+import com.aio.juegos.motor.ProcessRunner
+import com.aio.juegos.motor.ResultadoLossless
 import com.aio.juegos.motor.WinEnv
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -11,29 +14,56 @@ import kotlinx.coroutines.withContext
 
 /**
  * Lossless Scaling, el mismo para Juegos («Activar al abrir el juego») y para Cine (60 FPS desde el menú rápido del
- * reproductor): abrirlo si está instalado y mandarle su atajo (el de Configuración › Juegos › Rendimiento en juego).
+ * reproductor): abrirlo si se encuentra su ejecutable y mandarle su atajo (el de Configuración › Juegos › Rendimiento en juego).
  * Lossless Scaling aplica el efecto a la ventana que está al frente.
  */
 object LosslessScaling {
-    const val NoInstalado = "Lossless Scaling no está instalado: AIO solo lo activa si ya lo tienes."
     const val SinAtajo = "No se pudo enviar el atajo de Lossless Scaling."
+    const val SoloWindows = "Lossless Scaling solo existe en Windows."
 
     /** Solo en Windows. */
     val compatible: Boolean get() = WinEnv.isWindows
 
-    /** Lo abre si no está abierto (solo si está instalado). null si quedó abierto; si no, qué pasó. */
+    /** La ruta que el usuario puso en Configuración (un archivo o la carpeta); null: la que se encuentre sola. Lo pone la app. */
+    @Volatile var rutaManual: () -> String? = { null }
+
+    /** Dónde buscarlo (en las pruebas, carpetas de mentira). */
+    @Volatile internal var detector: DetectorLossless = DetectorLossless()
+
+    /** Busca LosslessScaling.exe (la ruta del usuario primero) y dice dónde miró. Sin importar cómo lo compraste o instalaste. */
+    internal fun buscar(): ResultadoLossless = detector.buscar(rutaManual())
+
+    /** Para Configuración: lo que se ve debajo del campo de ruta («Encontrado: …» o dónde se buscó). */
+    internal fun resumenDeteccion(ruta: String?): String {
+        if (!compatible) return SoloWindows
+        val r = detector.buscar(ruta)
+        return r.exe?.let { "Encontrado: $it" } ?: r.resumenUnaLinea()
+    }
+
+    /**
+     * Lo abre si no está abierto: si el ejecutable existe, se abre (no se pregunta cómo se consiguió). null si quedó
+     * abierto; si no, qué pasó (con las rutas donde se buscó).
+     */
     suspend fun asegurarAbierto(): String? = withContext(Dispatchers.IO) {
-        if (!WinEnv.isWindows) return@withContext NoInstalado
-        val app = ExternalApps.lossless
-        val abierto = ExternalApps.isRunning(app)
-        if (!abierto && ExternalApps.find(app, null) == null) return@withContext NoInstalado
-        if (!abierto) {
-            ExternalApps.launch(app, null)
-            var espera = 0
-            while (espera < 30 && !ExternalApps.isRunning(app)) { delay(500); espera++ }
-            delay(2_000)
-        }
-        null
+        if (!WinEnv.isWindows) return@withContext SoloWindows
+        asegurarAbierto(buscar(), { ExternalApps.isRunning(ExternalApps.lossless) }, { exe -> ProcessRunner.spawn(listOf(exe.toString()), exe.parent?.toFile()) != null })
+    }
+
+    /** La parte que no toca el sistema: con [resultado] ya buscado, [abierto] dice si corre y [lanzar] lo abre. */
+    internal suspend fun asegurarAbierto(
+        resultado: ResultadoLossless,
+        abierto: () -> Boolean,
+        lanzar: (java.nio.file.Path) -> Boolean,
+        esperaMs: Long = 500,
+        pausaFinalMs: Long = 2_000,
+    ): String? {
+        if (abierto()) return null
+        val exe = resultado.exe ?: return resultado.mensajeNoEncontrado()
+        if (!lanzar(exe)) return "No se pudo abrir Lossless Scaling ($exe)."
+        var espera = 0
+        while (espera < 30 && !abierto()) { delay(esperaMs); espera++ }
+        delay(pausaFinalMs)
+        return null
     }
 
     /** Manda [atajo] («ctrl+alt+s») a la ventana de enfrente; false si no se pudo. */

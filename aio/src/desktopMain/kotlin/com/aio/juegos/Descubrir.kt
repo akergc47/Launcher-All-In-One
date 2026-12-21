@@ -14,11 +14,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.unit.IntOffset
+import java.time.LocalDate
+import kotlin.math.roundToInt
+import com.aio.entrada.MapaEnfoque
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
@@ -58,14 +68,6 @@ import com.aio.ui.proporcionCss
 import com.aio.ui.texto
 import com.aio.ui.titulo
 
-/** Columnas del catálogo según el tamaño de las portadas. */
-private fun columnasDe(t: TamanoPortadas) = when (t) {
-    TamanoPortadas.Chica -> 10
-    TamanoPortadas.Mediana -> 8
-    TamanoPortadas.Grande -> 6
-    TamanoPortadas.Enorme -> 5
-}
-
 /** Lo que hacen los controles de Descubrir. */
 class AccionesDescubrir(
     val alVer: (TarjetaDescubrir) -> Unit = {},
@@ -74,98 +76,167 @@ class AccionesDescubrir(
     val alVerDestacado: () -> Unit = {},
     val alDescargarDestacado: () -> Unit = {},
     val alComprarDestacado: () -> Unit = {},
+    /** Los juegos que se ven (y la fila de margen): hay que pedir sus datos a Steam, y a nadie más. */
+    val alPedirDatos: (List<String>) -> Unit = {},
 )
 
 private val PistasDescubrir = listOf(
-    Pista("A", "Ver juego"), Pista("X", "Descargar"), Pista("Y", "Filtros"), Pista("LT · RT", "Ordenar"), Pista("B", "Atrás"),
+    Pista("A", "Ver juego"), Pista("X", "Descargar"), Pista("Y", "Filtros"), Pista("LB · RB", "Orden"), Pista("LT · RT", "Pestañas"), Pista("B", "Atrás"),
 )
 
 /**
  * Descubrir: catálogo tipo tienda con lo que hay en tus fuentes. Ilustración: JuegosDescubrir.dc.html. Barra (buscar,
- * filtros, orden, tamaño), el destacado, la leyenda de fuentes y las tarjetas; la enfocada crece desde arriba y
- * muestra «Descargar» y dónde comprarlo.
+ * filtros, orden), el destacado, la leyenda de fuentes y las portadas: 7 por fila y 10 filas por página (70 juegos);
+ * al acercarse al final se agrega otra página. Solo se componen las filas que se ven (más dos de margen) y solo esas
+ * (más una fila) bajan su portada; la enfocada crece desde arriba y muestra «Descargar» y dónde comprarlo.
+ *
+ * [todas]: todo lo que pasa la búsqueda y los filtros, ya en orden; aquí se muestran las primeras páginas.
+ * [mapaPanel]: el mapa de enfoque del panel de filtros o del menú de orden, mientras alguno está abierto.
  */
 @Composable
 fun DescubrirJuegos(
     estado: EstadoDescubrir,
-    tarjetas: List<TarjetaDescubrir>,
+    todas: List<TarjetaDescubrir>,
     destacado: DestacadoDescubrir?,
     modifier: Modifier = Modifier,
     acciones: AccionesDescubrir = AccionesDescubrir(),
     enfocadoSinMapa: Int? = null,
     /** Mensaje en lugar de las tarjetas (sin fuentes, cargando, nada con estos filtros). */
     aviso: String? = null,
+    /** Todo el catálogo (sin filtros): para saber cuántos tienen sus datos de Steam. */
+    catalogo: List<TarjetaDescubrir> = todas,
+    fuentesDisponibles: List<String> = emptyList(),
+    ordenes: List<OpcionMenu> = emptyList(),
+    alElegirOrden: (OpcionMenu) -> Unit = {},
+    mapaPanel: MapaEnfoque? = null,
+    hoy: LocalDate = LocalDate.now(),
 ) {
     val panel = estado.panelFiltros
-    val densidad = LocalDensity.current.density
-    ColumnaCss(modifier) {
-        ColumnaCss(
-            Modifier.pesoCss(1f).fillMaxWidth()
-                // con el panel de filtros abierto lo de atrás se oscurece (filter: brightness(.55))
-                .graphicsLayer { if (panel) renderEffect = filtroFondo(0f, brillo = 0.55f, densidad = densidad) }
-                .clipToBounds().verticalScroll(estado.desplazamiento)
-                .padding(start = 32.dp, end = 32.dp, top = 4.dp, bottom = 24.dp),
-            separacion = 14.dp,
-        ) {
-            BarraDescubrir(estado)
-            destacado?.let { Destacado(it, acciones) }
-            // la leyenda solo cuando hay tarjetas que la usen
-            if (tarjetas.isNotEmpty()) FilaCss(Modifier.fillMaxWidth(), separacion = 8.dp, justificar = Justificar.Entre, envolver = true) {
-                Box(Modifier)
-                FilaCss(separacion = 8.dp) {
-                    val ejemplo = tarjetas.firstOrNull { it.fuentes.size > 1 }?.fuentes?.first()?.nombre
-                        ?: tarjetas.firstNotNullOfOrNull { it.fuentes.firstOrNull() }?.nombre ?: "Fuente"
-                    CajaCss(Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFF2F7BFF)).padding(vertical = 2.dp, horizontal = 8.dp)) {
-                        Texto(ejemplo, texto(11.sp, FontWeight.ExtraBold, Color.White), sinCorte = true)
+    val menu = estado.menuOrden
+    val tarjetas = estado.paginados(todas)
+    val rejilla = remember { EstadoRejilla(ColumnasDescubrir) }
+    val mapa = LocalMapaEnfoque.current
+    // ir a un juego (volver de su página, pasar al de al lado): se carga hasta su página, se baja hasta su fila y se enfoca
+    LaunchedEffect(estado.enfocarId, todas.size) {
+        val id = estado.enfocarId ?: return@LaunchedEffect
+        val i = todas.indexOfFirst { it.id == id }
+        if (i < 0) { estado.enfocarId = null; return@LaunchedEffect }
+        if (i >= estado.paginas * JuegosPorPagina) { estado.paginas = i / JuegosPorPagina + 1; return@LaunchedEffect }
+        rejilla.llevarAFila(i / ColumnasDescubrir, estado.desplazamiento)
+        mapa?.enfocado = "catalogo:$id"
+        estado.enfocarId = null
+    }
+    val acento = LocalAioTema.current.acento
+    FilaCss(modifier.fillMaxWidth(), alinear = AlinearCss.Estirar) {
+        CajaCss(Modifier.pesoCss(1f).fillMaxHeight()) {
+            ColumnaCss(Modifier.fillMaxSize()) {
+                ColumnaCss(
+                    Modifier.pesoCss(1f).fillMaxWidth().clipToBounds()
+                        .onGloballyPositioned { rejilla.arribaVista = it.positionInRoot().y; rejilla.altoVista = it.size.height }
+                        .verticalScroll(estado.desplazamiento)
+                        .padding(start = 32.dp, end = 32.dp, top = 4.dp, bottom = 24.dp),
+                    separacion = 14.dp,
+                ) {
+                    BarraDescubrir(estado, rejilla)
+                    destacado?.let { Destacado(it, acciones) }
+                    // la leyenda solo cuando hay tarjetas que la usen
+                    if (tarjetas.isNotEmpty()) FilaCss(Modifier.fillMaxWidth(), separacion = 8.dp, justificar = Justificar.Entre, envolver = true) {
+                        Box(Modifier)
+                        FilaCss(separacion = 8.dp) {
+                            val ejemplo = tarjetas.firstOrNull { it.fuentes.size > 1 }?.fuentes?.first()?.nombre
+                                ?: tarjetas.firstNotNullOfOrNull { it.fuentes.firstOrNull() }?.nombre ?: "Fuente"
+                            CajaCss(Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFF2F7BFF)).padding(vertical = 2.dp, horizontal = 8.dp)) {
+                                Texto(ejemplo, texto(11.sp, FontWeight.ExtraBold, Color.White), sinCorte = true)
+                            }
+                            CajaCss(Modifier.clip(RoundedCornerShape(999.dp)).background(AioColores.Boton).padding(vertical = 1.dp, horizontal = 7.dp)) {
+                                Texto("+1", texto(11.sp, FontWeight.Bold, AioColores.TextoSecundario), sinCorte = true)
+                            }
+                            Texto("fuentes donde aparece", texto(12.sp, color = AioColores.Apagado), sinCorte = true)
+                        }
                     }
-                    CajaCss(Modifier.clip(RoundedCornerShape(999.dp)).background(AioColores.Boton).padding(vertical = 1.dp, horizontal = 7.dp)) {
-                        Texto("+1", texto(11.sp, FontWeight.Bold, AioColores.TextoSecundario), sinCorte = true)
+                    if (aviso != null) Texto(aviso, texto(14.sp, color = AioColores.Apagado), Modifier.padding(top = 18.dp))
+                    // (las tarjetas miden lo mismo: sin estirar, así la rejilla usa el alto exacto de cada una, con decimales)
+                    RejillaVirtual(
+                        total = tarjetas.size, estado = rejilla, desplazamiento = estado.desplazamiento,
+                        modifier = Modifier.padding(4.dp), separacion = 16.dp, separacionFilas = 18.dp,
+                        clave = Triple(estado.firma(), tarjetas.size, tarjetas.firstOrNull()?.id),
+                        alVentana = { v ->
+                            val filasCargadas = (tarjetas.size + ColumnasDescubrir - 1) / ColumnasDescubrir
+                            // cerca del final de lo cargado entra otra página (si hay más)
+                            if (v.visibles.last >= filasCargadas - 3 && estado.hayMas(todas)) estado.paginas++
+                            // solo los que se ven (y una fila de margen) piden sus datos a Steam
+                            val desde = v.imagenes.first * ColumnasDescubrir
+                            val hasta = minOf(tarjetas.size, (v.imagenes.last + 1) * ColumnasDescubrir)
+                            acciones.alPedirDatos(if (desde < hasta) tarjetas.subList(desde, hasta).map { it.id } else emptyList())
+                        },
+                    ) { i, cargarImagen ->
+                        val t = tarjetas[i]
+                        val clave = "catalogo:${t.id}"
+                        // con el panel abierto el enfoque está en el panel: ninguna tarjeta se ve enfocada
+                        val enfocada = !panel && !menu && if (mapa != null) mapa.enfocado == clave else i == enfocadoSinMapa
+                        TarjetaCatalogo(t, enfocada, clave, acciones, cargarImagen)
                     }
-                    Texto("fuentes donde aparece", texto(12.sp, color = AioColores.Apagado), sinCorte = true)
+                    if (tarjetas.isNotEmpty()) PieDescubrir(estado, tarjetas.size, todas.size, catalogo)
                 }
+                FilaPistas(PistasDescubrir)
             }
-            if (aviso != null) Texto(aviso, texto(14.sp, color = AioColores.Apagado), Modifier.padding(top = 18.dp))
-            val mapa = LocalMapaEnfoque.current
-            // (las tarjetas miden lo mismo: sin estirar, así la rejilla usa el alto exacto de cada una, con decimales)
-            RejillaCss(columnasDe(estado.tamano), Modifier.padding(4.dp), separacion = 16.dp, separacionFilas = 18.dp) {
-                tarjetas.forEachIndexed { i, t ->
-                    val clave = "catalogo:${t.id}"
-                    // con el panel abierto el enfoque está en el panel: ninguna tarjeta se ve enfocada
-                    val enfocada = !panel && if (mapa != null) mapa.enfocado == clave else i == enfocadoSinMapa
-                    TarjetaCatalogo(t, enfocada, clave, acciones)
-                }
-            }
+            if (menu) MenuOrdenDescubrir(rejilla, ordenes, alElegirOrden, mapaPanel)
         }
-        // con el panel abierto no hay pistas abajo (las del panel son las de siempre: A elige, B cierra)
-        if (!panel) FilaPistas(PistasDescubrir)
+        if (panel) CompositionLocalProvider(LocalMapaEnfoque provides mapaPanel) {
+            PanelFiltrosDescubrir(estado, fuentesDisponibles, todas.size, { estado.panelFiltros = false }, hoy)
+        }
     }
 }
 
-/** Buscar (alto 44, crece), filtros (solo el embudo y cuántos), orden y S/M/L. */
+/** «70 de 2 431 juegos · se cargan más al bajar» y, con filtros que usan Steam, cuántos tienen sus datos. */
 @Composable
-private fun BarraDescubrir(estado: EstadoDescubrir) {
+private fun PieDescubrir(estado: EstadoDescubrir, vistos: Int, coinciden: Int, catalogo: List<TarjetaDescubrir>) {
+    val partes = buildList {
+        add("${numeroConEspacios(vistos)} de ${numeroConEspacios(coinciden)} juegos")
+        if (vistos < coinciden) add("se cargan más al bajar")
+        if (estado.usaSteam()) {
+            val listos = catalogo.count { it.datosListos }
+            add("este orden o filtro solo cuenta los juegos ya consultados en Steam ($listos de ${numeroConEspacios(catalogo.size)}); AIO consulta primero los que ves")
+        }
+    }
+    Texto(partes.joinToString(" · "), texto(12.sp, color = AioColores.Apagado), Modifier.padding(top = 4.dp, start = 4.dp))
+}
+
+/** Buscar (alto 44, crece), filtros (solo el embudo y cuántos) y orden (abre un menú plano). */
+@Composable
+private fun BarraDescubrir(estado: EstadoDescubrir, rejilla: EstadoRejilla) {
     val cuantos = estado.cuantosFiltros()
     val acento = LocalAioTema.current.acento
     FilaCss(Modifier.fillMaxWidth(), separacion = 10.dp, envolver = true) {
         CampoBusqueda(estado.busqueda, "Buscar juegos", { estado.busqueda = it }, Modifier.flexCss(crecer = 1f, base = 300.dp), alto = 44.dp)
-        Boton(Modifier.height(44.dp).accion("filtrosDescubrir", 12.dp) { estado.panelFiltros = !estado.panelFiltros }, fondo = acento) {
+        Boton(Modifier.height(44.dp).accion("filtrosDescubrir", 12.dp) { estado.menuOrden = false; estado.panelFiltros = !estado.panelFiltros }, fondo = acento) {
             AioIcono(AioIconos.i059, AioColores.Texto, 17.dp)
+            Texto("Filtros", texto(14.sp, FontWeight.Bold), sinCorte = true)
             if (cuantos > 0) CajaCss(Modifier.clip(RoundedCornerShape(999.dp)).background(Color.White).padding(horizontal = 7.dp)) {
                 Texto("$cuantos", texto(12.sp, FontWeight.Bold, AioColores.Fondo), sinCorte = true)
             }
         }
-        Boton(Modifier.height(44.dp).accion("ordenDescubrir", 12.dp) { estado.moverOrden(1) }) {
+        Boton(
+            Modifier.height(44.dp).accion("ordenDescubrir", 12.dp) { estado.panelFiltros = false; estado.menuOrden = !estado.menuOrden }
+                .onGloballyPositioned { rejilla.anclaMenu = it.positionInRoot() + Offset(0f, it.size.height.toFloat()) },
+        ) {
             AioIcono(AioIconos.i093, AioColores.Texto, 17.dp)
             Texto(estado.orden.titulo, texto(14.sp), sinCorte = true)
         }
-        FilaCss(Modifier.clip(RoundedCornerShape(12.dp)).background(AioColores.Tarjeta).padding(4.dp), separacion = 4.dp) {
-            TamanoPortadas.entries.filter { it.letra != null }.forEach { t ->
-                ChipJuegos(
-                    t.letra!!, estado.tamano == t,
-                    Modifier.accion("tamanoDescubrir:${t.name}", 999.dp) { estado.tamano = t },
-                    relleno = PaddingValues(vertical = 6.dp, horizontal = 10.dp),
-                )
-            }
+    }
+}
+
+/** El menú plano de orden, justo debajo del botón que lo abrió. */
+@Composable
+private fun MenuOrdenDescubrir(rejilla: EstadoRejilla, ordenes: List<OpcionMenu>, alElegir: (OpcionMenu) -> Unit, mapa: MapaEnfoque?) {
+    var origen by remember { mutableStateOf(Offset.Zero) }
+    Box(Modifier.fillMaxSize().onGloballyPositioned { origen = it.positionInRoot() }) {
+        CompositionLocalProvider(LocalMapaEnfoque provides mapa) {
+            MenuPlano(
+                "Ordenar por", ordenes, alElegir,
+                Modifier.offset { IntOffset((rejilla.anclaMenu.x - origen.x).roundToInt(), (rejilla.anclaMenu.y - origen.y).roundToInt() + 6) }
+                    .zIndex(5f),
+            )
         }
     }
 }
@@ -227,7 +298,7 @@ private fun Destacado(d: DestacadoDescubrir, acciones: AccionesDescubrir) {
  * y el botón de la tienda (aparecen subiendo en 0.3 s).
  */
 @Composable
-private fun TarjetaCatalogo(t: TarjetaDescubrir, enfocada: Boolean, clave: String, acciones: AccionesDescubrir) {
+private fun TarjetaCatalogo(t: TarjetaDescubrir, enfocada: Boolean, clave: String, acciones: AccionesDescubrir, cargarImagen: Boolean) {
     val acento = LocalAioTema.current.acento
     ColumnaCss(Modifier.fillMaxWidth().zIndex(if (enfocada) 2f else 0f), separacion = 7.dp) {
         PortadaBase(
@@ -237,7 +308,8 @@ private fun TarjetaCatalogo(t: TarjetaDescubrir, enfocada: Boolean, clave: Strin
             ancho = androidx.compose.ui.unit.Dp.Unspecified,
             alto = androidx.compose.ui.unit.Dp.Unspecified,
             fondoMovil = if (enfocada && t.portada == null) t.degradado ?: degradadoPortada(t.color) else null,
-            imagen = t.portada,
+            miniatura = t.portada,
+            cargarMiniatura = cargarImagen,
             origenArriba = true,
         ) {
             val varias = t.fuentes.size > 1

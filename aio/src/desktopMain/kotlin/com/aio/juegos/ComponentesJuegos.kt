@@ -28,6 +28,10 @@ import com.aio.entrada.accion
 import com.aio.ui.AioColores
 import com.aio.ui.Avatar
 import com.aio.ui.Boton
+import com.aio.ui.Kbd
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import com.aio.ui.pesoCss
 import com.aio.ui.CajaCss
 import com.aio.ui.ColumnaCss
 import com.aio.ui.FilaCss
@@ -75,7 +79,33 @@ fun ChipJuegos(
     }
 }
 
-/** Fila de pestañas de Juegos (relleno 0 32 10, separación 8). */
+/** Alto de la barra de pestañas de Juegos: 20 de margen, los chips de 30 y 10 de relleno (la misma en todas las páginas). */
+val AltoBarraPestanas = com.aio.shell.MargenSuperior + 30.dp + 10.dp
+
+/**
+ * La barra de pestañas de Juegos completa: su margen de arriba y su fila de chips sobre el fondo liso. La usan
+ * Biblioteca, Descubrir, Descargas, Estadísticas y la página de un juego, así que son iguales en todas.
+ */
+@Composable
+fun BarraPestanasJuegos(
+    activa: PestanaJuegos,
+    modifier: Modifier = Modifier,
+    alElegir: (PestanaJuegos) -> Unit = {},
+    conAgregar: Boolean = false,
+    conGlifos: Boolean = true,
+    final: (@Composable () -> Unit)? = null,
+) {
+    ColumnaCss(modifier.fillMaxWidth().background(AioColores.Fondo)) {
+        Spacer(Modifier.height(com.aio.shell.MargenSuperior))
+        PestanasJuegos(activa, alElegir = alElegir, conAgregar = conAgregar, conGlifos = conGlifos, final = final)
+    }
+}
+
+/**
+ * Fila de pestañas de Juegos (relleno 0 32 10, separación 8). Con [conGlifos] lleva los botones que las cambian
+ * (LT a la izquierda, RT a la derecha); [final] va empujado al extremo derecho (en la página de un juego: pasar al
+ * juego anterior y al siguiente).
+ */
 @Composable
 fun PestanasJuegos(
     activa: PestanaJuegos,
@@ -83,11 +113,47 @@ fun PestanasJuegos(
     alElegir: (PestanaJuegos) -> Unit = {},
     /** «Agregar» aparece al final mientras hay una edición abierta (se queda hasta Guardar o Cancelar). */
     conAgregar: Boolean = false,
+    conGlifos: Boolean = true,
+    final: (@Composable () -> Unit)? = null,
 ) {
     FilaCss(modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, bottom = 10.dp), separacion = 8.dp, envolver = true) {
+        if (conGlifos) Kbd("LT")
         PestanaJuegos.visibles(conAgregar).forEach { p ->
             ChipJuegos(p.titulo, p == activa, Modifier.accion("pestana:${p.name}", 999.dp) { alElegir(p) })
         }
+        if (conGlifos) Kbd("RT")
+        if (final != null) {
+            Spacer(Modifier.pesoCss())
+            final()
+        }
+    }
+}
+
+/**
+ * «Juego anterior» y «Juego siguiente» de la barra de la página de un juego, con sus botones (LB y RB). Sin juego de ese
+ * lado el botón se ve apagado y no hace nada.
+ */
+@Composable
+fun JuegoDeAlLado(anterior: (() -> Unit)?, siguiente: (() -> Unit)?) {
+    FilaCss(separacion = 8.dp) {
+        BotonDeAlLado("anteriorJuego", "LB", "Juego anterior", anterior, glifoPrimero = true)
+        BotonDeAlLado("siguienteJuego", "RB", "Juego siguiente", siguiente, glifoPrimero = false)
+    }
+}
+
+@Composable
+private fun BotonDeAlLado(clave: String, glifo: String, titulo: String, alElegir: (() -> Unit)?, glifoPrimero: Boolean) {
+    val activo = alElegir != null
+    Boton(
+        (if (activo) Modifier.accion(clave, 999.dp, alElegir = alElegir!!) else Modifier).graphicsLayer { alpha = if (activo) 1f else 0.4f },
+        clase = "chip",
+        forma = RoundedCornerShape(999.dp),
+        relleno = PaddingValues(vertical = 4.dp, horizontal = 10.dp),
+        separacion = 8.dp,
+    ) {
+        if (glifoPrimero) Kbd(glifo)
+        Texto(titulo, texto(13.sp, color = AioColores.TextoSecundario), sinCorte = true)
+        if (!glifoPrimero) Kbd(glifo)
     }
 }
 

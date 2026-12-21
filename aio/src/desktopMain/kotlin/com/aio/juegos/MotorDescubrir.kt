@@ -12,6 +12,7 @@ import com.aio.juegos.motor.DownloadSourceParser
 import com.aio.juegos.motor.DownloadSourceStore
 import com.aio.juegos.motor.EntryTag
 import com.aio.juegos.motor.FuentesDatos
+import com.aio.juegos.motor.CoincidenciaSteam
 import com.aio.juegos.motor.InfoSteam
 import com.aio.juegos.motor.KeyValueStore
 import com.aio.juegos.motor.bool
@@ -37,6 +38,26 @@ import java.nio.file.Path
 import java.time.LocalDate
 import java.util.Locale
 
+/** De dónde salen los datos de Steam, SteamSpy, CheapShark y Frankfurter (aparte para probar sin red). */
+internal interface ProveedorCatalogo {
+    fun buscar(nombre: String): CoincidenciaSteam?
+    fun detalles(appId: String): InfoSteam?
+    fun etiquetas(appId: String): Triple<List<String>, Int?, Int?>
+    fun tiendas(): Map<String, String>
+    fun ofertas(appId: String, tiendas: Map<String, String>): PreciosJuego
+    fun tipoCambio(): Double?
+}
+
+/** Los servicios de verdad, cada uno con su espera entre pedidos ([FuentesDatos]). */
+internal object ProveedorReal : ProveedorCatalogo {
+    override fun buscar(nombre: String) = FuentesDatos.buscarCoincidencia(nombre)
+    override fun detalles(appId: String) = FuentesDatos.detallesSteam(appId)
+    override fun etiquetas(appId: String) = FuentesDatos.steamSpy(appId)
+    override fun tiendas() = FuentesDatos.tiendasCheapShark()
+    override fun ofertas(appId: String, tiendas: Map<String, String>) = FuentesDatos.ofertas(appId, tiendas)
+    override fun tipoCambio() = FuentesDatos.tipoCambio()
+}
+
 /** Un juego del catálogo: todas las entradas de tus fuentes que son el mismo juego. */
 internal data class JuegoCatalogo(
     val clave: String,
@@ -54,8 +75,16 @@ internal data class JuegoCatalogo(
  * Steam su género, cómo se juega, su fecha, sus reseñas y su precio en pesos, y en CheapShark el de GOG, Humble y
  * Fanatical (en dólares, pasado a pesos con el tipo de cambio del día). Lo que encuentra se guarda en la carpeta
  * de datos (Juegos\Manifiestos) y no se vuelve a pedir hasta que tenga unos días. El estado cambia en la interfaz.
+ *
+ * Las fuentes (listas JSON) se leen completas una vez, porque no tienen páginas, y se guardan; pero a Steam solo se le
+ * pregunta por los juegos que se ven en pantalla (y la fila de margen), y en dos pasos: primero la búsqueda (da la
+ * portada y el precio en Steam) y después los detalles (géneros, fecha, reseñas, otras tiendas).
  */
-internal class MotorDescubrir(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) {
+internal class MotorDescubrir(
+    raiz: Path = Rutas.datos.toPath().resolve("Juegos"),
+    /** De dónde salen los datos de Steam y los precios (las pruebas ponen uno sin red). */
+    private val proveedor: ProveedorCatalogo = ProveedorReal,
+) {
     private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val carpetas = DataFolders(raiz)
     val almacen: KeyValueStore = AlmacenArchivo(raiz.resolve("Ajustes.json"))
@@ -93,6 +122,8 @@ internal class MotorDescubrir(raiz: Path = Rutas.datos.toPath().resolve("Juegos"
 
     private var iniciado = false
     private val pedidos = LinkedHashSet<String>()
+    /** Cuándo falló la última consulta de un juego (no se vuelve a intentar hasta pasados 10 minutos). */
+    private val fallos = HashMap<String, Long>()
     private val candado = Any()
     private var tiendas: Map<String, String> = emptyMap()
 
@@ -235,15 +266,23 @@ internal class MotorDescubrir(raiz: Path = Rutas.datos.toPath().resolve("Juegos"
             .take(limite)
     }
 
-    /** Pide los datos de estos juegos antes que los demás (los que se ven en pantalla). */
-    fun pedir(claves: List<String>) {
+    /**
+     * Pide a Steam los datos de los juegos que se ven ([ventana], en ese orden) y, si hace falta para filtrar u ordenar,
+     * de [extra]. Reemplaza lo pedido antes: lo que ya no se ve no se sigue pidiendo (lo que ya empezó termina).
+     */
+    fun pedir(ventana: List<String>, extra: List<String> = emptyList()) {
         synchronized(candado) {
-            val resto = pedidos.toList()
             pedidos.clear()
-            claves.forEach { if (necesita(it)) pedidos += it }
-            pedidos += resto
+            val ahora = System.currentTimeMillis()
+            (ventana + extra).forEach { if (necesita(it) && ahora - (fallos[it] ?: 0L) > 10 * 60_000L) pedidos += it }
         }
     }
+
+    /** Cuántos juegos esperan sus datos de Steam (lo lee la prueba). */
+    fun pendientes(): Int = synchronized(candado) { pedidos.size }
+
+    /** Cuántas veces se le preguntó algo a Steam (búsquedas y detalles; lo mide la prueba). */
+    val consultasSteam = java.util.concurrent.atomic.AtomicInteger(0)
 
     fun juego(clave: String?): JuegoCatalogo? = clave?.let { c -> juegos.firstOrNull { it.clave == c } }
 
@@ -257,6 +296,7 @@ internal class MotorDescubrir(raiz: Path = Rutas.datos.toPath().resolve("Juegos"
 
     private fun necesita(clave: String): Boolean {
         val info = datos[clave] ?: return true
+        if (!info.sinSteam && !info.completo) return true
         val viejo = System.currentTimeMillis() - info.revisadoMs > 3 * 86_400_000L
         if (info.sinSteam) return System.currentTimeMillis() - info.revisadoMs > 14 * 86_400_000L
         val p = precios[info.appId]
@@ -281,47 +321,75 @@ internal class MotorDescubrir(raiz: Path = Rutas.datos.toPath().resolve("Juegos"
             juegos = catalogo
             indice = todo
         }
-        // en el fondo, los más nuevos primero
-        synchronized(candado) { catalogo.sortedByDescending { it.agregadoMs }.forEach { if (necesita(it.clave)) pedidos += it.clave } }
     }
 
     private suspend fun trabajar() {
         var sinGuardar = 0
         while (alcance.isActive) {
-            val clave = synchronized(candado) { pedidos.firstOrNull()?.also { pedidos.remove(it) } }
-            if (clave == null) {
+            if (procesarUno()) {
+                if (++sinGuardar >= 10) { guardarDatos(); sinGuardar = 0 }
+            } else {
                 if (sinGuardar > 0) { guardarDatos(); sinGuardar = 0 }
                 delay(1_000)
-                continue
             }
-            val j = juego(clave) ?: continue
-            if (!necesita(clave)) continue
-            val info = runCatching { buscarInfo(j) }.getOrNull()
-            if (info != null) withContext(Dispatchers.Main) { datos = datos + (clave to info) }
-            val app = info?.takeIf { !it.sinSteam }?.appId
-            if (app != null) {
-                val p = runCatching {
-                    if (tiendas.isEmpty()) tiendas = FuentesDatos.tiendasCheapShark()
-                    FuentesDatos.ofertas(app, tiendas)
-                }.getOrNull()
-                if (p != null) withContext(Dispatchers.Main) { precios = precios + (app to p) }
-            }
-            if (++sinGuardar >= 10) { guardarDatos(); sinGuardar = 0 }
         }
     }
 
+    /**
+     * Hace una consulta pendiente: primero la búsqueda (sin app de Steam todavía) de lo que se ve, que da la portada y
+     * el precio en Steam; cuando ya no queda ninguna, los detalles del que sigue. false si no hay nada pendiente.
+     */
+    internal suspend fun procesarUno(): Boolean {
+        val (clave, busqueda) = synchronized(candado) {
+            val sinApp = pedidos.firstOrNull { datos[it] == null }
+            (sinApp ?: pedidos.firstOrNull()) to (sinApp != null)
+        }
+        if (clave == null) return false
+        val j = juego(clave)
+        if (j == null || !necesita(clave)) { synchronized(candado) { pedidos.remove(clave) }; return true }
+        if (busqueda) {
+            val info = runCatching { buscarApp(j) }.getOrNull()
+            if (info != null) withContext(Dispatchers.Main) { datos = datos + (clave to info) }
+            // si no está en Steam o falló, ya no hay segundo paso
+            if (info == null || info.sinSteam) synchronized(candado) { pedidos.remove(clave); if (info == null) fallos[clave] = System.currentTimeMillis() }
+            return true
+        }
+        val info = runCatching { buscarInfo(j) }.getOrNull()
+        synchronized(candado) { pedidos.remove(clave); if (info == null) fallos[clave] = System.currentTimeMillis() }
+        if (info != null) withContext(Dispatchers.Main) { datos = datos + (clave to info) }
+        val app = info?.takeIf { !it.sinSteam }?.appId
+        if (app != null) {
+            val p = runCatching {
+                if (tiendas.isEmpty()) tiendas = proveedor.tiendas()
+                proveedor.ofertas(app, tiendas)
+            }.getOrNull()
+            if (p != null) withContext(Dispatchers.Main) { precios = precios + (app to p) }
+        }
+        return true
+    }
+
+    /** Primer paso: la búsqueda en Steam (su app, su nombre y su precio en pesos). */
+    private fun buscarApp(j: JuegoCatalogo): InfoSteam {
+        consultasSteam.incrementAndGet()
+        val c = proveedor.buscar(j.nombre) ?: return InfoSteam(appId = "", nombre = j.nombre, sinSteam = true)
+        return InfoSteam(appId = c.id, nombre = c.nombre, precioCentavos = c.precioCentavos, descuento = c.descuento, completo = false)
+    }
+
+    /** Segundo paso: géneros, fecha, reseñas y precio de Steam. */
     private fun buscarInfo(j: JuegoCatalogo): InfoSteam? {
         val previa = datos[j.clave]
-        val app = previa?.appId?.takeIf { it.isNotBlank() && !previa.sinSteam } ?: FuentesDatos.buscarEnSteam(j.nombre)?.first
+        val app = previa?.appId?.takeIf { it.isNotBlank() && !previa.sinSteam }
+            ?: run { consultasSteam.incrementAndGet(); proveedor.buscar(j.nombre)?.id }
             ?: return InfoSteam(appId = "", nombre = j.nombre, sinSteam = true)
-        val d = FuentesDatos.detallesSteam(app) ?: return InfoSteam(appId = "", nombre = j.nombre, sinSteam = true)
-        val (etiquetas, pos, neg) = runCatching { FuentesDatos.steamSpy(app) }.getOrDefault(Triple(previa?.etiquetas.orEmpty(), previa?.positivas, previa?.negativas))
-        return d.copy(etiquetas = etiquetas, positivas = pos, negativas = neg)
+        consultasSteam.incrementAndGet()
+        val d = proveedor.detalles(app) ?: return InfoSteam(appId = "", nombre = j.nombre, sinSteam = true)
+        val (etiquetas, pos, neg) = runCatching { proveedor.etiquetas(app) }.getOrDefault(Triple(previa?.etiquetas.orEmpty(), previa?.positivas, previa?.negativas))
+        return d.copy(etiquetas = etiquetas, positivas = pos, negativas = neg, completo = true)
     }
 
     private suspend fun actualizarTipoCambio(ultimoMs: Long) {
         if (tipoCambio != null && System.currentTimeMillis() - ultimoMs < 12 * 3_600_000L) return
-        val t = FuentesDatos.tipoCambio() ?: return
+        val t = proveedor.tipoCambio() ?: return
         almacen.putString("tipo_cambio", JSONObject().put("mxn", t).put("ms", System.currentTimeMillis()).toString())
         withContext(Dispatchers.Main) { tipoCambio = t }
     }
@@ -499,6 +567,8 @@ internal object VistaCatalogo {
             precioMxn = precio?.pesos,
             enOferta = precio?.enOferta == true,
             agregado = j.agregadoMs,
+            resenas = i?.let { x -> if (x.positivas == null && x.negativas == null) null else (x.positivas ?: 0) + (x.negativas ?: 0) },
+            datosListos = info?.let { it.sinSteam || it.completo } == true,
         )
     }
 

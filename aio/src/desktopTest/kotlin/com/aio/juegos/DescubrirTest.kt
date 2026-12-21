@@ -152,12 +152,10 @@ class DescubrirTest {
         e.precios = setOf(PrecioJuego.Gratis, PrecioJuego.Mas1000)
         assertEquals(listOf("Ábaco", "Zeta"), e.aplicar(todas).map { it.nombre })
         e.quitarFiltros()
-        e.orden = OrdenDescubrir.MasFuentes
-        assertEquals("Zeta", e.aplicar(todas).first().nombre)
-        e.orden = OrdenDescubrir.PesoMenor
-        assertEquals(listOf("Ábaco", "Pokémon Legends", "Zeta", "Beta"), e.aplicar(todas).map { it.nombre }, "sin peso al final")
-        e.moverOrden(1)
-        assertEquals(OrdenDescubrir.PesoMayor, e.orden)
+        e.orden = OrdenDescubrir.Precio
+        assertEquals(listOf("Ábaco", "Pokémon Legends", "Zeta", "Beta"), e.aplicar(todas).map { it.nombre }, "de menor a mayor; sin precio al final")
+        e.moverOrden(1, todas)
+        assertEquals(OrdenDescubrir.NombreAZ, e.orden)
         val hoy = LocalDate.of(2026, 6, 1)
         assertEquals("2026", LanzamientoJuego.EsteAnio.titulo(hoy))
         assertEquals("2020–2024", LanzamientoJuego.AniosAntes.titulo(hoy))

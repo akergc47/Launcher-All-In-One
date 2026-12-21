@@ -54,7 +54,7 @@ class BibliotecaTest {
         e.tiempos = setOf(TiempoJugado.SinJugar)
         // las apps no cuentan como juegos sin jugar
         assertEquals(listOf("Bread and Fred"), e.aplicar(MuestraJuegos.biblioteca).map { it.nombre })
-        e.siguienteOrden()
+        e.moverOrden(1)
         assertEquals(OrdenBiblioteca.MasJugados, e.orden, "después de Nombre A–Z vuelve al primero")
     }
 

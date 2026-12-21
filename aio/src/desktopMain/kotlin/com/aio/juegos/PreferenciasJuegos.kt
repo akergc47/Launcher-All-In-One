@@ -99,6 +99,8 @@ class PreferenciasJuegos internal constructor(private val almacen: KeyValueStore
     var volverAlSalir by si("aio_volver_al_salir", true)
     /** El atajo que AIO manda a Lossless Scaling (el mismo clave «ls_hotkey» de los ajustes del motor). */
     var atajoLossless by texto("ls_hotkey", "ctrl+alt+s") { com.aio.juegos.motor.HotkeySender.parse(it) != null }
+    /** Dónde está LosslessScaling.exe si AIO no lo encuentra solo (el archivo o su carpeta); vacío: la detección automática. */
+    var rutaLossless by texto("aio_ls_ruta", "") { true }
     // Configuración › Cine › 60 FPS
     var losslessCineEnMenu by si("aio_cine_ls_menu", true)
     var losslessCineAlEmpezar by si("aio_cine_ls_auto", false)

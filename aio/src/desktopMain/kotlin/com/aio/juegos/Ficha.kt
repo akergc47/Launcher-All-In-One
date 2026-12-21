@@ -94,6 +94,11 @@ class AccionesFicha(
     val alAbrirCarpeta: () -> Unit = {},
     val alGuardarDatos: (DatosEditables) -> Unit = {},
     val alAbrirSimilar: (JuegoBiblioteca) -> Unit = {},
+    /** Pasar al juego de al lado de la lista de donde se abrió (null: no hay uno de ese lado). */
+    val alAnterior: (() -> Unit)? = null,
+    val alSiguiente: (() -> Unit)? = null,
+    /** Un clic en una pestaña de la barra de arriba: cierra la página y va a esa pestaña de Juegos. */
+    val alIrAPestana: (PestanaJuegos) -> Unit = {},
 )
 
 /** Botones que siempre llegan a la app (los menús). */
@@ -101,8 +106,8 @@ private val BotonesGlobales = setOf(Boton.Menu, Boton.Guia, Boton.MenuRapido, Bo
 
 /** Pistas de la página del juego. */
 private val PistasFicha = listOf(
-    Pista("A", "Elegir"), Pista("B", "Atrás"), Pista("X", "Calificar"), Pista("Y", "Editar datos"), Pista("LT", "Similares"),
-    Pista("RT", "Jugar"),
+    Pista("A", "Elegir"), Pista("B", "Atrás"), Pista("X", "Calificar"), Pista("Y", "Editar datos"), Pista("LB · RB", "Juego anterior / siguiente"),
+    Pista("LT", "Similares"), Pista("RT", "Jugar"),
 )
 
 /**
@@ -116,9 +121,12 @@ fun FichaJuego(
     estado: EstadoFicha,
     modifier: Modifier = Modifier,
     acciones: AccionesFicha = AccionesFicha(),
+    /** El mapa de enfoque de la página (la app lo guarda para pasar el enfoque al juego de al lado). */
+    mapaPagina: com.aio.entrada.MapaEnfoque = rememberMapaEnfoque(),
+    /** Hacia dónde se llegó: -1 vino del anterior (la página entra desde la izquierda), 1 del siguiente, 0 se abrió. */
+    direccion: Int = 0,
 ) {
     // con el control: la cruceta recorre los botones de la página o, si hay un panel abierto, solo los del panel
-    val mapaPagina = rememberMapaEnfoque()
     val mapaPanel = rememberMapaEnfoque()
     val hayPanel = estado.panel != PanelFicha.Ninguno
     // lo que no usa la página no pasa a la pantalla de atrás (salvo Menú, Guía y el menú rápido; RT, jugar, sin panel abierto)
@@ -132,6 +140,8 @@ fun FichaJuego(
                 estado.calificar(r); acciones.alCalificar(r); true
             }
             Boton.Y -> { estado.panel = PanelFicha.Editar; true }
+            Boton.LB -> { acciones.alAnterior?.invoke(); true }
+            Boton.RB -> { acciones.alSiguiente?.invoke(); true }
             Boton.LT -> { estado.panel = PanelFicha.Similares; true }
             // RT: jugar (lo hace la app, con la animación de inicio)
             Boton.RT -> false
@@ -153,7 +163,18 @@ fun FichaJuego(
         // sin control ni teclado (capturas de revisión) no hay enfoque
         val conEnfoque = LocalDespachador.current != null
         CompositionLocalProvider(LocalMapaEnfoque provides mapaPagina.takeIf { conEnfoque }) {
-            PaginaFicha(d, estado, acciones, Modifier.fillMaxSize())
+            // el cuerpo de la página entra desde el lado hacia donde se pasó; la barra de arriba no se mueve
+            val entrada = remember { Animatable(if (direccion == 0) 1f else 0f) }
+            LaunchedEffect(Unit) { if (direccion != 0) entrada.animateTo(1f, tween(240, easing = com.aio.ui.EaseOutCss)) }
+            PaginaFicha(
+                d, estado, acciones,
+                Modifier.fillMaxSize().graphicsLayer {
+                    val v = entrada.value
+                    alpha = v
+                    translationX = (1f - v) * direccion * 36.dp.toPx()
+                },
+            )
+            BarraFicha(acciones, Modifier.zIndex(6f))
         }
         CompositionLocalProvider(LocalMapaEnfoque provides mapaPanel.takeIf { conEnfoque }) {
             CapasFicha(d, estado, acciones)
@@ -176,10 +197,10 @@ internal fun PaginaFicha(d: FichaDatos, estado: EstadoFicha, acciones: AccionesF
                 .background(Brush.verticalGradient(0.3f to AioColores.Fondo.copy(alpha = 0f), 1f to AioColores.Fondo)),
         )
         ColumnaCss(Modifier.fillMaxSize()) {
-            Spacer(Modifier.height(com.aio.shell.MargenSuperior))
-            PestanasJuegos(PestanaJuegos.Biblioteca)
-            // fondo grande del juego (position:absolute, top 96 con la barra de antes, 330 de alto): queda encima de lo que no está posicionado
-            FondoGrande(d, Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, arriba = 96.dp - com.aio.shell.AltoQuitado, alto = 330.dp).zIndex(1f))
+            // el sitio de la barra de arriba (la dibuja FichaJuego encima, igual a la de Biblioteca y Descubrir)
+            Spacer(Modifier.height(AltoBarraPestanas))
+            // fondo grande del juego (position:absolute, debajo de la barra, hasta donde llegaba antes): queda encima de lo que no está posicionado
+            FondoGrande(d, Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, arriba = AltoBarraPestanas, alto = 376.dp - AltoBarraPestanas).zIndex(1f))
             // portada e información (position:relative; z-index 1: encima del fondo grande)
             FilaCss(
                 Modifier.zIndex(2f).fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 6.dp),
@@ -218,6 +239,18 @@ internal fun PaginaFicha(d: FichaDatos, estado: EstadoFicha, acciones: AccionesF
             }
         }
     }
+}
+
+/**
+ * La barra de arriba de la página de un juego: la misma de Biblioteca, Descubrir y Descargas (mismo alto, letra y chips,
+ * con su fondo liso), con «Biblioteca» marcada; a la derecha, pasar al juego anterior y al siguiente (LB y RB).
+ */
+@Composable
+private fun BarraFicha(acciones: AccionesFicha, modifier: Modifier = Modifier) {
+    BarraPestanasJuegos(
+        PestanaJuegos.Biblioteca, modifier, alElegir = acciones.alIrAPestana, conGlifos = false,
+        final = { JuegoDeAlLado(acciones.alAnterior, acciones.alSiguiente) },
+    )
 }
 
 /**

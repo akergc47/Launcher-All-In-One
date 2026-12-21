@@ -23,6 +23,7 @@ internal class MotoresJuegos(raiz: Path, val enLinea: Boolean) {
 
     init {
         biblioteca.atajoLossless = { preferencias.atajoLossless }
+        com.aio.reproduccion.LosslessScaling.rutaManual = { preferencias.rutaLossless.ifBlank { null } }
         biblioteca.preferencias = preferencias
         // una descarga sin instalador (portable o preinstalada) se agrega sola a la biblioteca con su .exe
         descargas.alTerminar = { j ->

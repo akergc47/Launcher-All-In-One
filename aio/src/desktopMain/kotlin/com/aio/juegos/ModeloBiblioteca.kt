@@ -139,6 +139,8 @@ class EstadoBiblioteca(
     var orden by mutableStateOf(orden)
     var tamano by mutableStateOf(tamano)
     var panelAbierto by mutableStateOf(panelAbierto)
+    /** El menú plano de orden está abierto. */
+    var menuOrden by mutableStateOf(false)
     var busqueda by mutableStateOf("")
     /** De Configuración › Juegos: ícono de la tienda y amigos en cada portada; la enfocada se mueve si es animada. */
     var conTienda by mutableStateOf(true)
@@ -154,10 +156,13 @@ class EstadoBiblioteca(
         tiendas = emptySet(); categorias = emptySet(); tiempos = emptySet(); calificaciones = emptySet()
     }
 
-    /** Pasa al siguiente orden del panel (botón de orden de la barra). */
-    fun siguienteOrden() {
-        val lista = OrdenBiblioteca.entries.filter { it.enPanel }
-        orden = lista[(lista.indexOf(orden) + 1).mod(lista.size)]
+    /** Los órdenes que se ofrecen: los del panel (y «Jugado recientemente» solo mientras es el que está puesto). */
+    fun ordenesOfrecidos(): List<OrdenBiblioteca> = OrdenBiblioteca.entries.filter { it.enPanel || it == orden }
+
+    /** Pasa al orden siguiente ([d] = 1) o anterior (-1) de los que se ofrecen (LB / RB). */
+    fun moverOrden(d: Int) {
+        val lista = ordenesOfrecidos()
+        orden = lista[(lista.indexOf(orden) + d).mod(lista.size)]
     }
 
     /** «Instalados · Steam, Epic» (lo que está puesto, para la línea de arriba de las portadas). */

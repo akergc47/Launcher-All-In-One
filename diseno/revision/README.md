@@ -16,6 +16,15 @@ AIO ya no tiene temas, estilos de Inicio ni modo Big Picture / escritorio: el ú
 
 La combinación que abre el menú rápido ya se elige en Configuración › Juegos › Menú rápido (Vista + Menú, Mantener Vista, L3 + R3 o LB + RB + Abajo), así que lo que dicen [MenuRapido](MenuRapido.md), [AjustesJuegos](AjustesJuegos.md), [PrimerInicioControl](PrimerInicioControl.md) y las pistas con «Vista + Menú» es solo la combinación de fábrica. El volumen y el brillo del menú rápido se ajustan con el control (A entra, ←/→ cambian, A o B salen) y L3 y R3 mantenidos (mini reproductor de Música, imagen en imagen de Cine) y B mantenido para salir del reproductor no están en ninguna ilustración: no hay casilla que marcar para ellos, se revisan con las pruebas.
 
+## Cambios de la etapa 4 (Juegos, diciembre de 2026)
+
+Las ilustraciones de Juegos no se tocaron (siguen con la barra de aplicación de antes: la app sube todo 50 px; `medir.py` lo compara así, ver `BARRA_VIEJA`). Lo que cambió a propósito y deja obsoletas estas casillas:
+
+- [JuegosDescubrir](JuegosDescubrir.md) y [JuegosDescubrirFiltros](JuegosDescubrirFiltros.md): 7 columnas (no 6), 10 filas por página y más al bajar; sin los tamaños S/M/L; un botón «Orden» con un menú plano (Recién agregados a las fuentes, Recién estrenados, Más populares, Precio, A–Z) en lugar de LT/RT; el panel de filtros es plano (sin vidrio), sin Saga, sin «Solo tiendas», sin OpenCritic ni los pesos «más fuentes/peso» como orden; las pistas cambian (LB·RB Orden, LT·RT Pestañas).
+- [JuegosBiblioteca](JuegosBiblioteca.md): el panel «Filtrar y ordenar» ahora se llama «Filtros», es plano y ya no tiene el grupo «Ordenar por» (el orden va en su menú plano del botón de orden; LB/RB lo cambian); pestañas con los glifos LT/RT.
+- [JuegosFicha](JuegosFicha.md) y [JuegosDescargaDescubrir](JuegosDescargaDescubrir.md): la misma barra de pestañas que Biblioteca/Descubrir/Descargas (una sola, 60 px, fondo sólido) con «Juego anterior / siguiente» (LB/RB) a la derecha; el héroe empieza debajo de la barra; en la descarga la ruta «Descubrir / nombre» y el botón de volver ya no están (B vuelve) y el panel «Filtrar por fuente» es plano.
+- [AjustesJuegos](AjustesJuegos.md) (Rendimiento en juego): fila nueva «Ruta de Lossless Scaling» con «Buscar».
+
 ## Inicio
 
 - [ ] [Inicio · A: Consola (predeterminado)](Main.md) — 21 de 39 casillas sin marcar

@@ -13,6 +13,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.zIndex
+import kotlin.math.roundToInt
 import com.aio.entrada.marcarCampoDeTexto
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -81,14 +94,18 @@ fun BibliotecaJuegos(
     enfocadoSinMapa: Int? = null,
     /** Mensaje en lugar de las portadas (leyendo la biblioteca, sin juegos, nada con estos filtros). */
     aviso: String? = null,
+    /** El mapa de enfoque del menú plano de orden mientras está abierto. */
+    mapaMenu: com.aio.entrada.MapaEnfoque? = null,
 ) {
-    FilaCss(modifier.fillMaxWidth(), alinear = AlinearCss.Estirar) {
+    var anclaMenu by remember { mutableStateOf(Offset.Zero) }
+    CajaCss(modifier.fillMaxWidth()) {
+    FilaCss(Modifier.fillMaxSize(), alinear = AlinearCss.Estirar) {
         val desplazar = rememberScrollState()
         ColumnaCss(
             Modifier.pesoCss(1f).verticalScroll(desplazar).padding(start = 32.dp, end = 32.dp, top = 6.dp, bottom = 32.dp),
             separacion = 14.dp,
         ) {
-            BarraBiblioteca(estado, acciones)
+            BarraBiblioteca(estado, acciones) { anclaMenu = it }
             FilaCss(separacion = 8.dp) {
                 val resumen = estado.resumen()
                 Texto(
@@ -116,24 +133,27 @@ fun BibliotecaJuegos(
                 }
             }
         }
-        if (estado.panelAbierto) {
-            // el panel se desplaza si no cabe (ventanas más bajas que la ilustración); si sobra alto, los botones van abajo
-            BoxWithConstraints(
-                Modifier.flexCss(encoger = 0f, base = 390.dp).width(390.dp)
-                    .clipToBounds()
-                    .background(Color(0xFF11151D))
-                    .drawBehind { drawRect(AioColores.BordeTarjeta, size = Size(1.dp.toPx(), size.height)) }
-                    .padding(start = 1.dp),
-            ) {
-                PanelFiltrar(estado, total, Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight))
+        if (estado.panelAbierto) PanelFiltrar(estado, total)
+    }
+    if (estado.menuOrden) {
+        var origen by remember { mutableStateOf(Offset.Zero) }
+        Box(Modifier.fillMaxSize().onGloballyPositioned { origen = it.positionInRoot() }) {
+            CompositionLocalProvider(LocalMapaEnfoque provides mapaMenu) {
+                MenuPlano(
+                    "Ordenar por",
+                    estado.ordenesOfrecidos().map { OpcionMenu(it.name, it.titulo, it == estado.orden) },
+                    { o -> estado.orden = OrdenBiblioteca.valueOf(o.id); estado.menuOrden = false },
+                    Modifier.offset { IntOffset((anclaMenu.x - origen.x).roundToInt(), (anclaMenu.y - origen.y).roundToInt() + 6) }.zIndex(5f),
+                )
             }
         }
+    }
     }
 }
 
 /** Fila de arriba: buscar (crece), Filtros con cuántos hay, orden, S/M/L y Agregar app. */
 @Composable
-private fun BarraBiblioteca(estado: EstadoBiblioteca, acciones: AccionesBiblioteca) {
+private fun BarraBiblioteca(estado: EstadoBiblioteca, acciones: AccionesBiblioteca, alAnclarMenu: (Offset) -> Unit) {
     val acento = LocalAioTema.current.acento
     FilaCss(separacion = 10.dp, envolver = true) {
         CampoBusqueda(
@@ -142,7 +162,7 @@ private fun BarraBiblioteca(estado: EstadoBiblioteca, acciones: AccionesBibliote
             { estado.busqueda = it },
             Modifier.flexCss(crecer = 1f, base = 260.dp, minimo = 200.dp),
         )
-        Boton(Modifier.accion("filtros", 12.dp) { estado.panelAbierto = !estado.panelAbierto }, fondo = acento) {
+        Boton(Modifier.accion("filtros", 12.dp) { estado.menuOrden = false; estado.panelAbierto = !estado.panelAbierto }, fondo = acento) {
             AioIcono(AioIconos.i059, AioColores.Texto, 17.dp)
             Texto("Filtros", texto(14.sp, FontWeight.Bold), sinCorte = true)
             val n = estado.cuantosFiltros
@@ -152,7 +172,10 @@ private fun BarraBiblioteca(estado: EstadoBiblioteca, acciones: AccionesBibliote
                 }
             }
         }
-        Boton(Modifier.accion("orden", 12.dp) { estado.siguienteOrden() }) {
+        Boton(
+            Modifier.accion("orden", 12.dp) { estado.panelAbierto = false; estado.menuOrden = !estado.menuOrden }
+                .onGloballyPositioned { alAnclarMenu(it.positionInRoot() + Offset(0f, it.size.height.toFloat())) },
+        ) {
             AioIcono(AioIconos.Lista, AioColores.Texto, 17.dp)
             Texto(estado.orden.titulo, texto(14.sp), sinCorte = true)
         }
@@ -241,67 +264,29 @@ fun CampoTexto(
 }
 
 /**
- * Panel «Filtrar y ordenar» («aside» de 390: fondo #11151D, borde izquierdo de 1 #232A39, relleno 16 22, separación
- * 11). Cada grupo: título de 12 en negritas y sus chips; abajo «Quitar filtros» y «Ver N juegos».
+ * Panel de filtros de la Biblioteca: plano (fondo liso, sin animaciones), a la derecha; cada grupo con su título y sus
+ * chips; abajo «Quitar filtros» y «Ver N juegos». El orden tiene su propio menú (botón «Orden»).
  */
 @Composable
-private fun PanelFiltrar(estado: EstadoBiblioteca, total: Int, modifier: Modifier) {
-    val acento = LocalAioTema.current.acento
-    ColumnaCss(modifier.padding(vertical = 16.dp, horizontal = 22.dp), separacion = 11.dp) {
-        FilaCss(Modifier.fillMaxWidth(), justificar = Justificar.Entre) {
-            Texto("Filtrar y ordenar", titulo(20.sp), sinCorte = true)
-            BotonIcono(AioIconos.Cerrar, Modifier.accion("cerrarFiltros", 12.dp) { estado.panelAbierto = false })
+private fun PanelFiltrar(estado: EstadoBiblioteca, total: Int) {
+    PanelPlano("Filtros", total, alQuitar = { estado.quitarFiltros() }, alCerrar = { estado.panelAbierto = false }) {
+        GrupoPlano("Mostrar") {
+            Mostrar.entries.forEach { m -> ChipPlano("f:mostrar:${m.name}", m.titulo, estado.mostrar == m) { estado.mostrar = m } }
         }
-        GrupoFiltro("Mostrar") {
-            Mostrar.entries.forEach { m -> ChipFiltro("mostrar", m.name, m.titulo, estado.mostrar == m) { estado.mostrar = m } }
+        GrupoPlano("Tienda o lanzador") {
+            FiltroTienda.entries.forEach { t -> ChipPlano("f:tienda:${t.name}", t.titulo, t in estado.tiendas) { estado.tiendas = estado.tiendas.alternar(t) } }
         }
-        GrupoFiltro("Tienda o lanzador") {
-            FiltroTienda.entries.forEach { t -> ChipFiltro("tienda", t.name, t.titulo, t in estado.tiendas) { estado.tiendas = estado.tiendas.alternar(t) } }
+        GrupoPlano("Categoría") {
+            Categoria.entries.forEach { c -> ChipPlano("f:categoria:${c.name}", c.titulo, c in estado.categorias) { estado.categorias = estado.categorias.alternar(c) } }
         }
-        GrupoFiltro("Categoría") {
-            Categoria.entries.forEach { c -> ChipFiltro("categoria", c.name, c.titulo, c in estado.categorias) { estado.categorias = estado.categorias.alternar(c) } }
+        GrupoPlano("Tiempo jugado") {
+            TiempoJugado.entries.forEach { t -> ChipPlano("f:tiempo:${t.name}", t.titulo, t in estado.tiempos) { estado.tiempos = estado.tiempos.alternar(t) } }
         }
-        GrupoFiltro("Tiempo jugado") {
-            TiempoJugado.entries.forEach { t -> ChipFiltro("tiempo", t.name, t.titulo, t in estado.tiempos) { estado.tiempos = estado.tiempos.alternar(t) } }
-        }
-        GrupoFiltro("Calificación de la comunidad") {
+        GrupoPlano("Calificación de la comunidad") {
             FiltroCalificacion.entries.forEach { c ->
-                ChipFiltro("calificacion", c.name, c.titulo, c in estado.calificaciones) { estado.calificaciones = estado.calificaciones.alternar(c) }
+                ChipPlano("f:calificacion:${c.name}", c.titulo, c in estado.calificaciones) { estado.calificaciones = estado.calificaciones.alternar(c) }
             }
-        }
-        GrupoFiltro("Ordenar por") {
-            // «Jugado recientemente» (el orden de fábrica de Configuración) solo aparece mientras es el que está puesto
-            OrdenBiblioteca.entries.filter { it.enPanel || it == estado.orden }.forEach { o ->
-                ChipFiltro("orden", o.name, o.titulo, estado.orden == o) { estado.orden = o }
-            }
-        }
-        // margin-top:auto: los dos botones van hasta abajo
-        FilaCss(Modifier.margenAutoCss().fillMaxWidth(), separacion = 8.dp) {
-                Boton(Modifier.pesoCss(1f).accion("quitarFiltros", 12.dp) { estado.quitarFiltros() }, justificar = Justificar.Centro) {
-                    Texto("Quitar filtros", texto(14.sp), sinCorte = true)
-                }
-                Boton(
-                    Modifier.pesoCss(1f).accion("verJuegos", 12.dp) { estado.panelAbierto = false },
-                    fondo = acento,
-                    justificar = Justificar.Centro,
-                ) {
-                    Texto("Ver $total ${if (total == 1) "juego" else "juegos"}", texto(14.sp, FontWeight.Bold), sinCorte = true)
-                }
         }
     }
 }
 
-@Composable
-private fun GrupoFiltro(titulo: String, chips: @Composable () -> Unit) {
-    ColumnaCss(separacion = 8.dp) {
-        Texto(titulo, texto(12.sp, FontWeight.Bold, AioColores.TextoSecundario), sinCorte = true)
-        FilaCss(separacion = 6.dp, envolver = true, contenido = chips)
-    }
-}
-
-@Composable
-private fun ChipFiltro(grupo: String, id: String, titulo: String, elegido: Boolean, alElegir: () -> Unit) {
-    ChipJuegos(titulo, elegido, Modifier.accion("f:$grupo:$id", 999.dp, alElegir = alElegir))
-}
-
-private fun <T> Set<T>.alternar(x: T): Set<T> = if (x in this) this - x else this + x

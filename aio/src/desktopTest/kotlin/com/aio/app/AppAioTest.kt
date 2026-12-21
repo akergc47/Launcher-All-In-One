@@ -101,17 +101,18 @@ class AppAioTest {
             assertEquals(PestanaJuegos.Descubrir, juegos.pestana, "RT: pestaña siguiente")
             e.render(500_000_000L)
             guardar(e, "App_JuegosDescubrir")
-            // en Descubrir LT/RT ordenan (como dicen sus pistas) y Y abre «Filtrar y ordenar»
-            tecla(e, Key.PageDown)
-            assertEquals(PestanaJuegos.Descubrir, juegos.pestana)
-            assertEquals(OrdenDescubrir.NombreZA, juegos.descubrir.orden, "RT en Descubrir: siguiente orden")
+            // en Descubrir LB/RB (Q/E) cambian el orden (como dicen sus pistas), LT/RT siguen cambiando de pestaña y Y abre los filtros
+            tecla(e, Key.E)
+            assertEquals(PestanaJuegos.Descubrir, juegos.pestana, "RB no cambia de pestaña")
+            assertEquals(OrdenDescubrir.RecienEstrenados, juegos.descubrir.orden, "RB en Descubrir: siguiente orden (sin fechas de fuente, «Recién agregados» no se ofrece)")
             tecla(e, Key.F)
             assertEquals(true, juegos.descubrir.panelFiltros)
             e.render(500_000_000L)
             guardar(e, "App_JuegosDescubrirFiltros")
             tecla(e, Key.Escape)
             assertEquals(false, juegos.descubrir.panelFiltros, "B cierra el panel")
-            juegos.abrirPestana(PestanaJuegos.Descargas)
+            tecla(e, Key.PageDown)
+            assertEquals(PestanaJuegos.Descargas, juegos.pestana, "RT en Descubrir: pestaña siguiente")
             e.render(0)
             tecla(e, Key.PageDown)
             assertEquals(PestanaJuegos.Estadisticas, juegos.pestana, "RT en Descargas: Estadísticas")
@@ -152,10 +153,11 @@ class AppAioTest {
         try {
             e.render(0)
             // la primera tecla enciende el enfoque (en «General»); bajar al menú hasta «Rendimiento en juego» y a la
-            // derecha queda la fila más cercana: el atajo
+            // derecha queda la fila más cercana (la ruta de Lossless Scaling) y una más arriba está el atajo
             tecla(e, Key.DirectionRight)
             repeat(7) { tecla(e, Key.DirectionDown) }
             tecla(e, Key.DirectionRight)
+            tecla(e, Key.DirectionUp)
             guardar(e, "App_AtajoEnfocado")
             tecla(e, Key.Enter)
             guardar(e, "App_AtajoEsperando", registro)

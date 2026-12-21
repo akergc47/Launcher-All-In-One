@@ -83,6 +83,10 @@ SOLO = {'JuegosDescubrirFiltros': 'aside'}
 # misma en todas las pantallas). No se compara la barra: lo de la ilustración que empieza debajo de ella (en y >= [0])
 # se compara bajado [1] px. La captura de la app se toma [1] px más alta, así lo de abajo tiene el mismo espacio.
 BARRA_VIEJA = {'JuegosAgregarEditar': (64, 6)}
+# Las páginas de Juegos: la ilustración tiene la barra de aplicación de antes (hasta y 110, con las pestañas en y 77); la
+# app ya no (el menú lateral la quitó) y sus pestañas van arriba, en y 27, con la barra hasta y 60: lo de abajo sube 50.
+for _n in ('JuegosBiblioteca', 'JuegosDescubrir', 'JuegosDescubrirFiltros', 'JuegosDescargas', 'JuegosEstadisticas', 'JuegosFicha', 'JuegosDescargaDescubrir'):
+    BARRA_VIEJA[_n] = (110, -50)
 
 
 def medir_ilustracion(nombre, salida):

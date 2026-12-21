@@ -4,6 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
+/** De dónde se abrió la página de un juego: su lista es la que recorren LB y RB. */
+enum class OrigenFicha { Biblioteca, Carrusel, Descubrir }
+
 /** Estado de la sección Juegos mientras AIO está abierto. Juegos abre directo en sus pestañas (Biblioteca, Descubrir…). */
 class EstadoJuegos {
     var pestana by mutableStateOf(PestanaJuegos.Biblioteca)
@@ -21,6 +24,31 @@ class EstadoJuegos {
     var ficha by mutableStateOf<String?>(null)
     /** La página de descarga abierta (juego del catálogo de Descubrir), encima de las pestañas. */
     var descarga by mutableStateOf<String?>(null)
+    /**
+     * La lista de donde se abrió la página del juego o la de descarga (sus ids, en el orden y con los filtros que tenía):
+     * LB y RB pasan al juego de al lado sin volver a la lista.
+     */
+    var listaFicha by mutableStateOf<List<String>>(emptyList())
+        private set
+    var origenFicha by mutableStateOf(OrigenFicha.Biblioteca)
+        private set
+
+    /** Abre la página de un juego (Biblioteca o Carrusel) recordando la lista de donde salió. */
+    fun abrirFicha(id: String, lista: List<String>, origen: OrigenFicha = OrigenFicha.Biblioteca) {
+        listaFicha = lista; origenFicha = origen; ficha = id
+    }
+
+    /** Abre la página de descarga de un juego de Descubrir recordando la lista (con su orden y filtros). */
+    fun abrirDescarga(id: String, lista: List<String>) {
+        listaFicha = lista; origenFicha = OrigenFicha.Descubrir; descarga = id
+    }
+
+    /** El juego de al lado de [id] en la lista de donde se abrió ([d] = -1 el anterior, 1 el siguiente); null si no hay. */
+    fun juegoAlLado(id: String?, d: Int): String? {
+        val i = listaFicha.indexOf(id ?: return null)
+        return if (i < 0) null else listaFicha.getOrNull(i + d)
+    }
+
     /** Buscar del menú lateral: al abrir Biblioteca o Descubrir, el enfoque va a su caja de búsqueda (una vez). */
     var pedirBusqueda by mutableStateOf(false)
     /** Aviso de algo que salió bien (abajo al centro, 5 s). */

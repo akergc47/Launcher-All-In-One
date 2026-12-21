@@ -229,7 +229,7 @@ fun InicioCarrusel(
                     }
                 }
                 PanelFiltros(
-                    filtros, estado.panelAbierto, animar, acciones,
+                    filtros, estado.panelAbierto, acciones,
                     Modifier.absolutoCss(derecha = 32.dp, arriba = if (comoIlustracion) 66.dp else 24.dp, ancho = 340.dp),
                 )
             }
@@ -525,24 +525,15 @@ private fun TarjetaCarrusel(
 }
 
 /**
- * Panel de filtros (vidrio de 340, radio 18, relleno 16, separación 14): escondido hasta que se pulsa el botón de filtro;
- * entra desde la derecha. Los chips se eligen con la cruceta y A o con clic (el carrusel de atrás cambia al momento);
- * abajo, «Quitar filtros» y «Aplicar», que lo cierra (B también).
+ * Panel de filtros (plano, 340 de ancho, radio 18, relleno 16, separación 14): escondido hasta que se pulsa el botón de
+ * filtro; sin vidrio ni animación (aparece y desaparece). Los chips se eligen con la cruceta y A o con clic (el carrusel
+ * de atrás cambia al momento); abajo, «Quitar filtros» y «Aplicar», que lo cierra (B también).
  */
 @Composable
-private fun PanelFiltros(grupos: List<GrupoFiltro>, abierto: Boolean, animar: Boolean, acciones: AccionesCarrusel, modifier: Modifier) {
-    val visible = remember { Animatable(if (abierto) 1f else 0f) }
-    LaunchedEffect(abierto, animar) {
-        val destino = if (abierto) 1f else 0f
-        if (!animar) visible.snapTo(destino) else visible.animateTo(destino, tween(220, easing = EaseInOutCss))
-    }
-    val v by visible.asState()
-    if (v <= 0f && !abierto) return
+private fun PanelFiltros(grupos: List<GrupoFiltro>, abierto: Boolean, acciones: AccionesCarrusel, modifier: Modifier) {
+    if (!abierto) return
     val mapa = LocalMapaEnfoque.current
-    Vidrio(
-        modifier.graphicsLayer { alpha = v; translationX = (1f - v) * 40.dp.toPx() },
-        radio = 18.dp, colorFondo = Color(0xFF141821).copy(alpha = 0.55f), capas = false,
-    ) {
+    CajaCss(modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xFF141821))) {
         ColumnaCss(Modifier.fillMaxWidth().padding(16.dp), separacion = 14.dp) {
             grupos.forEach { g ->
                 ColumnaCss(separacion = 8.dp) {

@@ -50,6 +50,10 @@ class AccionesMasJuegos(
     val alBuscarAhora: () -> Unit = {},
     /** Empieza a esperar el atajo nuevo de Lossless Scaling. */
     val alCambiarAtajo: () -> Unit = {},
+    /** Elegir LosslessScaling.exe (o su carpeta) en el explorador. */
+    val alBuscarLossless: () -> Unit = {},
+    /** Volver a la detección automática (borra la ruta puesta a mano). */
+    val alQuitarRutaLossless: () -> Unit = {},
 )
 
 /**
@@ -170,10 +174,14 @@ fun PaginaMenuRapido(
 
 /**
  * Configuración › Juegos › Rendimiento en juego: AIO se aparta mientras juegas y el atajo que manda a Lossless
- * Scaling. [atajo]: «Ctrl+Alt+S»; [capturando]: esperando el atajo nuevo.
+ * Scaling, con la ruta de su ejecutable si AIO no lo encuentra solo. [atajo]: «Ctrl+Alt+S»; [capturando]: esperando el atajo nuevo.
  */
 @Composable
-fun PaginaRendimiento(p: PreferenciasJuegos, atajo: String, capturando: Boolean, acciones: AccionesMasJuegos = AccionesMasJuegos()) {
+fun PaginaRendimiento(
+    p: PreferenciasJuegos, atajo: String, capturando: Boolean, acciones: AccionesMasJuegos = AccionesMasJuegos(),
+    /** Lo que dice la detección de Lossless Scaling («Encontrado: …» o dónde se buscó). */
+    deteccionLossless: String = "Se busca solo en tus bibliotecas de Steam y en Archivos de programa",
+) {
     Grupo("Al abrir un juego desde AIO") {
         FilaSi("minimizar", AioIconos.Menos, "Minimizar AIO", "Deja el procesador y la tarjeta de video al juego", p.minimizarAlJugar) {
             p.minimizarAlJugar = it
@@ -190,6 +198,17 @@ fun PaginaRendimiento(p: PreferenciasJuegos, atajo: String, capturando: Boolean,
             if (capturando) "Presiona el atajo…" else atajo,
             acciones.alCambiarAtajo,
         )
+        FilaValor(
+            "rutaLossless", AioIconos.Carpeta, "Ruta de Lossless Scaling",
+            if (p.rutaLossless.isBlank()) deteccionLossless else "${p.rutaLossless} · $deteccionLossless",
+            "Buscar", acciones.alBuscarLossless,
+        )
+        if (p.rutaLossless.isNotBlank()) {
+            FilaValor(
+                "quitarRutaLossless", AioIconos.Deshacer, "Usar la detección automática", "Olvida la ruta de arriba y lo busca solo",
+                "Quitar", acciones.alQuitarRutaLossless,
+            )
+        }
     }
 }
 

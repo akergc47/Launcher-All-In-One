@@ -22,6 +22,7 @@ import com.aio.inicio.AccionesCarrusel
 import com.aio.inicio.InicioCarrusel
 import com.aio.inicio.ZonaCarrusel
 import com.aio.juegos.EstadoJuegos
+import com.aio.juegos.OrigenFicha
 import com.aio.juegos.aBiblioteca
 import com.aio.juegos.tiendaVisible
 import com.aio.ui.SonidosNavegacion
@@ -87,7 +88,14 @@ internal fun InicioVivo(estado: EstadoAio, motores: MotoresJuegos, juegos: Estad
         enfocar(estado.enfocadoInicio.coerceIn(0, (total - 1).coerceAtLeast(0)) + d)
     }
     val enfocadoJuego = carrusel.getOrNull(f)
-    fun detalles() { enfocadoJuego?.id?.let { juegos.ficha = it } }
+    fun detalles() { enfocadoJuego?.id?.let { juegos.abrirFicha(it, carrusel.mapNotNull { j -> j.id }, OrigenFicha.Carrusel) } }
+    // al pasar de juego en su página (LB / RB), el carrusel de atrás sigue al juego que se ve
+    LaunchedEffect(juegos.ficha) {
+        val id = juegos.ficha ?: return@LaunchedEffect
+        if (juegos.origenFicha != OrigenFicha.Carrusel) return@LaunchedEffect
+        val i = carrusel.indexOfFirst { it.id == id }
+        if (i >= 0) { estado.enfocadoInicio = i; idFoco = id }
+    }
     fun jugar() { enfocadoJuego?.id?.let { iniciarConStart(motores, juegos, it) } }
     fun favorito() { enfocadoJuego?.id?.let { id -> motor.ponerFavorito(id, !enfocadoJuego.favorito) } }
     val mapaPanel = rememberMapaEnfoque()

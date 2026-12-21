@@ -33,6 +33,11 @@ internal data class InfoSteam(
     /** Se buscó y no está en Steam (para no volver a buscar en cada arranque). */
     val sinSteam: Boolean = false,
     val revisadoMs: Long = System.currentTimeMillis(),
+    /**
+     * false: solo se sabe su app de Steam, su nombre y su precio (lo que da la búsqueda: con eso ya se ve su portada);
+     * faltan sus géneros, su fecha y sus reseñas, que se piden aparte cuando el juego está en pantalla.
+     */
+    val completo: Boolean = true,
 ) {
     /** % de reseñas positivas (con al menos 10 reseñas). */
     val porcentaje: Int? get() {
@@ -53,7 +58,7 @@ internal data class InfoSteam(
         .put("descuento", descuento).put("gratis", gratis)
         .put("descripcion", descripcion ?: JSONObject.NULL)
         .put("positivas", positivas ?: JSONObject.NULL).put("negativas", negativas ?: JSONObject.NULL)
-        .put("sinSteam", sinSteam).put("revisadoMs", revisadoMs)
+        .put("sinSteam", sinSteam).put("revisadoMs", revisadoMs).put("completo", completo)
 
     companion object {
         fun fromJson(o: JSONObject): InfoSteam = InfoSteam(
@@ -73,6 +78,7 @@ internal data class InfoSteam(
             negativas = if (o.isNull("negativas") || !o.has("negativas")) null else o.optInt("negativas"),
             sinSteam = o.optBoolean("sinSteam"),
             revisadoMs = o.optLong("revisadoMs"),
+            completo = o.optBoolean("completo", true),
         )
     }
 }
@@ -101,16 +107,22 @@ internal data class PreciosJuego(val ofertas: List<OfertaTienda>, val revisadoMs
     }
 }
 
+/** Lo que da la búsqueda de Steam de un juego: su app, su nombre y (si se vende) su precio en centavos de peso. */
+internal data class CoincidenciaSteam(val id: String, val nombre: String, val precioCentavos: Int? = null, val descuento: Int = 0)
+
 /** El precio más bajo entre Steam, GOG, Fanatical y Humble, en pesos. */
 internal data class PrecioMasBajo(val pesos: Double, val tienda: String, val enOferta: Boolean, val enlace: String)
 
 /** Lectura de las respuestas de Steam, SteamSpy, CheapShark y Frankfurter (aparte, para probarlas sin red). */
 internal object LecturaCatalogo {
     /** storesearch: el juego que mejor coincide con el nombre (o null). */
-    fun mejorCoincidencia(json: JSONObject, nombre: String): Pair<String, String>? {
+    fun mejorCoincidencia(json: JSONObject, nombre: String): Pair<String, String>? = coincidencia(json, nombre)?.let { it.id to it.nombre }
+
+    /** storesearch con lo que ya trae: su app, su nombre y su precio en pesos (cc=MX). */
+    fun coincidencia(json: JSONObject, nombre: String): CoincidenciaSteam? {
         val items = json.optJSONArray("items") ?: return null
         val buscado = DownloadSourceParser.normalize(nombre)
-        var mejor: Triple<String, String, Double>? = null
+        var mejor: Pair<CoincidenciaSteam, Double>? = null
         for (i in 0 until items.length()) {
             val it = items.optJSONObject(i) ?: continue
             if (it.optString("type", "app") != "app") continue
@@ -118,9 +130,15 @@ internal object LecturaCatalogo {
             val n = it.optString("name")
             val clave = DownloadSourceParser.normalize(n)
             val s = if (clave == buscado) 1.0 else HowLongToBeat.similarity(clave, buscado)
-            if (s >= 0.85 && (mejor == null || s > mejor.third)) mejor = Triple(id, n, s)
+            if (s >= 0.85 && (mejor == null || s > mejor.second)) {
+                val precio = it.optJSONObject("price")?.takeIf { p -> p.optString("currency") == "MXN" }
+                val final = precio?.optInt("final", -1)?.takeIf { c -> c >= 0 }
+                val inicial = precio?.optInt("initial", -1)?.takeIf { c -> c > 0 }
+                val descuento = if (final != null && inicial != null && inicial > final) Math.round((inicial - final) * 100f / inicial) else 0
+                mejor = CoincidenciaSteam(id, n, final, descuento) to s
+            }
         }
-        return mejor?.let { it.first to it.second }
+        return mejor?.first
     }
 
     /** appdetails (cc=mx, l=spanish). */
@@ -246,10 +264,12 @@ internal object FuentesDatos {
         }
     }
 
-    fun buscarEnSteam(nombre: String): Pair<String, String>? {
+    fun buscarEnSteam(nombre: String): Pair<String, String>? = buscarCoincidencia(nombre)?.let { it.id to it.nombre }
+
+    fun buscarCoincidencia(nombre: String): CoincidenciaSteam? {
         turno("steam")
         val url = "https://store.steampowered.com/api/storesearch/?" + Http.query(mapOf("term" to nombre, "l" to "spanish", "cc" to "MX"))
-        return LecturaCatalogo.mejorCoincidencia(Http.getJson(url), nombre)
+        return LecturaCatalogo.coincidencia(Http.getJson(url), nombre)
     }
 
     fun detallesSteam(appId: String): InfoSteam? {

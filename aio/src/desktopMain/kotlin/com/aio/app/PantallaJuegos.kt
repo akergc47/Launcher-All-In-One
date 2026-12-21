@@ -13,7 +13,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,7 +59,11 @@ import com.aio.juegos.DescargaDescubrir
 import com.aio.juegos.claveOpcion
 import com.aio.juegos.VistaCatalogo
 import com.aio.juegos.TarjetaDescubrir
-import com.aio.juegos.PanelFiltrosDescubrir
+import com.aio.juegos.OpcionMenu
+import com.aio.juegos.OrdenDescubrir
+import com.aio.juegos.OrdenBiblioteca
+import com.aio.juegos.OrigenFicha
+import com.aio.juegos.claveOpcionMenu
 import com.aio.juegos.OpcionDescarga
 import com.aio.juegos.NombresCatalogo
 import com.aio.juegos.JuegoCatalogo
@@ -113,9 +120,9 @@ internal fun iniciarConStart(m: MotoresJuegos, estado: EstadoJuegos, id: String)
  * la página de descarga de un juego de Descubrir y los avisos.
  */
 @Composable
-internal fun CapasDeJuegos(m: MotoresJuegos, estado: EstadoJuegos, abrirEnlace: (String) -> Unit) {
-    m.descubrir.juego(estado.descarga)?.let { j -> PantallaDescarga(m, estado, j, abrirEnlace) }
-    m.biblioteca.juego(estado.ficha)?.let { g -> PantallaFicha(m, estado, g) }
+internal fun CapasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuegos, abrirEnlace: (String) -> Unit) {
+    m.descubrir.juego(estado.descarga)?.let { j -> PantallaDescarga(app, m, estado, j, abrirEnlace) }
+    m.biblioteca.juego(estado.ficha)?.let { g -> PantallaFicha(app, m, estado, g) }
     estado.agregar?.takeIf { estado.lossless }?.let { e -> PantallaLossless(m, estado, e) }
     m.biblioteca.juego(estado.iniciandoConStart)?.let { g ->
         // «Reducir animaciones sin cargador»: sin cargador, se abre sin animación
@@ -127,41 +134,81 @@ internal fun CapasDeJuegos(m: MotoresJuegos, estado: EstadoJuegos, abrirEnlace: 
     m.biblioteca.error?.let { Aviso(it, AioColores.Naranja) { m.biblioteca.error = null } }
 }
 
-/** La página de un juego con sus acciones de verdad. */
+/** Abre Juegos en una de sus pestañas (la barra de arriba de la página de un juego): cierra la página y va a esa pestaña. */
+internal fun irAPestanaDeJuegos(app: EstadoAio, estado: EstadoJuegos, p: PestanaJuegos) {
+    estado.ficha = null
+    estado.descarga = null
+    estado.abrirPestana(p)
+    app.seccion = Seccion.Juegos
+}
+
+/**
+ * La página de un juego con sus acciones de verdad. LB y RB pasan al juego de al lado de la lista de donde se abrió
+ * (Biblioteca, Carrusel o Descubrir) con su orden y sus filtros; la página se reconstruye con una entrada corta que viene
+ * del lado hacia donde se va, y el enfoque se queda en el mismo botón.
+ */
 @Composable
-private fun PantallaFicha(m: MotoresJuegos, estado: EstadoJuegos, g: Game) {
+private fun PantallaFicha(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuegos, g: Game) {
     val motor = m.biblioteca
     val p = m.preferencias
-    val ficha = remember(g.id) {
-        val reducir = m.reducirAnimaciones()
-        EstadoFicha(g.userRating ?: 0, g.favorite).apply {
-            animarEntrada = p.portadaAlAbrir && !reducir
-            chispas = p.favoritoChispas && !reducir
-            portadaAnimada = p.portadasAnimadas && p.animadasEnFicha && !reducir
-            transiciones = if (reducir) com.aio.juegos.Transiciones.Ninguna else p.transiciones
+    val mapaPagina = remember { com.aio.entrada.MapaEnfoque() }
+    // hacia dónde se va (-1: el anterior, 1: el siguiente, 0: se abrió) y dónde estaba el enfoque, para ponerlo igual en la página nueva
+    var direccion by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var enfoqueGuardado by remember { mutableStateOf<Any?>(null) }
+    val anterior = estado.juegoAlLado(g.id, -1)?.takeIf { motor.juego(it) != null }
+    val siguiente = estado.juegoAlLado(g.id, 1)?.takeIf { motor.juego(it) != null }
+    fun pasarA(id: String?, d: Int) {
+        if (id == null) return
+        enfoqueGuardado = mapaPagina.enfocado
+        direccion = d
+        estado.ficha = id
+        com.aio.ui.SonidosNavegacion.mover()
+    }
+    // al pasar a otro juego, el enfoque vuelve al mismo botón cuando la página nueva ya los tiene
+    LaunchedEffect(g.id) {
+        val k = enfoqueGuardado ?: return@LaunchedEffect
+        androidx.compose.runtime.withFrameNanos { }
+        androidx.compose.runtime.withFrameNanos { }
+        mapaPagina.enfocado = k
+        enfoqueGuardado = null
+    }
+    androidx.compose.runtime.key(g.id) {
+        val ficha = remember(g.id) {
+            val reducir = m.reducirAnimaciones()
+            EstadoFicha(g.userRating ?: 0, g.favorite).apply {
+                animarEntrada = p.portadaAlAbrir && !reducir
+                chispas = p.favoritoChispas && !reducir
+                portadaAnimada = p.portadasAnimadas && p.animadasEnFicha && !reducir
+                transiciones = if (reducir) com.aio.juegos.Transiciones.Ninguna else p.transiciones
+            }
         }
+        // RT: abrir el juego con la animación de inicio (antes era Start; Menú ahora abre el menú lateral)
+        ManejarEntrada { e ->
+            if (e.tipo == TipoEvento.Pulsar && e.boton == Boton.RT) { iniciarConStart(m, estado, g.id); true } else false
+        }
+        // calificaciones (con OpenCritic si tienes su clave) y cuánto dura, si aún no se saben
+        LaunchedEffect(g.id) { if (m.enLinea) motor.completarFicha(g.id) }
+        val datos = remember(g, motor.juegos, motor.sesiones, motor.amigos.amigos, motor.amigos.porJuego) {
+            fichaDe(g, motor.juegos, motor.sesiones, motor.amigos.enFicha(g))
+        }
+        FichaJuego(
+            datos, ficha, Modifier.fillMaxSize(),
+            AccionesFicha(
+                alCerrar = { estado.ficha = null },
+                alJugar = { ficha.iniciando = true; motor.jugar(g.id) },
+                alCalificar = { motor.calificar(g.id, it) },
+                alFavorito = { motor.ponerFavorito(g.id, it) },
+                alAbrirCarpeta = { motor.abrirCarpeta(g.id) },
+                alGuardarDatos = { motor.editar(g.id, it) },
+                alAbrirSimilar = { direccion = 0; estado.ficha = it.id },
+                alAnterior = if (anterior != null) ({ pasarA(anterior, -1) }) else null,
+                alSiguiente = if (siguiente != null) ({ pasarA(siguiente, 1) }) else null,
+                alIrAPestana = { irAPestanaDeJuegos(app, estado, it) },
+            ),
+            mapaPagina = mapaPagina,
+            direccion = direccion,
+        )
     }
-    // RT: abrir el juego con la animación de inicio (antes era Start; Menú ahora abre el menú lateral)
-    ManejarEntrada { e ->
-        if (e.tipo == TipoEvento.Pulsar && e.boton == Boton.RT) { iniciarConStart(m, estado, g.id); true } else false
-    }
-    // calificaciones (con OpenCritic si tienes su clave) y cuánto dura, si aún no se saben
-    LaunchedEffect(g.id) { if (m.enLinea) motor.completarFicha(g.id) }
-    val datos = remember(g, motor.juegos, motor.sesiones, motor.amigos.amigos, motor.amigos.porJuego) {
-        fichaDe(g, motor.juegos, motor.sesiones, motor.amigos.enFicha(g))
-    }
-    FichaJuego(
-        datos, ficha, Modifier.fillMaxSize(),
-        AccionesFicha(
-            alCerrar = { estado.ficha = null },
-            alJugar = { ficha.iniciando = true; motor.jugar(g.id) },
-            alCalificar = { motor.calificar(g.id, it) },
-            alFavorito = { motor.ponerFavorito(g.id, it) },
-            alAbrirCarpeta = { motor.abrirCarpeta(g.id) },
-            alGuardarDatos = { motor.editar(g.id, it) },
-            alAbrirSimilar = { estado.ficha = it.id },
-        ),
-    )
 }
 
 /** Un aviso abajo al centro (5 s): verde lo que salió bien, naranja lo que falló. */
@@ -179,9 +226,10 @@ private fun Aviso(texto: String, color: androidx.compose.ui.graphics.Color, alCe
 }
 
 /**
- * Las pestañas de Juegos con su mapa de enfoque: LT/RT cambian de pestaña (en Descubrir cambian el orden, como dicen
- * sus pistas); B sale de la caja de búsqueda, cierra el panel abierto y, si no hay nada abierto, abre el menú lateral
- * (de ahí se va a otra sección). X sobre una portada de la Biblioteca la abre con la animación de inicio.
+ * Las pestañas de Juegos con su mapa de enfoque: LT/RT cambian de pestaña (en todas, también en Descubrir); LB/RB cambian
+ * el orden en Biblioteca y Descubrir; B sale de la caja de búsqueda, cierra el panel o el menú abierto y, si no hay nada
+ * abierto, abre el menú lateral (de ahí se va a otra sección). X sobre una portada de la Biblioteca la abre con la
+ * animación de inicio. Los filtros y el orden se abren aparte: tienen su propio mapa (A elige, B cierra).
  */
 @Composable
 private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuegos, todos: List<JuegoBiblioteca>, abrirEnlace: (String) -> Unit) {
@@ -191,24 +239,53 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
     val b = estado.biblioteca
     val d = estado.descubrir
     val enDescubrir = estado.pestana == PestanaJuegos.Descubrir
-    val panelDescubrir = enDescubrir && d.panelFiltros
+    val enBiblioteca = estado.pestana == PestanaJuegos.Biblioteca
+    val superpuestoDescubrir = enDescubrir && (d.panelFiltros || d.menuOrden)
+    val menuBiblioteca = enBiblioteca && b.menuOrden
     // con la página de un juego o de descarga encima, las pestañas no reciben botones
     val libre = estado.ficha == null && estado.descarga == null && !estado.lossless && estado.iniciandoConStart == null
     val enAgregar = estado.pestana == PestanaJuegos.Agregar
     val catalogo = rememberCatalogo(m, d)
+    // la ventana de portadas de Descubrir: cada cambio de búsqueda, filtros u orden empieza otra vez desde la primera página
+    var firma by remember { mutableStateOf(d.firma()) }
+    LaunchedEffect(d.firma()) {
+        if (d.firma() != firma) { firma = d.firma(); d.paginas = 1; d.desplazamiento.scrollTo(0) }
+    }
     // Buscar desde el menú lateral: el enfoque va a la caja de búsqueda (A escribe)
     LaunchedEffect(estado.pedirBusqueda, estado.pestana) {
         if (estado.pedirBusqueda && libre) { mapa.enfocado = "buscar"; estado.pedirBusqueda = false }
     }
-    ManejarMapa(mapa, activa = libre && !panelDescubrir) { e ->
+    // al pasar de juego en su página, la lista de atrás sigue al juego que se ve (al volver con B está ahí)
+    LaunchedEffect(estado.ficha, estado.descarga) {
+        val id = estado.ficha ?: estado.descarga ?: return@LaunchedEffect
+        when (estado.origenFicha) {
+            OrigenFicha.Biblioteca -> if (estado.ficha != null) mapa.enfocado = "juego:$id"
+            OrigenFicha.Descubrir -> if (estado.descarga != null) d.enfocarId = id
+            OrigenFicha.Carrusel -> {}
+        }
+    }
+    fun cerrarMenusDeOrden() {
+        d.menuOrden = false; b.menuOrden = false
+        runCatching { focoRaiz?.requestFocus() }
+    }
+    ManejarMapa(mapa, activa = libre && !superpuestoDescubrir && !menuBiblioteca) { e ->
         if (e.tipo != TipoEvento.Pulsar) return@ManejarMapa false
         when (e.boton) {
-            Boton.LT -> { if (enDescubrir) d.moverOrden(-1) else estado.moverPestana(-1); true }
-            Boton.RT -> { if (enDescubrir) d.moverOrden(1) else estado.moverPestana(1); true }
+            Boton.LT -> { estado.moverPestana(-1); true }
+            Boton.RT -> { estado.moverPestana(1); true }
+            Boton.LB, Boton.RB -> {
+                val dir = if (e.boton == Boton.LB) -1 else 1
+                when {
+                    enDescubrir -> d.moverOrden(dir, catalogo.todas)
+                    enBiblioteca -> b.moverOrden(dir)
+                    else -> return@ManejarMapa false
+                }
+                true
+            }
             Boton.Y -> {
                 when (estado.pestana) {
-                    PestanaJuegos.Biblioteca -> b.panelAbierto = !b.panelAbierto
-                    PestanaJuegos.Descubrir -> d.panelFiltros = true
+                    PestanaJuegos.Biblioteca -> { b.menuOrden = false; b.panelAbierto = !b.panelAbierto }
+                    PestanaJuegos.Descubrir -> { d.menuOrden = false; d.panelFiltros = true }
                     // Descargas: Y va a la búsqueda
                     PestanaJuegos.Descargas -> {
                         estado.descargas.modo = ModoDescargas.Buscar
@@ -254,23 +331,26 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
             else -> false
         }
     }
-    // el panel «Filtrar y ordenar» de Descubrir tiene su propio mapa (A elige, B cierra)
-    ManejarMapa(mapaPanel, activa = libre && panelDescubrir) { e ->
-        if (e.tipo == TipoEvento.Pulsar && (e.boton == Boton.B || e.boton == Boton.Y)) {
-            runCatching { focoRaiz?.requestFocus() }
+    // el panel de filtros o el menú de orden de Descubrir (y el menú de orden de la Biblioteca): su mapa (A elige, B cierra)
+    ManejarMapa(mapaPanel, activa = libre && (superpuestoDescubrir || menuBiblioteca)) { e ->
+        if (e.tipo == TipoEvento.Pulsar && (e.boton == Boton.B || (e.boton == Boton.Y && d.panelFiltros))) {
+            val eraMenu = d.menuOrden || b.menuOrden
             d.panelFiltros = false
+            cerrarMenusDeOrden()
+            mapaPanel.enfocado = null
+            if (eraMenu) mapa.enfocado = if (enDescubrir) "ordenDescubrir" else "orden"
             true
         } else false
     }
-    val encima: (@Composable () -> Unit)? = if (panelDescubrir) {
-        {
-            CompositionLocalProvider(LocalMapaEnfoque provides mapaPanel) {
-                PanelFiltrosDescubrir(d, m.descubrir.fuentes.filter { it.enabled }.map { it.name }, catalogo.visibles.size, { d.panelFiltros = false })
-            }
+    // al abrir el menú de orden el enfoque queda en el orden que está puesto
+    LaunchedEffect(d.menuOrden, b.menuOrden) {
+        when {
+            d.menuOrden -> mapaPanel.enfocado = claveOpcionMenu(d.ordenEfectivo(catalogo.todas).name)
+            b.menuOrden -> mapaPanel.enfocado = claveOpcionMenu(b.orden.name)
         }
-    } else null
+    }
     CompositionLocalProvider(LocalMapaEnfoque provides mapa) {
-        PaginaJuegos(estado.pestana, alElegirPestana = { estado.pestana = it }, encima = encima, conAgregar = estado.agregar != null) { mod ->
+        PaginaJuegos(estado.pestana, alElegirPestana = { estado.pestana = it }, conAgregar = estado.agregar != null) { mod ->
             when (estado.pestana) {
                 PestanaJuegos.Biblioteca -> {
                     val visibles = remember(todos, b.busqueda, b.mostrar, b.tiendas, b.categorias, b.tiempos, b.calificaciones, b.orden) { b.aplicar(todos) }
@@ -284,8 +364,12 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
                     }
                     BibliotecaJuegos(
                         b, visibles, visibles.size, mod,
-                        acciones = AccionesBiblioteca(alAbrir = { estado.ficha = it.id }, alAgregarApp = { abrirAgregar(m, estado) }),
+                        acciones = AccionesBiblioteca(
+                            alAbrir = { estado.abrirFicha(it.id, visibles.map { j -> j.id }, OrigenFicha.Biblioteca) },
+                            alAgregarApp = { abrirAgregar(m, estado) },
+                        ),
                         aviso = aviso,
+                        mapaMenu = mapaPanel,
                     )
                 }
                 PestanaJuegos.Descubrir -> {
@@ -299,8 +383,6 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
                         catalogo.visibles.isEmpty() -> "Ningún juego coincide con estos filtros."
                         else -> null
                     }
-                    // los que se ven primero piden sus datos (géneros, reseñas, precio) antes que los demás
-                    LaunchedEffect(catalogo.visibles) { md.pedir(catalogo.visibles.take(48).map { it.id }) }
                     val destacados = catalogo.destacados
                     LaunchedEffect(destacados.size) {
                         while (destacados.size > 1) {
@@ -308,19 +390,32 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
                             d.destacado = (d.destacado + 1) % destacados.size
                         }
                     }
+                    val ordenActivo = d.ordenEfectivo(catalogo.todas)
                     DescubrirJuegos(
                         d, catalogo.visibles, destacados.getOrNull(d.destacado % destacados.size.coerceAtLeast(1)), mod,
                         acciones = AccionesDescubrir(
-                            alVer = { estado.descarga = it.id },
+                            alVer = { estado.abrirDescarga(it.id, catalogo.visibles.map { t -> t.id }) },
                             alDescargar = { descargarMejor(m, estado, it.id) },
                             alComprar = { t -> md.precio(t.id)?.let { abrirEnlace(it.enlace) } ?: run { estado.aviso = "Todavía no sabemos dónde se vende ${t.nombre}." } },
-                            alVerDestacado = { destacados.getOrNull(d.destacado % destacados.size.coerceAtLeast(1))?.id?.let { estado.descarga = it } },
+                            alVerDestacado = { destacados.getOrNull(d.destacado % destacados.size.coerceAtLeast(1))?.id?.let { estado.abrirDescarga(it, catalogo.visibles.map { t -> t.id }) } },
                             alDescargarDestacado = { destacados.getOrNull(d.destacado % destacados.size.coerceAtLeast(1))?.id?.let { descargarMejor(m, estado, it) } },
                             alComprarDestacado = {
                                 destacados.getOrNull(d.destacado % destacados.size.coerceAtLeast(1))?.id?.let { id -> md.precio(id)?.let { abrirEnlace(it.enlace) } }
                             },
+                            // solo los juegos que se ven (y una fila de margen) piden sus datos a Steam; si el filtro u orden los necesita, también los primeros sin consultar
+                            alPedirDatos = { ids -> md.pedir(ids, if (d.usaSteam()) d.candidatasSinDatos(catalogo.todas, 120) else emptyList()) },
                         ),
                         aviso = aviso,
+                        catalogo = catalogo.todas,
+                        fuentesDisponibles = md.fuentes.filter { it.enabled }.map { it.name },
+                        ordenes = d.ordenesOfrecidos(catalogo.todas).map { OpcionMenu(it.name, it.titulo, it == ordenActivo) },
+                        alElegirOrden = { o ->
+                            d.orden = OrdenDescubrir.valueOf(o.id)
+                            d.menuOrden = false
+                            mapaPanel.enfocado = null
+                            mapa.enfocado = "ordenDescubrir"
+                        },
+                        mapaPanel = mapaPanel,
                     )
                 }
                 PestanaJuegos.Descargas -> PestanaDescargas(app, m, estado, mod)
@@ -353,7 +448,8 @@ private fun PestanaEstadisticas(m: MotoresJuegos, e: EstadoEstadisticas, mod: Mo
 }
 
 /** El catálogo de Descubrir ya armado: tarjetas con lo que se sabe, las que se ven y los destacados. */
-private class Catalogo(val visibles: List<TarjetaDescubrir>, val destacados: List<DestacadoDescubrir>)
+/** [todas]: todo el catálogo armado; [visibles]: lo que pasa la búsqueda y los filtros, ya en orden. */
+private class Catalogo(val todas: List<TarjetaDescubrir>, val visibles: List<TarjetaDescubrir>, val destacados: List<DestacadoDescubrir>)
 
 @Composable
 private fun rememberCatalogo(m: MotoresJuegos, d: EstadoDescubrir): Catalogo {
@@ -370,10 +466,10 @@ private fun rememberCatalogo(m: MotoresJuegos, d: EstadoDescubrir): Catalogo {
         }
     }
     val visibles = remember(
-        tarjetas, d.busqueda, d.orden, d.fuentes, d.soloTiendas, d.tipos, d.generos, d.pesos, d.calificaciones, d.lanzamientos, d.precios, d.sagas, d.sagaEscrita,
+        tarjetas, d.busqueda, d.orden, d.fuentes, d.tipos, d.generos, d.pesos, d.calificaciones, d.lanzamientos, d.precios,
     ) { d.aplicar(tarjetas) }
     val destacados = remember(md.juegos, md.datos, md.precios, md.tipoCambio) { VistaCatalogo.destacados(md.juegos, md.datos) { md.precio(it) } }
-    return Catalogo(visibles, destacados)
+    return Catalogo(tarjetas, visibles, destacados)
 }
 
 /** Descarga un juego del catálogo desde su mejor fuente (la favorita o la más confiable), al principio de la cola. */
@@ -387,8 +483,18 @@ private fun descargarMejor(m: MotoresJuegos, estado: EstadoJuegos, clave: String
 
 /** La página de descarga de un juego de Descubrir, con la cola de verdad. */
 @Composable
-private fun PantallaDescarga(m: MotoresJuegos, estado: EstadoJuegos, j: JuegoCatalogo, abrirEnlace: (String) -> Unit) {
+private fun PantallaDescarga(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuegos, j: JuegoCatalogo, abrirEnlace: (String) -> Unit) {
     val md = m.descubrir
+    // LB / RB: el juego de al lado de la lista de Descubrir (con su orden y filtros); la página entra desde ese lado
+    var direccion by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val anterior = estado.juegoAlLado(j.clave, -1)?.takeIf { md.juego(it) != null }
+    val siguiente = estado.juegoAlLado(j.clave, 1)?.takeIf { md.juego(it) != null }
+    fun pasarA(id: String?, d: Int) {
+        if (id == null) return
+        direccion = d
+        estado.descarga = id
+        com.aio.ui.SonidosNavegacion.mover()
+    }
     val dl = m.descargas
     val e = remember(j.clave) { EstadoDescarga() }
     val mapa = rememberMapaEnfoque()
@@ -435,12 +541,19 @@ private fun PantallaDescarga(m: MotoresJuegos, estado: EstadoJuegos, j: JuegoCat
         alPausar = { actual?.let { if (it.state == DownloadState.PAUSED) dl.reanudar(it.id) else dl.pausar(it.id) } },
         alCancelar = { actual?.let { dl.cancelar(it.id) } },
         alVerCola = { estado.descarga = null; estado.abrirPestana(PestanaJuegos.Descargas) },
+        alAnterior = if (anterior != null) ({ pasarA(anterior, -1) }) else null,
+        alSiguiente = if (siguiente != null) ({ pasarA(siguiente, 1) }) else null,
+        alIrAPestana = { irAPestanaDeJuegos(app, estado, it) },
     )
     ManejarMapa(mapa, activa = estado.ficha == null && !e.panelFiltro) { ev ->
         if (ev.tipo != TipoEvento.Pulsar) return@ManejarMapa false
         when (ev.boton) {
             Boton.X -> { enfocada()?.let { descargar(it, false) }; true }
             Boton.Y -> { enfocada()?.let { acciones.alDespues(it) }; true }
+            Boton.LB -> { acciones.alAnterior?.invoke(); true }
+            Boton.RB -> { acciones.alSiguiente?.invoke(); true }
+            Boton.LT -> { irAPestanaDeJuegos(app, estado, PestanaJuegos.Biblioteca); true }
+            Boton.RT -> { irAPestanaDeJuegos(app, estado, PestanaJuegos.Descargas); true }
             Boton.B -> { runCatching { focoRaiz?.requestFocus() }; estado.descarga = null; true }
             else -> false
         }
@@ -449,7 +562,7 @@ private fun PantallaDescarga(m: MotoresJuegos, estado: EstadoJuegos, j: JuegoCat
         if (ev.tipo == TipoEvento.Pulsar && ev.boton == Boton.B) { e.panelFiltro = false; true } else false
     }
     CompositionLocalProvider(LocalMapaEnfoque provides mapa) {
-        DescargaDescubrir(datos, e, Modifier.fillMaxSize(), acciones, favorito = favorito, mapaFiltro = mapaFiltro)
+        DescargaDescubrir(datos, e, Modifier.fillMaxSize(), acciones, favorito = favorito, mapaFiltro = mapaFiltro, direccion = direccion)
     }
 }
 

@@ -1,0 +1,181 @@
+package com.aio.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import com.aio.datos.Rutas
+import com.aio.juegos.motor.Http
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.nio.file.Files
+import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * Portadas ligeras de Descubrir: de cada portada se guarda una miniatura de [ANCHO] px de ancho (JPEG de calidad media,
+ * unos 20-40 KB) en la carpeta de imágenes bajadas, y en memoria solo se guardan las miniaturas ya decodificadas
+ * (hasta [MAXIMO_MEMORIA] bytes). Una portada se baja solo cuando el que la pide (una portada que entra en pantalla) la
+ * pide, y si sale de pantalla antes de terminar, la descarga se cancela.
+ */
+object Miniaturas {
+    const val ANCHO = 300
+    private const val CALIDAD_JPEG = 72
+    private const val MAXIMO_MEMORIA = 80L * 1024 * 1024
+
+    /** Cuántas portadas se pidieron a internet, cuántas se leyeron de la miniatura guardada y cuántas se cancelaron (lo mide la prueba). */
+    val descargadas = AtomicInteger(0)
+    val deDisco = AtomicInteger(0)
+    val canceladas = AtomicInteger(0)
+
+    /** Bajar una portada: devuelve sus bytes. Las pruebas lo cambian por uno sin red. [cancelado] avisa si ya no hace falta. */
+    @Volatile var descargador: (url: String, cancelado: () -> Boolean) -> ByteArray = { url, cancelado -> bajarBytes(url, cancelado) }
+
+    /** La carpeta de las miniaturas (la de las imágenes bajadas; las pruebas usan una temporal). */
+    @Volatile var carpeta: File = File(Rutas.datos, "Juegos/Manifiestos/imagenes")
+
+    private val bajadas = Semaphore(4)
+    private val fallidas: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
+
+    private val memoria = object : LinkedHashMap<String, ImageBitmap>(64, 0.75f, true) {}
+    private var bytesEnMemoria = 0L
+
+    fun reiniciarContadores() { descargadas.set(0); deDisco.set(0); canceladas.set(0) }
+
+    /** Vacía la memoria y las fallidas (las pruebas). */
+    fun vaciarMemoria() = synchronized(memoria) { memoria.clear(); bytesEnMemoria = 0L; fallidas.clear() }
+
+    fun enMemoria(url: String): ImageBitmap? = synchronized(memoria) { memoria[url] }
+
+    private fun guardarEnMemoria(url: String, imagen: ImageBitmap) = synchronized(memoria) {
+        val previa = memoria.put(url, imagen)
+        if (previa != null) bytesEnMemoria -= bytes(previa)
+        bytesEnMemoria += bytes(imagen)
+        val it = memoria.entries.iterator()
+        while (bytesEnMemoria > MAXIMO_MEMORIA && it.hasNext()) {
+            val e = it.next()
+            if (e.key == url) continue
+            bytesEnMemoria -= bytes(e.value)
+            it.remove()
+        }
+    }
+
+    private fun bytes(i: ImageBitmap) = i.width.toLong() * i.height * 4
+
+    private fun archivoMiniatura(url: String): File {
+        val hash = MessageDigest.getInstance("SHA-1").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }
+        return File(carpeta, "mini_${hash}_$ANCHO.jpg")
+    }
+
+    private fun esRemota(u: String) = u.startsWith("http://", true) || u.startsWith("https://", true)
+
+    /**
+     * La miniatura de [url] (una dirección o un archivo): de la memoria, de su archivo en disco o, si no está, se baja,
+     * se reduce y se guarda. null si no se pudo. Se cancela con la corrutina que la pide.
+     */
+    suspend fun cargar(url: String): ImageBitmap? {
+        enMemoria(url)?.let { return it }
+        if (url in fallidas) return null
+        return try {
+            withContext(Dispatchers.IO) {
+                val mini = archivoMiniatura(url)
+                if (mini.isFile) {
+                    val leida = runCatching { decodificar(mini.readBytes()) }.getOrNull()
+                    if (leida != null) {
+                        deDisco.incrementAndGet()
+                        if (System.currentTimeMillis() - mini.lastModified() > 86_400_000L) mini.setLastModified(System.currentTimeMillis())
+                        guardarEnMemoria(url, leida)
+                        return@withContext leida
+                    }
+                    mini.delete()
+                }
+                val original: ByteArray = if (esRemota(url)) {
+                    bajadas.withPermit {
+                        // otra portada igual pudo terminar mientras esperaba el turno
+                        enMemoria(url)?.let { return@withContext it }
+                        ensureActive()
+                        val job = currentCoroutineContext()
+                        descargadas.incrementAndGet()
+                        descargador(url) { !job.isActive }
+                    }
+                } else {
+                    val f = File(url)
+                    if (!f.isFile) { fallidas += url; return@withContext null }
+                    f.readBytes()
+                }
+                ensureActive()
+                val reducida = reducir(original) ?: run { fallidas += url; return@withContext null }
+                runCatching {
+                    carpeta.mkdirs()
+                    val temp = File(mini.parentFile, mini.name + ".part")
+                    temp.writeBytes(reducida.first)
+                    Files.move(temp.toPath(), mini.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                }
+                guardarEnMemoria(url, reducida.second)
+                reducida.second
+            }
+        } catch (e: CancellationException) {
+            canceladas.incrementAndGet()
+            throw e
+        } catch (e: Exception) {
+            fallidas += url
+            null
+        }
+    }
+
+    private fun decodificar(bytes: ByteArray): ImageBitmap =
+        org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap()
+
+    /** La imagen reducida a [ANCHO] px de ancho (si es más ancha) y recodificada: sus bytes y su bitmap. */
+    internal fun reducir(original: ByteArray): Pair<ByteArray, ImageBitmap>? = runCatching {
+        val imagen = org.jetbrains.skia.Image.makeFromEncoded(original)
+        val w = minOf(ANCHO, imagen.width)
+        val h = maxOf(1, Math.round(imagen.height * w.toFloat() / imagen.width))
+        val lienzo = org.jetbrains.skia.Surface.makeRasterN32Premul(w, h)
+        lienzo.canvas.drawImageRect(
+            imagen, org.jetbrains.skia.Rect.makeWH(imagen.width.toFloat(), imagen.height.toFloat()),
+            org.jetbrains.skia.Rect.makeWH(w.toFloat(), h.toFloat()),
+            org.jetbrains.skia.FilterMipmap(org.jetbrains.skia.FilterMode.LINEAR, org.jetbrains.skia.MipmapMode.LINEAR), null, true,
+        )
+        val reducida = lienzo.makeImageSnapshot()
+        val bytes = reducida.encodeToData(org.jetbrains.skia.EncodedImageFormat.JPEG, CALIDAD_JPEG)?.bytes ?: return@runCatching null
+        bytes to reducida.toComposeImageBitmap()
+    }.getOrNull()
+
+    private fun bajarBytes(url: String, cancelado: () -> Boolean): ByteArray {
+        val temp = Files.createTempFile("aio-portada", ".img")
+        try {
+            Http.download(url, temp, isCancelled = cancelado)
+            return Files.readAllBytes(temp)
+        } finally {
+            runCatching { Files.deleteIfExists(temp) }
+        }
+    }
+}
+
+/**
+ * Una portada ligera: pide su miniatura solo mientras [cargar] es true (la portada está en pantalla o a una fila de
+ * estarlo). Si [cargar] pasa a false o la portada sale de la composición antes de terminar, la descarga se cancela.
+ */
+@Composable
+fun ImagenMiniatura(ubicacion: String, cargar: Boolean, modifier: Modifier = Modifier) {
+    var imagen by remember(ubicacion) { mutableStateOf(Miniaturas.enMemoria(ubicacion)) }
+    LaunchedEffect(ubicacion, cargar) {
+        if (imagen == null && cargar) imagen = Miniaturas.cargar(ubicacion)
+    }
+    imagen?.let { Image(it, contentDescription = null, modifier = modifier, contentScale = ContentScale.Crop) }
+}

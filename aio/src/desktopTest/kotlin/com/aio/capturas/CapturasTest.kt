@@ -246,11 +246,11 @@ class CapturasTest {
         }
         capturar("JuegosDescubrirFiltros", 1440, 900) {
             val e = estadoDescubrir(panel = true)
-            PaginaJuegos(
-                PestanaJuegos.Descubrir,
-                encima = { PanelFiltrosDescubrir(e, listOf("Mi fuente 1", "Mi fuente 2"), 9870, {}, LocalDate.of(2026, 6, 1)) },
-            ) { m ->
-                DescubrirJuegos(e, MuestraDescubrir.tarjetas, MuestraDescubrir.destacado, m, enfocadoSinMapa = 3)
+            PaginaJuegos(PestanaJuegos.Descubrir) { m ->
+                DescubrirJuegos(
+                    e, MuestraDescubrir.tarjetas, MuestraDescubrir.destacado, m, enfocadoSinMapa = 3,
+                    fuentesDisponibles = listOf("Mi fuente 1", "Mi fuente 2"), hoy = LocalDate.of(2026, 6, 1),
+                )
             }
         }
     }

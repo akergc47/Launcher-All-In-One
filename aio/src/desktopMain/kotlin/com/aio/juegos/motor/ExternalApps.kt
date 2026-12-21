@@ -36,12 +36,6 @@ internal object ExternalApps {
 
     private fun steamExe(): List<Path> = listOfNotNull(SteamLibrary.findRoot()?.resolve("steam.exe"))
 
-    private fun steamCommon(folder: String, exe: String): List<Path> {
-        val root = SteamLibrary.findRoot() ?: return emptyList()
-        return runCatching { SteamLibrary.libraryFolders(root) }.getOrDefault(listOf(root))
-            .map { it.resolve("steamapps/common/$folder/$exe") }
-    }
-
     private fun recompExe(): List<Path> = RecompLibrary.defaultFolders().flatMap { folder ->
         listOf("RecompLauncher.exe", "N64RecompLauncher.exe", "Recomp Launcher.exe").map { folder.resolve(it) }
     }
@@ -156,7 +150,7 @@ internal object ExternalApps {
     val lossless = ExternalAppDef(
         "lossless", "Lossless Scaling", AppCategory.TOOL, "Escalado y generación de fotogramas para juegos, películas y series.",
         exeNames = listOf("LosslessScaling.exe"),
-        candidates = { steamCommon("Lossless Scaling", "LosslessScaling.exe") },
+        candidates = { listOfNotNull(DetectorLossless().buscar(null).exe) },
         uri = "steam://rungameid/993090",
         downloadUrl = "https://store.steampowered.com/app/993090/",
     )

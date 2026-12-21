@@ -355,7 +355,7 @@ fun AppAio(
                     when (estado.encima) {
                         Encima.Nada -> CajaCss(Modifier.fillMaxSize()) {
                             SeccionActual(estado, motores, juegos, cine, estadoCine, densidadOriginal, abrirEnlace, musica, estadoMusica)
-                            CapasDeJuegos(motores, juegos, abrirEnlace)
+                            CapasDeJuegos(estado, motores, juegos, abrirEnlace)
                         }
                         Encima.Configuracion -> PantallaConfiguracion(
                             estado, abrirEnlace, motores, cine, estadoCine, musica, rutaLibmpv, version, ::reproducirVideo,
@@ -663,9 +663,19 @@ internal fun capturaDeAtajo(motores: MotoresJuegos): Pair<Boolean, () -> Unit> {
 private fun PaginaRendimientoViva(motores: MotoresJuegos) {
     val p = motores.preferencias
     val (capturando, capturar) = capturaDeAtajo(motores)
+    // lo que dice la detección (se vuelve a leer al cambiar la ruta); buscar en carpetas es lento: fuera del hilo de la pantalla
+    var deteccion by remember { mutableStateOf("Buscando Lossless Scaling…") }
+    LaunchedEffect(p.rutaLossless) {
+        deteccion = withContext(Dispatchers.IO) { com.aio.reproduccion.LosslessScaling.resumenDeteccion(p.rutaLossless.ifBlank { null }) }
+    }
     com.aio.configuracion.PaginaRendimiento(
         p, textoAtajo(p.atajoLossless), capturando,
-        com.aio.configuracion.AccionesMasJuegos(alCambiarAtajo = capturar),
+        com.aio.configuracion.AccionesMasJuegos(
+            alCambiarAtajo = capturar,
+            alBuscarLossless = { elegirLossless(p.rutaLossless)?.let { p.rutaLossless = it } },
+            alQuitarRutaLossless = { p.rutaLossless = "" },
+        ),
+        deteccion,
     )
 }
 
@@ -814,3 +824,15 @@ internal fun mensajeDeVideo(estado: EstadoAio, motores: MotoresJuegos): com.aio.
         noche = ahora.hour >= 19 || ahora.hour < 6,
     )
 }
+
+/** El explorador para elegir LosslessScaling.exe (se puede elegir cualquier .exe; también se acepta la carpeta puesta a mano). */
+private fun elegirLossless(actual: String): String? = runCatching {
+    if (java.awt.GraphicsEnvironment.isHeadless()) return null
+    val d = java.awt.FileDialog(null as java.awt.Frame?, "Elige LosslessScaling.exe", java.awt.FileDialog.LOAD)
+    runCatching { java.io.File(actual).let { f -> (if (f.isDirectory) f else f.parentFile)?.takeIf { it.isDirectory }?.let { d.directory = it.absolutePath } } }
+    d.setFilenameFilter { _, n -> n.endsWith(".exe", ignoreCase = true) }
+    d.file = "LosslessScaling.exe"
+    d.isVisible = true
+    val f = d.file ?: return null
+    java.io.File(d.directory, f).absolutePath
+}.getOrNull()

@@ -21,7 +21,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -189,10 +193,16 @@ class AccionesDescarga(
     val alPausar: () -> Unit = {},
     val alCancelar: () -> Unit = {},
     val alVerCola: () -> Unit = {},
+    /** Pasar al juego de al lado de la lista de Descubrir (null: no hay uno de ese lado). */
+    val alAnterior: (() -> Unit)? = null,
+    val alSiguiente: (() -> Unit)? = null,
+    /** Un clic en una pestaña de la barra de arriba: cierra la página y va a esa pestaña de Juegos. */
+    val alIrAPestana: (PestanaJuegos) -> Unit = {},
 )
 
 private val PistasDescarga = listOf(
-    Pista("A", "Descargar"), Pista("↑ ↓", "Navegar fuentes"), Pista("X", "En cola"), Pista("Y", "Después"), Pista("B", "Atrás"),
+    Pista("A", "Descargar"), Pista("↑ ↓", "Navegar fuentes"), Pista("X", "En cola"), Pista("Y", "Después"),
+    Pista("LB · RB", "Juego anterior / siguiente"), Pista("B", "Atrás"),
 )
 
 /** Clave de enfoque del renglón de una fuente. */
@@ -215,14 +225,16 @@ fun DescargaDescubrir(
     favorito: Boolean = false,
     /** Mapa de enfoque del panel «Filtrar por fuente» (cuando está abierto, la cruceta se mueve ahí). */
     mapaFiltro: MapaEnfoque? = null,
+    /** Hacia dónde se llegó: -1 vino del anterior (la página entra desde la izquierda), 1 del siguiente, 0 se abrió. */
+    direccion: Int = 0,
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         // la lista mide 340 en la ventana de la ilustración (900 de alto); en una más baja se encoge
         val altoLista = (maxHeight - 560.dp).coerceIn(120.dp, 340.dp)
         val tamano = DpSize(maxWidth, maxHeight)
-        val copia: @Composable () -> Unit = { PaginaDescarga(d, estado, acciones, seleccionSinMapa, altoLista, conVidrio = false, favorito, null) }
+        val copia: @Composable () -> Unit = { PaginaDescarga(d, estado, acciones, seleccionSinMapa, altoLista, conVidrio = false, favorito, null, 0) }
         CompositionLocalProvider(LocalFondoCompartido provides FondoCompartido(tamano, copia)) {
-            PaginaDescarga(d, estado, acciones, seleccionSinMapa, altoLista, conVidrio = true, favorito, mapaFiltro)
+            PaginaDescarga(d, estado, acciones, seleccionSinMapa, altoLista, conVidrio = true, favorito, mapaFiltro, direccion)
         }
     }
 }
@@ -238,28 +250,24 @@ private fun PaginaDescarga(
     conVidrio: Boolean,
     favorito: Boolean,
     mapaFiltro: MapaEnfoque?,
+    direccion: Int,
 ) {
+    val entrada = remember { androidx.compose.animation.core.Animatable(if (direccion == 0) 1f else 0f) }
+    LaunchedEffect(Unit) { if (direccion != 0) entrada.animateTo(1f, androidx.compose.animation.core.tween(240, easing = com.aio.ui.EaseOutCss)) }
     CajaCss(Modifier.fillMaxSize().background(AioColores.Fondo)) {
         FondoHeroe(Modifier.absolutoCss(arriba = 0.dp, derecha = 0.dp, izquierda = 0.dp, alto = 330.dp)) { m ->
             if (d.fondo != null) Box(m.background(d.degradadoFondo.first().second)) { ImagenPortada(d.fondo, Modifier.fillMaxSize()) }
             else Box(m.background(degradadoLinealCss(120f, *d.degradadoFondo.toTypedArray())))
         }
-        ColumnaCss(Modifier.fillMaxSize()) {
-            FilaCss(Modifier.padding(vertical = 16.dp, horizontal = 32.dp), separacion = 12.dp) {
-                CajaCss(
-                    Modifier.medida("caja", "ib").size(40.dp).accion("volver", 12.dp, alElegir = acciones.alVolver)
-                        .clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.35f)),
-                    alineacion = Alignment.Center,
-                ) { AioIcono(AioIconos.i092, AioColores.TextoSecundario, 20.dp) }
-                Texto(
-                    buildAnnotatedString {
-                        append("Descubrir / ")
-                        withStyle(SpanStyle(color = AioColores.Texto, fontWeight = FontWeight.SemiBold)) { append(d.nombre) }
-                    },
-                    texto(12.sp, color = AioColores.Apagado),
-                    sinCorte = true,
-                )
-            }
+        ColumnaCss(
+            Modifier.fillMaxSize().graphicsLayer {
+                val v = entrada.value
+                alpha = v
+                translationX = (1f - v) * direccion * 36.dp.toPx()
+            },
+        ) {
+            // el sitio de la barra de arriba (la dibuja la página encima, igual a la de Biblioteca y Descubrir)
+            Spacer(Modifier.height(AltoBarraPestanas))
             CajaCss(Modifier.fillMaxWidth()) {
                 FilaCss(Modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 8.dp), separacion = 30.dp, alinear = AlinearCss.Inicio) {
                     PortadaDescarga(d)
@@ -287,6 +295,11 @@ private fun PaginaDescarga(
             Spacer(Modifier.pesoCss(1f))
             FilaPistas(PistasDescarga, relleno = PaddingValues(start = 32.dp, end = 32.dp, top = 10.dp, bottom = 16.dp), justificar = Justificar.Centro)
         }
+        // la misma barra de pestañas de Juegos (con «Descubrir» marcada) y, a la derecha, pasar al juego anterior o al siguiente
+        if (conVidrio) BarraPestanasJuegos(
+            PestanaJuegos.Descubrir, Modifier.zIndex(6f), alElegir = acciones.alIrAPestana, conGlifos = false,
+            final = { JuegoDeAlLado(acciones.alAnterior, acciones.alSiguiente) },
+        )
     }
 }
 
@@ -487,11 +500,11 @@ private fun BarraDesplazamiento(s: ScrollState, modifier: Modifier) {
     }
 }
 
-/** «Filtrar por fuente»: vidrio de 330 (fondo rgba(20,24,33,.6)) con los filtros y el estado. */
+/** «Filtrar por fuente»: panel plano de 330 (sin vidrio) con los filtros y el estado. */
 @Composable
 private fun FiltroFuentes(estado: EstadoDescarga, modifier: Modifier) {
     val acento = LocalAioTema.current.acento
-    Vidrio(modifier, radio = 18.dp, colorFondo = Color(20, 24, 33).copy(alpha = 0.6f)) {
+    CajaCss(modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xFF141821))) {
         ColumnaCss(Modifier.fillMaxWidth().padding(16.dp), separacion = 12.dp) {
             @Composable
             fun Chips(lista: List<FiltroFuente>) = FilaCss(separacion = 6.dp, envolver = true) {

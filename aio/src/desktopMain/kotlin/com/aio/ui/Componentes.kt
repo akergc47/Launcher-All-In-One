@@ -295,6 +295,9 @@ fun PortadaBase(
     animada: Boolean = false,
     /** La imagen se ve borrosa (episodios que aún no has visto). */
     desenfocada: Boolean = false,
+    /** Portada ligera (miniatura de ~300 px, de [Miniaturas]) en lugar de [imagen]; solo se baja mientras [cargarMiniatura]. */
+    miniatura: String? = null,
+    cargarMiniatura: Boolean = true,
     contenido: @Composable () -> Unit,
 ) {
     val escala by animateFloatAsState(if (enfocada) 1.1f else 1f, tween(DuracionEnfoque, easing = CurvaEnfoque))
@@ -319,10 +322,11 @@ fun PortadaBase(
                 Sombra(Color.Black.copy(alpha = 0.55f * brillo), y = 18f, desenfoque = 34f),
             )
             .clip(forma)
-            .let { if (fondoMovil != null && imagen == null) it.fondoMovilCss(135f, *fondoMovil.toTypedArray()) else it.background(color) }
+            .let { if (fondoMovil != null && imagen == null && miniatura == null) it.fondoMovilCss(135f, *fondoMovil.toTypedArray()) else it.background(color) }
             .let { m -> if (alTocar != null) m.clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onClick = alTocar) else m },
     ) {
-        if (imagen != null) ImagenPortada(
+        if (miniatura != null) ImagenMiniatura(miniatura, cargarMiniatura, Modifier.fillMaxSize())
+        else if (imagen != null) ImagenPortada(
             imagen, Modifier.fillMaxSize().let { if (desenfocada) it.blur(16.dp) else it }, animada,
         )
         // .cov: text-shadow 0 1px 3px rgba(0,0,0,.6) para todo el texto de adentro

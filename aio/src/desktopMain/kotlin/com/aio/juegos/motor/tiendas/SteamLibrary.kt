@@ -55,7 +55,8 @@ internal object SteamLibrary {
     fun logoUrl(appId: String) = "$CdnBase/$appId/logo.png"
     fun headerUrl(appId: String) = "$CdnBase/$appId/header.jpg"
 
-    fun findRoot(): Path? {
+    /** Every folder that could be Steam's: the registry's (current user, then the machine) and the default install folders. */
+    fun candidateRoots(): List<Path> {
         val candidates = buildList {
             WinRegistry.queryValue("HKCU\\Software\\Valve\\Steam", "SteamPath")?.let { add(it) }
             WinRegistry.queryValue("HKLM\\SOFTWARE\\WOW6432Node\\Valve\\Steam", "InstallPath")?.let { add(it) }
@@ -63,10 +64,10 @@ internal object SteamLibrary {
             add(WinEnv.programFilesX86.resolve("Steam").toString())
             add(WinEnv.programFiles.resolve("Steam").toString())
         }
-        return candidates.asSequence()
-            .mapNotNull { runCatching { Paths.get(it) }.getOrNull() }
-            .firstOrNull { Files.isDirectory(it.resolve("steamapps")) }
+        return candidates.mapNotNull { runCatching { Paths.get(it) }.getOrNull() }.distinct()
     }
+
+    fun findRoot(): Path? = candidateRoots().firstOrNull { Files.isDirectory(it.resolve("steamapps")) }
 
     fun libraryFolders(root: Path): List<Path> {
         val folders = linkedSetOf(root.resolve("steamapps").normalize())
