@@ -59,28 +59,26 @@ import com.aio.entrada.accion
 
 /** Capas a las que se les aplica el efecto («Se aplica a»). */
 enum class CapaConEfecto(val nombre: String) {
-    Notificaciones("Notificaciones"), MiniReproductor("Mini reproductor"), MenuRapido("Menú rápido"),
-    // (la barra de arriba ya no existe; un «BarraSuperior» guardado en aio.properties se ignora al leerlo)
-    MenusYTeclado("Menús y teclado"),
+    Notificaciones("Notificaciones"), MenuRapido("Menú rápido"),
+    // (la barra de arriba, el mini reproductor y «Menús y teclado» nunca usaron el efecto; si están guardados en
+    // aio.properties se ignoran al leerlo)
 }
 
-/** Configuración › General › Apariencia y efectos. De fábrica: Liquid Glass, intensidad media, tinte neutro. */
+/** Pantalla y sonido › Efecto de vidrio. De fábrica: Liquid Glass, intensidad media, tinte neutro. */
 @Immutable
 data class AjustesApariencia(
     val efecto: EfectoCapas = EfectoCapas.LiquidGlass,
     val nivel: NivelVidrio = NivelVidrio.Normal,
     val tinte: TinteCapas = TinteCapas.Neutro,
     val aplicaA: Set<CapaConEfecto> = CapaConEfecto.entries.toSet(),
-    val solidoSinCargador: Boolean = true,
-    val pausarEnJuego: Boolean = true,
 )
 
 private val NombresNivel = listOf("Baja", "Media", "Alta")
 
 /**
- * La página «Apariencia y efectos» (diseno/ilustraciones/AjustesApariencia.dc.html): los cuatro efectos, la
- * intensidad y el tinte, una vista previa con tres capas flotantes sobre un fondo que se mueve, a qué capas se
- * aplica y las opciones de ahorro.
+ * La página «Efecto de vidrio» (diseno/ilustraciones/AjustesApariencia.dc.html): los cuatro efectos, la
+ * intensidad y el tinte, una vista previa con tres capas flotantes sobre un fondo que se mueve y a qué capas se
+ * aplica. (El «Ahorro» de la ilustración se quitó: nada lo usaba.)
  */
 @Composable
 fun PaginaApariencia(ajustes: AjustesApariencia, alCambiar: (AjustesApariencia) -> Unit = {}) {
@@ -121,19 +119,6 @@ fun PaginaApariencia(ajustes: AjustesApariencia, alCambiar: (AjustesApariencia) 
                     Texto(c.nombre, texto(12.sp), sinCorte = true)
                 }
             }
-        }
-    }
-    ColumnaCss(separacion = 8.dp) {
-        EtiquetaGrupo("Ahorro")
-        ColumnaCss(Modifier.tarjeta().padding(4.dp)) {
-            FilaAjuste(
-                AioIconos.Rayo, "Usar «Sólido» cuando la PC esté sin cargador", "Ahorra batería y gráfica", linea = true,
-                Modifier.accion("ahorro:0", 12.dp) { alCambiar(ajustes.copy(solidoSinCargador = !ajustes.solidoSinCargador)) },
-            ) { Interruptor(ajustes.solidoSinCargador) }
-            FilaAjuste(
-                AioIconos.Procesador, "Pausar el efecto mientras juegas", "No gasta nada dentro de los juegos", linea = true,
-                Modifier.accion("ahorro:1", 12.dp) { alCambiar(ajustes.copy(pausarEnJuego = !ajustes.pausarEnJuego)) },
-            ) { Interruptor(ajustes.pausarEnJuego) }
         }
     }
 }

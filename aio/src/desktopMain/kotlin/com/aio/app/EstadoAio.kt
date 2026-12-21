@@ -8,7 +8,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.aio.configuracion.AjustesApariencia
 import com.aio.configuracion.CapaConEfecto
-import com.aio.configuracion.SeccionAjustes
+import com.aio.configuracion.GrupoAjustes
+import com.aio.configuracion.NavegacionAjustes
+import com.aio.configuracion.NivelAjustes
+import com.aio.configuracion.PaginaAjustes
 import com.aio.datos.Rutas
 import com.aio.shell.Seccion
 import com.aio.ui.AioColores
@@ -28,10 +31,8 @@ enum class Encima { Nada, Configuracion, AnimacionInicio }
 class EstadoAio(val persistir: Boolean = true) {
     var seccion by mutableStateOf(Seccion.Inicio)
     var encima by mutableStateOf(Encima.Nada)
-    var seccionAjustes by mutableStateOf(SeccionAjustes.General)
-    var entradaAjustes by mutableIntStateOf(0)
-    /** El servicio que se abre en Claves de servicios (al tocar «Conectar» en Descargas de otras fuentes). */
-    var claveAbierta by mutableStateOf<com.aio.configuracion.ServicioClave?>(null)
+    /** Dónde está Configuración (grupo, página, nivel del enfoque y buscador). Se abre por nombre con [abrirConfiguracion]. */
+    val ajustes = NavegacionAjustes()
 
     var acento by mutableStateOf(AioColores.AcentoDeFabrica)
     var apariencia by mutableStateOf(AjustesApariencia())
@@ -45,15 +46,37 @@ class EstadoAio(val persistir: Boolean = true) {
     var menuPrincipal by mutableStateOf(false)
     /** El centro de notificaciones abierto (Notificaciones del menú lateral). */
     var centroAvisos by mutableStateOf(false)
-    /** Configuración › General › Notificaciones. */
+    /** Configuración › Pantalla y sonido › Notificaciones. */
     val avisos = com.aio.avisos.AjustesAvisos()
-    /** Configuración › General › Controles, Teclado en pantalla y Puntero con el stick. */
+    /** Configuración › Controles y atajos. */
     val controles = com.aio.entrada.AjustesControles()
 
     /** Portada enfocada en el Inicio (con el control o el teclado). */
     var enfocadoInicio by mutableIntStateOf(0)
     /** El Inicio Carrusel: enfoque en los botones, panel de filtros y filtros puestos (mientras AIO está abierto). */
     val carrusel = com.aio.inicio.EstadoCarrusel()
+
+    /** Abre Configuración en [pagina]; con [ajuste], ese control enfocado y resaltado un momento. */
+    fun abrirConfiguracion(pagina: PaginaAjustes, nivel: NivelAjustes = NivelAjustes.Paginas, ajuste: String? = null) {
+        ajustes.cerrarBusqueda()
+        ajustes.abrir(pagina, nivel, ajuste)
+        centroAvisos = false
+        encima = Encima.Configuracion
+    }
+
+    /** Abre Configuración › Cine en [pagina]. */
+    fun abrirConfiguracionCine(pagina: com.aio.cine.PaginaCine = com.aio.cine.PaginaCine.SesentaFps) {
+        ajustes.cerrarBusqueda()
+        ajustes.abrirCine(pagina)
+        centroAvisos = false
+        encima = Encima.Configuracion
+    }
+
+    /** Abre Configuración en el grupo [g] (con el enfoque en su primera página). */
+    fun abrirConfiguracion(g: GrupoAjustes) {
+        if (g == GrupoAjustes.Cine) abrirConfiguracionCine(ajustes.paginaCine)
+        else abrirConfiguracion(PaginaAjustes.de(g).first())
+    }
 
     /** Abre el menú lateral (cierra el centro de notificaciones si estaba). */
     fun abrirMenuLateral() {
@@ -92,13 +115,19 @@ class EstadoAio(val persistir: Boolean = true) {
 
 private inline fun <reified E : Enum<E>> enumO(v: String): E? = enumValues<E>().find { it.name == v }
 
-private fun escribirApariencia(a: AjustesApariencia) =
-    listOf(a.efecto.name, a.nivel.name, a.tinte.name, a.aplicaA.joinToString(",") { it.name }, a.solidoSinCargador, a.pausarEnJuego).joinToString(";")
+internal fun escribirApariencia(a: AjustesApariencia) =
+    listOf(a.efecto.name, a.nivel.name, a.tinte.name, a.aplicaA.joinToString(",") { it.name }).joinToString(";")
 
-private fun leerApariencia(s: String): AjustesApariencia {
+/**
+ * Lee la apariencia guardada. Un aio.properties viejo trae dos campos más al final («Sólido» sin cargador y pausar el
+ * efecto al jugar, que nada usaba) y capas que ya no existen (barra de arriba, mini reproductor, menús y teclado): se
+ * ignoran.
+ */
+internal fun leerApariencia(s: String): AjustesApariencia {
     val c = s.split(";")
     return AjustesApariencia(
-        enumO<EfectoCapas>(c[0]) ?: EfectoCapas.LiquidGlass, enumO<NivelVidrio>(c[1]) ?: NivelVidrio.Normal, enumO<TinteCapas>(c[2]) ?: TinteCapas.Neutro,
-        c[3].split(",").mapNotNull { enumO<CapaConEfecto>(it) }.toSet(), c[4].toBoolean(), c[5].toBoolean(),
+        enumO<EfectoCapas>(c[0]) ?: EfectoCapas.LiquidGlass, enumO<NivelVidrio>(c.getOrElse(1) { "" }) ?: NivelVidrio.Normal,
+        enumO<TinteCapas>(c.getOrElse(2) { "" }) ?: TinteCapas.Neutro,
+        c.getOrNull(3)?.let { l -> l.split(",").mapNotNull { enumO<CapaConEfecto>(it) }.toSet() } ?: CapaConEfecto.entries.toSet(),
     )
 }

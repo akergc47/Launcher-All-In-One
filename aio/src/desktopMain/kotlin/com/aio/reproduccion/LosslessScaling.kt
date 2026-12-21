@@ -14,7 +14,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Lossless Scaling, el mismo para Juegos («Activar al abrir el juego») y para Cine (60 FPS desde el menú rápido del
- * reproductor): abrirlo si se encuentra su ejecutable y mandarle su atajo (el de Configuración › Juegos › Rendimiento en juego).
+ * reproductor): abrirlo si se encuentra su ejecutable y mandarle su atajo (el de Configuración › Juegos › Mientras juegas).
  * Lossless Scaling aplica el efecto a la ventana que está al frente.
  */
 object LosslessScaling {

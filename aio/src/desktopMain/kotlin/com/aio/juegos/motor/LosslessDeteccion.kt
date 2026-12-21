@@ -14,7 +14,7 @@ internal data class ResultadoLossless(val exe: Path?, val probadas: List<Path>, 
         val muestra = probadas.take(MaximoMostradas).joinToString("\n") { "• $it" }
         val mas = (probadas.size - MaximoMostradas).takeIf { it > 0 }?.let { "\n• … y $it más" }.orEmpty()
         return "No encontré LosslessScaling.exe. Busqué en:\n$muestra$mas\n" +
-            "Si lo tienes en otro lugar, indica su ruta en Configuración › Juegos › Rendimiento en juego › Ruta de Lossless Scaling."
+            "Si lo tienes en otro lugar, indica su ruta en Configuración › Juegos › Mientras juegas › Ruta de Lossless Scaling."
     }
 
     /** Para la línea de ayuda en Configuración: lo mismo en una sola línea. */

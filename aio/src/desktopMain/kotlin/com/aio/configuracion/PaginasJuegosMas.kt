@@ -28,12 +28,12 @@ import com.aio.ui.tarjeta
 import com.aio.ui.texto
 
 /*
- * Configuración › Juegos: las cuatro páginas que no tienen ilustración propia (Tiendas y cuentas, Menú rápido y Big
- * Picture, Rendimiento en juego, Estadísticas y calificaciones). Usan las mismas filas que «Biblioteca y portadas»;
- * las tiendas, las del paso 5 del primer inicio (PrimerInicioTiendas). Solo traen ajustes que ya funcionan.
+ * Páginas sin ilustración propia (Juegos › Tiendas, Mientras juegas, Horas y calificaciones; Controles y atajos ›
+ * Menú rápido). Usan las mismas filas que «Biblioteca y portadas»; las tiendas, las del paso de tiendas del primer
+ * inicio (PrimerInicioTiendas). Solo traen ajustes que ya funcionan.
  */
 
-/** Una tienda en «Tiendas y cuentas». [origen]: el nombre de su GameSource. [instalada]: se encontró en esta PC. */
+/** Una tienda en «Tiendas». [origen]: el nombre de su GameSource. [instalada]: se encontró en esta PC. */
 data class InfoTienda(
     val origen: String,
     val tienda: Tienda,
@@ -45,8 +45,6 @@ data class InfoTienda(
 
 /** Lo que estas páginas no resuelven solas. */
 class AccionesMasJuegos(
-    /** Abre General › Claves de servicios con esa clave. */
-    val alAbrirClave: (ServicioClave) -> Unit = {},
     val alBuscarAhora: () -> Unit = {},
     /** Empieza a esperar el atajo nuevo de Lossless Scaling. */
     val alCambiarAtajo: () -> Unit = {},
@@ -54,6 +52,7 @@ class AccionesMasJuegos(
     val alBuscarLossless: () -> Unit = {},
     /** Volver a la detección automática (borra la ruta puesta a mano). */
     val alQuitarRutaLossless: () -> Unit = {},
+    val alCambiarPrioridad: (Boolean) -> Unit = {},
 )
 
 /**
@@ -86,19 +85,15 @@ private fun FilaTienda(t: InfoTienda, encendida: Boolean, cambiar: (Boolean) -> 
     }
 }
 
-/** «Con tu clave» o «Agregar clave». */
-private fun textoClave(hay: Boolean) = if (hay) "Con tu clave" else "Agregar clave"
-
 /**
- * Configuración › Juegos › Tiendas y cuentas: qué tiendas se buscan y se ven (una apagada no se busca y sus juegos se
- * esconden), cuándo buscar, y las claves que usan Juegos. [busqueda]: «Buscando en Steam…» mientras busca.
+ * Juegos › Tiendas: qué tiendas se buscan y se ven (una apagada no se busca y sus juegos se esconden) y cuándo buscar.
+ * [busqueda]: «Buscando en Steam…» mientras busca.
  */
 @Composable
 fun PaginaTiendas(
     p: PreferenciasJuegos,
     tiendas: List<InfoTienda>,
     busqueda: String?,
-    claves: Set<ServicioClave>,
     acciones: AccionesMasJuegos = AccionesMasJuegos(),
 ) {
     ColumnaCss(separacion = 8.dp) {
@@ -126,20 +121,11 @@ fun PaginaTiendas(
             if (busqueda == null) acciones.alBuscarAhora()
         }
     }
-    Grupo("Cuentas y claves") {
-        FilaValor(
-            "claveSteam", AioIconos.Usuario, "Tu cuenta de Steam", "También tus juegos no instalados (Steam Web API)",
-            textoClave(ServicioClave.SteamWeb in claves),
-        ) { acciones.alAbrirClave(ServicioClave.SteamWeb) }
-        FilaValor(
-            "claveSgdb", AioIconos.Imagen, "Portadas de SteamGridDB", "Portadas animadas y de juegos que Steam no tiene",
-            textoClave(ServicioClave.SteamGridDB in claves),
-        ) { acciones.alAbrirClave(ServicioClave.SteamGridDB) }
-    }
+    Nota("Tu cuenta de Steam (juegos no instalados y amigos) y las portadas de SteamGridDB usan claves gratis: se ponen en Cuentas y claves.")
 }
 
 /**
- * Configuración › Juegos › Menú rápido: si se abre encima de los juegos y sus accesos (se editan en el propio menú).
+ * Controles y atajos › Menú rápido: la combinación que lo abre, si se abre encima de los juegos y sus accesos (se editan en el propio menú).
  */
 @Composable
 fun PaginaMenuRapido(
@@ -173,12 +159,13 @@ fun PaginaMenuRapido(
 }
 
 /**
- * Configuración › Juegos › Rendimiento en juego: AIO se aparta mientras juegas y el atajo que manda a Lossless
- * Scaling, con la ruta de su ejecutable si AIO no lo encuentra solo. [atajo]: «Ctrl+Alt+S»; [capturando]: esperando el atajo nuevo.
+ * Juegos › Mientras juegas: AIO se aparta mientras juegas, el atajo que manda a Lossless Scaling (también lo usa Cine) y,
+ * en Avanzado, la ruta de Lossless Scaling si AIO no lo encuentra solo y la prioridad baja de AIO.
+ * [atajo]: «Ctrl+Alt+S»; [capturando]: esperando el atajo nuevo.
  */
 @Composable
-fun PaginaRendimiento(
-    p: PreferenciasJuegos, atajo: String, capturando: Boolean, acciones: AccionesMasJuegos = AccionesMasJuegos(),
+fun PaginaMientrasJuegas(
+    p: PreferenciasJuegos, atajo: String, capturando: Boolean, prioridadBaja: Boolean, acciones: AccionesMasJuegos = AccionesMasJuegos(),
     /** Lo que dice la detección de Lossless Scaling («Encontrado: …» o dónde se buscó). */
     deteccionLossless: String = "Se busca solo en tus bibliotecas de Steam y en Archivos de programa",
 ) {
@@ -194,10 +181,12 @@ fun PaginaRendimiento(
         FilaValor(
             "atajoLossless", AioIconos.Teclado, "Atajo de Lossless Scaling",
             if (capturando) "Presiona la combinación · Esc cancela · Retroceso vuelve a Ctrl+Alt+S"
-            else "El mismo que tienes en Lossless Scaling; AIO lo manda a los juegos que lo usan",
+            else "El mismo que tienes en Lossless Scaling; AIO lo manda a los juegos y a Cine",
             if (capturando) "Presiona el atajo…" else atajo,
             acciones.alCambiarAtajo,
         )
+    }
+    Grupo("Avanzado") {
         FilaValor(
             "rutaLossless", AioIconos.Carpeta, "Ruta de Lossless Scaling",
             if (p.rutaLossless.isBlank()) deteccionLossless else "${p.rutaLossless} · $deteccionLossless",
@@ -209,16 +198,23 @@ fun PaginaRendimiento(
                 "Quitar", acciones.alQuitarRutaLossless,
             )
         }
+        FilaSi(
+            "prioridadBaja", AioIconos.Velocimetro, "Prioridad baja de AIO", "Mientras hay un juego abierto, Windows le da el procesador primero al juego",
+            prioridadBaja, acciones.alCambiarPrioridad,
+        )
     }
 }
 
 /**
- * Configuración › Juegos › Estadísticas y calificaciones: si AIO cuenta tus horas y de dónde salen las calificaciones
- * y la duración de cada juego. [conOpenCritic]: ya pusiste la clave de OpenCritic.
+ * Juegos › Horas y calificaciones: de dónde salen las horas jugadas, si AIO cuenta las suyas y de dónde salen las
+ * calificaciones y la duración de cada juego.
  */
 @Composable
-fun PaginaEstadisticasCalificaciones(p: PreferenciasJuegos, conOpenCritic: Boolean, acciones: AccionesMasJuegos = AccionesMasJuegos()) {
-    Grupo("Horas") {
+fun PaginaHorasCalificaciones(p: PreferenciasJuegos) {
+    Grupo("Horas jugadas") {
+        FilaValor("horas", AioIconos.i061, "De dónde salen", "Toma las horas de Steam, GOG y Epic; suma las de AIO", p.horas.titulo) {
+            p.horas = siguiente(p.horas, com.aio.juegos.HorasJugadas.entries)
+        }
         FilaSi("contarHoras", AioIconos.Reloj, "Contar horas al jugar desde AIO", "Cada sesión se guarda para Estadísticas", p.contarHoras) {
             p.contarHoras = it
         }
@@ -228,14 +224,11 @@ fun PaginaEstadisticasCalificaciones(p: PreferenciasJuegos, conOpenCritic: Boole
             "calificaciones", AioIconos.Estrella, "Traer calificaciones de la comunidad", "Reseñas de Steam y estrellas de GOG, poco a poco",
             p.calificacionesComunidad,
         ) { p.calificacionesComunidad = it }
-        FilaValor(
-            "claveOpenCritic", AioIconos.Grafica, "Calificación de la crítica", "OpenCritic, al abrir la página de cada juego",
-            textoClave(conOpenCritic),
-        ) { acciones.alAbrirClave(ServicioClave.OpenCritic) }
         FilaSi("cuantoDura", AioIconos.Libro, "Cuánto dura cada juego", "Historia, extras y 100 % (HowLongToBeat)", p.cuantoDura) {
             p.cuantoDura = it
         }
     }
+    Nota("La calificación de la crítica (OpenCritic) sale en cada juego si pones su clave gratis en Cuentas y claves.")
 }
 
 /**

@@ -32,9 +32,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aio.cine.BotonCine
-import com.aio.cine.CapasCine
-import com.aio.shell.Pista
-import androidx.compose.foundation.layout.fillMaxSize
 import com.aio.juegos.CampoTexto
 import com.aio.cine.DialogoCine
 import com.aio.cine.FilaBoton
@@ -396,15 +393,15 @@ private fun VentanaTexto(
 
 /** Lo que Configuración › Cine pide fuera de sí misma. */
 data class AccionesAjustesCine(
-    val alElegirSeccion: (SeccionAjustes) -> Unit = {},
     val alElegirPagina: (PaginaCine) -> Unit = {},
     val alAbrirComplementos: () -> Unit = {},
     val sesentaFps: AccionesSesentaFps = AccionesSesentaFps(),
 )
 
 /**
- * Configuración con la sección Cine: el marco, la [pagina] (60 FPS con las preferencias de AIO; las demás con los
- * [grupos] que da el motor), las pistas de abajo, el «dónde estás» y la ventana de la fila abierta.
+ * Configuración › Cine: la [pagina] (60 FPS con las preferencias de AIO; las demás con los [grupos] que da el motor)
+ * dentro del [marco] de Configuración (que pone la barra de grupos, la lista de páginas de Cine, el camino y las pistas),
+ * y la ventana de la fila abierta encima de todo.
  */
 @Composable
 fun PantallaAjustesCine(
@@ -414,30 +411,18 @@ fun PantallaAjustesCine(
     atajo: String,
     capturando: Boolean,
     acciones: AccionesAjustesCine = AccionesAjustesCine(),
+    marco: @Composable (pagina: @Composable () -> Unit, encima: @Composable () -> Unit) -> Unit,
 ) {
     var ventana by remember(pagina) { mutableStateOf<VentanaAjuste?>(null) }
-    val mapa = com.aio.entrada.LocalMapaEnfoque.current
-    CajaCss(Modifier.fillMaxSize()) {
-        MarcoConfiguracion(
-            SeccionAjustes.Cine, pagina.ordinal,
-            alElegirSeccion = acciones.alElegirSeccion,
-            alElegirEntrada = { acciones.alElegirPagina(PaginaCine.entries[it]) },
-        ) {
+    marco(
+        {
             if (pagina == PaginaCine.SesentaFps) Pagina60Fps(preferencias, atajo, capturando, acciones.sesentaFps)
             else PaginaAjustesCine(
                 pagina, grupos,
                 alIr = { if (it == null) acciones.alAbrirComplementos() else acciones.alElegirPagina(it) },
                 alVentana = { ventana = it },
             )
-            // que lo último no quede bajo las pistas
-            Box(Modifier.height(40.dp))
-        }
-        val donde = when {
-            pagina != PaginaCine.SesentaFps -> listOf("Configuración", "Cine", pagina.nombre)
-            mapa?.enfocado == "ls:probar" -> listOf("Configuración", "Cine", "60 FPS", "Probar")
-            else -> listOf("Configuración", "Cine", "60 FPS")
-        }
-        CapasCine(listOf(Pista("A", "Elegir"), Pista("LT", "/ RT General · Juegos · Música · Cine"), Pista("B", "Atrás")), donde)
-        ventana?.let { VentanaAjustesCine(it, grupos) { ventana = null } }
-    }
+        },
+        { ventana?.let { VentanaAjustesCine(it, grupos) { ventana = null } } },
+    )
 }

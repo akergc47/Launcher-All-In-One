@@ -33,17 +33,13 @@ import com.aio.asistente.PrimerInicioControl
 import com.aio.asistente.PrimerInicioListo
 import com.aio.asistente.PrimerInicioMusica
 import com.aio.asistente.PrimerInicioTiendas
-import com.aio.configuracion.DatosRendimiento
 import com.aio.configuracion.DatosRespaldo
 import com.aio.configuracion.DatosVideoInicio
 import com.aio.configuracion.InfoTienda
 import com.aio.configuracion.MarcoConfiguracion
-import com.aio.configuracion.PaginaActualizacionesRespaldo
-import com.aio.configuracion.PaginaIdiomaRegion
 import com.aio.configuracion.PaginaInicioConWindows
-import com.aio.configuracion.PaginaRendimientoAhorro
 import com.aio.configuracion.PaginaVideoInicio
-import com.aio.configuracion.SeccionAjustes
+import com.aio.configuracion.PaginaAjustes
 import com.aio.datos.Tienda
 import com.aio.prueba.enHiloUi
 import com.aio.sistema.InicioConWindows
@@ -174,7 +170,7 @@ class CapturasAsistenteTest {
     @Test fun videoInicioMantener() = capturar("VideoInicio__mantener") { VideoDeMuestra(mensaje = true, progreso = 0.6f) }
 
     @Test fun ajustesVideoInicio() = capturar("AjustesVideoInicio", 1440, 1000) {
-        MarcoConfiguracion(SeccionAjustes.General, 3) {
+        MarcoEn(PaginaAjustes.VideoInicio) {
             fun v(n: String, ms: Long) = VistaVideo(File("Videos/$n.mp4"), ms, null)
             PaginaVideoInicio(
                 DatosVideoInicio(
@@ -186,27 +182,25 @@ class CapturasAsistenteTest {
     }
 
     // ── Páginas sin ilustración: se revisan a ojo
-    @Test fun idiomaRegion() = capturar("App_General_IdiomaRegion", 1440, 810) {
-        MarcoConfiguracion(SeccionAjustes.General, 1) { PaginaIdiomaRegion(FormatoHora.Sistema, "7:24 p. m.", "Apagada") }
+    @Test fun aspecto() = capturar("App_Ajustes_Aspecto", 1440, 810) {
+        MarcoEn(PaginaAjustes.Aspecto) { com.aio.configuracion.PaginaAspecto(false, false, FormatoHora.Sistema, "7:24 p. m.") }
     }
 
-    @Test fun inicioConWindows() = capturar("App_General_InicioConWindows", 1440, 810) {
-        MarcoConfiguracion(SeccionAjustes.General, 2) { PaginaInicioConWindows(InicioConWindows.Estado.Apagado, "C:\\Program Files\\AIO\\AIO.exe") }
+    @Test fun inicioConWindows() = capturar("App_Ajustes_InicioConWindows", 1440, 810) {
+        MarcoEn(PaginaAjustes.InicioWindows) { PaginaInicioConWindows(InicioConWindows.Estado.Apagado, "C:\\Program Files\\AIO\\AIO.exe") }
     }
 
-    @Test fun inicioConWindowsNoDisponible() = capturar("App_General_InicioConWindows__noDisponible", 1440, 810) {
-        MarcoConfiguracion(SeccionAjustes.General, 2) { PaginaInicioConWindows(InicioConWindows.Estado.NoDisponible, null) }
+    @Test fun inicioConWindowsNoDisponible() = capturar("App_Ajustes_InicioConWindows__noDisponible", 1440, 810) {
+        MarcoEn(PaginaAjustes.InicioWindows) { PaginaInicioConWindows(InicioConWindows.Estado.NoDisponible, null) }
     }
 
-    @Test fun rendimientoAhorro() = capturar("App_General_Rendimiento", 1440, 810) {
-        MarcoConfiguracion(SeccionAjustes.General, 9) {
-            PaginaRendimientoAhorro(DatosRendimiento(true, true, false, "Completas", true, true, false))
+    @Test fun respaldo() = capturar("App_Ajustes_Respaldo", 1440, 810) {
+        MarcoEn(PaginaAjustes.Respaldo) {
+            com.aio.configuracion.PaginaRespaldo(DatosRespaldo("Listo: AIO-respaldo-2026-12-15.zip · 142 archivos · 3.2 MB", false))
         }
     }
 
-    @Test fun respaldo() = capturar("App_General_Respaldo", 1440, 810) {
-        MarcoConfiguracion(SeccionAjustes.General, 10) {
-            PaginaActualizacionesRespaldo(DatosRespaldo("0.1.0", "Listo: AIO-respaldo-2026-12-15.zip · 142 archivos · 3.2 MB", false, "https://github.com/akergc47/Launcher-All-In-One"))
-        }
+    @Test fun acercaDe() = capturar("App_Ajustes_AcercaDe", 1440, 810) {
+        MarcoEn(PaginaAjustes.AcercaDe) { com.aio.configuracion.PaginaAcercaDe("0.1.0", "https://github.com/akergc47/Launcher-All-In-One") }
     }
 }

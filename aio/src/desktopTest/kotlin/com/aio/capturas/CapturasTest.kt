@@ -2,7 +2,6 @@ package com.aio.capturas
 
 import com.aio.juegos.PaginaAnimacionInicio
 import com.aio.juegos.PreferenciasJuegos
-import com.aio.configuracion.PaginaSonidos
 import com.aio.configuracion.PaginaBibliotecaPortadas
 import com.aio.juegos.LosslessJuego
 import com.aio.datos.MuestraAgregar
@@ -56,7 +55,7 @@ import com.aio.configuracion.PaginaFuentes
 import com.aio.configuracion.FuenteAjuste
 import com.aio.configuracion.ServicioDescarga
 import com.aio.configuracion.AjustesAlDescargar
-import com.aio.configuracion.SeccionAjustes
+import com.aio.configuracion.PaginaAjustes
 import com.aio.configuracion.ServicioClave
 import com.aio.ui.EfectoCapas
 import com.aio.ui.TinteCapas
@@ -127,7 +126,7 @@ class CapturasTest {
     }
 
     private fun apariencia(nombre: String, a: AjustesApariencia) =
-        capturar(nombre, 1440, 1040) { MarcoConfiguracion(SeccionAjustes.General, 0) { PaginaApariencia(a) } }
+        capturar(nombre, 1440, 1040) { MarcoEn(PaginaAjustes.Efecto) { PaginaApariencia(a) } }
 
     @Test fun ajustesApariencia() {
         apariencia("AjustesApariencia", AjustesApariencia())
@@ -139,7 +138,7 @@ class CapturasTest {
     }
 
     @Test fun ajustesFuentes() = capturar("AjustesFuentes", 1440, 900) {
-        MarcoConfiguracion(SeccionAjustes.Juegos, 3) {
+        MarcoEn(PaginaAjustes.Fuentes) {
             PaginaFuentes(
                 listOf(
                     FuenteAjuste("1", "Mi fuente 1", "https://ejemplo.com/fuente-1.json", "2 431 juegos · hace 3 h"),
@@ -157,21 +156,21 @@ class CapturasTest {
     }
 
     @Test fun ajustesJuegos() = capturar("AjustesJuegos", 1440, 1130) {
-        MarcoConfiguracion(SeccionAjustes.Juegos, 0) { PaginaBibliotecaPortadas(PreferenciasJuegos()) }
+        MarcoEn(PaginaAjustes.Biblioteca) { PaginaBibliotecaPortadas(PreferenciasJuegos()) }
     }
 
     @Test fun ajustesSonidos() = capturar("AjustesSonidos", 1440, 1130) {
-        MarcoConfiguracion(SeccionAjustes.Juegos, 2) {
-            PaginaSonidos(PreferenciasJuegos(), "D:\\AIO\\Juegos\\Sonidos", "Despegue")
+        MarcoEn(PaginaAjustes.Sonidos) {
+            com.aio.configuracion.PaginaSonidosMovimiento(PreferenciasJuegos(), "D:\\AIO\\Juegos\\Sonidos")
         }
     }
 
     @Test fun ajustesAnimInicio() = capturar("AjustesAnimInicio", 1440, 1240) { PaginaAnimacionInicio(elegida = 1) }
 
-    /** Sin ilustración: se revisan a ojo (Tiendas y cuentas, Menú rápido, Rendimiento, Estadísticas). */
+    /** Sin ilustración: se revisan a ojo (Tiendas, Menú rápido, Mientras juegas, Horas y calificaciones). */
     @Test fun ajustesTiendas() = capturar("App_AjustesTiendas", 1440, 1160) {
         val p = com.aio.juegos.PreferenciasJuegos().apply { tiendasApagadas = setOf("UBISOFT", "BATTLENET") }
-        MarcoConfiguracion(SeccionAjustes.Juegos, 1) {
+        MarcoEn(PaginaAjustes.Tiendas) {
             com.aio.configuracion.PaginaTiendas(
                 p,
                 listOf(
@@ -184,28 +183,26 @@ class CapturasTest {
                     com.aio.configuracion.InfoTienda("AMAZON", com.aio.datos.Tienda.Amazon, "Amazon Games", "", 2, true),
                     com.aio.configuracion.InfoTienda("BATTLENET", com.aio.datos.Tienda.BattleNet, "Battle.net", "Se agregará cuando lo instales", 0, false),
                 ),
-                busqueda = null, claves = setOf(com.aio.configuracion.ServicioClave.SteamGridDB),
+                busqueda = null,
             )
         }
     }
 
     @Test fun ajustesMenuRapido() = capturar("App_AjustesMenuRapido", 1440, 810) {
-        MarcoConfiguracion(SeccionAjustes.Juegos, 4) { com.aio.configuracion.PaginaMenuRapido(com.aio.juegos.PreferenciasJuegos()) }
+        MarcoEn(PaginaAjustes.MenuRapido) { com.aio.configuracion.PaginaMenuRapido(com.aio.juegos.PreferenciasJuegos()) }
     }
 
-    @Test fun ajustesRendimiento() = capturar("App_AjustesRendimiento", 1440, 810) {
-        MarcoConfiguracion(SeccionAjustes.Juegos, 5) { com.aio.configuracion.PaginaRendimiento(com.aio.juegos.PreferenciasJuegos(), "Ctrl+Alt+S", capturando = false) }
+    @Test fun ajustesRendimiento() = capturar("App_AjustesMientrasJuegas", 1440, 810) {
+        MarcoEn(PaginaAjustes.AlJugar) { com.aio.configuracion.PaginaMientrasJuegas(com.aio.juegos.PreferenciasJuegos(), "Ctrl+Alt+S", capturando = false, prioridadBaja = false) }
     }
 
-    @Test fun ajustesEstadisticasCalificaciones() = capturar("App_AjustesEstadisticas", 1440, 810) {
-        MarcoConfiguracion(SeccionAjustes.Juegos, 6) {
-            com.aio.configuracion.PaginaEstadisticasCalificaciones(com.aio.juegos.PreferenciasJuegos(), conOpenCritic = false)
-        }
+    @Test fun ajustesEstadisticasCalificaciones() = capturar("App_AjustesHoras", 1440, 810) {
+        MarcoEn(PaginaAjustes.Horas) { com.aio.configuracion.PaginaHorasCalificaciones(com.aio.juegos.PreferenciasJuegos()) }
     }
 
     /** Sin ilustración: se revisa a ojo. */
     @Test fun ajustesCarpetas() = capturar("App_AjustesCarpetas", 1440, 810) {
-        MarcoConfiguracion(SeccionAjustes.General, 4) {
+        MarcoEn(PaginaAjustes.Carpetas) {
             com.aio.configuracion.PaginaCarpetas(
                 listOf(
                     com.aio.configuracion.CarpetaAio("Datos de AIO", "Ajustes y lo que AIO guarda", "C:\\Users\\Ana\\AppData\\Roaming\\AIO", "1.6 GB"),
@@ -222,7 +219,7 @@ class CapturasTest {
             ServicioClave.SteamGridDB to Clave("d41d8cd98f00b204e9800998ec3f9a", EstadoClave.Funciona),
             ServicioClave.TorBox to Clave("tb-0000000000000000", EstadoClave.Funciona),
         )
-        MarcoConfiguracion(SeccionAjustes.General, 11) { PaginaClaves(EstadoClaves(claves)) }
+        MarcoEn(PaginaAjustes.Claves) { PaginaClaves(EstadoClaves(claves)) }
     }
 
     @Test fun juegosBiblioteca() = capturar("JuegosBiblioteca", 1440, 900) {

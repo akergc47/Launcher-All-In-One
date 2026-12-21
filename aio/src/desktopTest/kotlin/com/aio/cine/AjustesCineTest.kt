@@ -9,7 +9,6 @@ import androidx.compose.ui.unit.Density
 import com.aio.configuracion.AccionesAjustesCine
 import com.aio.configuracion.AccionesSesentaFps
 import com.aio.configuracion.PantallaAjustesCine
-import com.aio.configuracion.SeccionAjustes
 import com.aio.datos.MotorCineMuestra
 import com.aio.entrada.Aparato
 import com.aio.entrada.Boton
@@ -74,6 +73,7 @@ class AjustesCineTest {
                             alElegirPagina = { fuera.pagina = it },
                             sesentaFps = AccionesSesentaFps(alProbar = { fuera.probado = true }),
                         ),
+                        marco = { pagina, encima -> com.aio.capturas.marcoCine(fuera.pagina)(pagina, encima) },
                     )
                 }
             }
@@ -86,9 +86,7 @@ class AjustesCineTest {
     }
 
     @Test fun elMenuDeCineEsElDeLaIlustracion() {
-        val menu = SeccionAjustes.Cine.menu
-        assertEquals(PaginaCine.entries.map { it.nombre }, menu.map { it.nombre })
-        assertEquals(listOf("Multimedia", "Servicios", "Personalización", "Sistema"), menu.mapNotNull { it.grupo })
+        assertEquals(listOf("Multimedia", "Servicios", "Personalización", "Sistema"), PaginaCine.entries.mapNotNull { it.grupo })
         assertEquals(10, PaginaCine.Reproduccion.hijas.size)
         assertEquals(PaginaCine.Reproductor, PaginaCine.Reproduccion.hijas.first())
         assertEquals(PaginaCine.VistaPrevia, PaginaCine.Diseno.hijas.last())
@@ -107,14 +105,8 @@ class AjustesCineTest {
         assertTrue(probado)
     }
 
-    @Test fun conLaCrucetaSeLlegaDeLasFilasAlMenuYSeCambiaDePagina() = probar(PaginaCine.SesentaFps) {
-        mapa.enfocado = "ls:menu"
-        pintar()
-        boton(Boton.Izquierda)
-        assertTrue((mapa.enfocado as String).startsWith("menu:"), "${mapa.enfocado}")
-        elegir("menu:${PaginaCine.Subtitulos.ordinal}")
-        assertEquals(PaginaCine.Subtitulos, pagina)
-    }
+    // ir de las filas a la lista de páginas de Cine (← o B) y cambiar de página con la cruceta lo prueba
+    // app/ConfiguracionTest (la lista ya no es parte del mapa de la página: es otro nivel del enfoque)
 
     @Test fun laTipografiaSeEligeDeLaLista() = probar(PaginaCine.Subtitulos) {
         elegir("aj:fuente")

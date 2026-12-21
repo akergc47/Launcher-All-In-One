@@ -55,7 +55,7 @@ class DatosTiendas(
     val buscarAlIniciar: Boolean,
     val calificaciones: Boolean,
     val appsComoJuegos: Boolean,
-    /** De dónde salen las horas (Configuración › Juegos › Biblioteca y portadas › Horas jugadas). */
+    /** De dónde salen las horas (Configuración › Juegos › Horas y calificaciones › De dónde salen). */
     val horas: String,
 )
 

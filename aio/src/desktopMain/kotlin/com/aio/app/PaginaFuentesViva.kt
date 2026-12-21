@@ -12,7 +12,6 @@ import com.aio.configuracion.AlmacenClaves
 import com.aio.configuracion.EstadoPaginaFuentes
 import com.aio.configuracion.FuenteAjuste
 import com.aio.configuracion.PaginaFuentes
-import com.aio.configuracion.SeccionAjustes
 import com.aio.configuracion.ServicioClave
 import com.aio.configuracion.ServicioDescarga
 import com.aio.juegos.VistaCatalogo
@@ -65,9 +64,8 @@ internal fun PaginaFuentesViva(app: EstadoAio, m: MotoresJuegos) {
             alConfianza = { f, n -> md.cambiarConfianza(f.id, SourceTrust.entries[n]) },
             alFavorita = { md.alternarFavorita(it.id) },
             alConectar = { s ->
-                app.claveAbierta = s.servicio
-                app.seccionAjustes = SeccionAjustes.General
-                app.entradaAjustes = 11
+                app.abrirConfiguracion(com.aio.configuracion.PaginaAjustes.Claves, ajuste = "cerrar:${s.servicio}")
+                app.ajustes.claveAbierta = s.servicio
             },
             alDesconectar = { s ->
                 claves = claves - s.servicio

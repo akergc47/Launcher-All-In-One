@@ -11,7 +11,9 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.unit.Density
-import com.aio.configuracion.SeccionAjustes
+import com.aio.configuracion.GrupoAjustes
+import com.aio.configuracion.NivelAjustes
+import com.aio.configuracion.PaginaAjustes
 import com.aio.juegos.EstadoJuegos
 import com.aio.juegos.PestanaJuegos
 import com.aio.juegos.OrdenDescubrir
@@ -73,12 +75,23 @@ class AppAioTest {
             repeat(7) { tecla(e, Key.DirectionDown) }
             tecla(e, Key.Enter)
             tecla(e, Key.Enter)
-            assertEquals(Encima.Configuracion, estado.encima, "Configuración › General")
+            assertEquals(Encima.Configuracion, estado.encima, "Configuración › Pantalla y sonido")
+            assertEquals(GrupoAjustes.PantallaSonido, estado.ajustes.grupo)
             tecla(e, Key.E)
-            assertEquals(SeccionAjustes.Juegos, estado.seccionAjustes, "RB cambia de sección de Configuración")
+            assertEquals(GrupoAjustes.PantallaSonido, estado.ajustes.grupo, "RB no cambia de grupo de Configuración")
+            tecla(e, Key.PageDown)
+            assertEquals(GrupoAjustes.Controles, estado.ajustes.grupo, "RT: grupo siguiente")
             tecla(e, Key.DirectionDown)
             repeat(3) { tecla(e, Key.DirectionDown) }
+            assertEquals(PaginaAjustes.Puntero, estado.ajustes.pagina, "la cruceta recorre la lista de páginas")
+            tecla(e, Key.Enter)
+            assertEquals(NivelAjustes.Pagina, estado.ajustes.nivel, "A entra a la página")
+            tecla(e, Key.DirectionDown)
             guardar(e, "App_Configuracion_enfoque")
+            tecla(e, Key.Escape)
+            assertEquals(NivelAjustes.Paginas, estado.ajustes.nivel, "B vuelve a la lista")
+            tecla(e, Key.Escape)
+            assertEquals(NivelAjustes.Grupos, estado.ajustes.nivel, "B vuelve a la barra de grupos")
             tecla(e, Key.Escape)
             assertEquals(Encima.Nada, estado.encima, "B cierra Configuración")
         } finally { e.close() }
@@ -147,17 +160,15 @@ class AppAioTest {
 
     /** Rendimiento en juego: «Atajo de Lossless Scaling» espera la combinación y la guarda; Esc cancela. */
     @Test fun atajoDeLosslessConElTeclado() = enHiloUi {
-        val estado = EstadoAio(persistir = false).apply { encima = Encima.Configuracion; seccionAjustes = SeccionAjustes.Juegos; entradaAjustes = 5 }
+        val estado = EstadoAio(persistir = false).apply { abrirConfiguracion(PaginaAjustes.AlJugar) }
         val registro = RegistroMedidas()
         val e = escena(estado, registro)
         try {
             e.render(0)
-            // la primera tecla enciende el enfoque (en «General»); bajar al menú hasta «Rendimiento en juego» y a la
-            // derecha queda la fila más cercana (la ruta de Lossless Scaling) y una más arriba está el atajo
+            // Juegos › Mientras juegas con el enfoque en la lista: → entra a la página (primera fila) y tres abajo está el atajo
             tecla(e, Key.DirectionRight)
-            repeat(7) { tecla(e, Key.DirectionDown) }
-            tecla(e, Key.DirectionRight)
-            tecla(e, Key.DirectionUp)
+            repeat(2) { tecla(e, Key.DirectionDown) }
+            assertEquals("atajoLossless", estado.ajustes.mapa.enfocado)
             guardar(e, "App_AtajoEnfocado")
             tecla(e, Key.Enter)
             guardar(e, "App_AtajoEsperando", registro)
@@ -174,8 +185,8 @@ class AppAioTest {
             assertEquals(Encima.Configuracion, estado.encima, "Esc solo cancela la espera")
             guardar(e, "App_AtajoCancelado", registro)
             assert("Ctrl+Alt+L" in registro.json() && "Presiona el atajo…" !in registro.json()) { "cancelado: el atajo sigue" }
-            // y el teclado vuelve a mover AIO: Esc ahora cierra Configuración
-            tecla(e, Key.Escape)
+            // y el teclado vuelve a mover AIO: Esc ahora regresa un nivel y, desde la barra, cierra Configuración
+            repeat(3) { tecla(e, Key.Escape) }
             assertEquals(Encima.Nada, estado.encima, "después de esperar el atajo, B vuelve a cerrar Configuración")
         } finally { e.close() }
     }

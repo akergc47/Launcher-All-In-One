@@ -7,16 +7,11 @@ import com.aio.avisos.DuracionesAviso
 import com.aio.ui.AioIconos
 
 /**
- * Configuración › General › Notificaciones (sin ilustración: las mismas filas que las demás páginas). Si los avisos
- * salen abajo, cuánto duran, de qué se avisa y vaciar el centro. [enCentro]: cuántos avisos hay en el centro.
+ * Pantalla y sonido › Notificaciones (sin ilustración: las mismas filas que las demás páginas). Si los avisos salen
+ * abajo, cuánto duran y de qué se avisa.
  */
 @Composable
-fun PaginaNotificaciones(
-    a: AjustesAvisos,
-    enCentro: Int,
-    alCambiar: () -> Unit = {},
-    alVaciar: () -> Unit = {},
-) {
+fun PaginaNotificaciones(a: AjustesAvisos, alCambiar: () -> Unit = {}) {
     Grupo("Avisos") {
         FilaSi(
             "emergentes", AioIconos.Campana, "Mostrar los avisos al momento",
@@ -35,13 +30,7 @@ fun PaginaNotificaciones(
             }
         }
     }
-    Grupo("Centro de notificaciones") {
-        FilaValor(
-            "vaciar", AioIconos.Basura, "Vaciar el centro",
-            if (enCentro == 0) "No hay avisos en esta sesión" else "$enCentro ${if (enCentro == 1) "aviso" else "avisos"} de esta sesión (se borran solos al cerrar AIO)",
-            "Vaciar", alVaciar,
-        )
-    }
+    Nota("Los avisos de esta sesión quedan en Notificaciones del menú lateral; ahí se vacían con X.")
 }
 
 private fun iconoDe(c: CategoriaAviso) = when (c) {

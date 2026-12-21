@@ -48,7 +48,7 @@ import com.aio.ui.texto
 import com.aio.video.VideosInicio
 import com.aio.video.VistaVideo
 
-/** Lo que muestra Configuración › General › Video de inicio. */
+/** Lo que muestra Configuración › Pantalla y sonido › Video de inicio. */
 class DatosVideoInicio(
     val activo: Boolean,
     val aleatorio: Boolean,
@@ -79,7 +79,7 @@ private val DegradadosMiniatura = listOf(
 )
 
 /**
- * Configuración › General › Video de inicio (diseno/ilustraciones/AjustesVideoInicio.dc.html). Cambios con lo que
+ * Configuración › Pantalla y sonido › Video de inicio (diseno/ilustraciones/AjustesVideoInicio.dc.html). Cambios con lo que
  * hay: en lugar de «Buscar en el navegador» (el Navegador no está en AIO) un botón «Probar» que lo reproduce ahora, y
  * «Para saltarlo» solo lleva los botones que AIO lee (Xbox y compatibles, y el teclado).
  */

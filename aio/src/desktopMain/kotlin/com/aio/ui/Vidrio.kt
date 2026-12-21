@@ -39,7 +39,7 @@ class FondoCompartido(val tamano: DpSize, val dibujar: @Composable () -> Unit)
 
 val LocalFondoCompartido = compositionLocalOf<FondoCompartido?> { null }
 
-/** Intensidad del Liquid Glass (Configuración › Apariencia y efectos). */
+/** Intensidad del Liquid Glass (Configuración › Pantalla y sonido › Efecto de vidrio). */
 enum class NivelVidrio(val desenfoque: Float, val saturacion: Float, val brillo: Float) {
     Suave(10f, 1.5f, 1f),
     Normal(24f, 1.9f, 1.06f),
@@ -188,7 +188,7 @@ internal fun FondoDesenfocado(fondo: FondoCompartido?, posicion: Offset, desenfo
             }
 }
 
-/** Efecto de las capas flotantes (Configuración › General › Apariencia y efectos). */
+/** Efecto de las capas flotantes (Configuración › Pantalla y sonido › Efecto de vidrio). */
 enum class EfectoCapas(val nombre: String, val descripcion: String) {
     LiquidGlass("Liquid Glass", "Vidrio con brillo y relieve (recomendado)"),
     Desenfoque("Desenfoque", "Fondo borroso, sin brillo"),

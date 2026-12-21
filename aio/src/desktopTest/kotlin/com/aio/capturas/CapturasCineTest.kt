@@ -82,7 +82,7 @@ class CapturasCineTest {
         val escena = ImageComposeScene(1440, alto, Density(1f)) {
             CompositionLocalProvider(LocalRegistroMedidas provides registro, com.aio.entrada.LocalMapaEnfoque provides mapa) {
                 ConEstiloBase {
-                    com.aio.configuracion.PantallaAjustesCine(pagina, motor.ajustes(pagina), preferencias, "Ctrl + Alt + S", capturando = false)
+                    com.aio.configuracion.PantallaAjustesCine(pagina, motor.ajustes(pagina), preferencias, "Ctrl + Alt + S", capturando = false, marco = marcoCine(pagina))
                 }
             }
         }

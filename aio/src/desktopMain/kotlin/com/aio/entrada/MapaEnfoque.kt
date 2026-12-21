@@ -14,6 +14,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.positionInRoot
@@ -36,6 +37,20 @@ class MapaEnfoque {
     private val lugares = LinkedHashMap<Any, Lugar>()
     var enfocado by mutableStateOf<Any?>(null)
 
+    /** Un control que se quiere señalar un momento (el ajuste al que llevó el buscador de Configuración): lleva un fondo del color principal. */
+    var resaltado by mutableStateOf<Any?>(null)
+
+    /** ¿Hay algo que enfocar? */
+    val vacio: Boolean get() = lugares.isEmpty()
+
+    /** Enfoca el control de más arriba (y de más a la izquierda en esa altura). false: no hay ninguno. */
+    fun enfocarPrimero(): Boolean {
+        val primero = lugares.entries.minWithOrNull(compareBy<Map.Entry<Any, Lugar>>({ Math.round(it.value.rect.top / 4f) }, { it.value.rect.left }))
+            ?: return false
+        enfocado = primero.key
+        return true
+    }
+
     internal fun anotar(clave: Any, rect: Rect, elegir: () -> Unit, traer: BringIntoViewRequester) {
         val l = lugares[clave]
         if (l == null) lugares[clave] = Lugar(rect, elegir, traer) else { l.rect = rect; l.elegir = elegir }
@@ -47,6 +62,12 @@ class MapaEnfoque {
     }
 
     internal fun traer(clave: Any) = lugares[clave]?.traer
+
+    /** ¿[clave] está en la pantalla? (para las pruebas) */
+    internal fun tiene(clave: Any): Boolean = clave in lugares
+
+    /** Todo lo que se puede enfocar ahora (para las pruebas). */
+    internal val claves: Set<Any> get() = lugares.keys.toSet()
 
     /** Va al control más cercano en esa dirección (o al primero si no había ninguno). */
     fun mover(b: Boton): Boolean {
@@ -114,6 +135,13 @@ fun Modifier.enfocable(
             // sin recortar: lo que está fuera de la vista (por desplazar) también se puede alcanzar
             .onGloballyPositioned { mapa.anotar(clave, Rect(it.positionInRoot(), it.size.toSize()), { accion() }, traer) }
             .let { if (enfocado && anillo) it.contornoCss(3.dp, Color.White, radio, separacion) else it }
+            .let { m ->
+                if (mapa.resaltado != clave) m
+                else {
+                    val color = com.aio.ui.LocalAioTema.current.acento.copy(alpha = 0.22f)
+                    m.drawBehind { drawRoundRect(color, cornerRadius = androidx.compose.ui.geometry.CornerRadius(radio.toPx())) }
+                }
+            }
     }
 
 /** La pantalla usa este mapa con la cruceta y A mientras esté [activa]; [extra] recibe lo demás. */

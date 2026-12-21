@@ -46,7 +46,7 @@ interface MotorCine {
     /** La compilación ya trae una clave de TMDB. */
     val traeClaveTmdb: Boolean get() = false
 
-    /** Pasa a Nuvio las claves de General › Claves de servicios. */
+    /** Pasa a Nuvio las claves de Configuración › Cuentas y claves. */
     fun ponerClaves(claves: ClavesCine) = Unit
 
     /** Clave de reproducción de un video de muestra de Internet (para probar los 60 FPS); null si no se puede. */

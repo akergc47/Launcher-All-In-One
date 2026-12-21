@@ -36,7 +36,7 @@ import com.aio.entrada.ZonaMuertaPuntero
 import com.aio.entrada.EstiloBotones
 import kotlinx.coroutines.delay
 
-/** Configuración › General › Controles con los controles de verdad. */
+/** Controles y atajos › Control y botones con los controles de verdad. */
 @Composable
 internal fun PaginaControlesViva(estado: EstadoAio, conImagenEnImagen: Boolean = false) {
     val controles = LocalControlesAio.current
@@ -106,7 +106,7 @@ internal fun PaginaControlesViva(estado: EstadoAio, conImagenEnImagen: Boolean =
     )
 }
 
-/** Configuración › General › Teclado en pantalla. */
+/** Controles y atajos › Teclado en pantalla. */
 @Composable
 internal fun PaginaTecladoViva(estado: EstadoAio) {
     val aj = estado.controles
@@ -119,7 +119,7 @@ internal fun PaginaTecladoViva(estado: EstadoAio) {
     )
 }
 
-/** Configuración › General › Puntero con el stick. */
+/** Controles y atajos › Puntero con la palanca. */
 @Composable
 internal fun PaginaPunteroViva(estado: EstadoAio) {
     val aj = estado.controles
@@ -132,16 +132,6 @@ internal fun PaginaPunteroViva(estado: EstadoAio) {
             alCambiarDesplazamiento = { aj.punteroDesplazamiento = siguiente(aj.punteroDesplazamiento, VelocidadDesplazamiento.entries); estado.guardar() },
         ),
     )
-}
-
-/** Configuración › General › Controles, Teclado en pantalla o Puntero con el stick (las entradas 5, 6 y 7). */
-@Composable
-internal fun PaginaControlesDeGeneral(estado: EstadoAio, conImagenEnImagen: Boolean = false) {
-    when (estado.entradaAjustes) {
-        5 -> PaginaControlesViva(estado, conImagenEnImagen)
-        6 -> PaginaTecladoViva(estado)
-        else -> PaginaPunteroViva(estado)
-    }
 }
 
 /** Los controles de la ventana y el teclado en pantalla. */

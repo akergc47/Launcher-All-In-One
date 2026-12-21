@@ -50,7 +50,7 @@ import com.aio.ui.tarjeta
 import com.aio.ui.texto
 
 /*
- * Configuración › General › Controles, Teclado en pantalla y Puntero con el stick. Controles sigue a Controles.dc.html
+ * Controles y atajos › Control y botones, Teclado en pantalla y Puntero con la palanca. Control y botones sigue a Controles.dc.html
  * (los botones a la izquierda, el control activo a la derecha) con lo que AIO de verdad hace: cambiar de lugar A, B, X e
  * Y, los íconos de botones, la vibración al navegar, la zona muerta de la palanca, probar la vibración y los botones, y
  * elegir cuál de los controles conectados es el activo. Lo que la ilustración trae y AIO no hace (cambiar LT/RT, Guía y
@@ -132,7 +132,7 @@ private fun kbdDe(d: DatosControles, logico: Boton): String {
     return GlifosBotones.etiqueta(fisico.name, d.familia)
 }
 
-/** Configuración › General › Controles (Controles.dc.html). */
+/** Controles y atajos › Control y botones (Controles.dc.html). */
 @Composable
 @androidx.compose.ui.UiComposable
 fun PaginaControles(d: DatosControles, a: AccionesControles = AccionesControles()) {
@@ -205,6 +205,8 @@ private fun GrupoAjustesControl(d: DatosControles, a: AccionesControles) {
             "vibracion", AioIconos.Rayo, "Vibración al navegar",
             "Un golpecito al moverte y elegir con Xbox y DualSense. Los Joy-Con no vibran con AIO", d.vibracion.titulo, a.alCambiarVibracion,
         )
+    }
+    Grupo("Avanzado") {
         FilaValor(
             "zonaMuerta", AioIconos.Deslizadores, "Zona muerta de la palanca izquierda",
             "Cuánto hay que inclinarla para que cuente como una flecha de la cruceta", d.zonaMuerta.titulo, a.alCambiarZona,
@@ -314,7 +316,7 @@ class AccionesTeclado(
 )
 
 /**
- * Configuración › General › Teclado en pantalla (Teclado.dc.html): el teclado de AIO que se abre al escribir con el
+ * Controles y atajos › Teclado en pantalla (Teclado.dc.html): el teclado de AIO que se abre al escribir con el
  * control. Solo lo que cambia: si se abre solo y dónde se pone. El teclado físico y el ratón no cambian.
  */
 @Composable
@@ -336,12 +338,12 @@ fun PaginaTecladoPantalla(a: AjustesControles, acciones: AccionesTeclado = Accio
     }
     Texto(
         "Con el teclado abierto: X borra, Y pone un espacio, LT cambia mayúsculas, RT cambia a símbolos y números, LB y RB mueven el cursor, " +
-            "Menú confirma y B cierra. La tecla ´ pone el acento a la siguiente vocal. Escribir con un teclado físico cierra el teclado en pantalla y deja el campo listo.",
+            "Vista confirma y B cierra. La tecla ´ pone el acento a la siguiente vocal. Escribir con un teclado físico cierra el teclado en pantalla y deja el campo listo.",
         texto(12.sp, color = AioColores.Apagado), Modifier.padding(start = 4.dp),
     )
 }
 
-// ───────────────────────── Puntero con el stick ─────────────────────────
+// ───────────────────────── Puntero con la palanca ─────────────────────────
 
 class AccionesPuntero(
     val alCambiarActivo: (Boolean) -> Unit = {},
@@ -351,7 +353,7 @@ class AccionesPuntero(
 )
 
 /**
- * Configuración › General › Puntero con el stick (sin ilustración: las mismas filas que las demás páginas). La palanca
+ * Controles y atajos › Puntero con la palanca (sin ilustración: las mismas filas que las demás páginas). La palanca
  * derecha mueve el puntero dentro de AIO.
  */
 @Composable
@@ -365,8 +367,10 @@ fun PaginaPunteroStick(a: AjustesControles, acciones: AccionesPuntero = Acciones
     }
     Grupo("Cómo se mueve") {
         FilaValor("punteroVelocidad", AioIconos.Velocimetro, "Velocidad", "Qué tan rápido va con la palanca a fondo", a.punteroVelocidad.titulo, acciones.alCambiarVelocidad)
-        FilaValor("punteroZona", AioIconos.Deslizadores, "Zona muerta", "Cuánto hay que inclinar la palanca para que se mueva (sube si el puntero se mueve solo)", a.punteroZona.titulo, acciones.alCambiarZona)
         FilaValor("punteroDesplazamiento", AioIconos.Subir, "Desplazamiento con LT / RT", "Qué tan rápido sube o baja la página", a.punteroDesplazamiento.titulo, acciones.alCambiarDesplazamiento)
+    }
+    Grupo("Avanzado") {
+        FilaValor("punteroZona", AioIconos.Deslizadores, "Zona muerta", "Cuánto hay que inclinar la palanca para que se mueva (sube si el puntero se mueve solo)", a.punteroZona.titulo, acciones.alCambiarZona)
     }
     Texto(
         "El puntero se usa mientras muevas la palanca derecha y 3 segundos después: en ese tiempo A, LT y RT son del puntero. La cruceta, la palanca izquierda y B " +

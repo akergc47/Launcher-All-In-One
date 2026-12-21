@@ -6,7 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aio.app.FormatoHora
 import com.aio.entrada.accion
 import com.aio.sistema.InicioConWindows
 import com.aio.ui.AioColores
@@ -17,46 +16,13 @@ import com.aio.ui.Texto
 import com.aio.ui.texto
 
 /*
- * Configuración › General: las páginas que no tienen ilustración (Idioma y región, Inicio con Windows, Rendimiento y
- * ahorro, Actualizaciones y respaldo). Mismo acomodo que las demás páginas de ajustes (grupo con título, tarjeta de
- * filas) y solo ajustes y acciones que ya hacen algo.
+ * Sistema y datos (Inicio con Windows, Respaldo) y Acerca de: páginas sin ilustración, con el mismo acomodo que las
+ * demás (grupo con título, tarjeta de filas) y solo ajustes y acciones que ya hacen algo.
  */
 
 /** Una nota bajo un grupo: 12 px, #9AA3B5. */
 @Composable
-private fun Nota(t: String) = Texto(t, texto(12.sp, color = AioColores.Apagado), Modifier.padding(start = 4.dp))
-
-/**
- * Idioma y región. AIO está en español de México y no tiene otros idiomas (se dice así, sin un selector que no cambia
- * nada); lo que sí se cambia es cómo se escribe la hora del menú lateral.
- */
-@Composable
-fun PaginaIdiomaRegion(
-    formato: FormatoHora,
-    horaAhora: String,
-    /** El idioma de la traducción de letras de Música (null: no hay Música y no se muestra la fila). */
-    idiomaLetras: String?,
-    alCambiarFormato: () -> Unit = {},
-    alAbrirLetras: () -> Unit = {},
-) {
-    Grupo("Idioma") {
-        FilaAjuste(AioIconos.Navegador, "Idioma de AIO", "Todo AIO está en español. Por ahora no hay otros idiomas.", linea = true) {
-            Texto("Español (México)", texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
-        }
-        if (idiomaLetras != null) FilaValor("idiomaLetras", AioIconos.Microfono, "Traducción de letras", "El idioma al que Música traduce las letras (se cambia en Música › Letras)", idiomaLetras, alAbrirLetras)
-    }
-    Grupo("Región") {
-        FilaAjuste(AioIconos.Tienda, "Precios y tiendas", "Los precios de Descubrir se muestran en pesos mexicanos (MXN) y los juegos gratis de Epic son los de México", linea = true) {
-            Texto("México · MXN", texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
-        }
-    }
-    Grupo("Hora") {
-        FilaValor(
-            "formatoHora", AioIconos.Reloj, "Formato de hora", "La hora del menú lateral. Ahora se ve «$horaAhora»",
-            formato.titulo, alCambiarFormato,
-        )
-    }
-}
+internal fun Nota(t: String) = Texto(t, texto(12.sp, color = AioColores.Apagado), Modifier.padding(start = 4.dp))
 
 /**
  * Inicio con Windows: abrir AIO al iniciar sesión (clave Run del usuario, sin permisos de administrador).
@@ -92,79 +58,25 @@ fun PaginaInicioConWindows(
     }
 }
 
-/** Lo que cambia Rendimiento y ahorro. */
-class DatosRendimiento(
-    val solidoSinCargador: Boolean,
-    val pausarEfectoEnJuego: Boolean,
-    val reducirSinCargador: Boolean,
-    val transiciones: String,
-    val minimizarAlJugar: Boolean,
-    val volverAlSalir: Boolean,
-    val prioridadBaja: Boolean,
-)
-
-class AccionesRendimiento(
-    val alCambiarSolido: (Boolean) -> Unit = {},
-    val alCambiarPausarEfecto: (Boolean) -> Unit = {},
-    val alCambiarReducir: (Boolean) -> Unit = {},
-    val alCambiarTransiciones: () -> Unit = {},
-    val alCambiarMinimizar: (Boolean) -> Unit = {},
-    val alCambiarVolver: (Boolean) -> Unit = {},
-    val alCambiarPrioridad: (Boolean) -> Unit = {},
-)
-
-/** Rendimiento y ahorro: lo de AIO que gasta procesador, gráfica o batería, junto (son los mismos ajustes de otras páginas). */
-@Composable
-fun PaginaRendimientoAhorro(d: DatosRendimiento, a: AccionesRendimiento = AccionesRendimiento()) {
-    Grupo("Mientras juegas") {
-        FilaSi("minimizar", AioIconos.Menos, "Minimizar AIO", "Deja el procesador y la tarjeta de video al juego", d.minimizarAlJugar, a.alCambiarMinimizar)
-        FilaSi("volver", AioIconos.Inicio, "Volver a AIO al cerrar el juego", "Cuando ya no queda ningún juego abierto", d.volverAlSalir, a.alCambiarVolver)
-        FilaSi("pausarEfecto", AioIconos.Procesador, "Pausar el efecto mientras juegas", "No gasta nada dentro de los juegos", d.pausarEfectoEnJuego, a.alCambiarPausarEfecto)
-        FilaSi("prioridadBaja", AioIconos.Velocimetro, "Prioridad baja de AIO", "Mientras hay un juego abierto, Windows le da el procesador primero al juego", d.prioridadBaja, a.alCambiarPrioridad)
-    }
-    Grupo("Sin cargador y animaciones") {
-        FilaSi("solido", AioIconos.Rayo, "Usar «Sólido» cuando la PC esté sin cargador", "Ahorra batería y gráfica", d.solidoSinCargador, a.alCambiarSolido)
-        FilaSi("reducir", AioIconos.i020, "Reducir animaciones sin cargador", "Ahorra batería y procesador", d.reducirSinCargador, a.alCambiarReducir)
-        FilaValor("transiciones", AioIconos.i056, "Transiciones entre páginas", "Completas, sencillas o ninguna", d.transiciones, a.alCambiarTransiciones)
-    }
-}
-
-/** Lo que dice Actualizaciones y respaldo. */
+/** Lo que dice Respaldo. */
 class DatosRespaldo(
-    val version: String,
     /** Último respaldo de esta sesión («AIO-respaldo-2026-12-15.zip · 142 archivos · 3.2 MB») o lo que falló. */
     val aviso: String?,
     /** Hay un respaldo esperando a que se vuelva a abrir AIO. */
     val importacionPendiente: Boolean,
-    val enlaceProyecto: String,
 )
 
 class AccionesRespaldo(
     val alExportar: () -> Unit = {},
     val alImportar: () -> Unit = {},
     val alCancelarImportacion: () -> Unit = {},
-    val alAbrirProyecto: () -> Unit = {},
 )
 
 /**
- * Actualizaciones y respaldo. El proyecto de AIO es público en GitHub pero todavía no publica versiones (no hay
- * «Releases»), así que no hay nada que consultar: no se ofrece «Buscar actualizaciones» y se dice. El respaldo guarda
- * y trae toda la carpeta de datos de AIO en un solo archivo.
+ * Sistema y datos › Respaldo: guarda y trae toda la carpeta de datos de AIO en un solo archivo.
  */
 @Composable
-fun PaginaActualizacionesRespaldo(d: DatosRespaldo, a: AccionesRespaldo = AccionesRespaldo()) {
-    Grupo("Actualizaciones") {
-        FilaAjuste(AioIconos.Info, "Versión instalada", "AIO todavía no revisa versiones nuevas: el proyecto aún no publica versiones que bajar", linea = true) {
-            Texto(d.version, texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
-        }
-        FilaAjuste(
-            AioIconos.Enlace, "Página del proyecto", d.enlaceProyecto, linea = true,
-            Modifier.accion("abrirProyecto", 12.dp, alElegir = a.alAbrirProyecto),
-        ) {
-            Texto("Abrir", texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
-            AioIcono(AioIconos.i043, AioColores.Apagado, 18.dp)
-        }
-    }
+fun PaginaRespaldo(d: DatosRespaldo, a: AccionesRespaldo = AccionesRespaldo()) {
     Grupo("Respaldo") {
         FilaAjuste(
             AioIconos.Descargar, "Guardar un respaldo", "Todos tus ajustes, biblioteca de juegos y de Música en un solo archivo .zip", linea = true,
@@ -185,4 +97,24 @@ fun PaginaActualizacionesRespaldo(d: DatosRespaldo, a: AccionesRespaldo = Accion
     }
     if (d.aviso != null) Nota(d.aviso)
     Nota("El respaldo lleva tus claves de servicios: guárdalo como una contraseña. No lleva tus videos de inicio, las portadas bajadas ni la música descargada.")
+}
+
+/**
+ * Acerca de AIO: la versión y la página del proyecto. El proyecto es público en GitHub pero todavía no publica versiones
+ * (no hay «Releases»), así que no se ofrece «Buscar actualizaciones» y se dice.
+ */
+@Composable
+fun PaginaAcercaDe(version: String, enlaceProyecto: String, alAbrirProyecto: () -> Unit = {}) {
+    Grupo("AIO") {
+        FilaAjuste(AioIconos.Info, "Versión instalada", "AIO todavía no revisa versiones nuevas: el proyecto aún no publica versiones que bajar", linea = true) {
+            Texto(version, texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
+        }
+        FilaAjuste(
+            AioIconos.Enlace, "Página del proyecto", enlaceProyecto, linea = true,
+            Modifier.accion("abrirProyecto", 12.dp, alElegir = alAbrirProyecto),
+        ) {
+            Texto("Abrir", texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
+            AioIcono(AioIconos.i043, AioColores.Apagado, 18.dp)
+        }
+    }
 }

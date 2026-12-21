@@ -25,7 +25,6 @@ import com.aio.avisos.PilaAvisos
 import com.aio.avisos.ServicioAvisos
 import com.aio.configuracion.AjustesApariencia
 import com.aio.configuracion.CapaConEfecto
-import com.aio.configuracion.SeccionAjustes
 import com.aio.entrada.Aparato
 import com.aio.entrada.Boton
 import com.aio.entrada.Despachador
@@ -81,7 +80,7 @@ import java.util.Locale
 /** El menú rápido está abierto. [previa]: la ventana que estaba al frente (para devolverle el foco al cerrar). */
 internal class AperturaMenuRapido(val edicion: Boolean, val previa: Long?, val conControl: Boolean)
 
-/** El efecto de una capa según Apariencia y efectos («Se aplica a»: si no, sólida). */
+/** El efecto de una capa según Efecto de vidrio («Se aplica a»: si no, sólida). */
 internal fun estiloCapa(a: AjustesApariencia, capa: CapaConEfecto): EstiloCapa =
     if (capa in a.aplicaA) EstiloCapa(a.efecto, a.nivel, a.tinte) else EstiloCapa(com.aio.ui.EfectoCapas.Solido)
 
@@ -462,21 +461,15 @@ internal fun MenuPrincipalVivo(
         })
         add(EntradaPrincipal(
             "configuracion", "Configuración", { AioIconos.Engrane },
-            sub = SeccionAjustes.entries.filter { (it != SeccionAjustes.Musica || hayMusica) && (it != SeccionAjustes.Cine || hayCine) }.map { s ->
-                EntradaPrincipal("cfg:${s.name}", s.nombre, s.icono) {
-                    estado.seccionAjustes = s
-                    estado.entradaAjustes = 0
-                    estado.encima = Encima.Configuracion
-                    estado.centroAvisos = false
+            sub = gruposVisibles(hayMusica, hayCine).map { g ->
+                EntradaPrincipal("cfg:${g.name}", g.nombre, g.icono) {
+                    estado.abrirConfiguracion(g)
                     cerrar()
                 }
             },
         ))
         add(EntradaPrincipal("controles", "Controles", { AioIconos.Juegos }) {
-            estado.seccionAjustes = SeccionAjustes.General
-            estado.entradaAjustes = SeccionAjustes.General.menu.indexOfFirst { it.nombre == "Controles" }
-            estado.encima = Encima.Configuracion
-            estado.centroAvisos = false
+            estado.abrirConfiguracion(com.aio.configuracion.PaginaAjustes.Control)
             cerrar()
         })
         add(EntradaPrincipal(
@@ -539,9 +532,7 @@ internal fun CentroAvisosVivo(estado: EstadoAio, juegos: EstadoJuegos, avisos: S
                 cerrar()
             },
             alAbrirApariencia = {
-                estado.seccionAjustes = SeccionAjustes.General
-                estado.entradaAjustes = 0
-                estado.encima = Encima.Configuracion
+                estado.abrirConfiguracion(com.aio.configuracion.PaginaAjustes.Efecto)
                 cerrar()
             },
         )
@@ -634,13 +625,9 @@ internal fun CapaMenuRapidoEnAio(contenido: @Composable () -> Unit) {
     }
 }
 
-/** Configuración › General › Notificaciones con lo de verdad (se guarda en aio.properties). */
+/** Configuración › Pantalla y sonido › Notificaciones con lo de verdad (se guarda en aio.properties). */
 @Composable
 internal fun PaginaNotificacionesViva(estado: EstadoAio) {
     val avisos = com.aio.avisos.LocalAvisos.current
-    com.aio.configuracion.PaginaNotificaciones(
-        estado.avisos, avisos?.historial?.size ?: 0,
-        alCambiar = { estado.guardar() },
-        alVaciar = { avisos?.vaciar() },
-    )
+    com.aio.configuracion.PaginaNotificaciones(estado.avisos, alCambiar = { estado.guardar() })
 }

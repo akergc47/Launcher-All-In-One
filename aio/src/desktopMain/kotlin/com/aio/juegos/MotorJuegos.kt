@@ -184,7 +184,7 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
             val mensajes = ArrayList<String>()
             val apagadas = preferencias?.tiendasApagadas.orEmpty()
             suspend fun paso(origen: GameSource, nombre: String, bloque: () -> ScanResult) {
-                // «Tiendas y cuentas»: una tienda apagada no se busca (sus juegos se quedan, pero no se ven)
+                // «Tiendas»: una tienda apagada no se busca (sus juegos se quedan, pero no se ven)
                 if (origen.name in apagadas) return
                 withContext(Dispatchers.Main) { estadoBusqueda = "Buscando en $nombre…" }
                 val r = runCatching(bloque).getOrElse { ScanResult(origen, emptyList(), false, "$nombre: ${it.message}") }
@@ -458,7 +458,7 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
     var preferencias: PreferenciasJuegos? = null
 
     /**
-     * Al aparecer el proceso de un juego (para minimizar AIO, según «Rendimiento en juego»). [desdeAio]: se abrió con
+     * Al aparecer el proceso de un juego (para minimizar AIO, según «Mientras juegas»). [desdeAio]: se abrió con
      * Jugar en AIO (no desde otra tienda).
      */
     var alAbrirJuego: (desdeAio: Boolean) -> Unit = {}

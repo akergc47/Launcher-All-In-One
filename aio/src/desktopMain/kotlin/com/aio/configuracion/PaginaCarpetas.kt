@@ -22,8 +22,9 @@ class CarpetaAio(val titulo: String, val explicacion: String, val ruta: String, 
 val LimitesCache = listOf(100, 200, 500, 1000, 2000)
 
 /**
- * General › Carpetas y almacenamiento (sin ilustración; con el mismo acomodo que las demás páginas de ajustes):
- * dónde guarda AIO lo suyo y la caché de portadas, con su límite y «Liberar espacio».
+ * Sistema y datos › Carpetas y espacio (sin ilustración; con el mismo acomodo que las demás páginas de ajustes): la
+ * carpeta principal del asistente, dónde guarda AIO lo suyo y la caché de portadas, con su límite y «Liberar espacio».
+ * [principal]: la carpeta principal (null: AIO usa sus carpetas de siempre); [avisoPrincipal]: lo que pasó al cambiarla.
  */
 @Composable
 fun PaginaCarpetas(
@@ -34,7 +35,20 @@ fun PaginaCarpetas(
     alAbrir: (Int) -> Unit = {},
     alCambiarLimite: () -> Unit = {},
     alLiberar: () -> Unit = {},
+    principal: String? = null,
+    avisoPrincipal: String? = null,
+    alCambiarPrincipal: () -> Unit = {},
 ) {
+    Grupo("Carpeta principal") {
+        FilaAjuste(
+            AioIconos.Carpeta, "Carpeta principal",
+            avisoPrincipal ?: ((principal ?: "Sin elegir: AIO usa sus carpetas de siempre") + " · ahí van los juegos que bajas, los videos de inicio, la música y los respaldos"),
+            linea = true, Modifier.accion("carpetaPrincipal", 12.dp, alElegir = alCambiarPrincipal),
+        ) {
+            Texto("Cambiar…", texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
+            AioIcono(AioIconos.i043, AioColores.Apagado, 18.dp)
+        }
+    }
     ColumnaCss(separacion = 8.dp) {
         EtiquetaGrupo("Carpetas")
         ColumnaCss(Modifier.fillMaxWidth().tarjeta().padding(4.dp)) {

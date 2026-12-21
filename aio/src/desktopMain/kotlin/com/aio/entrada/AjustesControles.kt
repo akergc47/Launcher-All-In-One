@@ -81,7 +81,7 @@ enum class VelocidadDesplazamiento(val titulo: String, val cadaMs: Int) {
 }
 
 /**
- * Configuración › General › Controles, Teclado en pantalla y Puntero con el stick (se guardan en aio.properties).
+ * Configuración › Controles y atajos (se guardan en aio.properties).
  * Todo lo que está aquí lo usa de verdad el lector de controles, el teclado o el puntero.
  */
 class AjustesControles {

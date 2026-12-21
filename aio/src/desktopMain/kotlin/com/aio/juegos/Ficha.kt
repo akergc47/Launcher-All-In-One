@@ -498,7 +498,7 @@ private fun TarjetaAmigos(d: FichaDatos, modifier: Modifier) {
             Texto(d.notaAmigos, texto(12.sp, color = AioColores.Apagado), sinCorte = true)
         }
         if (d.amigos.isEmpty()) {
-            Texto("Ninguno de tus amigos de Steam lo tiene, o falta tu clave de Steam en Configuración › General › Claves de servicios.", texto(12.sp, color = AioColores.Apagado))
+            Texto("Ninguno de tus amigos de Steam lo tiene, o falta tu clave de Steam en Configuración › Cuentas y claves.", texto(12.sp, color = AioColores.Apagado))
         } else {
             FilaCss(Modifier.fillMaxWidth(), separacion = 10.dp, envolver = true) {
                 d.amigos.forEach { a ->

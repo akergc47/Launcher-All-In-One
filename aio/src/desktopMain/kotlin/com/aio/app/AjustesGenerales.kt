@@ -7,7 +7,7 @@ import androidx.compose.runtime.setValue
 import com.aio.ui.AioColores
 import java.util.Properties
 
-/** Cómo se escribe la hora del menú lateral (Configuración › General › Idioma y región). */
+/** Cómo se escribe la hora del menú lateral (Configuración › Pantalla y sonido › Color, fondo y hora). */
 enum class FormatoHora(val titulo: String) {
     Sistema("Como en Windows"),
     Doce("12 horas"),
@@ -15,7 +15,7 @@ enum class FormatoHora(val titulo: String) {
 }
 
 /**
- * Los ajustes de Configuración › General que son de AIO entero (no de Juegos, Música ni Cine) y el aviso de que ya se
+ * Los ajustes de Configuración que son de AIO entero (no de Juegos, Música ni Cine) y el aviso de que ya se
  * hizo el primer inicio. Se guardan en aio.properties junto al resto del estado de AIO.
  */
 class AjustesGenerales {

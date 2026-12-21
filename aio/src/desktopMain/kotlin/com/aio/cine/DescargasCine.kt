@@ -154,7 +154,7 @@ private fun Espacio(v: VistaDescargasCine, acento: Color) {
         )
         if (partes.isNotEmpty()) Texto(partes.joinToString(" · "), texto(12.sp, color = AioColores.Apagado))
         Texto(
-            if (v.carpetaEditable) "La carpeta se cambia en Configuración › Carpetas y almacenamiento, junto a las de Juegos y Música."
+            if (v.carpetaEditable) "Cine guarda sus descargas en esa carpeta."
             else "Cine guarda siempre sus descargas en esa carpeta: no se puede cambiar.",
             texto(12.sp, color = AioColores.Apagado),
         )

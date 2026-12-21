@@ -26,7 +26,7 @@ interface ObjetivoTexto {
 enum class Mayusculas { No, Una, Fija }
 
 /**
- * El teclado en pantalla de AIO (Configuración › General › Teclado en pantalla): qué campo escribe, si va en mayúsculas o
+ * El teclado en pantalla de AIO (Configuración › Controles y atajos › Teclado en pantalla): qué campo escribe, si va en mayúsculas o
  * símbolos, dónde se pone en la pantalla y las acciones de cada tecla. La interfaz está en [TecladoPantalla]; esto no
  * dibuja nada (así se prueba sin ventana). Un solo teclado para todo AIO: lo abre el campo que se enfoca con el control.
  */

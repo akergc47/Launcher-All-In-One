@@ -253,7 +253,7 @@ private fun Buscar(estado: EstadoDescargas, resultados: List<ResultadoBusqueda>,
         }
     }
     Texto(
-        "Las fuentes son archivos JSON que tú agregas en Configuración → Juegos → Descarga de juegos de otras fuentes " +
+        "Las fuentes son archivos JSON que tú agregas en Configuración › Juegos › Descargas de otras fuentes " +
             "(igual que en Hydra). AIO no trae fuentes propias.",
         texto(12.sp, color = AioColores.Apagado),
     )

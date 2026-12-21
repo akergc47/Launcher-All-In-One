@@ -7,7 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import com.aio.configuracion.AlmacenClaves
-import com.aio.configuracion.SeccionAjustes
 import com.aio.configuracion.ServicioClave
 import com.aio.entrada.Boton
 import com.aio.entrada.LocalMapaEnfoque
@@ -80,9 +79,7 @@ internal fun PestanaAgregar(app: EstadoAio, m: MotoresJuegos, estado: EstadoJueg
                 else elegirArchivo("Elige una imagen o un GIF", listOf("gif", "png", "jpg", "jpeg", "webp"))?.let { e.subir(it) }
             },
             alLiberarEspacio = {
-                app.seccionAjustes = SeccionAjustes.General
-                app.entradaAjustes = 4
-                app.encima = Encima.Configuracion
+                app.abrirConfiguracion(com.aio.configuracion.PaginaAjustes.Carpetas, ajuste = "liberarCache")
             },
             alLossless = {
                 if (e.enCurso == null && e.actual == null) estado.aviso = "Primero escanea una carpeta o elige un programa."

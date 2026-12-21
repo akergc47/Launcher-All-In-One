@@ -377,7 +377,7 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
                     val aviso = when {
                         !md.cargado -> "Leyendo tus fuentes…"
                         md.fuentes.isEmpty() ->
-                            "Todavía no tienes fuentes. Agrégalas en Configuración › Juegos › Descarga de juegos de otras fuentes " +
+                            "Todavía no tienes fuentes. Agrégalas en Configuración › Juegos › Descargas de otras fuentes " +
                                 "(son archivos JSON, como los de Hydra). AIO no trae fuentes propias."
                         md.juegos.isEmpty() -> md.actualizando ?: "Tus fuentes no tienen juegos todavía."
                         catalogo.visibles.isEmpty() -> "Ningún juego coincide con estos filtros."
@@ -636,9 +636,7 @@ private fun PestanaDescargas(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
         FilaFuente(f.id, f.name, f.url.orEmpty(), detalleFuente(f, ahora), error = f.error != null, confianza = f.trust.ordinal, favorita = f.favorite, activa = f.enabled)
     }
     val abrirFuentes = {
-        app.seccionAjustes = com.aio.configuracion.SeccionAjustes.Juegos
-        app.entradaAjustes = 3
-        app.encima = Encima.Configuracion
+        app.abrirConfiguracion(com.aio.configuracion.PaginaAjustes.Fuentes)
     }
     DescargasJuegos(
         e, resultados, enCurso, resumen, fuentes, mod,

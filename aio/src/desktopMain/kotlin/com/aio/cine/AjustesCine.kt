@@ -156,5 +156,5 @@ data class FilaElemento(
 /** Un grupo (título en mayúsculas, sus filas y una nota debajo). */
 data class GrupoCineAjustes(val titulo: String, val filas: List<FilaCineAjuste>, val nota: String? = null)
 
-/** Las claves de Configuración › General › Claves de servicios que Cine usa (vacío: no hay). */
+/** Las claves de Configuración › Cuentas y claves que Cine usa (vacío: no hay). */
 data class ClavesCine(val tmdb: String = "", val mdblist: String = "", val torbox: String = "", val realDebrid: String = "")

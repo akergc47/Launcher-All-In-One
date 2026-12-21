@@ -25,7 +25,7 @@ enum class Transiciones(val titulo: String) { Completas("Completas"), Sencillas(
 fun siguienteVolumen(v: Int): Int = if (v >= 100) 0 else ((v / 10) + 1) * 10
 
 /**
- * Configuración › Juegos (Biblioteca y portadas; Sonidos y animaciones), guardada en el Ajustes.json de la
+ * Configuración › Juegos y Pantalla y sonido › Sonidos y movimiento, guardada en el Ajustes.json de la
  * carpeta de Juegos. Cada cambio se ve al momento y se guarda.
  */
 class PreferenciasJuegos internal constructor(private val almacen: KeyValueStore) {
@@ -72,7 +72,7 @@ class PreferenciasJuegos internal constructor(private val almacen: KeyValueStore
     var horas by opcion("aio_horas", HorasJugadas.Combinar)
     var mostrarOcultos by si("aio_mostrar_ocultos", false)
 
-    // ── Sonidos y animaciones
+    // ── Sonidos y movimiento (Pantalla y sonido) y animaciones (Biblioteca y portadas)
     var sonidosVolumen by numero("aio_sonidos_volumen", 45, 0..100)
     var portadaAlAbrir by si("aio_portada_abrir", true)
     var favoritoChispas by si("aio_favorito_chispas", true)
@@ -81,7 +81,7 @@ class PreferenciasJuegos internal constructor(private val almacen: KeyValueStore
     /** «Animación al iniciar un juego» (1 a 9; 1 es «CD a consola»). */
     var animacionInicio by numero("aio_animacion_inicio", 1, 1..9)
 
-    // ── Tiendas y cuentas
+    // ── Tiendas
     /** Tiendas apagadas (nombres de GameSource): no se buscan y sus juegos no se ven. */
     var tiendasApagadas by conjunto("aio_tiendas_apagadas")
     var buscarAlIniciar by si("aio_buscar_al_iniciar", true)
@@ -94,7 +94,7 @@ class PreferenciasJuegos internal constructor(private val almacen: KeyValueStore
     /** Los accesos del menú rápido en su orden («Volumen,Brillo,…»; vacío: los de fábrica). */
     var menuRapido by texto("aio_menu_rapido", "") { true }
 
-    // ── Rendimiento en juego
+    // ── Mientras juegas
     var minimizarAlJugar by si("aio_minimizar_al_jugar", true)
     var volverAlSalir by si("aio_volver_al_salir", true)
     /** El atajo que AIO manda a Lossless Scaling (el mismo clave «ls_hotkey» de los ajustes del motor). */
@@ -106,7 +106,7 @@ class PreferenciasJuegos internal constructor(private val almacen: KeyValueStore
     var losslessCineAlEmpezar by si("aio_cine_ls_auto", false)
     var losslessCineTriple by si("aio_cine_ls_x3", false)
 
-    // ── Estadísticas y calificaciones
+    // ── Horas y calificaciones
     var contarHoras by si("aio_contar_horas", true)
     var calificacionesComunidad by si("aio_calificaciones", true)
     var cuantoDura by si("aio_cuanto_dura", true)

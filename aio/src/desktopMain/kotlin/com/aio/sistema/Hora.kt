@@ -7,7 +7,7 @@ import java.time.format.DateTimeFormatterBuilder
 import java.time.format.FormatStyle
 import java.util.Locale
 
-/** La hora del menú lateral, como se pide en Configuración › General › Idioma y región. */
+/** La hora del menú lateral, como se pide en Configuración › Pantalla y sonido › Color, fondo y hora. */
 object Hora {
     /** ¿La configuración regional de la PC escribe la hora con a. m. / p. m.? */
     fun sistemaEsDeDoceHoras(locale: Locale = Locale.getDefault()): Boolean =

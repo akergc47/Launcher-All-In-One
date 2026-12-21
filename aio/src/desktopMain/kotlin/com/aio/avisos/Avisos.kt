@@ -44,7 +44,7 @@ enum class DestinoAviso { DescargasJuegos, Juegos }
 /** Cuánto dura un aviso en pantalla (segundos). */
 val DuracionesAviso = listOf(4, 6, 10)
 
-/** Configuración › General › Notificaciones (se guarda en aio.properties). */
+/** Configuración › Pantalla y sonido › Notificaciones (se guarda en aio.properties). */
 class AjustesAvisos {
     /** Los avisos salen un momento abajo a la izquierda (si no, solo quedan en el centro). */
     var emergentes by mutableStateOf(true)

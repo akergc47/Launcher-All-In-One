@@ -51,7 +51,7 @@ import com.aio.ui.titulo
  * izquierda, encima del acceso al menú (vidrio de 400 de ancho, radio 22) y el centro es una capa de 430 a la derecha.
  */
 
-/** El efecto de la capa (Configuración › General › Apariencia y efectos, «Se aplica a»). */
+/** El efecto de la capa (Configuración › Pantalla y sonido › Efecto de vidrio, «Se aplica a»). */
 class EstiloCapa(
     val efecto: EfectoCapas = EfectoCapas.LiquidGlass,
     val nivel: NivelVidrio = NivelVidrio.Normal,
@@ -141,7 +141,7 @@ private fun TarjetaAviso(a: Aviso, estilo: EstiloCapa) {
 /**
  * El centro de notificaciones (430 de ancho, radio 26, relleno 18, separación 10), a la derecha (se abre desde el menú lateral):
  * título, «Vaciar», los avisos de la sesión por grupo (el más nuevo arriba) y abajo el efecto de las capas.
- * [hace]: «hace 12 min». [efecto]: el nombre del efecto de Apariencia y efectos.
+ * [hace]: «hace 12 min». [efecto]: el nombre del efecto de Efecto de vidrio.
  */
 @Composable
 fun CentroNotificaciones(
@@ -188,7 +188,7 @@ fun CentroNotificaciones(
                     separacion = 8.dp, justificar = Justificar.Centro,
                 ) {
                     AioIcono(AioIconos.i040, AioColores.TextoSecundario, 14.dp)
-                    Texto("Efecto: ${estilo.efecto.nombre} · se cambia en Apariencia y efectos", texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
+                    Texto("Efecto: ${estilo.efecto.nombre} · se cambia en Efecto de vidrio", texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
                 }
             }
         }

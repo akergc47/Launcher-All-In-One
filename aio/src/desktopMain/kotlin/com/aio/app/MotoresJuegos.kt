@@ -18,7 +18,7 @@ internal class MotoresJuegos(raiz: Path, val enLinea: Boolean) {
     val descargas = MotorDescargas(raiz, descubrir.almacen)
     /** Ajustes de Juegos (en el mismo Ajustes.json de la carpeta de datos). */
     val ajustes = com.aio.juegos.motor.GamesSettings(descubrir.almacen)
-    /** Configuración › Juegos (Biblioteca y portadas; Sonidos y animaciones). */
+    /** Configuración › Juegos y Pantalla y sonido › Sonidos y movimiento. */
     val preferencias = com.aio.juegos.PreferenciasJuegos(descubrir.almacen)
 
     init {
@@ -42,11 +42,11 @@ internal class MotoresJuegos(raiz: Path, val enLinea: Boolean) {
     }
 
     fun iniciar() {
-        // «Buscar juegos nuevos al iniciar» (Configuración › Juegos › Tiendas y cuentas); si no, solo las calificaciones
+        // «Buscar juegos nuevos al iniciar» (Configuración › Juegos › Tiendas); si no, solo las calificaciones
         biblioteca.iniciar(buscarAlEmpezar = enLinea && preferencias.buscarAlIniciar, calificarAlEmpezar = enLinea, amigosEnLinea = enLinea)
         descubrir.iniciar(enLinea)
         descargas.iniciar()
-        // la caché de imágenes no pasa de su límite (Configuración › General › Carpetas y almacenamiento)
+        // la caché de imágenes no pasa de su límite (Configuración › Sistema y datos › Carpetas y espacio)
         kotlin.concurrent.thread(isDaemon = true, name = "cache-imagenes") { recortarImagenes(ajustes.coverCacheMb * 1_048_576L) }
     }
 

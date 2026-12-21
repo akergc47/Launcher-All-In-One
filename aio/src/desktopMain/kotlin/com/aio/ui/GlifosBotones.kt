@@ -10,7 +10,7 @@ import com.aio.entrada.FamiliaControl
  * de Nintendo (B A Y X por la posición, L, R, ZL, ZR, −, +, Inicio). Xbox queda igual: así las capturas de revisión no cambian.
  */
 object GlifosBotones {
-    /** El control que se está usando (AppAio lo pone según Configuración › General › Controles). */
+    /** El control que se está usando (AppAio lo pone según Configuración › Controles y atajos › Control y botones). */
     val Local = staticCompositionLocalOf { FamiliaControl.Xbox }
 
     /** Cómo se abre el menú rápido con el control (Configuración › Juegos › Menú rápido): lo que nombran las pistas «Vista + Menú». */

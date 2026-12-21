@@ -1,6 +1,8 @@
 package com.aio.app
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -8,23 +10,15 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import com.aio.configuracion.AccionesRendimiento
 import com.aio.configuracion.AccionesRespaldo
 import com.aio.configuracion.AccionesVideoInicio
-import com.aio.configuracion.DatosRendimiento
 import com.aio.configuracion.DatosRespaldo
 import com.aio.configuracion.DatosVideoInicio
-import com.aio.configuracion.PaginaActualizacionesRespaldo
-import com.aio.configuracion.PaginaIdiomaRegion
 import com.aio.configuracion.PaginaInicioConWindows
-import com.aio.configuracion.PaginaRendimientoAhorro
 import com.aio.configuracion.PaginaVideoInicio
-import com.aio.configuracion.SeccionAjustes
 import com.aio.datos.Respaldo
 import com.aio.datos.Rutas
-import com.aio.juegos.Transiciones
 import com.aio.juegos.siguienteVolumen
-import com.aio.musica.MotorMusica
 import com.aio.sistema.Hora
 import com.aio.sistema.InicioConWindows
 import com.aio.video.MiniaturasVideo
@@ -39,28 +33,33 @@ import java.time.LocalTime
 /** La página del proyecto en GitHub (público; todavía sin versiones publicadas). */
 internal const val EnlaceProyecto = "https://github.com/akergc47/Launcher-All-In-One"
 
-/** Configuración › General › Idioma y región. */
+/** Pantalla y sonido › Color, fondo y hora. «Otro color» abre el selector de colores de Windows (como en el asistente). */
 @Composable
-internal fun PaginaIdiomaRegionViva(estado: EstadoAio, musica: MotorMusica?) {
+internal fun PaginaAspectoViva(estado: EstadoAio) {
     val g = estado.generales
-    val ahora = Hora.texto(g.formatoHora, LocalTime.now())
-    val letras = musica?.ajustes?.let { a ->
-        if (!a.traduccion) "Apagada" else com.aio.musica.Idiomas.firstOrNull { it.first == a.idiomaTraduccion }?.second ?: a.idiomaTraduccion
-    }
-    PaginaIdiomaRegion(
-        g.formatoHora, ahora, letras,
-        alCambiarFormato = {
-            g.formatoHora = FormatoHora.entries[(g.formatoHora.ordinal + 1) % FormatoHora.entries.size]
-            estado.guardar()
-        },
-        alAbrirLetras = {
-            estado.seccionAjustes = SeccionAjustes.Musica
-            estado.entradaAjustes = 2
-        },
+    com.aio.configuracion.PaginaAspecto(
+        g.negroPuro, g.textoGrande, g.formatoHora, Hora.texto(g.formatoHora, LocalTime.now()),
+        com.aio.configuracion.AccionesAspecto(
+            alElegirColor = { estado.acento = it; estado.guardar() },
+            alElegirColorPropio = {
+                val a = estado.acento
+                val elegido = runCatching {
+                    if (java.awt.GraphicsEnvironment.isHeadless()) null
+                    else javax.swing.JColorChooser.showDialog(null, "Color principal", java.awt.Color(a.toArgb()))
+                }.getOrNull()
+                if (elegido != null) { estado.acento = Color(elegido.red, elegido.green, elegido.blue); estado.guardar() }
+            },
+            alElegirFondo = { g.negroPuro = it; estado.guardar() },
+            alCambiarTextoGrande = { g.textoGrande = it; estado.guardar() },
+            alCambiarFormatoHora = {
+                g.formatoHora = FormatoHora.entries[(g.formatoHora.ordinal + 1) % FormatoHora.entries.size]
+                estado.guardar()
+            },
+        ),
     )
 }
 
-/** Configuración › General › Inicio con Windows (clave Run del usuario). */
+/** Sistema y datos › Inicio con Windows (clave Run del usuario). */
 @Composable
 internal fun PaginaInicioConWindowsViva() {
     var version by remember { mutableIntStateOf(0) }
@@ -71,27 +70,7 @@ internal fun PaginaInicioConWindowsViva() {
     }
 }
 
-/** Configuración › General › Rendimiento y ahorro (los mismos ajustes que en Apariencia y en Juegos). */
-@Composable
-internal fun PaginaRendimientoAhorroViva(estado: EstadoAio, motores: MotoresJuegos) {
-    val p = motores.preferencias
-    val g = estado.generales
-    val a = estado.apariencia
-    PaginaRendimientoAhorro(
-        DatosRendimiento(a.solidoSinCargador, a.pausarEnJuego, p.reducirSinCargador, p.transiciones.titulo, p.minimizarAlJugar, p.volverAlSalir, g.prioridadBajaEnJuego),
-        AccionesRendimiento(
-            alCambiarSolido = { estado.apariencia = a.copy(solidoSinCargador = it); estado.guardar() },
-            alCambiarPausarEfecto = { estado.apariencia = a.copy(pausarEnJuego = it); estado.guardar() },
-            alCambiarReducir = { p.reducirSinCargador = it },
-            alCambiarTransiciones = { p.transiciones = com.aio.configuracion.siguiente(p.transiciones, Transiciones.entries) },
-            alCambiarMinimizar = { p.minimizarAlJugar = it },
-            alCambiarVolver = { p.volverAlSalir = it },
-            alCambiarPrioridad = { g.prioridadBajaEnJuego = it; estado.guardar() },
-        ),
-    )
-}
-
-/** Configuración › General › Video de inicio. [probar] reproduce un video ahora. */
+/** Pantalla y sonido › Video de inicio. [probar] reproduce un video ahora. */
 @Composable
 internal fun PaginaVideoInicioViva(estado: EstadoAio, rutaLibmpv: () -> String?, probar: (File) -> Unit) {
     val g = estado.generales
@@ -127,16 +106,16 @@ internal fun PaginaVideoInicioViva(estado: EstadoAio, rutaLibmpv: () -> String?,
     )
 }
 
-/** Configuración › General › Actualizaciones y respaldo. */
+/** Sistema y datos › Respaldo. */
 @Composable
-internal fun PaginaRespaldoViva(estado: EstadoAio, version: String, abrirEnlace: (String) -> Unit) {
+internal fun PaginaRespaldoViva(estado: EstadoAio) {
     val g = estado.generales
     val alcance = rememberCoroutineScope()
     var aviso by remember { mutableStateOf<String?>(null) }
     var refrescar by remember { mutableIntStateOf(0) }
     val pendiente = remember(refrescar) { Respaldo.hayPendiente(Rutas.datos) }
-    PaginaActualizacionesRespaldo(
-        DatosRespaldo(version.ifBlank { "sin número" }, aviso, pendiente, EnlaceProyecto),
+    com.aio.configuracion.PaginaRespaldo(
+        DatosRespaldo(aviso, pendiente),
         AccionesRespaldo(
             alExportar = {
                 val destino = elegirDestinoRespaldo(g.carpetaPrincipal)
@@ -163,7 +142,6 @@ internal fun PaginaRespaldoViva(estado: EstadoAio, version: String, abrirEnlace:
                 }
             },
             alCancelarImportacion = { Respaldo.cancelarPendiente(Rutas.datos); aviso = "Importación cancelada."; refrescar++ },
-            alAbrirProyecto = { abrirEnlace(EnlaceProyecto) },
         ),
     )
 }

@@ -20,7 +20,7 @@ import com.aio.configuracion.MarcoConfiguracion
 import com.aio.configuracion.PaginaControles
 import com.aio.configuracion.PaginaPunteroStick
 import com.aio.configuracion.PaginaTecladoPantalla
-import com.aio.configuracion.SeccionAjustes
+import com.aio.configuracion.PaginaAjustes
 import com.aio.entrada.AjustesControles
 import com.aio.entrada.Boton
 import com.aio.entrada.EstiloBotones
@@ -80,24 +80,24 @@ class CapturasControlesTest {
     )
 
     @Test fun controles() = capturar("Controles", 1440, 900) {
-        MarcoConfiguracion(SeccionAjustes.General, 5) { PaginaControles(datos(dualSense, presionados = setOf(Boton.A))) }
+        MarcoEn(PaginaAjustes.Control) { PaginaControles(datos(dualSense, presionados = setOf(Boton.A))) }
     }
 
     @Test fun controlesOtrosControles() {
-        capturar("Controles__control1", 1440, 900) { MarcoConfiguracion(SeccionAjustes.General, 5) { PaginaControles(datos(xbox)) } }
-        capturar("Controles__control2", 1440, 900) { MarcoConfiguracion(SeccionAjustes.General, 5) { PaginaControles(datos(joyCon)) } }
-        capturar("Controles__control3", 1440, 900) { MarcoConfiguracion(SeccionAjustes.General, 5) { PaginaControles(datos(legion)) } }
+        capturar("Controles__control1", 1440, 900) { MarcoEn(PaginaAjustes.Control) { PaginaControles(datos(xbox)) } }
+        capturar("Controles__control2", 1440, 900) { MarcoEn(PaginaAjustes.Control) { PaginaControles(datos(joyCon)) } }
+        capturar("Controles__control3", 1440, 900) { MarcoEn(PaginaAjustes.Control) { PaginaControles(datos(legion)) } }
     }
 
     @Test fun controlesSinControl() = capturar("App_ControlesVacia", 1440, 900) {
-        MarcoConfiguracion(SeccionAjustes.General, 5) {
+        MarcoEn(PaginaAjustes.Control) {
             PaginaControles(DatosControles(emptyList(), null, FamiliaControl.Xbox, EstiloBotones.Automatico, NivelVibracion.Suave, ZonaMuertaNav.Media, emptyMap()))
         }
     }
 
     @Test fun tecladoYPuntero() {
-        capturar("App_AjustesTeclado", 1440, 810) { MarcoConfiguracion(SeccionAjustes.General, 6) { PaginaTecladoPantalla(AjustesControles()) } }
-        capturar("App_AjustesPuntero", 1440, 810) { MarcoConfiguracion(SeccionAjustes.General, 7) { PaginaPunteroStick(AjustesControles()) } }
+        capturar("App_AjustesTeclado", 1440, 810) { MarcoEn(PaginaAjustes.Teclado) { PaginaTecladoPantalla(AjustesControles()) } }
+        capturar("App_AjustesPuntero", 1440, 810) { MarcoEn(PaginaAjustes.Puntero) { PaginaPunteroStick(AjustesControles()) } }
     }
 
     private class CampoMuestra(var t: String) : ObjetivoTexto {

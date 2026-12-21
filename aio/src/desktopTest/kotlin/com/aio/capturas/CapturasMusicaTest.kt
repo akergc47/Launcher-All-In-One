@@ -105,7 +105,7 @@ class CapturasMusicaTest {
         val escena = ImageComposeScene(1440, 930, Density(1f)) {
             CompositionLocalProvider(LocalRegistroMedidas provides registro) {
                 ConEstiloBase {
-                    com.aio.configuracion.MarcoConfiguracion(com.aio.configuracion.SeccionAjustes.Musica, pagina) {
+                    MarcoEn(com.aio.configuracion.PaginaAjustes.entries.first { it.musica == pagina }) {
                         com.aio.musica.PaginaAjustesMusica(motor, pagina)
                     }
                 }
