@@ -2,7 +2,6 @@ package com.aio.musica
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,10 +34,8 @@ import com.aio.ui.CajaCss
 import com.aio.ui.ColumnaCss
 import com.aio.ui.FilaCss
 import com.aio.ui.Justificar
-import com.aio.ui.LocalAioTema
 import com.aio.ui.Sombra
 import com.aio.ui.Texto
-import com.aio.ui.absolutoCss
 import com.aio.ui.pesoCss
 import com.aio.ui.sombras
 import com.aio.ui.texto
@@ -52,11 +49,13 @@ import com.aio.ui.BarraProgreso
 internal fun ImportarMusica(motor: MotorMusica, estado: EstadoMusica, enlace: String, focoRaiz: FocusRequester?) {
     val imp = motor.vistaImportacion()
     val mapa = remember { MapaEnfoque() }
+    AnotarMapa(estado, mapa)
     val pedir = remember { FocusRequester() }
-    val acento = LocalAioTema.current.acento
+    val acento = LocalPaleta.current.acento
     fun cerrar() { motor.cerrarImportacion(); estado.importar = null; estado.revisando = false }
     fun empezar() { if (enlace.isNotBlank()) motor.importar(enlace.trim()) }
     ManejarMapa(mapa) { e ->
+        if (e.boton == BotonEntrada.Guia || e.boton == BotonEntrada.Menu || e.boton == BotonEntrada.MenuRapido) return@ManejarMapa false
         if (e.tipo != TipoEvento.Pulsar) return@ManejarMapa true
         if (e.boton == BotonEntrada.B) {
             if (mapa.enfocado == ClaveCampoMusica) { runCatching { focoRaiz?.requestFocus() }; mapa.enfocado = null } else cerrar()
@@ -64,11 +63,11 @@ internal fun ImportarMusica(motor: MotorMusica, estado: EstadoMusica, enlace: St
         true
     }
     CompositionLocalProvider(LocalMapaEnfoque provides mapa) {
-        CajaCss(Modifier.fillMaxSize()) {
+        CajaCss(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)), alineacion = androidx.compose.ui.Alignment.Center) {
             ColumnaCss(
-                Modifier.absolutoCss(izquierda = 316.dp, arriba = 81.dp).width(330.dp)
+                Modifier.width(400.dp)
                     .sombras(12f, Sombra(Color.Black.copy(alpha = 0.6f), y = 20f, desenfoque = 50f))
-                    .clip(RoundedCornerShape(12.dp)).background(FondoPanelMusica).border(1.dp, AioColores.BordeTarjeta, RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(LocalPaleta.current.radioPanel)).background(LocalPaleta.current.elevado).border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(LocalPaleta.current.radioPanel))
                     .padding(1.dp).padding(16.dp),
                 separacion = 12.dp,
             ) {
@@ -105,7 +104,7 @@ internal fun ImportarMusica(motor: MotorMusica, estado: EstadoMusica, enlace: St
                 ) { Texto("Importar", texto(14.sp, FontWeight.Bold), sinCorte = true) }
                 Boton(
                     Modifier.fillMaxWidth().accion("imp:carpeta", 12.dp) { elegirCarpeta()?.let { motor.agregarCarpetaPc(it); estado.aviso = "Se agregó la carpeta." } },
-                    fondo = FondoGrisMusica,
+                    fondo = Color.White.copy(alpha = 0.08f),
                 ) {
                     AioIcono(AioIconos.Carpeta, AioColores.Texto, 16.dp)
                     CajaCss(Modifier.pesoCss(1f), alineacion = androidx.compose.ui.Alignment.Center) {
@@ -128,8 +127,7 @@ internal fun ImportarMusica(motor: MotorMusica, estado: EstadoMusica, enlace: St
                             if (imp.terminada && imp.playlistId != null) ChipJuegos("Abrir la playlist", false, Modifier.accion("imp:abrir", 999.dp) {
                                 val id = imp.playlistId
                                 cerrar()
-                                estado.irA(PestanaMusica.Inicio)
-                                estado.abrirColeccion(RefColeccion(TipoColeccion.Playlist, id, imp.nombre))
+                                estado.irAColeccion(RefColeccion(TipoColeccion.Playlist, id, imp.nombre))
                             }, tamano = 12.sp)
                         }
                         if (estado.revisando) imp.porRevisar.take(8).forEachIndexed { i, r ->

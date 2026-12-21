@@ -142,7 +142,7 @@ class MusicaTest {
             meGusta = listOf("yt:v1"),
             playlists = listOf(PlaylistGuardada("p1", "Para manejar", listOf("yt:v1", "pc:C:/x.mp3"), 5, "https://x", "Deezer")),
             busquedas = listOf("luces apagadas"),
-            ajustes = AjustesMusica(calidad = CalidadMusica.Maxima, estiloLetras = EstiloLetras.Karaoke, carpetasPc = listOf("D:/Música")),
+            ajustes = AjustesMusica(calidad = CalidadMusica.Maxima, estilo = EstiloMusica.Barra, carpetasPc = listOf("D:/Música")),
             ultimaCola = listOf("yt:v1"), ultimoIndice = 0,
         )
         a.guardar(d)
@@ -298,63 +298,5 @@ class MusicaTest {
 
     // ───────────── Sección con teclado ─────────────
 
-    private fun tecla(escena: ImageComposeScene, tecla: Key) {
-        escena.sendKeyEvent(KeyEvent(tecla, KeyEventType.KeyDown))
-        escena.sendKeyEvent(KeyEvent(tecla, KeyEventType.KeyUp))
-        escena.render(0)
-    }
 
-    private fun captura(e: ImageComposeScene, nombre: String) {
-        val img = e.render(0)
-        File(salida, "App_Musica_$nombre.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes)
-    }
-
-    @Test fun seUsaMusicaConElTeclado() = enHiloUi {
-        val estado = EstadoAio(persistir = false).apply { seccion = Seccion.Musica }
-        val em = EstadoMusica()
-        val motor = MotorMusicaMuestra()
-        val e = ImageComposeScene(1440, 810, Density(1f)) {
-            AppAio(cine = null, abrirEnlace = {}, estado = estado, musica = motor, estadoMusica = em)
-        }
-        try {
-            e.render(0)
-            captura(e, "Inicio")
-            // RT / LT: canción siguiente y anterior
-            tecla(e, Key.PageDown)
-            assertEquals("Ruta 57", motor.ahora.actual?.titulo)
-            tecla(e, Key.PageUp)
-            // Y (F): letras; otra vez, de vuelta
-            tecla(e, Key.F)
-            assertEquals(PestanaMusica.Letras, em.pestana)
-            captura(e, "Letras")
-            tecla(e, Key.Escape)
-            assertEquals(PestanaMusica.Inicio, em.pestana)
-            // la cruceta llega a una tarjeta y A la abre
-            // (el primer enfoque cae en «+» de Tu biblioteca: su menú se cierra con Esc y se sigue bajando por la columna)
-            repeat(30) { if (em.menuCrear) tecla(e, Key.Escape) else if (em.arriba == null) { tecla(e, Key.DirectionDown); if (em.arriba == null && em.pestana == PestanaMusica.Inicio && !em.menuCrear) tecla(e, Key.Enter) } }
-            assertNotNull(em.arriba, "A en una tarjeta del Inicio abre su lista")
-            e.render(0)
-            // en la lista: abajo hasta una canción, RB (E) abre sus opciones y Esc las cierra
-            assertEquals(com.aio.app.Encima.Nada, estado.encima)
-            tecla(e, Key.DirectionRight)
-            repeat(5) { tecla(e, Key.DirectionDown) }
-            captura(e, "Lista")
-            tecla(e, Key.E)
-            assertEquals(com.aio.app.Encima.Nada, estado.encima, "RB sobre una canción no abre Configuración")
-            assertNotNull(em.menu, "RB sobre una canción abre sus opciones")
-            captura(e, "Menu")
-            tecla(e, Key.Escape)
-            assertNull(em.menu)
-            tecla(e, Key.Escape)
-            assertNull(em.arriba)
-            tecla(e, Key.Escape)
-            assertEquals(Seccion.Musica, estado.seccion, "B sin nada abierto no se sale de Música…")
-            assertTrue(estado.menuPrincipal, "…abre el menú lateral de AIO")
-            tecla(e, Key.Escape)
-            // en otra sección se ve el mini reproductor
-            estado.seccion = Seccion.Juegos
-            e.render(0)
-            captura(e, "Mini")
-        } finally { e.close() }
-    }
 }

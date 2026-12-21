@@ -109,6 +109,8 @@ internal fun MenuRapidoVivo(
     alcance: CoroutineScope,
     alCerrar: (devolverFoco: Boolean) -> Unit,
     alIrAAio: (() -> Unit) -> Unit,
+    /** Abre el mini reproductor de Música en AIO. */
+    alAbrirMini: () -> Unit,
 ) {
     val p = motores.preferencias
     val menu = remember(apertura) {
@@ -327,6 +329,7 @@ internal fun MenuRapidoVivo(
         },
         alPausarMusica = { musica?.alternarPausa() },
         alSiguienteCancion = { musica?.siguiente() },
+        alAbrirMini = { alIrAAio(alAbrirMini) },
         alEditar = { menu.edicion = true; menu.abierto = null; menu.levantado = null; menu.confirmar = null },
         alTerminarEdicion = {
             p.menuRapido = escribirAccesos(menu.accesos)

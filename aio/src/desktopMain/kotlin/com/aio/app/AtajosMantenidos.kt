@@ -69,8 +69,6 @@ internal fun AtajosMantenidos(
     bloqueado: () -> Boolean,
 ) {
     fun libre() = !bloqueado() && !estado.asistente && estado.menuRapido == null
-    fun fueraDeMusica() = estado.encima == Encima.Nada && estado.seccion != Seccion.Musica
-    fun miniAlSalir() = musica?.ajustes?.miniAlSalir ?: true
     fun hayCancion() = musica?.ahora?.actual != null
 
     // L3 y M: el mini reproductor de Música
@@ -78,9 +76,12 @@ internal fun AtajosMantenidos(
         val quitar = despachador.mantenedor.registrar(
             ReglaMantener(
                 Boton.L3, TiemposMantener.Atajo,
-                etiqueta = { if (musica != null && estadoMusica.miniVisible(hayCancion(), fueraDeMusica(), miniAlSalir())) "Cerrar el mini reproductor" else "Mini reproductor de Música" },
+                etiqueta = { if (estadoMusica.miniAbierto) "Cerrar el mini reproductor" else "Mini reproductor de Música" },
                 alActivar = {
-                    if (!estadoMusica.alternarMini(hayCancion(), fueraDeMusica(), miniAlSalir())) {
+                    if (estadoMusica.alternarMini(hayCancion())) {
+                        // al abrirlo se queda con el control: lo que estuviera abierto encima se cierra
+                        if (estadoMusica.miniAbierto) { estado.menuPrincipal = false; estado.centroAvisos = false }
+                    } else {
                         avisos.mandar(CategoriaAviso.Sistema, "Música no tiene nada cargado", "Ponle una canción desde Música", IconoAviso.Info)
                     }
                 },
@@ -90,6 +91,11 @@ internal fun AtajosMantenidos(
         )
         onDispose { quitar() }
     }
+
+    // el mini reproductor se quita solo donde no puede estar: con el menú lateral, el centro de notificaciones o el
+    // asistente abiertos (tienen su propio enfoque) y con una película a pantalla completa (quedaría debajo del video)
+    val estorba = estado.menuPrincipal || estado.centroAvisos || estado.asistente || viendoPelicula(estado, estadoCine)
+    LaunchedEffect(estorba) { if (estorba) estadoMusica.cerrarMini() }
 
     // R3 y P: la imagen en imagen de Cine
     DisposableEffect(despachador, cine) {

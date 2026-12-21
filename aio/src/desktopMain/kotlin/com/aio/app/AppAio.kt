@@ -350,16 +350,11 @@ fun AppAio(
                     // el reproductor de Cine: un solo lugar para toda la app, así sigue vivo (en una esquina) si lo pasas a
                     // imagen en imagen y sigues navegando
                     ReproductorDeCine(estado, cine, estadoCine, densidadOriginal)
-                    // el mini reproductor de Música: en las demás secciones o donde lo pidas con L3 (M)
-                    if (musica != null && estadoMusica.miniVisible(
-                            hayCancion = musica.ahora.actual != null,
-                            fueraDeMusica = estado.encima == Encima.Nada && estado.seccion != Seccion.Musica,
-                            miniAlSalir = musica.ajustes.miniAlSalir,
-                        )
-                    ) {
+                    // el mini reproductor de Música: arriba a la derecha de toda la app, donde lo pidas (L3 o M, o el menú rápido)
+                    if (musica != null && estadoMusica.miniAbierto) {
                         com.aio.musica.MiniReproductor(
-                            musica, estadoMusica, reglas.cinePausadoPorMusica, musica.ajustes.esquinaMini,
-                            alAbrirMusica = { estado.seccion = Seccion.Musica; estado.encima = Encima.Nada },
+                            musica, estadoMusica, reglas.cinePausadoPorMusica,
+                            alAbrirMusica = { estado.seccion = Seccion.Musica; estado.encima = Encima.Nada; estadoMusica.abrirReproduciendo() },
                         )
                     }
                     // encima de todo: los avisos, el centro de notificaciones, el acceso al menú lateral y el menú lateral
@@ -378,7 +373,7 @@ fun AppAio(
                     if (estado.menuPrincipal) MenuPrincipalVivo(
                         estado, motores, juegos, avisos, hayMusica = musica != null, hayCine = cine != null,
                         sistema = sistemaMenu, estadoSistema = sistema,
-                        alBuscarMusica = if (musica != null) ({ estadoMusica.irA(com.aio.musica.PestanaMusica.Buscar) }) else null,
+                        alBuscarMusica = if (musica != null) ({ estadoMusica.buscar() }) else null,
                         alBuscarCine = if (cine != null) ({ estadoCine.irA(com.aio.cine.PestanaCine.Buscar) }) else null,
                         alCerrarAio = alCerrarAio,
                     )
@@ -399,6 +394,13 @@ fun AppAio(
                         MenuRapidoVivo(
                             apertura, estado, motores, musica, avisos, sistemaMenu, despachador.hayControl, alcance,
                             alCerrar = ::cerrarMenuRapido, alIrAAio = ::irAAio,
+                            alAbrirMini = {
+                                // sobre una película a pantalla completa quedaría debajo del video: no se abre
+                                if (viendoPelicula(estado, estadoCine)) avisos.mandar(
+                                    com.aio.avisos.CategoriaAviso.Sistema, "El mini reproductor no se ve sobre la película", "Pásala a imagen en imagen o sal de ella", com.aio.avisos.IconoAviso.Info,
+                                )
+                                else { estado.menuPrincipal = false; estado.centroAvisos = false; estadoMusica.abrirMini(musica?.ahora?.actual != null) }
+                            },
                         )
                     }
                     if (estado.persistir) VentanaMenuRapido(despachador, { cerrarMenuRapido(false) }, menu)
@@ -421,12 +423,6 @@ private fun SeccionActual(
     musica: com.aio.musica.MotorMusica?,
     estadoMusica: com.aio.musica.EstadoMusica,
 ) {
-    // una canción nueva vuelve a mostrar el mini reproductor si se había cerrado
-    // (derivado: la posición cambia 4 veces por segundo y la sección no debe volver a dibujarse por eso)
-    val sonandoId by remember(musica) { androidx.compose.runtime.derivedStateOf(androidx.compose.runtime.structuralEqualityPolicy()) { musica?.ahora?.actual?.id } }
-    LaunchedEffect(sonandoId) { if (sonandoId != null) estadoMusica.miniCerrado = false }
-    // al volver a Música el «Mini reproductor» pedido ya no hace falta
-    LaunchedEffect(estado.seccion) { if (estado.seccion == Seccion.Musica) estadoMusica.miniPedido = false }
     when (estado.seccion) {
         Seccion.Inicio -> InicioVivo(estado, motores, juegos, musica)
         Seccion.Juegos -> PantallaJuegos(estado, motores, juegos, abrirEnlace)
@@ -438,7 +434,7 @@ private fun SeccionActual(
         Seccion.Musica -> if (musica != null) com.aio.musica.SeccionMusica(
             musica, estadoMusica,
             alSalir = { estado.abrirMenuLateral() },
-            alAbrirAjustes = { estado.abrirConfiguracion(com.aio.configuracion.PaginaAjustes.MusicaReproduccion) },
+            alAbrirAjustes = { estado.abrirConfiguracion(com.aio.configuracion.PaginaAjustes.MusicaAspecto) },
         ) else Pendiente("Música no está disponible en esta compilación.")
     }
 }

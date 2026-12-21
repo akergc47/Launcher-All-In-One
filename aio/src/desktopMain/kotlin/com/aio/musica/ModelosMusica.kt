@@ -214,14 +214,6 @@ data class PalabraLetra(val inicioMs: Long, val texto: String)
 /** Un renglón de la letra; [inicioMs] null en letras sin sincronía. */
 data class LineaLetra(val inicioMs: Long?, val texto: String, val palabras: List<PalabraLetra> = emptyList(), val traduccion: String? = null)
 
-/** Los 4 estilos de MusicaLetras (con su descripción tal cual la ilustración). */
-enum class EstiloLetras(val titulo: String, val descripcion: String) {
-    Brillo("Brillo", "Líneas grandes; la actual brilla y las demás se desenfocan. Se desplaza solo, con suavidad."),
-    Bloque("Bloque", "Fondo del color de la portada; lo cantado queda en blanco y lo que viene, oscuro."),
-    Karaoke("Karaoke", "La línea actual se llena palabra por palabra; se ven la anterior y las siguientes."),
-    Minimal("Minimal", "Texto centrado y pequeño, solo la línea actual con el color principal. Ideal para pantallas chicas."),
-}
-
 /** De dónde salió la letra. */
 enum class FuenteLetra(val titulo: String) { Guardada("Guardada sin conexión"), Internet("De LRCLIB"), Archivo("Del archivo") }
 
@@ -352,7 +344,24 @@ enum class CalidadMusica(val titulo: String, val detalle: String) {
     Maxima("Máxima", "La mejor disponible · hasta ~4.5 MB"),
 }
 
-/** Lo que se ajusta en Configuración › Música (las 6 páginas del menú de MusicaAjustes). */
+/**
+ * Los dos estilos de Música. Cada uno tiene su propia distribución, orden y comportamiento (no es un cambio de colores):
+ * [Barra] tiene la biblioteca en una barra lateral, estantes en el Inicio, el reproductor fijo abajo y la cola a la
+ * derecha; [Tarjetas] tiene una barra lateral por secciones, tarjetas grandes, el reproductor flotante abajo y las letras
+ * a pantalla completa junto a la portada.
+ */
+enum class EstiloMusica(val titulo: String, val descripcion: String) {
+    Tarjetas(
+        "Estilo Tarjetas",
+        "Barra lateral por secciones (Escuchar ahora, Explorar, tu biblioteca y tus playlists), tarjetas grandes, reproductor flotante abajo y letras a pantalla completa junto a la portada. Acento rojo.",
+    ),
+    Barra(
+        "Estilo Barra",
+        "Tu biblioteca siempre a la izquierda, Inicio con accesos y estantes, reproductor fijo abajo, cola en un panel a la derecha y letras sobre el color de la portada. Acento verde.",
+    ),
+}
+
+/** Lo que se ajusta en Configuración › Música (las páginas del menú de MusicaAjustes). */
 data class AjustesMusica(
     // Reproducción
     val calidad: CalidadMusica = CalidadMusica.Alta,
@@ -365,8 +374,10 @@ data class AjustesMusica(
     val carpeta: String = "",
     val mantenerMeGusta: Boolean = true,
     val borrarSinEscuchar60: Boolean = false,
+    // Aspecto
+    /** Cómo se ve Música (Configuración › Música › Aspecto). De fábrica, el de tarjetas grandes. */
+    val estilo: EstiloMusica = EstiloMusica.Tarjetas,
     // Letras
-    val estiloLetras: EstiloLetras = EstiloLetras.Brillo,
     /** Tamaño del texto de las letras: −2..+4 pasos (A− / A+). */
     val tamanoLetras: Int = 0,
     val traduccion: Boolean = false,
@@ -378,9 +389,6 @@ data class AjustesMusica(
     val carpetasPc: List<String> = emptyList(),
     val buscarPcAlIniciar: Boolean = true,
     // Mini reproductor y audio
-    val miniAlSalir: Boolean = true,
-    /** Esquina del mini reproductor: 0 arriba izq., 1 arriba der., 2 abajo izq., 3 abajo der. */
-    val esquinaMini: Int = 3,
     /** Salida de audio (nombre de mpv; «auto» = la de Windows). */
     val salidaAudio: String = "auto",
     val volumen: Int = 70,

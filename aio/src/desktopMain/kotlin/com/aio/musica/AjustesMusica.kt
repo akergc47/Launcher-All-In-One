@@ -31,7 +31,6 @@ import com.aio.configuracion.FilaAjuste
 import com.aio.configuracion.FilaSi
 import com.aio.configuracion.FilaValor
 import com.aio.configuracion.Grupo
-import com.aio.configuracion.Interruptor
 import com.aio.configuracion.lineaAbajo
 import com.aio.entrada.accion
 import com.aio.ui.AioColores
@@ -49,13 +48,13 @@ import com.aio.ui.texto
 import kotlinx.coroutines.launch
 
 /*
- * Configuración › Música (MusicaAjustes.dc.html): las 6 páginas del menú. Todo lo que se ofrece aquí lo hace el motor;
+ * Configuración › Música (MusicaAjustes.dc.html): las páginas del menú. Todo lo que se ofrece aquí lo hace el motor;
  * lo que no existe (iniciar sesión en YouTube Music, por ejemplo) se dice tal cual y no lleva botón.
  */
 
 internal val Idiomas = listOf("es" to "Español", "en" to "Inglés", "pt" to "Portugués", "fr" to "Francés", "it" to "Italiano", "de" to "Alemán")
 
-/** La página [entrada] de Configuración › Música (0 Reproducción, 1 Descargas y espacio, 2 Letras, 3 Música de mi PC, 4 Cuenta de YouTube Music, 5 Mini reproductor y audio). */
+/** La página [entrada] de Configuración › Música (0 Reproducción, 1 Descargas y espacio, 2 Letras, 3 Música de mi PC, 4 Cuenta de YouTube Music, 5 Mini reproductor y audio, 6 Aspecto). */
 @Composable
 fun PaginaAjustesMusica(motor: MotorMusica, entrada: Int) {
     val v = motor.vistaAjustes()
@@ -69,9 +68,6 @@ fun PaginaAjustesMusica(motor: MotorMusica, entrada: Int) {
         1 -> DescargasYEspacio(motor, v)
         2 -> {
             Grupo("Letras") {
-                FilaValor("estiloLetras", AioIconos.Microfono, "Estilo de letras", a.estiloLetras.descripcion, a.estiloLetras.titulo) {
-                    cambiar { it.copy(estiloLetras = EstiloLetras.entries[(it.estiloLetras.ordinal + 1) % EstiloLetras.entries.size]) }
-                }
                 FilaValor("tamanoLetras", AioIconos.Lista, "Tamaño del texto", "Más chico o más grande, de −2 a +4", if (a.tamanoLetras >= 0) "+${a.tamanoLetras}" else "${a.tamanoLetras}") {
                     cambiar { it.copy(tamanoLetras = if (it.tamanoLetras >= 4) -2 else it.tamanoLetras + 1) }
                 }
@@ -105,12 +101,12 @@ fun PaginaAjustesMusica(motor: MotorMusica, entrada: Int) {
         4 -> Grupo("Cuenta de YouTube Music") {
             FilaAjuste(AioIconos.Usuario, "Sin cuenta", v.cuenta, linea = false)
         }
+        6 -> PaginaAspectoMusica(a) { e -> cambiar { it.copy(estilo = e) } }
         else -> {
-            Grupo("Mini reproductor") {
-                FilaSi("miniAlSalir", AioIconos.ImagenEnImagen, "Mostrar al salir de Música", "Sigue en una esquina mientras usas Juegos o el Inicio", a.miniAlSalir) { s -> cambiar { it.copy(miniAlSalir = s) } }
-                val esquinas = listOf("Arriba a la izquierda", "Arriba a la derecha", "Abajo a la izquierda", "Abajo a la derecha")
-                FilaValor("esquina", AioIconos.Cuadricula, "Dónde", "", esquinas[a.esquinaMini.coerceIn(0, 3)]) { cambiar { it.copy(esquinaMini = (it.esquinaMini + 1) % 4) } }
-            }
+            Texto(
+                "El mini reproductor se abre desde cualquier parte de AIO manteniendo L3 (la tecla M) o en la fila de Música del menú rápido. Se cierra con B o igual que se abrió.",
+                texto(13.sp, color = AioColores.TextoSecundario),
+            )
             Grupo("Audio") {
                 val salidas = listOf(SalidaAudio("auto", "La de Windows")) + v.salidas.filter { it.id != "auto" }
                 val actual = salidas.firstOrNull { it.id == a.salidaAudio } ?: salidas.first()
@@ -122,6 +118,67 @@ fun PaginaAjustesMusica(motor: MotorMusica, entrada: Int) {
                     cambiar { it.copy(volumen = if (it.volumen >= 100) 10 else it.volumen + 10) }
                 }
             }
+        }
+    }
+}
+
+/** Aspecto: el estilo de Música, cada uno con un dibujo de su distribución y lo que lo distingue. Se aplica al momento. */
+@Composable
+private fun PaginaAspectoMusica(a: AjustesMusica, alElegir: (EstiloMusica) -> Unit) {
+    ColumnaCss(separacion = 8.dp) {
+        EtiquetaGrupo("Estilo de Música")
+        FilaCss(Modifier.fillMaxWidth(), separacion = 14.dp, alinear = AlinearCss.Estirar) {
+            EstiloMusica.entries.forEach { e ->
+                val p = paletaDe(e)
+                val elegido = a.estilo == e
+                ColumnaCss(
+                    Modifier.pesoCss(1f).clip(RoundedCornerShape(16.dp)).background(if (elegido) AioColores.Boton else AioColores.Tarjeta)
+                        .border(2.dp, if (elegido) LocalAioTema.current.acento else AioColores.BordeTarjeta, RoundedCornerShape(16.dp))
+                        .accion("estilo:${e.name}", 16.dp) { alElegir(e) }.padding(14.dp),
+                    separacion = 10.dp, alinear = AlinearCss.Estirar,
+                ) {
+                    DibujoEstilo(p)
+                    FilaCss(Modifier.fillMaxWidth(), separacion = 8.dp, alinear = AlinearCss.Centro) {
+                        Texto(e.titulo, texto(16.sp, FontWeight.Bold), Modifier.pesoCss(1f), lineas = 1)
+                        if (elegido) AioIcono(AioIconos.Palomita, AioColores.Verde, 18.dp)
+                    }
+                    Texto(e.descripcion, texto(13.sp, color = AioColores.TextoSecundario))
+                }
+            }
+        }
+        Texto("Los dos tienen lo mismo (tu biblioteca, buscar, cola, letras y descargas) y los mismos botones; cambia cómo se acomoda. El cambio se ve al momento.", texto(12.sp, color = AioColores.Apagado))
+    }
+}
+
+/** Un dibujo pequeño de la distribución del estilo [p]. */
+@Composable
+private fun DibujoEstilo(p: PaletaMusica) {
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(10.dp)).background(p.fondo)) {
+        val w = size.width
+        val h = size.height
+        fun caja(x: Float, y: Float, an: Float, al: Float, c: Color, r: Float = 4f) =
+            drawRoundRect(c, androidx.compose.ui.geometry.Offset(x * w, y * h), androidx.compose.ui.geometry.Size(an * w, al * h), androidx.compose.ui.geometry.CornerRadius(r.dp.toPx()))
+        val portadas = listOf(0xFF3D2E7A, 0xFF7A2E5A, 0xFF2E6A4E, 0xFF7A5A2E).map { Color(it) }
+        val gris = Color.White.copy(alpha = 0.22f)
+        if (p.estilo == EstiloMusica.Barra) {
+            caja(0.01f, 0.02f, 0.24f, 0.2f, p.panel)
+            caja(0.01f, 0.25f, 0.24f, 0.56f, p.panel)
+            caja(0.26f, 0.02f, 0.73f, 0.79f, p.panel)
+            repeat(4) { i -> caja(0.025f, 0.29f + i * 0.125f, 0.035f, 0.09f, portadas[i], 2f); caja(0.075f, 0.315f + i * 0.125f, 0.14f, 0.03f, gris, 2f) }
+            repeat(8) { i -> caja(0.28f + (i % 4) * 0.175f, 0.08f + (i / 4) * 0.13f, 0.165f, 0.1f, gris.copy(alpha = 0.12f), 2f) }
+            repeat(4) { i -> caja(0.28f + i * 0.175f, 0.4f, 0.13f, 0.28f, portadas[i], 4f) }
+            caja(0.02f, 0.86f, 0.05f, 0.1f, portadas[0], 2f)
+            caja(0.33f, 0.93f, 0.34f, 0.02f, gris, 2f)
+            drawCircle(p.acento, 6.dp.toPx(), androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.875f))
+        } else {
+            caja(0f, 0f, 0.2f, 1f, p.lado, 0f)
+            caja(0.015f, 0.05f, 0.17f, 0.08f, gris.copy(alpha = 0.12f), 3f)
+            repeat(6) { i -> caja(0.02f, 0.2f + i * 0.11f, 0.02f, 0.045f, p.acento, 2f); caja(0.055f, 0.21f + i * 0.11f, 0.11f, 0.025f, gris, 2f) }
+            caja(0.24f, 0.06f, 0.26f, 0.07f, Color.White.copy(alpha = 0.8f), 2f)
+            repeat(3) { i -> caja(0.24f + i * 0.255f, 0.2f, 0.235f, 0.48f, portadas[i], 8f) }
+            caja(0.34f, 0.8f, 0.52f, 0.14f, Color(0xFF3A3A3C), 8f)
+            caja(0.355f, 0.82f, 0.04f, 0.1f, portadas[1], 3f)
+            drawCircle(p.acento, 5.dp.toPx(), androidx.compose.ui.geometry.Offset(w * 0.6f, h * 0.87f))
         }
     }
 }

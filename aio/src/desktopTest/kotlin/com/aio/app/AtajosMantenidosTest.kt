@@ -48,11 +48,7 @@ class AtajosMantenidosTest {
         fun tecla(k: Key, tipo: KeyEventType) { e.sendKeyEvent(KeyEvent(k, tipo)); render() }
         fun mantenerTecla(k: Key, ms: Long = 1000) { tecla(k, KeyEventType.KeyDown); esperar(ms); tecla(k, KeyEventType.KeyUp) }
 
-        fun miniVisible() = estadoMusica.miniVisible(
-            hayCancion = musica.ahora.actual != null,
-            fueraDeMusica = estado.encima == Encima.Nada && estado.seccion != Seccion.Musica,
-            miniAlSalir = musica.ajustes.miniAlSalir,
-        )
+        fun miniVisible() = estadoMusica.miniAbierto
 
         /** Pone una película en el reproductor, en Cine. */
         fun verPelicula(): PantallaCine.Reproductor {
@@ -95,7 +91,7 @@ class AtajosMantenidosTest {
         assertEquals(antes, miniVisible(), "y otra vez lo deja como estaba")
     }
 
-    @Test fun l3AbreElMiniAunDentroDeMusicaDondeNoSuelePonerse() = probar {
+    @Test fun l3AbreElMiniAunDentroDeMusica() = probar {
         estado.seccion = Seccion.Musica
         render()
         assertFalse(miniVisible())
@@ -105,13 +101,13 @@ class AtajosMantenidosTest {
         assertFalse(miniVisible())
     }
 
-    @Test fun l3FuncionaConElMenuLateralAbiertoOCerrado() = probar {
+    @Test fun l3ConElMenuLateralAbiertoLoCierraYAbreElMini() = probar {
         val antes = miniVisible()
         estado.abrirMenuLateral()
         render()
         mantener(Boton.L3)
         assertEquals(!antes, miniVisible(), "con el menú lateral abierto")
-        assertTrue(estado.menuPrincipal, "y el menú lateral no se cerró ni se movió por eso")
+        assertFalse(estado.menuPrincipal, "el mini se queda con el control: el menú lateral se cierra")
     }
 
     @Test fun unToqueCortoDeL3NoHaceNada() = probar {
@@ -127,7 +123,6 @@ class AtajosMantenidosTest {
         assertNull(musica.ahora.actual)
         mantener(Boton.L3)
         assertFalse(miniVisible())
-        assertFalse(estadoMusica.miniPorAtajo)
         val a = assertNotNull(avisos.historial.firstOrNull { it.titulo == "Música no tiene nada cargado" }, "sale un aviso corto")
         assertEquals(CategoriaAviso.Sistema, a.categoria)
     }

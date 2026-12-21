@@ -40,6 +40,12 @@ class MapaEnfoque {
     /** Un control que se quiere señalar un momento (el ajuste al que llevó el buscador de Configuración): lleva un fondo del color principal. */
     var resaltado by mutableStateOf<Any?>(null)
 
+    /**
+     * Qué pasos de la cruceta valen, además de la distancia (null: todos): desde un control, con un botón, hacia otro. Música
+     * lo usa para que ←/→ en su reproductor de abajo no caigan en lo que quedó desplazado detrás de él.
+     */
+    var permite: ((desde: Any, boton: Boton, hacia: Any) -> Boolean)? = null
+
     /** ¿Hay algo que enfocar? */
     val vacio: Boolean get() = lugares.isEmpty()
 
@@ -81,7 +87,7 @@ class MapaEnfoque {
         var mejor: Any? = null
         var mejorPuntos = Float.MAX_VALUE
         for ((k, l) in lugares) {
-            if (k == enfocado) continue
+            if (k == enfocado || permite?.invoke(enfocado!!, b, k) == false) continue
             val o = l.rect
             val oc = o.center
             // distancia en la dirección y desvío al costado (el desvío pesa el doble)

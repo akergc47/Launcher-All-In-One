@@ -2,23 +2,47 @@ package com.aio.musica
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-/** Las pestañas de Música (las de MusicaBigPicture). LT/RT las cambian. */
-enum class PestanaMusica(val titulo: String) {
-    Inicio("Inicio"), Buscar("Buscar"), Biblioteca("Biblioteca"), Descargas("Descargas"), Descubrir("Descubrir"), Letras("Letras")
+/**
+ * A dónde lleva la barra lateral de Música. Los dos estilos usan los mismos destinos con otros nombres y otro orden
+ * ([tituloDestino]); las listas (Me gusta, Descargas, En mi PC y tus playlists) se abren como [PantallaMusica.Coleccion].
+ */
+enum class DestinoMusica {
+    /** «Escuchar ahora» (Tarjetas) o «Inicio» (Barra). */
+    Inicio,
+    Buscar,
+    /** «Explorar»: lo hecho para ti y lo que siguió sonando (solo Tarjetas; en Barra va en el Inicio). */
+    Descubrir,
+    /** «Escuchado recientemente» (Tarjetas). */
+    Recientes,
+    Artistas,
+    Albumes,
+    /** «Todas las playlists» (Tarjetas). */
+    Playlists,
 }
 
-/** Lo que está encima de la pestaña (la pila: B regresa). */
+/** El nombre de [d] en [estilo]. */
+fun tituloDestino(d: DestinoMusica, estilo: EstiloMusica): String = when (d) {
+    DestinoMusica.Inicio -> if (estilo == EstiloMusica.Tarjetas) "Escuchar ahora" else "Inicio"
+    DestinoMusica.Buscar -> "Buscar"
+    DestinoMusica.Descubrir -> "Explorar"
+    DestinoMusica.Recientes -> "Escuchado recientemente"
+    DestinoMusica.Artistas -> "Artistas"
+    DestinoMusica.Albumes -> "Álbumes"
+    DestinoMusica.Playlists -> "Todas las playlists"
+}
+
+/** Lo que está encima del destino (la pila: B regresa). */
 sealed interface PantallaMusica {
     /** [desde]: de dónde se abrió («Inicio», «Buscar»), para la ruta de arriba. */
     data class Coleccion(val ref: RefColeccion, val desde: String? = null) : PantallaMusica
     data class Artista(val id: String, val nombre: String = "", val desde: String? = null) : PantallaMusica
-    data object Cola : PantallaMusica
 }
 
-/** Sobre qué se abrió el menú de clic derecho (o Menú en Big Picture). */
+/** Sobre qué se abrió el menú de opciones (RB o clic derecho). */
 sealed interface ObjetivoMenu {
     /** [enPlaylist]: la canción está en una playlist tuya (se puede quitar de ahí). */
     data class Cancion(val cancion: CancionMusica, val enPlaylist: String? = null) : ObjetivoMenu
@@ -27,8 +51,8 @@ sealed interface ObjetivoMenu {
 }
 
 /**
- * El menú de clic derecho abierto: sobre qué, la opción enfocada y si está abierto «Buscar ›». [ancla]: dónde se
- * abre, en dp de la ventana (donde se hizo clic o la esquina de lo enfocado); null: en el centro (Big Picture).
+ * El menú de opciones abierto: sobre qué, la opción enfocada y si está abierto «Buscar ›». [ancla]: dónde se abre, en
+ * dp de la ventana (donde se hizo clic derecho); null: junto a lo enfocado, al centro.
  */
 data class MenuMusica(
     val objetivo: ObjetivoMenu,
@@ -49,71 +73,182 @@ data class NombrarPlaylist(
 /** La ventana «Agregar a una playlist»: a qué canciones (o todas las de la lista [desde]). */
 data class ElegirPlaylist(val canciones: List<CancionMusica>, val enfocada: Int = 0, val desde: RefColeccion? = null)
 
+// ───────────── Filtrar y ordenar ─────────────
+
+/** Cómo se ordena una lista de canciones. */
+enum class OrdenCanciones(val titulo: String) {
+    Lista("Orden de la lista"), Titulo("Título"), Artista("Artista"), Album("Álbum"), Duracion("Duración"),
+}
+
+/** Qué canciones se dejan ver (se pueden juntar). */
+enum class SoloCanciones(val titulo: String) {
+    Descargadas("Descargadas"), MiPc("De mi PC"), ConLetra("Con letra guardada"), MeGusta("Que te gustan"),
+}
+
+/** «Filtrar y ordenar» de una lista de canciones. */
+data class FiltroCanciones(val orden: OrdenCanciones = OrdenCanciones.Lista, val descendente: Boolean = false, val solo: Set<SoloCanciones> = emptySet()) {
+    val activo: Boolean get() = orden != OrdenCanciones.Lista || descendente || solo.isNotEmpty()
+}
+
+/** Las canciones que se ven con [f], en su orden (es el orden en que suenan al reproducir desde la lista). */
+fun filtrarCanciones(canciones: List<CancionMusica>, f: FiltroCanciones, meGusta: (String) -> Boolean): List<CancionMusica> {
+    val filtradas = canciones.filter { c ->
+        f.solo.all { s ->
+            when (s) {
+                SoloCanciones.Descargadas -> c.descarga == EstadoDescarga.Descargada
+                SoloCanciones.MiPc -> c.origen == OrigenCancion.MiPc
+                SoloCanciones.ConLetra -> c.letraGuardada
+                SoloCanciones.MeGusta -> meGusta(c.id)
+            }
+        }
+    }
+    val ordenadas = when (f.orden) {
+        OrdenCanciones.Lista -> filtradas
+        OrdenCanciones.Titulo -> filtradas.sortedBy { normalizar(it.titulo) }
+        OrdenCanciones.Artista -> filtradas.sortedWith(compareBy({ normalizar(it.artista) }, { normalizar(it.album ?: "") }))
+        OrdenCanciones.Album -> filtradas.sortedWith(compareBy({ normalizar(it.album ?: "") }, { normalizar(it.titulo) }))
+        OrdenCanciones.Duracion -> filtradas.sortedBy { it.duracionSeg }
+    }
+    return if (f.descendente) ordenadas.reversed() else ordenadas
+}
+
+/** Cómo se ordena tu biblioteca (tarjetas). */
+enum class OrdenTarjetas(val titulo: String) { Recientes("Recientes"), Alfabetico("Alfabético"), Tipo("Por tipo") }
+
+/** «Filtrar y ordenar» de una lista de tarjetas (tu biblioteca, artistas, álbumes, playlists). */
+data class FiltroTarjetas(val orden: OrdenTarjetas = OrdenTarjetas.Recientes, val tipos: Set<FiltroBiblioteca> = emptySet()) {
+    val activo: Boolean get() = orden != OrdenTarjetas.Recientes || tipos.isNotEmpty()
+}
+
+/** ¿[t] entra en [f]? */
+fun coincideTarjeta(t: TarjetaMusica, f: FiltroBiblioteca): Boolean = when (f) {
+    FiltroBiblioteca.Playlists -> t.ref.tipo in setOf(TipoColeccion.MeGusta, TipoColeccion.Playlist, TipoColeccion.PlaylistInternet)
+    FiltroBiblioteca.Albumes -> t.ref.tipo == TipoColeccion.Album
+    FiltroBiblioteca.Artistas -> t.ref.tipo == TipoColeccion.Artista
+    FiltroBiblioteca.Descargado -> t.descargada
+    FiltroBiblioteca.EnMiPc -> t.ref.tipo == TipoColeccion.EnMiPc
+}
+
+/** Las tarjetas que se ven con [f] (con varios tipos elegidos, las que son de cualquiera), en su orden. */
+fun filtrarTarjetas(tarjetas: List<TarjetaMusica>, f: FiltroTarjetas): List<TarjetaMusica> {
+    val t = if (f.tipos.isEmpty()) tarjetas else tarjetas.filter { x -> f.tipos.any { coincideTarjeta(x, it) } }
+    return when (f.orden) {
+        OrdenTarjetas.Recientes -> t
+        OrdenTarjetas.Alfabetico -> t.sortedBy { normalizar(it.titulo) }
+        OrdenTarjetas.Tipo -> t.sortedBy { it.ref.tipo.ordinal }
+    }
+}
+
 /**
- * Estado de Música mientras AIO está abierto (no se guarda): la pestaña, la pila, lo escrito en Buscar, el menú y las
- * ventanas. Lo que sí se guarda (Me gusta, playlists, historial, ajustes) es del motor.
+ * Qué lista tiene abierto su panel «Filtrar y ordenar»: [clave] identifica la lista (cada una guarda su filtro mientras AIO
+ * está abierto); [canciones] true: lista de canciones, false: de tarjetas.
+ */
+data class PanelFiltrar(val clave: String, val canciones: Boolean)
+
+/**
+ * Estado de Música mientras AIO está abierto (no se guarda): el destino, la pila, lo escrito en Buscar, la pantalla de
+ * reproducción, los menús, los filtros y el mini reproductor. Lo que sí se guarda (Me gusta, playlists, historial,
+ * ajustes) es del motor.
  */
 class EstadoMusica {
-    var pestana by mutableStateOf(PestanaMusica.Inicio)
+    var destino by mutableStateOf(DestinoMusica.Inicio)
+        private set
     val pila = mutableStateListOf<PantallaMusica>()
     var busqueda by mutableStateOf("")
     var filtroBuscar by mutableStateOf(FiltroBuscarMusica.Todo)
-    /** Chip elegido de «Tu biblioteca»; null: todo. */
-    var filtroBiblioteca by mutableStateOf<FiltroBiblioteca?>(null)
+    /** Se pidió escribir en Buscar (Y o el menú lateral): la caja toma el foco (y con el control abre el teclado en pantalla). */
+    var pedirBusqueda by mutableStateOf(false)
     var menu by mutableStateOf<MenuMusica?>(null)
     var elegirPlaylist by mutableStateOf<ElegirPlaylist?>(null)
-    /** El menú de la «+» de «Tu biblioteca» (nueva playlist o importar). */
+    /** El menú «Crear»: nueva playlist o importar. */
     var menuCrear by mutableStateOf(false)
     /** La ventana para nombrar o renombrar una playlist. */
     var nombrar by mutableStateOf<NombrarPlaylist?>(null)
     /** En la ventana Importar: se está revisando lo que no se halló con seguridad. */
     var revisando by mutableStateOf(false)
-    /** Se pidió el mini reproductor desde Música (se ve aunque «Mostrar al salir de Música» esté apagado). */
-    var miniPedido by mutableStateOf(false)
     /** La ventana «Importar playlist»: null cerrada; si no, el enlace escrito. */
     var importar by mutableStateOf<String?>(null)
-    /** Letras a pantalla completa (botón de MusicaLetras). */
-    var letrasCompletas by mutableStateOf(false)
-    /** El mini reproductor en las demás secciones (se cierra con su ✕; vuelve al poner otra canción). */
-    var miniCerrado by mutableStateOf(false)
     var aviso by mutableStateOf<String?>(null)
-    /** Se pidió el mini reproductor con L3 (o M): se ve en toda la app, también dentro de Música, hasta que se vuelva a pedir. */
-    var miniPorAtajo by mutableStateOf(false)
 
-    /**
-     * ¿Se ve el mini reproductor? [hayCancion]: hay algo cargado. [fueraDeMusica]: estás en otra sección y sin nada encima
-     * (así se veía antes de L3); [miniAlSalir]: «Mostrar al salir de Música» de Configuración › Música.
-     */
-    fun miniVisible(hayCancion: Boolean, fueraDeMusica: Boolean, miniAlSalir: Boolean): Boolean =
-        hayCancion && !miniCerrado && (miniPorAtajo || (fueraDeMusica && (miniAlSalir || miniPedido)))
+    /** La pantalla de reproducción (portada grande sobre su fondo desenfocado). */
+    var reproduciendo by mutableStateOf(false)
+    /** Las letras: en Tarjetas, junto a la portada en la pantalla de reproducción; en Barra, en lugar del contenido. */
+    var letras by mutableStateOf(false)
+    /** La cola: en Tarjetas, junto a la portada en la pantalla de reproducción; en Barra, el panel de la derecha. */
+    var cola by mutableStateOf(false)
 
-    /**
-     * L3 o M mantenidos: abre el mini reproductor si no se ve y lo cierra si se ve (sin detener la música). false (sin hacer
-     * nada) si Música no tiene nada cargado.
-     */
-    fun alternarMini(hayCancion: Boolean, fueraDeMusica: Boolean, miniAlSalir: Boolean): Boolean {
+    /** El panel «Filtrar y ordenar» abierto (null: cerrado). */
+    var filtrar by mutableStateOf<PanelFiltrar?>(null)
+    val filtrosCanciones = mutableStateMapOf<String, FiltroCanciones>()
+    val filtrosTarjetas = mutableStateMapOf<String, FiltroTarjetas>()
+    /** Cuántas quedan en la lista del panel abierto (lo pone la lista; el panel lo dice en «Ver N …»). */
+    var totalFiltrado by mutableStateOf(0)
+
+    /** El deslizador que se está ajustando con ←/→ (volumen, avance): A entra, A o B salen. null: ninguno. */
+    var ajustando by mutableStateOf<String?>(null)
+
+    /** El mini reproductor (arriba a la derecha de toda la app) y su cola desplegada. */
+    var miniAbierto by mutableStateOf(false)
+        private set
+    var miniCola by mutableStateOf(false)
+
+    /** Los mapas de enfoque de lo que está abierto, el de más arriba al final (para las pruebas). */
+    internal val mapas = mutableListOf<com.aio.entrada.MapaEnfoque>()
+
+    fun filtroCanciones(clave: String): FiltroCanciones = filtrosCanciones[clave] ?: FiltroCanciones()
+    fun filtroTarjetas(clave: String): FiltroTarjetas = filtrosTarjetas[clave] ?: FiltroTarjetas()
+
+    /** Abre el mini reproductor (L3 o M mantenidos, el menú rápido). false (sin hacer nada) si Música no tiene nada cargado. */
+    fun abrirMini(hayCancion: Boolean): Boolean {
         if (!hayCancion) return false
-        if (miniVisible(true, fueraDeMusica, miniAlSalir)) { miniCerrado = true; miniPorAtajo = false; miniPedido = false }
-        else { miniCerrado = false; miniPorAtajo = true }
+        miniAbierto = true
+        miniCola = false
         return true
+    }
+
+    fun cerrarMini() { miniAbierto = false; miniCola = false }
+
+    /** L3 o M mantenidos: abre el mini reproductor o lo cierra (sin detener la música). false si no hay nada cargado y estaba cerrado. */
+    fun alternarMini(hayCancion: Boolean): Boolean {
+        if (miniAbierto) { cerrarMini(); return true }
+        return abrirMini(hayCancion)
     }
 
     val arriba: PantallaMusica? get() = pila.lastOrNull()
 
-    /** LT / RT: pestaña anterior o siguiente (cierra lo de encima). */
-    fun moverPestana(d: Int) {
-        val t = PestanaMusica.entries
-        irA(t[(pestana.ordinal + d + t.size) % t.size])
+    /** Cierra los menús y ventanas que estén abiertos encima. */
+    private fun cerrarEncima() {
+        menu = null; menuCrear = false; filtrar = null; ajustando = null
     }
 
-    fun irA(p: PestanaMusica) {
+    /** Va a un destino de la barra lateral (cierra lo de encima, la pila y la pantalla de reproducción). */
+    fun irA(d: DestinoMusica) {
+        cerrarEncima()
         pila.clear()
-        menu = null
-        pestana = p
+        reproduciendo = false
+        letras = false
+        destino = d
+    }
+
+    /** Buscar con la caja lista para escribir. */
+    fun buscar() {
+        irA(DestinoMusica.Buscar)
+        pedirBusqueda = true
+    }
+
+    /** Una lista de la barra lateral (Me gusta, Descargas, En mi PC, una playlist): queda como lo único abierto. */
+    fun irAColeccion(ref: RefColeccion) {
+        cerrarEncima()
+        pila.clear()
+        reproduciendo = false
+        letras = false
+        pila.add(PantallaMusica.Coleccion(ref))
     }
 
     fun abrir(p: PantallaMusica) {
-        menu = null
+        cerrarEncima()
+        reproduciendo = false
+        letras = false
         if (arriba == p) return
         pila.add(p)
     }
@@ -125,11 +260,43 @@ class EstadoMusica {
     private fun desdeAhora(): String = when (val a = arriba) {
         is PantallaMusica.Coleccion -> a.ref.titulo
         is PantallaMusica.Artista -> a.nombre
-        PantallaMusica.Cola -> "Cola"
-        null -> pestana.titulo
+        null -> destino.name
     }
 
-    /** B: cierra el menú, la ventana o lo de arriba; false si no había nada (la app regresa al Inicio de AIO). */
+    /** La pantalla de reproducción (con las letras o la cola a un lado en Tarjetas). */
+    fun abrirReproduciendo(conLetras: Boolean = false, conCola: Boolean = false) {
+        cerrarEncima()
+        reproduciendo = true
+        letras = conLetras
+        cola = conCola
+    }
+
+    /**
+     * Letras: en Tarjetas se ven junto a la portada en la pantalla de reproducción; en Barra ocupan el contenido. Otra vez
+     * las quita.
+     */
+    fun alternarLetras(estilo: EstiloMusica) {
+        cerrarEncima()
+        if (estilo == EstiloMusica.Tarjetas) {
+            if (reproduciendo && letras) letras = false else { reproduciendo = true; letras = true; cola = false }
+        } else {
+            reproduciendo = false
+            letras = !letras
+        }
+    }
+
+    /** La cola: en Tarjetas, junto a la portada en la pantalla de reproducción; en Barra, el panel de la derecha. */
+    fun alternarCola(estilo: EstiloMusica) {
+        cerrarEncima()
+        if (estilo == EstiloMusica.Tarjetas) {
+            if (reproduciendo && cola) cola = false else { reproduciendo = true; cola = true; letras = false }
+        } else if (reproduciendo) { reproduciendo = false; cola = true } else cola = !cola
+    }
+
+    /**
+     * B: cierra el menú, la ventana, el deslizador que se ajusta, la pantalla de reproducción, las letras o lo de arriba;
+     * false si no había nada (quien llama decide: la barra lateral o el menú lateral de AIO).
+     */
     fun volver(): Boolean {
         when {
             menu?.submenu == true -> menu = menu?.copy(submenu = false)
@@ -138,9 +305,11 @@ class EstadoMusica {
             nombrar != null -> nombrar = null
             elegirPlaylist != null -> elegirPlaylist = null
             importar != null -> importar = null
-            letrasCompletas -> letrasCompletas = false
+            filtrar != null -> filtrar = null
+            ajustando != null -> ajustando = null
+            reproduciendo -> { reproduciendo = false; letras = false }
+            letras -> letras = false
             pila.isNotEmpty() -> pila.removeAt(pila.lastIndex)
-            pestana != PestanaMusica.Inicio -> pestana = PestanaMusica.Inicio
             else -> return false
         }
         return true

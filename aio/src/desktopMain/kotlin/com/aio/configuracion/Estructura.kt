@@ -16,7 +16,7 @@ enum class GrupoAjustes(val nombre: String, val icono: () -> ImageVector, val de
     PantallaSonido("Pantalla y sonido", { AioIconos.Monitor }, "Color, letra, sonidos, avisos y video de inicio"),
     Controles("Controles y atajos", { AioIconos.Juegos }, "Tu control, el menú rápido, el teclado en pantalla y el puntero"),
     Juegos("Juegos", { AioIconos.Biblioteca }, "Biblioteca, tiendas, descargas y qué pasa al jugar"),
-    Musica("Música", { AioIconos.Musica }, "Reproducción, descargas, letras y tu música"),
+    Musica("Música", { AioIconos.Musica }, "Aspecto, reproducción, descargas, letras y tu música"),
     Cine("Cine", { AioIconos.Cine }, "Reproductor, fuentes, complementos y servicios de Cine"),
     Cuentas("Cuentas y claves", { AioIconos.Llave }, "Las claves gratis que usan Juegos, Cine y las descargas"),
     SistemaDatos("Sistema y datos", { AioIconos.Carpeta }, "Inicio con Windows, carpetas y respaldo"),
@@ -25,7 +25,7 @@ enum class GrupoAjustes(val nombre: String, val icono: () -> ImageVector, val de
 
 /**
  * Las páginas de Configuración (menos las de Cine, que son [PaginaCine]). [musica]: el número de la página dentro de
- * Configuración › Música (lo usa `PaginaAjustesMusica`, que no se tocó), -1 en las demás.
+ * Configuración › Música (lo usa `PaginaAjustesMusica`), -1 en las demás.
  */
 enum class PaginaAjustes(val grupo: GrupoAjustes, val nombre: String, val icono: () -> ImageVector, val musica: Int = -1) {
     Aspecto(GrupoAjustes.PantallaSonido, "Color, fondo y hora", { AioIconos.Paleta }),
@@ -45,7 +45,7 @@ enum class PaginaAjustes(val grupo: GrupoAjustes, val nombre: String, val icono:
     AlJugar(GrupoAjustes.Juegos, "Mientras juegas", { AioIconos.Velocimetro }),
     Horas(GrupoAjustes.Juegos, "Horas y calificaciones", { AioIconos.Grafica }),
 
-    // las de Música, con sus nombres de siempre
+    MusicaAspecto(GrupoAjustes.Musica, "Aspecto", { AioIconos.Paleta }, musica = 6),
     MusicaReproduccion(GrupoAjustes.Musica, "Reproducción", { AioIconos.Jugar }, musica = 0),
     MusicaDescargas(GrupoAjustes.Musica, "Descargas y espacio", { AioIconos.Descargar }, musica = 1),
     MusicaLetras(GrupoAjustes.Musica, "Letras", { AioIconos.Microfono }, musica = 2),
@@ -163,16 +163,15 @@ val CatalogoAjustes: List<AjusteBuscable> = buildList {
     add(a(PaginaAjustes.Horas, "Contar horas al jugar desde AIO", "contarHoras", "estadísticas"))
     add(a(PaginaAjustes.Horas, "Calificaciones de la comunidad", "calificaciones", "reseñas estrellas"))
     add(a(PaginaAjustes.Horas, "Cuánto dura cada juego", "cuantoDura", "howlongtobeat duración"))
-    // Música (las filas de Configuración › Música, sin tocarlas)
+    // Música
+    add(a(PaginaAjustes.MusicaAspecto, "Estilo de Música", "estilo:Tarjetas", "tarjetas barra tema diseño apariencia letras", siempre = false))
     add(a(PaginaAjustes.MusicaReproduccion, "Igualar el volumen de las canciones", "normalizar", siempre = false))
     add(a(PaginaAjustes.MusicaReproduccion, "Reproducción automática", "automatica", siempre = false))
     add(a(PaginaAjustes.MusicaDescargas, "Carpeta de música", "carpeta", "mover", siempre = false))
     add(a(PaginaAjustes.MusicaDescargas, "Mantener descargadas las que te gustan", "mantenerMeGusta", siempre = false))
-    add(a(PaginaAjustes.MusicaLetras, "Estilo de letras", "estiloLetras", "karaoke", siempre = false))
     add(a(PaginaAjustes.MusicaLetras, "Tamaño del texto de las letras", "tamanoLetras", siempre = false))
     add(a(PaginaAjustes.MusicaLetras, "Traducción de letras", "traduccion", "idioma traducir", siempre = false))
     add(a(PaginaAjustes.MusicaPc, "Agregar carpeta de música", "pc:agregar", "mi pc archivos", siempre = false))
-    add(a(PaginaAjustes.MusicaMini, "Mini reproductor al salir de Música", "miniAlSalir", siempre = false))
     add(a(PaginaAjustes.MusicaMini, "Salida de audio de la música", "salida", "bocinas audífonos", siempre = false))
     add(a(PaginaAjustes.MusicaMini, "Volumen de la música", "volumen", siempre = false))
     // Cuentas y claves: una por servicio

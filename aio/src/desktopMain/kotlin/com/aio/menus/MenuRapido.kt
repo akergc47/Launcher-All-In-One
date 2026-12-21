@@ -213,6 +213,8 @@ class AccionesMenuRapido(
     val alCerrarJuego: () -> Unit = {},
     val alPausarMusica: () -> Unit = {},
     val alSiguienteCancion: () -> Unit = {},
+    /** El mini reproductor de Música (cierra el menú y lo abre en AIO). */
+    val alAbrirMini: () -> Unit = {},
     val alEditar: () -> Unit = {},
     /** «Listo» o B en la edición: se guardan los accesos. */
     val alTerminarEdicion: () -> Unit = {},
@@ -330,7 +332,7 @@ private fun TarjetaJuego(j: JuegoMenu, confirmando: Boolean, acciones: AccionesM
     }
 }
 
-/** La canción: portada de 36, título y artista, pausar y siguiente (32 × 32, ícono de 16). */
+/** La canción: portada de 36, título y artista, pausar, siguiente y el mini reproductor (32 × 32, ícono de 16). */
 @Composable
 private fun FilaMusica(m: MusicaMenu, acciones: AccionesMenuRapido) {
     FilaCss(
@@ -346,6 +348,7 @@ private fun FilaMusica(m: MusicaMenu, acciones: AccionesMenuRapido) {
         }
         BotonChico(if (m.sonando) AioIconos.Pausa else AioIconos.Reproducir, "pausa", acciones.alPausarMusica)
         BotonChico(AioIconos.Siguiente, "siguiente", acciones.alSiguienteCancion)
+        BotonChico(AioIconos.ImagenEnImagen, "miniMusica", acciones.alAbrirMini)
     }
 }
 

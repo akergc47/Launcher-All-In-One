@@ -86,7 +86,7 @@ class PantallasMusicaTest {
 
     @Test fun renombrarPlaylistDesdeElMenuAbreLaVentanaConSuNombre() = probar {
         val tarjeta = TarjetaMusica(RefColeccion(TipoColeccion.Playlist, "manejar", "Para manejar"), "Para manejar", "Playlist")
-        ejecutarOpcion(OpcionMenuMusica.Renombrar, ObjetivoMenu.Lista(tarjeta, editable = true), motor, estado)
+        ejecutarOpcion(OpcionMenuMusica.Renombrar, ObjetivoMenu.Lista(tarjeta, editable = true), motor, estado, EstiloMusica.Tarjetas)
         escena.render(0)
         val n = assertNotNull(estado.nombrar, "se abre la ventana para ponerle otro nombre")
         assertEquals("manejar", n.id)
@@ -99,59 +99,6 @@ class PantallasMusicaTest {
         assertTrue(OpcionMenuMusica.Renombrar in ops && OpcionMenuMusica.BorrarPlaylist in ops, "$ops")
         val ajena = opcionesMenu(ObjetivoMenu.Lista(tarjeta, editable = false), false)
         assertFalse(OpcionMenuMusica.Renombrar in ajena || OpcionMenuMusica.BorrarPlaylist in ajena, "$ajena")
-    }
-
-    @Test fun laCancionQueSeDescargaMuestraSuPorcentaje() {
-        val c = MuestraMusica.album[0].copy(descarga = EstadoDescarga.Bajando, progreso = 42)
-        enHiloUi {
-            val registro = RegistroMedidas()
-            val motor = MotorMusicaMuestra()
-            val escena = ImageComposeScene(900, 120, Density(1f)) {
-                CompositionLocalProvider(LocalRegistroMedidas provides registro) {
-                    ConEstiloBase { FilaCancionMusica(c, "c", 1, motor, EstadoMusica(), false) {} }
-                }
-            }
-            try {
-                escena.render(0); escena.render(0)
-                assertTrue("42 %" in registro.json(), "se ve el avance de la descarga")
-            } finally { escena.close() }
-        }
-    }
-
-    @Test fun enBigPictureRBAbreElMenuDeLaTarjetaYBLoCierra() = probar(enfoque = "sigue:1:RDmix1") {
-        boton(Boton.Menu)
-        assertNull(estado.menu, "Menú es del menú lateral de AIO: no abre las opciones")
-        boton(Boton.RB)
-        assertNotNull(estado.menu, "RB abre las opciones de la tarjeta enfocada")
-        boton(Boton.B)
-        assertNull(estado.menu)
-    }
-
-    @Test fun bigPictureNoPrometeTransmitir() = probar {
-        assertFalse("Transmitir" in textos())
-    }
-
-    @Test fun elMiniReproductorMuestraLaCancionYLaTarjetaDeCineSoloSiCineEstaPausado() {
-        fun medir(pausado: Boolean): String {
-            var json = ""
-            enHiloUi {
-                val registro = RegistroMedidas()
-                val motor = MotorMusicaMuestra()
-                val escena = ImageComposeScene(1440, 810, Density(1f)) {
-                    CompositionLocalProvider(LocalRegistroMedidas provides registro) {
-                        ConEstiloBase { MiniReproductor(motor, EstadoMusica(), cinePausado = pausado, esquina = 3, alAbrirMusica = {}) }
-                    }
-                }
-                try { escena.render(0); escena.render(0); json = registro.json() } finally { escena.close() }
-            }
-            return json
-        }
-        val con = medir(true)
-        val sin = medir(false)
-        assertTrue(MuestraMusica.album[0].titulo.isNotEmpty())
-        assertTrue("Cine · en pausa por la música" in con)
-        assertFalse("Cine · en pausa por la música" in sin)
-        assertFalse("Transmitir" in con)
     }
 
     @Test fun laUltimaCancionDelInicioSaleDelReproductorYSinCancionNoHayNada() {

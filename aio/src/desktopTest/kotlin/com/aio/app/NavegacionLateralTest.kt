@@ -141,10 +141,10 @@ class NavegacionLateralTest {
         assertEquals(pestanaCine, cine.pestana, "ni cambia de pestaña")
         estado.seccion = Seccion.Musica
         e.render(0)
-        val pestanaMusica = musica.pestana
+        val destinoMusica = musica.destino
         boton(Boton.LB); boton(Boton.RB); boton(Boton.LB)
         assertEquals(Seccion.Musica, estado.seccion, "Música no se sale por un LB/RB")
-        assertEquals(pestanaMusica, musica.pestana, "ni cambia de pestaña")
+        assertEquals(destinoMusica, musica.destino, "ni cambia de pestaña")
         // LT/RT siguen moviendo las pestañas de Cine
         estado.seccion = Seccion.Cine
         e.render(0)
@@ -204,7 +204,7 @@ class NavegacionLateralTest {
         repeat(2) { tecla(Key.DirectionDown) }
         tecla(Key.Enter)
         assertEquals(Seccion.Musica, estado.seccion)
-        assertEquals(com.aio.musica.PestanaMusica.Buscar, musica.pestana, "Buscar › En Música")
+        assertEquals(com.aio.musica.DestinoMusica.Buscar, musica.destino, "Buscar › En Música")
     }
 
     @Test fun elAccesoDeAbajoALaIzquierdaAbreElMenuConUnClic() = probar {

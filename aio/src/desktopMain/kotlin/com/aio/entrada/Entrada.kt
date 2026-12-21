@@ -52,6 +52,12 @@ class Despachador(reloj: () -> Long = System::currentTimeMillis) {
     private val pila = mutableListOf<(EventoEntrada) -> Boolean>()
 
     /**
+     * Las capas que van encima de todas las pantallas mientras estén (el mini reproductor de Música): reciben cada botón
+     * antes que [pila], sin importar cuándo se registró la pantalla de atrás.
+     */
+    private val encima = mutableListOf<(EventoEntrada) -> Boolean>()
+
+    /**
      * Los botones que solo valen mantenidos (L3, R3, B en el reproductor…): ven cada botón antes que las pantallas.
      * Sus reglas las registra quien las usa ([MantenedorBotones.registrar]).
      */
@@ -73,8 +79,8 @@ class Despachador(reloj: () -> Long = System::currentTimeMillis) {
     var hayControl by mutableStateOf(false)
         internal set
 
-    fun agregar(m: (EventoEntrada) -> Boolean) { pila.add(m) }
-    fun quitar(m: (EventoEntrada) -> Boolean) { pila.remove(m) }
+    fun agregar(arriba: Boolean = false, m: (EventoEntrada) -> Boolean) { if (arriba) encima.add(m) else pila.add(m) }
+    fun quitar(m: (EventoEntrada) -> Boolean) { pila.remove(m); encima.remove(m) }
 
     /**
      * ¿Los botones son para AIO? (lo pone AppAio: una ventana de AIO está al frente o el menú rápido está abierto). El
@@ -124,7 +130,7 @@ class Despachador(reloj: () -> Long = System::currentTimeMillis) {
         aparato = e.aparato
         if (mantenedor.evento(e)) return true
         if (e.aparato == Aparato.Control && interceptor?.invoke(e) == true) return true
-        for (m in pila.asReversed().toList()) if (m(e)) {
+        for (m in encima.asReversed().toList() + pila.asReversed()) if (m(e)) {
             if (e.aparato == Aparato.Control && e.baja) alUsarControl?.invoke(e)
             return true
         }
@@ -200,16 +206,17 @@ val LocalDespachador = staticCompositionLocalOf<Despachador?> { null }
 
 /**
  * La pantalla que llama esto recibe los botones mientras esté [activo] (antes que las de atrás). [manejar] devuelve
- * true si usó el botón.
+ * true si usó el botón. [encima]: es una capa sobre toda la app (el mini reproductor): recibe los botones antes que
+ * cualquier pantalla, aunque esta se haya registrado después.
  */
 @Composable
-fun ManejarEntrada(activo: Boolean = true, manejar: (EventoEntrada) -> Boolean) {
+fun ManejarEntrada(activo: Boolean = true, encima: Boolean = false, manejar: (EventoEntrada) -> Boolean) {
     val d = LocalDespachador.current ?: return
     val actual by rememberUpdatedState(manejar)
-    DisposableEffect(d, activo) {
+    DisposableEffect(d, activo, encima) {
         if (!activo) return@DisposableEffect onDispose { }
         val m: (EventoEntrada) -> Boolean = { actual(it) }
-        d.agregar(m)
+        d.agregar(encima, m)
         onDispose { d.quitar(m) }
     }
 }

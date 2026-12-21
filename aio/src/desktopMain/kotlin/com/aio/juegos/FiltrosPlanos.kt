@@ -48,7 +48,7 @@ val AnchoPanelFiltros = 390.dp
 
 /**
  * El panel plano de filtros: título, cerrar (X) arriba; los grupos ([contenido]) con su desplazamiento; y abajo
- * «Quitar filtros» y «Ver N juegos». Fondo #11151D con una raya a la izquierda; sin animación.
+ * «Quitar filtros» y «Ver N juegos» (o lo que diga [unidad]). Fondo #11151D con una raya a la izquierda; sin animación.
  */
 @Composable
 fun PanelPlano(
@@ -57,6 +57,8 @@ fun PanelPlano(
     alQuitar: () -> Unit,
     alCerrar: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Cómo se llama lo que se cuenta en «Ver N …» (singular y plural). */
+    unidad: Pair<String, String> = "juego" to "juegos",
     contenido: @Composable () -> Unit,
 ) {
     val acento = LocalAioTema.current.acento
@@ -79,7 +81,7 @@ fun PanelPlano(
                 Texto("Quitar filtros", texto(14.sp), sinCorte = true)
             }
             Boton(Modifier.pesoCss(1f).accion("verJuegos", 12.dp, alElegir = alCerrar), fondo = acento, justificar = Justificar.Centro) {
-                Texto("Ver ${numeroConEspacios(total)} ${if (total == 1) "juego" else "juegos"}", texto(14.sp, FontWeight.Bold), sinCorte = true)
+                Texto("Ver ${numeroConEspacios(total)} ${if (total == 1) unidad.first else unidad.second}", texto(14.sp, FontWeight.Bold), sinCorte = true)
             }
         }
     }

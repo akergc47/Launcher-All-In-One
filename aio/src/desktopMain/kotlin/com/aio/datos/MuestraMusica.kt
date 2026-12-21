@@ -178,12 +178,19 @@ object MuestraMusica {
  * Un motor de Música en memoria con los datos de las ilustraciones. Reproduce «de mentira» (sin audio): la cola,
  * pausar, siguiente, aleatorio y repetir funcionan para las pruebas.
  */
-class MotorMusicaMuestra : MotorMusica {
+class MotorMusicaMuestra(
+    /** La portada (un archivo) de una canción o lista por su id: las capturas la ponen para ver las portadas y el fondo desenfocado. */
+    private val portadaDe: (String) -> String? = { null },
+) : MotorMusica {
+    private fun con(c: CancionMusica) = c.copy(portada = c.portada ?: portadaDe(c.albumId ?: c.id))
+    private fun con(t: TarjetaMusica) = t.copy(portada = t.portada ?: portadaDe(t.ref.id.ifEmpty { t.ref.tipo.name }))
+    private val canciones = MuestraMusica.album.map(::con)
+
     private val laCola = ColaMusica(kotlin.random.Random(7))
     private var vista by mutableStateOf(
         VistaReproduccion(
-            actual = MuestraMusica.lucesDeNeon, estado = EstadoSonido.Sonando, posicionMs = 102_000, duracionMs = 238_000,
-            cola = MuestraMusica.album, indice = 0, lineaLetra = "y el radio repetía lo que nunca nos dijimos",
+            actual = canciones[0], estado = EstadoSonido.Sonando, posicionMs = 102_000, duracionMs = 238_000,
+            cola = canciones, indice = 0, lineaLetra = "y el radio repetía lo que nunca nos dijimos",
         ),
     )
     private var ajustesActuales by mutableStateOf(MuestraMusica.ajustes)
@@ -199,7 +206,7 @@ class MotorMusicaMuestra : MotorMusica {
     val registro = mutableListOf<String>()
 
     init {
-        laCola.poner(MuestraMusica.album, 0, enAleatorio = false)
+        laCola.poner(canciones, 0, enAleatorio = false)
     }
 
     private fun publicar(estado: EstadoSonido = vista.estado, pos: Long = vista.posicionMs) {
@@ -211,9 +218,14 @@ class MotorMusicaMuestra : MotorMusica {
         )
     }
 
-    @Composable override fun vistaInicio() = MuestraMusica.inicio
+    @Composable override fun vistaInicio() = MuestraMusica.inicio.let { v ->
+        v.copy(
+            accesos = v.accesos.map(::con), hechoParaTi = v.hechoParaTi.map(::con), recientes = v.recientes.map(::con),
+            sigueEscuchando = v.sigueEscuchando.map(::con), tusArtistas = v.tusArtistas.map(::con),
+        )
+    }
     @Composable override fun vistaBiblioteca(filtro: FiltroBiblioteca?) = VistaBibliotecaMusica(
-        MuestraMusica.biblioteca.filter { t ->
+        MuestraMusica.biblioteca.map(::con).filter { t ->
             when (filtro) {
                 null -> true
                 FiltroBiblioteca.Playlists -> t.ref.tipo in setOf(TipoColeccion.Playlist, TipoColeccion.MeGusta, TipoColeccion.PlaylistInternet)
@@ -227,23 +239,25 @@ class MotorMusicaMuestra : MotorMusica {
 
     @Composable override fun vistaColeccion(ref: RefColeccion): VistaColeccionMusica = when (ref.tipo) {
         TipoColeccion.Album -> VistaColeccionMusica(
-            ref, "Ruta 57", "Álbum", "Los Satélites · 2024 · 12 canciones, 43 min · descargado (41 MB)", color = MuestraMusica.Azul,
-            canciones = MuestraMusica.album, artistas = listOf(ArtistaRef("Los Satélites", "UCsatelites")), guardada = true, descargada = true,
+            ref, "Ruta 57", "Álbum", "Los Satélites · 2024 · 12 canciones, 43 min · descargado (41 MB)", color = MuestraMusica.Azul, portada = portadaDe(ref.id),
+            canciones = canciones, artistas = listOf(ArtistaRef("Los Satélites", "UCsatelites")), guardada = true, descargada = true,
             bytesDescargados = 41L * 1_048_576, enlace = "https://music.youtube.com/playlist?list=OLAKruta57",
         )
         TipoColeccion.MeGusta -> VistaColeccionMusica(ref, "Canciones que te gustan", "Playlist", "342 canciones",
-            canciones = MuestraMusica.album.filter { it.id in meGusta }, guardada = true, color = MuestraMusica.Morado)
-        else -> VistaColeccionMusica(ref, ref.titulo, ref.tipo.titulo, "${MuestraMusica.album.size} canciones", canciones = MuestraMusica.album,
+            canciones = canciones.filter { it.id in meGusta }, guardada = true, color = MuestraMusica.Morado)
+        else -> VistaColeccionMusica(ref, ref.titulo, ref.tipo.titulo, "${MuestraMusica.album.size} canciones", canciones = canciones,
             editable = ref.tipo == TipoColeccion.Playlist)
     }
 
     @Composable override fun vistaArtista(id: String, nombre: String) = VistaArtistaMusica(
-        id, nombre.ifEmpty { "Los Satélites" }, populares = MuestraMusica.album.take(5),
-        albumes = listOf(MuestraMusica.biblioteca[4]),
+        id, nombre.ifEmpty { "Los Satélites" }, populares = canciones,
+        portada = portadaDe(id), albumes = listOf(con(MuestraMusica.biblioteca[4])),
     )
 
     @Composable override fun vistaBuscar(texto: String, filtro: FiltroBuscarMusica): VistaBuscarMusica =
-        if (texto.isBlank()) VistaBuscarMusica("", recientes = listOf("luces apagadas", "Nova Ríos")) else MuestraMusica.busqueda.copy(texto = texto)
+        if (texto.isBlank()) VistaBuscarMusica("", recientes = listOf("luces apagadas", "Nova Ríos")) else MuestraMusica.busqueda.let { b ->
+            b.copy(texto = texto, principal = b.principal?.let(::con), canciones = b.canciones.map(::con), porLetra = b.porLetra.map { it.copy(cancion = con(it.cancion)) })
+        }
 
     @Composable override fun vistaLetras(): VistaLetrasMusica {
         val l = leerLetra(MuestraMusica.letraLucesDeNeon)
@@ -270,9 +284,9 @@ class MotorMusicaMuestra : MotorMusica {
         servicios.alEmpezarMusica()
     }
 
-    override fun reproducirColeccion(ref: RefColeccion, aleatorio: Boolean) = reproducir(MuestraMusica.album, 0, aleatorio, ref)
+    override fun reproducirColeccion(ref: RefColeccion, aleatorio: Boolean) = reproducir(canciones, 0, aleatorio, ref)
     override fun agregarACola(canciones: List<CancionMusica>, siguiente: Boolean) { laCola.agregar(canciones, siguiente); publicar() }
-    override fun agregarColeccionACola(ref: RefColeccion, siguiente: Boolean) = agregarACola(MuestraMusica.album, siguiente)
+    override fun agregarColeccionACola(ref: RefColeccion, siguiente: Boolean) = agregarACola(canciones, siguiente)
     override fun agregarColeccionAPlaylist(ref: RefColeccion, playlistId: String?) {
         if (playlistId == null) crearPlaylist(ref.titulo, MuestraMusica.album) else agregarAPlaylist(playlistId, MuestraMusica.album)
     }

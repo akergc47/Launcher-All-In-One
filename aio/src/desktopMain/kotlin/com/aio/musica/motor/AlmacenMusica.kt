@@ -4,7 +4,7 @@ import com.aio.musica.AjustesMusica
 import com.aio.musica.ArtistaRef
 import com.aio.musica.CalidadMusica
 import com.aio.musica.CancionMusica
-import com.aio.musica.EstiloLetras
+import com.aio.musica.EstiloMusica
 import com.aio.musica.OrigenCancion
 import com.aio.musica.RefColeccion
 import com.aio.musica.TipoColeccion
@@ -118,10 +118,10 @@ class AlmacenMusica(val carpeta: File) {
         private fun ajustesJson(a: AjustesMusica) = JSONObject().apply {
             put("calidad", a.calidad.name); put("normalizar", a.normalizar); put("automatica", a.reproduccionAutomatica)
             put("carpeta", a.carpeta); put("mantenerMeGusta", a.mantenerMeGusta); put("borrar60", a.borrarSinEscuchar60)
-            put("estiloLetras", a.estiloLetras.name); put("tamanoLetras", a.tamanoLetras); put("traduccion", a.traduccion)
+            put("estilo", a.estilo.name); put("tamanoLetras", a.tamanoLetras); put("traduccion", a.traduccion)
             put("idiomaTraduccion", a.idiomaTraduccion); put("guardarLetras", a.guardarLetras)
             put("carpetasPc", JSONArray(a.carpetasPc)); put("buscarPcAlIniciar", a.buscarPcAlIniciar)
-            put("miniAlSalir", a.miniAlSalir); put("esquinaMini", a.esquinaMini); put("salidaAudio", a.salidaAudio); put("volumen", a.volumen)
+            put("salidaAudio", a.salidaAudio); put("volumen", a.volumen)
         }
 
         private fun ajustesDe(o: JSONObject?): AjustesMusica {
@@ -134,15 +134,13 @@ class AlmacenMusica(val carpeta: File) {
                 carpeta = o.optString("carpeta", d.carpeta),
                 mantenerMeGusta = o.optBoolean("mantenerMeGusta", d.mantenerMeGusta),
                 borrarSinEscuchar60 = o.optBoolean("borrar60", d.borrarSinEscuchar60),
-                estiloLetras = runCatching { EstiloLetras.valueOf(o.optString("estiloLetras")) }.getOrDefault(d.estiloLetras),
+                estilo = runCatching { EstiloMusica.valueOf(o.optString("estilo")) }.getOrDefault(d.estilo),
                 tamanoLetras = o.optInt("tamanoLetras", d.tamanoLetras),
                 traduccion = o.optBoolean("traduccion", d.traduccion),
                 idiomaTraduccion = o.optString("idiomaTraduccion", d.idiomaTraduccion),
                 guardarLetras = o.optBoolean("guardarLetras", d.guardarLetras),
                 carpetasPc = o.optJSONArray("carpetasPc")?.let { a -> List(a.length()) { a.getString(it) } } ?: d.carpetasPc,
                 buscarPcAlIniciar = o.optBoolean("buscarPcAlIniciar", d.buscarPcAlIniciar),
-                miniAlSalir = o.optBoolean("miniAlSalir", d.miniAlSalir),
-                esquinaMini = o.optInt("esquinaMini", d.esquinaMini),
                 salidaAudio = o.optString("salidaAudio", d.salidaAudio),
                 volumen = o.optInt("volumen", d.volumen),
             )
