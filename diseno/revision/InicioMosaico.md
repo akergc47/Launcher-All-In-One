@@ -44,7 +44,7 @@
 - [ ] TV en vivo 412 canales — quitado de la app por decisión (TV en vivo o Navegador); no se reintroduce
 - [ ] Navegador 3 pestañas abiertas — quitado de la app por decisión (TV en vivo o Navegador); no se reintroduce
 - [ ] DESCARGAS Bodycam · 62% — no aparece en la app (medir.py)
-- [x] A Elegir B Atrás Y Buscar Vista + Menú Menú rápido Guía Menú principal
+- [x] A Elegir B Atrás Y Buscar Guía Menú principal
 
 ## Comportamiento
 

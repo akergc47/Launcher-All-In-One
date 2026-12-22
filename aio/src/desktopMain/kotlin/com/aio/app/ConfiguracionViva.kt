@@ -59,7 +59,6 @@ internal fun PantallaConfiguracion(
     rutaLibmpv: () -> String?,
     version: String,
     probarVideo: (java.io.File) -> Unit,
-    alEditarMenuRapido: () -> Unit,
 ) {
     val nav = estado.ajustes
     val grupos = gruposVisibles(musica != null, cine != null)
@@ -78,7 +77,7 @@ internal fun PantallaConfiguracion(
             MarcoConfiguracion(nav, grupos, busqueda = busqueda, encima = encima, pagina = pagina)
         }
         else MarcoConfiguracion(nav, grupos, busqueda = busqueda) {
-            PaginaViva(nav.pagina, estado, abrirEnlace, motores, cine, musica, rutaLibmpv, version, probarVideo, alEditarMenuRapido)
+            PaginaViva(nav.pagina, estado, abrirEnlace, motores, cine, musica, rutaLibmpv, version, probarVideo)
         }
     }
 }
@@ -95,11 +94,10 @@ private fun PaginaViva(
     rutaLibmpv: () -> String?,
     version: String,
     probarVideo: (java.io.File) -> Unit,
-    alEditarMenuRapido: () -> Unit,
 ) {
     when (p.grupo) {
         GrupoAjustes.PantallaSonido -> PaginaPantallaSonido(p, estado, motores, rutaLibmpv, probarVideo)
-        GrupoAjustes.Controles -> PaginaControlesAtajos(p, estado, motores, cine, alEditarMenuRapido)
+        GrupoAjustes.Controles -> PaginaControlesAtajos(p, estado, cine)
         GrupoAjustes.Juegos -> PaginaJuegosViva(p, estado, motores)
         GrupoAjustes.Musica -> if (musica != null) com.aio.musica.PaginaAjustesMusica(musica, p.musica)
         GrupoAjustes.Cine -> {}
@@ -135,20 +133,9 @@ private fun PaginaPantallaSonido(p: PaginaAjustes, estado: EstadoAio, motores: M
 }
 
 @Composable
-private fun PaginaControlesAtajos(p: PaginaAjustes, estado: EstadoAio, motores: MotoresJuegos, cine: com.aio.cine.MotorCine?, alEditarMenuRapido: () -> Unit) {
+private fun PaginaControlesAtajos(p: PaginaAjustes, estado: EstadoAio, cine: com.aio.cine.MotorCine?) {
     when (p) {
         PaginaAjustes.Control -> PaginaControlesViva(estado, cine?.admiteImagenEnImagen == true)
-        PaginaAjustes.MenuRapido -> com.aio.configuracion.PaginaMenuRapido(
-            motores.preferencias,
-            accesos = com.aio.menus.leerAccesos(motores.preferencias.menuRapido).size,
-            alEditarAccesos = alEditarMenuRapido,
-            alRestablecer = { motores.preferencias.menuRapido = "" },
-            combinacion = estado.controles.menuRapido,
-            alCambiarCombinacion = {
-                estado.controles.menuRapido = com.aio.configuracion.siguiente(estado.controles.menuRapido, com.aio.entrada.CombinacionMenuRapido.entries)
-                estado.guardar()
-            },
-        )
         PaginaAjustes.Teclado -> PaginaTecladoViva(estado)
         else -> PaginaPunteroViva(estado)
     }

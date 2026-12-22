@@ -25,17 +25,17 @@ data class Pista(val boton: String, val accion: String)
 
 /** Pistas del Inicio con el enfoque en el carrusel, en la fila de botones del juego y en la serie por estrenarse. */
 val PistasInicio = listOf(
-    Pista("A", "Ver juego"), Pista("↓", "Jugar y más"), Pista("Y", "Filtros"), Pista("Vista + Menú", "Menú rápido"),
+    Pista("A", "Ver juego"), Pista("↓", "Jugar y más"), Pista("Y", "Filtros"),
 )
 /** Con una serie por estrenarse arriba a la derecha. */
 val PistasInicioConAviso = listOf(
-    Pista("A", "Ver juego"), Pista("↓", "Jugar y más"), Pista("↑", "Próximo estreno"), Pista("Y", "Filtros"), Pista("Vista + Menú", "Menú rápido"),
+    Pista("A", "Ver juego"), Pista("↓", "Jugar y más"), Pista("↑", "Próximo estreno"), Pista("Y", "Filtros"),
 )
 val PistasInicioAviso = listOf(
-    Pista("A", "Ver la serie en Cine"), Pista("↓", "Volver a los juegos"), Pista("Y", "Filtros"), Pista("Vista + Menú", "Menú rápido"),
+    Pista("A", "Ver la serie en Cine"), Pista("↓", "Volver a los juegos"), Pista("Y", "Filtros"),
 )
 val PistasInicioAcciones = listOf(
-    Pista("A", "Elegir"), Pista("↑", "Volver a los juegos"), Pista("Y", "Filtros"), Pista("Vista + Menú", "Menú rápido"),
+    Pista("A", "Elegir"), Pista("↑", "Volver a los juegos"), Pista("Y", "Filtros"),
 )
 
 /** Fila de pistas: 12 px, #C9D0DD, 18 entre pistas, 6 entre botón y texto, relleno 10×32, pasa a otra línea si no cabe. */
@@ -75,7 +75,7 @@ fun FilaPistas(
         pistas.forEach { p ->
             FilaCss(separacion = 6.dp) {
                 Kbd(p.boton)
-                Texto(GlifosBotones.texto(p.accion, GlifosBotones.Local.current, GlifosBotones.Combinacion.current), texto(12.sp, color = color), sinCorte = true)
+                Texto(GlifosBotones.texto(p.accion, GlifosBotones.Local.current), texto(12.sp, color = color), sinCorte = true)
             }
         }
         if (final != null) {

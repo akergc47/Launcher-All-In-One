@@ -177,13 +177,12 @@ class ControlesTest {
         assertEquals(Boton.Izquierda, grande.paso(listOf(pad(lx = -0.8f)), 16).single().boton)
     }
 
-    @Test fun vistaMasMenuEsElMenuRapido() {
+    @Test fun vistaYMenuJuntosSonSoloVistaYMenu() {
         val m = MezcladorControles()
         val e = m.paso(listOf(pad(Boton.Vista, Boton.Menu)), 0)
-        assertEquals(listOf(Boton.MenuRapido), e.map { it.boton })
-        // lo mismo con Crear + Opciones de un DualSense (son Vista y Menú)
-        val ds = DualSense.parsear(usb(b1 = 0x30))!!.pad
-        assertEquals(listOf(Boton.MenuRapido), MezcladorControles().paso(listOf(ds), 0).map { it.boton })
+        assertEquals(setOf(Boton.Vista, Boton.Menu), e.map { it.boton }.toSet())
+        assertTrue(e.all { it.tipo == TipoEvento.Pulsar }, "llegan al presionarlos, sin esperar a soltarlos")
+        assertTrue(m.paso(listOf(pad()), 16).all { it.tipo == TipoEvento.Soltar })
     }
 
     @Test fun laPalancaDerechaNoMueveElEnfoque() {
@@ -282,19 +281,20 @@ class ControlesTest {
 
     @Test fun losIconosCambianSegunElControl() {
         assertEquals("A", GlifosBotones.etiqueta("A", FamiliaControl.Xbox))
-        assertEquals("Vista + Menú", GlifosBotones.etiqueta("Vista + Menú", FamiliaControl.Xbox))
         assertEquals("✕", GlifosBotones.etiqueta("A", FamiliaControl.PlayStation))
         assertEquals("△", GlifosBotones.etiqueta("Y", FamiliaControl.PlayStation))
         assertEquals("L1 · R1", GlifosBotones.etiqueta("LB · RB", FamiliaControl.PlayStation))
-        assertEquals("Crear + Opciones", GlifosBotones.etiqueta("Vista + Menú", FamiliaControl.PlayStation))
+        assertEquals("Crear", GlifosBotones.etiqueta("Vista", FamiliaControl.PlayStation))
+        assertEquals("Opciones", GlifosBotones.etiqueta("Menú", FamiliaControl.PlayStation))
         assertEquals("PS", GlifosBotones.etiqueta("Guía", FamiliaControl.PlayStation))
         assertEquals("Mantener ✕", GlifosBotones.etiqueta("Mantener A", FamiliaControl.PlayStation))
         assertEquals("B", GlifosBotones.etiqueta("A", FamiliaControl.Nintendo), "la posición manda: el de abajo es la B de Nintendo")
         assertEquals("Y", GlifosBotones.etiqueta("X", FamiliaControl.Nintendo))
         assertEquals("L · R", GlifosBotones.etiqueta("LB · RB", FamiliaControl.Nintendo))
-        assertEquals("− y +", GlifosBotones.etiqueta("Vista + Menú", FamiliaControl.Nintendo))
+        assertEquals("−", GlifosBotones.etiqueta("Vista", FamiliaControl.Nintendo))
+        assertEquals("+", GlifosBotones.etiqueta("Menú", FamiliaControl.Nintendo))
         assertEquals("Inicio", GlifosBotones.etiqueta("Guía", FamiliaControl.Nintendo))
-        assertEquals("Alt + Q", GlifosBotones.etiqueta("Alt + Q", FamiliaControl.PlayStation), "lo del teclado no se toca")
+        assertEquals("Alt + S", GlifosBotones.etiqueta("Alt + S", FamiliaControl.PlayStation), "lo del teclado no se toca")
         assertEquals("Enter", GlifosBotones.etiqueta("Enter", FamiliaControl.Nintendo))
         assertEquals("Ctrl+Alt+S", GlifosBotones.etiqueta("Ctrl+Alt+S", FamiliaControl.PlayStation))
         // en un texto solo cambian LT, RT, LB y RB: una A suelta de la frase se queda
@@ -364,77 +364,11 @@ class ControlesTest {
         assertEquals("Mantener Palanca I para la música", GlifosBotones.texto("Mantener L3 para la música", FamiliaControl.Nintendo))
     }
 
-    // ───────────── la combinación del menú rápido (configurable)
-
-    private fun conCombinacion(c: CombinacionMenuRapido) = MezcladorControles().also { it.combinacion = { c } }
-
-    private fun botonesDe(eventos: List<EventoEntrada>, t: TipoEvento = TipoEvento.Pulsar) = eventos.filter { it.tipo == t }.map { it.boton }
-
-    @Test fun cadaCombinacionAbreElMenuRapidoYSoloEsa() {
-        // Vista + Menú
-        assertEquals(listOf(Boton.MenuRapido), botonesDe(conCombinacion(CombinacionMenuRapido.VistaMenu).paso(listOf(pad(Boton.Vista, Boton.Menu)), 0)))
-        assertTrue(botonesDe(conCombinacion(CombinacionMenuRapido.VistaMenu).paso(listOf(pad(Boton.L3, Boton.R3)), 0)).none { it == Boton.MenuRapido }, "L3 + R3 no lo abre con Vista + Menú")
-        // L3 + R3 juntos
-        val lr = conCombinacion(CombinacionMenuRapido.L3R3)
-        assertEquals(listOf(Boton.L3), botonesDe(lr.paso(listOf(pad(Boton.L3)), 0)), "L3 solo sigue siendo L3 (empieza su mantener)")
-        val juntas = lr.paso(listOf(pad(Boton.L3, Boton.R3)), 100)
-        assertTrue(Boton.MenuRapido in botonesDe(juntas), "las dos juntas abren el menú rápido")
-        assertTrue(Boton.L3 in botonesDe(juntas, TipoEvento.Soltar), "L3 se suelta para cancelar lo que mantenía")
-        assertTrue(botonesDe(lr.paso(listOf(pad(Boton.L3, Boton.R3)), 116)).isEmpty(), "mantenerlas no repite nada")
-        assertTrue(botonesDe(lr.paso(listOf(pad(Boton.R3)), 132)).none { it == Boton.R3 }, "soltar una no deja a la otra como un R3 nuevo")
-        assertEquals(listOf(Boton.R3), botonesDe(lr.paso(listOf(pad()), 148).let { lr.paso(listOf(pad(Boton.R3)), 164) }), "ya sueltas las dos, R3 vuelve a ser R3")
-        // LB + RB + Abajo
-        val ab = conCombinacion(CombinacionMenuRapido.LbRbAbajo)
-        ab.paso(listOf(pad(Boton.LB, Boton.RB)), 0)
-        val abajo = ab.paso(listOf(pad(Boton.LB, Boton.RB, Boton.Abajo)), 16)
-        assertTrue(Boton.MenuRapido in botonesDe(abajo))
-        assertTrue(Boton.Abajo !in botonesDe(abajo), "ese Abajo no mueve el enfoque")
-        assertTrue(Boton.MenuRapido !in botonesDe(conCombinacion(CombinacionMenuRapido.LbRbAbajo).paso(listOf(pad(Boton.Abajo)), 0)), "Abajo solo es Abajo")
-        // Abajo antes que LB y RB tampoco cuenta
-        val tarde = conCombinacion(CombinacionMenuRapido.LbRbAbajo)
-        tarde.paso(listOf(pad(Boton.Abajo)), 0)
-        assertTrue(Boton.MenuRapido !in botonesDe(tarde.paso(listOf(pad(Boton.Abajo, Boton.LB, Boton.RB)), 16)))
-    }
-
-    @Test fun mantenerVistaTardaYSoltarAntesEsUnToqueDeVista() {
-        val m = conCombinacion(CombinacionMenuRapido.MantenerVista)
-        assertTrue(m.paso(listOf(pad(Boton.Vista)), 0).isEmpty(), "Vista no se manda mientras no se sabe si es un toque")
-        assertEquals("menuRapido", m.mantenido?.clave, "el círculo va llenándose")
-        assertTrue(m.paso(listOf(pad(Boton.Vista)), 700).isEmpty())
-        val abre = m.paso(listOf(pad(Boton.Vista)), 810)
-        assertEquals(listOf(Boton.MenuRapido), botonesDe(abre), "a los 800 ms abre el menú rápido")
-        assertNull(m.mantenido, "y el círculo se quita")
-        val suelta = m.paso(listOf(pad()), 900)
-        assertTrue(suelta.none { it.boton == Boton.Vista }, "soltar después de abrirlo no es un toque de Vista")
-        // soltarlo antes: un toque normal de Vista (al soltar)
-        val corto = conCombinacion(CombinacionMenuRapido.MantenerVista)
-        corto.paso(listOf(pad(Boton.Vista)), 0)
-        val e = corto.paso(listOf(pad()), 300)
-        assertEquals(listOf(Boton.Vista), botonesDe(e), "un toque de Vista")
-        assertEquals(listOf(Boton.Vista), botonesDe(e, TipoEvento.Soltar))
-        assertNull(corto.mantenido)
-    }
-
-    @Test fun laCombinacionSeGuardaYSeLee() {
-        val a = AjustesControles()
-        assertEquals(CombinacionMenuRapido.VistaMenu, a.menuRapido, "de fábrica")
-        a.menuRapido = CombinacionMenuRapido.L3R3
+    @Test fun unArchivoViejoConLaCombinacionDelMenuRapidoSeLeeSinError() {
+        val viejo = java.util.Properties().also { it.setProperty("controles.menuRapido", "L3R3"); it.setProperty("controles.vibracion", "Fuerte") }
+        val a = AjustesControles().also { it.leer(viejo) }
+        assertEquals(NivelVibracion.Fuerte, a.vibracion, "lo demás se lee igual")
         val guardado = java.util.Properties().also { a.escribir(it) }
-        val b = AjustesControles().also { it.leer(guardado) }
-        assertEquals(CombinacionMenuRapido.L3R3, b.menuRapido)
-        // un valor que ya no existe (o un archivo viejo sin la clave) vuelve a la de fábrica
-        val raro = java.util.Properties().also { it.setProperty("controles.menuRapido", "Inventada") }
-        assertEquals(CombinacionMenuRapido.VistaMenu, AjustesControles().also { it.leer(raro) }.menuRapido)
-        assertEquals(CombinacionMenuRapido.VistaMenu, AjustesControles().also { it.leer(java.util.Properties()) }.menuRapido)
-    }
-
-    @Test fun lasPistasNombranLaCombinacionElegidaConLosBotonesDeLaMarca() {
-        assertEquals("L3 + R3", GlifosBotones.etiqueta("Vista + Menú", FamiliaControl.Xbox, CombinacionMenuRapido.L3R3))
-        assertEquals("Palanca I + Palanca D", GlifosBotones.etiqueta("Vista + Menú", FamiliaControl.Nintendo, CombinacionMenuRapido.L3R3))
-        assertEquals("Mantener Crear", GlifosBotones.etiqueta("Vista + Menú", FamiliaControl.PlayStation, CombinacionMenuRapido.MantenerVista))
-        assertEquals("Mantener −", GlifosBotones.etiqueta("Vista + Menú", FamiliaControl.Nintendo, CombinacionMenuRapido.MantenerVista))
-        assertEquals("L1 + R1 + Abajo", GlifosBotones.etiqueta("Vista + Menú", FamiliaControl.PlayStation, CombinacionMenuRapido.LbRbAbajo))
-        assertEquals("Vista + Menú abre el menú rápido", GlifosBotones.texto("Vista + Menú abre el menú rápido", FamiliaControl.Xbox))
-        assertEquals("L3 + R3 abre el menú rápido", GlifosBotones.texto("Vista + Menú abre el menú rápido", FamiliaControl.Xbox, CombinacionMenuRapido.L3R3))
+        assertTrue("controles.menuRapido" !in guardado.stringPropertyNames(), "y al guardar, esa clave ya no se escribe")
     }
 }

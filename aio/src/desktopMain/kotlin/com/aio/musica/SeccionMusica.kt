@@ -32,8 +32,8 @@ import com.aio.ui.SonidosNavegacion
  * Barra (EstiloBarra.kt), con la pantalla de reproducción (Reproduciendo.kt) y el mini reproductor de toda la app
  * (MiniReproductor.kt). Todo se maneja con el control, el teclado y el mouse.
  *
- * Mapa de botones de Música (no choca con los de toda la app: Guía/Menú abren el menú lateral, Vista + Menú el menú
- * rápido, L3 y R3 mantenidos el mini reproductor y la imagen en imagen; LB/RB nunca cambian de sección):
+ * Mapa de botones de Música (no choca con los de toda la app: Guía/Menú abren el menú lateral,
+ * L3 y R3 mantenidos el mini reproductor y la imagen en imagen; LB/RB nunca cambian de sección):
  *   Cruceta / palanca: mover el enfoque (barra lateral, contenido y reproductor)
  *   A: elegir (en un deslizador de volumen o avance: entrar a ajustarlo; ←/→ lo mueven; A o B salen)
  *   B: atrás (cierra lo de encima o regresa; en el contenido sin nada atrás, va a la barra lateral; ahí, el menú lateral)

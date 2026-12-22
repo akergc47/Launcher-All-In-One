@@ -26,13 +26,10 @@ import com.aio.shell.Seccion
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * El menú lateral (sin barra arriba): Guía, Menú solo y la tecla Inicio lo abren; Vista + Menú abre el menú rápido y no
- * el lateral; LB/RB ya no cambian de sección (ni de pestaña en Cine y Música); B en la raíz de una sección abre el menú;
+ * El menú lateral (sin barra arriba): Guía, Menú y la tecla Inicio lo abren; LB/RB ya no cambian de sección (ni de pestaña en Cine y Música); B en la raíz de una sección abre el menú;
  * desde el menú se va a cada parte; y el acceso de abajo a la izquierda lo abre con un clic.
  */
 class NavegacionLateralTest {
@@ -40,9 +37,9 @@ class NavegacionLateralTest {
         private val mezclador = MezcladorControles()
         private var t = 0L
 
-        fun tecla(k: Key, alt: Boolean = false) {
-            e.sendKeyEvent(KeyEvent(k, KeyEventType.KeyDown, isAltPressed = alt))
-            e.sendKeyEvent(KeyEvent(k, KeyEventType.KeyUp, isAltPressed = alt))
+        fun tecla(k: Key) {
+            e.sendKeyEvent(KeyEvent(k, KeyEventType.KeyDown))
+            e.sendKeyEvent(KeyEvent(k, KeyEventType.KeyUp))
             e.render(0)
         }
 
@@ -93,11 +90,10 @@ class NavegacionLateralTest {
         assertTrue(estado.menuPrincipal, "Guía lo abre")
         boton(Boton.Guia)
         assertFalse(estado.menuPrincipal, "Guía otra vez lo cierra")
-        // Menú (≡) solo cuenta al soltarlo
         control(setOf(Boton.Menu))
-        assertFalse(estado.menuPrincipal, "mientras se mantiene Menú todavía no (podría venir Vista)")
+        assertTrue(estado.menuPrincipal, "Menú (≡) lo abre al presionarlo")
         control(emptySet())
-        assertTrue(estado.menuPrincipal, "Menú solo lo abre al soltarlo")
+        assertTrue(estado.menuPrincipal, "y soltarlo no lo cierra")
         control(setOf(Boton.Menu), emptySet())
         assertFalse(estado.menuPrincipal, "Menú otra vez lo cierra")
         tecla(Key.MoveHome)
@@ -110,22 +106,12 @@ class NavegacionLateralTest {
         assertFalse(estado.menuPrincipal)
     }
 
-    @Test fun vistaMasMenuAbreElMenuRapidoYNoElLateral() = probar {
-        // primero Menú y luego Vista (lo difícil: Menú solo abriría el lateral)
-        control(setOf(Boton.Menu), setOf(Boton.Menu, Boton.Vista), setOf(Boton.Vista), emptySet())
-        assertNotNull(estado.menuRapido, "Vista + Menú abre el menú rápido")
-        assertFalse(estado.menuPrincipal, "y no el menú lateral")
-        tecla(Key.Escape)
-        assertNull(estado.menuRapido)
-        // al revés: Vista primero
-        control(setOf(Boton.Vista), setOf(Boton.Vista, Boton.Menu), setOf(Boton.Menu), emptySet())
-        assertNotNull(estado.menuRapido)
-        assertFalse(estado.menuPrincipal)
-        tecla(Key.Escape)
-        // y Alt + Q
-        tecla(Key.Q, alt = true)
-        assertNotNull(estado.menuRapido, "Alt + Q abre el menú rápido")
-        assertFalse(estado.menuPrincipal)
+    @Test fun vistaMasMenuNoEsUnaCombinacion() = probar {
+        control(setOf(Boton.Vista), emptySet())
+        assertFalse(estado.menuPrincipal, "Vista sola no abre nada")
+        // juntas, cada una hace lo suyo: Menú abre el menú lateral y no hay nada más
+        control(setOf(Boton.Vista, Boton.Menu), emptySet())
+        assertTrue(estado.menuPrincipal)
     }
 
     @Test fun lbYRbNoCambianDeSeccionNiDePestana() = probar {

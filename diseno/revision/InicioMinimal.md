@@ -20,7 +20,7 @@
 - [ ] TV en vivo — quitado de la app por decisión (TV en vivo o Navegador); no se reintroduce
 - [ ] Navegador — quitado de la app por decisión (TV en vivo o Navegador); no se reintroduce
 - [ ] Ajustes — dx -130.0 px, dy +0.0 px (medir.py)
-- [x] A Abrir Y Buscar Vista + Menú Menú rápido
+- [x] A Abrir Y Buscar
 
 ## Comportamiento
 

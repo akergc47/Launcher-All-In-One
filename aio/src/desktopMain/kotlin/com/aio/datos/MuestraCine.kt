@@ -288,7 +288,6 @@ class MotorCineMuestra(
     }
 
     val pedidos = mutableListOf<String>()
-    var menuAbierto by mutableStateOf(false)
     private var siguiente = 1L
     /** Si es true, pedir fuentes pasa directo al reproductor (como «Reutilizar el último enlace»). */
     var directoAlReproductor = false
@@ -462,8 +461,7 @@ class MotorCineMuestra(
     override fun ordenReproductor(orden: OrdenReproductor): Boolean {
         pedidos += "orden:$orden"
         when (orden) {
-            OrdenReproductor.MenuRapido -> menuAbierto = !menuAbierto
-            OrdenReproductor.CerrarPanel -> { menuAbierto = false; opciones = false }
+            OrdenReproductor.CerrarPanel -> opciones = false
             OrdenReproductor.Salir -> return false
             OrdenReproductor.OpcionesVentanita -> opciones = !opciones
         }

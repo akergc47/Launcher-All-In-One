@@ -14,7 +14,7 @@ import com.aio.ui.AioIconos
 /** Los grupos de la barra de Configuración, en orden de uso. [descripcion]: lo que contiene, en una línea. */
 enum class GrupoAjustes(val nombre: String, val icono: () -> ImageVector, val descripcion: String) {
     PantallaSonido("Pantalla y sonido", { AioIconos.Monitor }, "Color, letra, sonidos, avisos y video de inicio"),
-    Controles("Controles y atajos", { AioIconos.Juegos }, "Tu control, el menú rápido, el teclado en pantalla y el puntero"),
+    Controles("Controles y atajos", { AioIconos.Juegos }, "Tu control, el teclado en pantalla y el puntero"),
     Juegos("Juegos", { AioIconos.Biblioteca }, "Biblioteca, tiendas, descargas y qué pasa al jugar"),
     Musica("Música", { AioIconos.Musica }, "Aspecto, reproducción, descargas, letras y tu música"),
     Cine("Cine", { AioIconos.Cine }, "Reproductor, fuentes, complementos y servicios de Cine"),
@@ -35,7 +35,6 @@ enum class PaginaAjustes(val grupo: GrupoAjustes, val nombre: String, val icono:
     VideoInicio(GrupoAjustes.PantallaSonido, "Video de inicio", { AioIconos.Video }),
 
     Control(GrupoAjustes.Controles, "Control y botones", { AioIconos.Juegos }),
-    MenuRapido(GrupoAjustes.Controles, "Menú rápido", { AioIconos.Cuadricula }),
     Teclado(GrupoAjustes.Controles, "Teclado en pantalla", { AioIconos.Teclado }),
     Puntero(GrupoAjustes.Controles, "Puntero con la palanca", { AioIconos.Raton }),
 
@@ -110,7 +109,7 @@ val CatalogoAjustes: List<AjusteBuscable> = buildList {
     add(a(PaginaAjustes.Efecto, "Efecto de las capas", "efecto:${com.aio.ui.EfectoCapas.entries.first().name}", "vidrio liquid glass transparencia apariencia"))
     add(a(PaginaAjustes.Efecto, "Intensidad del efecto", "chip:Intensidad:0", "vidrio"))
     add(a(PaginaAjustes.Efecto, "Tinte del efecto", "chip:Tinte:0", "vidrio color"))
-    add(a(PaginaAjustes.Efecto, "Dónde se aplica el efecto", "aplica:${CapaConEfecto.entries.first().name}", "menú rápido notificaciones"))
+    add(a(PaginaAjustes.Efecto, "Dónde se aplica el efecto", "aplica:${CapaConEfecto.entries.first().name}", "notificaciones avisos"))
     add(a(PaginaAjustes.VideoInicio, "Mostrar un video de inicio", "videoActivo", "intro arranque"))
     add(a(PaginaAjustes.VideoInicio, "Un video distinto cada vez", "videoAleatorio", "azar"))
     add(a(PaginaAjustes.VideoInicio, "Volumen del video de inicio", "videoVolumen"))
@@ -122,10 +121,6 @@ val CatalogoAjustes: List<AjusteBuscable> = buildList {
     add(a(PaginaAjustes.Control, "Vibración al navegar", "vibracion", "vibrar"))
     add(a(PaginaAjustes.Control, "Zona muerta de la palanca izquierda", "zonaMuerta", "stick joystick"))
     add(a(PaginaAjustes.Control, "Probar los botones del control", "probarBotones", "prueba", siempre = false))
-    add(a(PaginaAjustes.MenuRapido, "Combinación para abrir el menú rápido", "combinacionMenuRapido", "botones atajo vista menú"))
-    add(a(PaginaAjustes.MenuRapido, "Abrir el menú rápido encima de los juegos", "menuSobreJuegos"))
-    add(a(PaginaAjustes.MenuRapido, "Accesos del menú rápido", "editarAccesos", "editar"))
-    add(a(PaginaAjustes.MenuRapido, "Restablecer los accesos del menú rápido", "restablecerAccesos"))
     add(a(PaginaAjustes.Teclado, "Abrir el teclado al escribir con el control", "tecladoSolo", "teclado en pantalla"))
     add(a(PaginaAjustes.Teclado, "Dónde se pone el teclado", "tecladoPosicion", "arriba abajo"))
     add(a(PaginaAjustes.Puntero, "Mover el puntero con la palanca derecha", "punteroActivo", "ratón mouse stick"))

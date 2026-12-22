@@ -111,7 +111,7 @@ fun PanelBusqueda(nav: NavegacionAjustes, resultados: List<ResultadoBusqueda>, s
         }
         when {
             nav.consulta.isBlank() -> Texto(
-                "Por ejemplo: «color», «vibración», «hora», «Lossless», «respaldo». También encuentra páginas, como «Menú rápido».",
+                "Por ejemplo: «color», «vibración», «hora», «Lossless», «respaldo». También encuentra páginas, como «Notificaciones».",
                 texto(13.sp, color = AioColores.Apagado), Modifier.padding(start = 4.dp),
             )
             resultados.isEmpty() -> Texto("No hay ningún ajuste con «${nav.consulta.trim()}».", texto(13.sp, color = AioColores.Apagado), Modifier.padding(start = 4.dp))

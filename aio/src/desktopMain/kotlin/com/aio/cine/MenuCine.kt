@@ -55,8 +55,8 @@ internal fun MenuCine(m: OpcionesMenu, alCerrar: () -> Unit) {
     fun usar(i: Int) { alCerrar(); m.opciones.getOrNull(i)?.hacer?.invoke() }
     ManejarFilas(foco, alElegir = { _, i -> usar(i) }) { e ->
         if (e.tipo == TipoEvento.Pulsar && (e.boton == Boton.B || e.boton == Boton.X)) alCerrar()
-        // Guía, Menú y el menú rápido siguen siendo de la app
-        e.boton != Boton.Guia && e.boton != Boton.Menu && e.boton != Boton.MenuRapido
+        // Guía y Menú siguen siendo de la app
+        e.boton != Boton.Guia && e.boton != Boton.Menu
     }
     val i = foco.indice("menu")
     val lista = rememberScrollState()

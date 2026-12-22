@@ -55,7 +55,7 @@
 - [x] Bluetooth
 - [x] Salida de audio
 - [ ] Se aplica a — medir.py no encuentra este texto en la ilustración (puede estar oculto o en otro estado)
-- [x] Notificaciones Mini reproductor Menú rápido Menús y teclado Barra superior
+- [x] Notificaciones Mini reproductor Menús y teclado Barra superior
 - [ ] Ahorro — medir.py no encuentra este texto en la ilustración (puede estar oculto o en otro estado)
 - [x] Usar «Sólido» cuando la PC esté sin cargador Ahorra batería y gráfica
 - [x] Pausar el efecto mientras juegas No gasta nada dentro de los juegos

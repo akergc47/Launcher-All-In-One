@@ -53,8 +53,8 @@ import com.aio.ui.texto
  * Controles y atajos › Control y botones, Teclado en pantalla y Puntero con la palanca. Control y botones sigue a Controles.dc.html
  * (los botones a la izquierda, el control activo a la derecha) con lo que AIO de verdad hace: cambiar de lugar A, B, X e
  * Y, los íconos de botones, la vibración al navegar, la zona muerta de la palanca, probar la vibración y los botones, y
- * elegir cuál de los controles conectados es el activo. Lo que la ilustración trae y AIO no hace (cambiar LT/RT, Guía y
- * las combinaciones, la luz del DualSense) se muestra sin su botón «Cambiar» o no se muestra. LB/RB ya no cambian de
+ * elegir cuál de los controles conectados es el activo. Lo que la ilustración trae y AIO no hace (cambiar LT/RT y Guía,
+ * la luz del DualSense) se muestra sin su botón «Cambiar» o no se muestra. LB/RB ya no cambian de
  * sección (se va de una a otra con el menú lateral: Guía o Menú).
  */
 
@@ -145,13 +145,12 @@ fun PaginaControles(d: DatosControles, a: AccionesControles = AccionesControles(
     }
 }
 
-/** La columna de la izquierda: los botones, las combinaciones y los ajustes del control. */
+/** La columna de la izquierda: los botones y los ajustes del control. */
 @Composable
 @androidx.compose.ui.UiComposable
 private fun ColumnaBotones(d: DatosControles, a: AccionesControles, modifier: Modifier) {
     ColumnaCss(modifier, separacion = 18.dp) {
         GrupoBotones(d, a)
-        GrupoCombinaciones(d)
         if (d.remapeo.isNotEmpty()) GrupoBotonesCambiados(a)
         GrupoAjustesControl(d, a)
     }
@@ -172,15 +171,6 @@ private fun GrupoBotones(d: DatosControles, a: AccionesControles) {
         FilaBotonControl("btn:L3", "Mantener " + GlifosBotones.etiqueta("L3", f), "Mini reproductor de Música (también M mantenida)", true, null)
         FilaBotonControl("btn:B3", "Mantener " + kbdDe(d, Boton.B), "Salir de una película en Cine (un toque solo cierra paneles)", d.conImagenEnImagen, null)
         if (d.conImagenEnImagen) FilaBotonControl("btn:R3", "Mantener " + GlifosBotones.etiqueta("R3", f), "Imagen en imagen de Cine; mantenido de nuevo, vuelve (también P)", false, null)
-    }
-}
-
-@Composable
-@androidx.compose.ui.UiComposable
-private fun GrupoCombinaciones(d: DatosControles) {
-    Grupo("Combinaciones") {
-        FilaBotonControl("combo:menuRapido", GlifosBotones.etiqueta("Vista + Menú", d.familia, GlifosBotones.Combinacion.current), "Menú rápido (también dentro de los juegos)", true, null)
-        FilaBotonControl("combo:editar", "Mantener " + kbdDe(d, Boton.A), "Editar el menú rápido", true, null)
     }
 }
 

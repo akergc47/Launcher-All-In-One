@@ -166,7 +166,7 @@ internal fun fichaDe(g: Game, todos: List<Game>, sesiones: List<PlaySession>, am
         similares = similares,
         temaSimilares = misCategorias.joinToString(" · ") { it.titulo },
         carpeta = listOfNotNull(g.installDir, exe).joinToString(" · ").ifEmpty { "Sin carpeta registrada" },
-        notaInicio = "${tienda.nombre} · la música se pausa sola · Vista + Menú abre el menú rápido",
+        notaInicio = "${tienda.nombre} · la música se pausa sola",
     )
 }
 

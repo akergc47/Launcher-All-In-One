@@ -93,8 +93,6 @@ class AjustesCineTest {
     }
 
     @Test fun losSesentaFpsSeGuardan() = probar(PaginaCine.SesentaFps) {
-        elegir("ls:menu")
-        assertFalse(p.losslessCineEnMenu)
         elegir("ls:auto")
         assertTrue(p.losslessCineAlEmpezar)
         elegir("ls:x3")

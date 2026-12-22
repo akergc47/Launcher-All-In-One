@@ -61,7 +61,7 @@ import com.aio.ui.titulo
 /*
  * Configuración (se entra desde el menú lateral). No hay ilustración de esta estructura: sigue la de las páginas de
  * ajustes de siempre (fondo #0B0D12, menú de 14 px con el elegido en #1C2130, tarjetas con filas). Arriba el camino
- * («Configuración › Controles y atajos › Menú rápido») y el buscador; abajo, en tres columnas: la barra de grupos (210),
+ * («Configuración › Controles y atajos › Teclado en pantalla») y el buscador; abajo, en tres columnas: la barra de grupos (210),
  * la lista de páginas del grupo (250; Cine 300, con sus bloques) y la página (hasta 900, se desplaza sola). Abajo, las
  * pistas del nivel donde está el enfoque. El enfoque lo lleva [NavegacionAjustes].
  */

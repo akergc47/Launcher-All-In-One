@@ -2,7 +2,6 @@
 
 package com.aio.menus
 
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -12,14 +11,12 @@ import com.aio.app.AppAio
 import com.aio.app.EstadoAio
 import com.aio.avisos.AjustesAvisos
 import com.aio.avisos.CategoriaAviso
-import com.aio.avisos.EstiloCapa
 import com.aio.avisos.ServicioAvisos
 import com.aio.avisos.textoHace
 import com.aio.entrada.Aparato
 import com.aio.entrada.Boton
 import com.aio.entrada.Despachador
 import com.aio.entrada.EventoEntrada
-import com.aio.entrada.LocalDespachador
 import com.aio.entrada.TipoEvento
 import com.aio.juegos.EstadoJuegos
 import com.aio.juegos.PestanaJuegos
@@ -32,102 +29,20 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Menú rápido, menú principal y avisos: lo que hacen los botones y lo que se guarda. */
+/** Menú lateral y avisos: lo que hacen los botones y lo que se guarda. */
 class MenusTest {
     private fun ev(b: Boton, t: TipoEvento = TipoEvento.Pulsar) = EventoEntrada(b, t, Aparato.Control)
 
-    @Test fun detrasDeUnJuegoSoloPasaElMenuRapido() {
+    @Test fun detrasDeUnJuegoNoPasaNingunBoton() {
         val d = Despachador()
         var usados = 0
-        var fuera = 0
         d.agregar { usados++; true }
         d.paraAio = { false }
-        d.menuRapidoFuera = { fuera++ }
-        assertFalse(d.enviar(ev(Boton.A)), "A con un juego al frente no es para AIO")
+        for (b in listOf(Boton.A, Boton.Vista, Boton.Menu, Boton.Guia)) assertFalse(d.enviar(ev(b)), "$b con un juego al frente no es para AIO")
         assertEquals(0, usados)
-        assertTrue(d.enviar(ev(Boton.MenuRapido)))
-        d.enviar(ev(Boton.MenuRapido, TipoEvento.Soltar))
-        assertEquals(1, fuera, "Vista + Menú abre el menú una vez (al pulsar)")
-        assertEquals(0, usados, "y no llega a las pantallas de AIO")
         d.paraAio = { true }
         assertTrue(d.enviar(ev(Boton.A)))
         assertEquals(1, usados, "con AIO al frente, todo llega como siempre")
-    }
-
-    @Test fun losAccesosSeGuardanYSeLeen() {
-        assertEquals(AccesosDeFabrica, leerAccesos(null))
-        assertEquals(AccesosDeFabrica, leerAccesos(""))
-        val propios = listOf(FuncionMenu.Captura, FuncionMenu.Volumen, FuncionMenu.Lossless)
-        assertEquals(propios, leerAccesos(escribirAccesos(propios)))
-        assertEquals(listOf(FuncionMenu.Brillo), leerAccesos("Brillo,NoExiste,Brillo"), "sin repetidos ni nombres viejos")
-        assertEquals(14, AccesosDeFabrica.size)
-    }
-
-    @Test fun edicionMueveQuitaYAgrega() {
-        val e = EstadoMenuRapido()
-        assertTrue(e.mover(FuncionMenu.Volumen, 1))
-        assertEquals(FuncionMenu.SalidaAudio, e.accesos[0])
-        assertTrue(e.mover(FuncionMenu.Volumen, 4))
-        assertEquals(5, e.accesos.indexOf(FuncionMenu.Volumen))
-        assertFalse(e.mover(FuncionMenu.SalidaAudio, -1), "al principio ya no se mueve")
-        e.quitar(FuncionMenu.Brillo)
-        assertFalse(FuncionMenu.Brillo in e.accesos)
-        assertTrue(FuncionMenu.Brillo in e.disponibles)
-        e.agregar(FuncionMenu.Brillo)
-        assertEquals(FuncionMenu.Brillo, e.accesos.last())
-        assertEquals(listOf(FuncionMenu.Grabar, FuncionMenu.Lupa, FuncionMenu.Lossless), e.disponibles)
-    }
-
-    /** El panel con sus botones, sin la app. */
-    private fun conPanel(menu: EstadoMenuRapido, acciones: AccionesMenuRapido, bloque: (Despachador, ImageComposeScene) -> Unit) = enHiloUi {
-        val d = Despachador()
-        var cerrado = 0
-        val escena = ImageComposeScene(1600, 900, Density(1f)) {
-            CompositionLocalProvider(LocalDespachador provides d) {
-                ManejarMenuRapido(menu, null, acciones) { cerrado++ }
-                PanelMenuRapido(menu, CabeceraMenu("7:24", "domingo", null, false, null, null), null, EstiloCapa(), acciones = acciones)
-            }
-        }
-        try {
-            escena.render(0)
-            bloque(d, escena)
-        } finally { escena.close() }
-    }
-
-    @Test fun conElControlSeEditaElMenu() {
-        val menu = EstadoMenuRapido().apply { edicion = true }
-        var guardado = 0
-        conPanel(menu, AccionesMenuRapido(alTerminarEdicion = { guardado++; menu.edicion = false })) { d, s ->
-            menu.mapa.enfocado = "f:${FuncionMenu.Volumen.name}"
-            d.enviar(ev(Boton.A)); s.render(0)
-            assertEquals(FuncionMenu.Volumen, menu.levantado, "A levanta el acceso")
-            d.enviar(ev(Boton.Derecha)); s.render(0)
-            d.enviar(ev(Boton.Abajo)); s.render(0)
-            assertEquals(5, menu.accesos.indexOf(FuncionMenu.Volumen), "la cruceta lo mueve (→ uno, ↓ una fila)")
-            d.enviar(ev(Boton.A)); s.render(0)
-            assertNull(menu.levantado, "A lo suelta")
-            d.enviar(ev(Boton.X)); s.render(0)
-            assertFalse(FuncionMenu.Volumen in menu.accesos, "X quita el enfocado")
-            d.enviar(ev(Boton.B)); s.render(0)
-            assertEquals(1, guardado, "B termina y guarda")
-        }
-    }
-
-    @Test fun aSueltaEligeYMantenerlaEdita() {
-        val menu = EstadoMenuRapido()
-        val elegidos = mutableListOf<FuncionMenu>()
-        var editar = 0
-        conPanel(menu, AccionesMenuRapido(alElegir = { elegidos += it }, alEditar = { editar++ })) { d, s ->
-            menu.mapa.enfocado = "f:${FuncionMenu.Brillo.name}"
-            d.enviar(ev(Boton.A)); d.enviar(ev(Boton.A, TipoEvento.Soltar)); s.render(0)
-            assertEquals(listOf(FuncionMenu.Brillo), elegidos, "A (al soltarla) elige")
-            d.enviar(ev(Boton.A)); s.render(0)
-            Thread.sleep(750)
-            s.render(0)
-            d.enviar(ev(Boton.A, TipoEvento.Soltar)); s.render(0)
-            assertEquals(1, editar, "mantener A pasa a la edición")
-            assertEquals(1, elegidos.size, "y al soltarla no elige")
-        }
     }
 
     @Test fun avisos() {
@@ -152,7 +67,7 @@ class MenusTest {
         assertTrue(s.historial.isEmpty() && s.enPantalla.isEmpty() && s.sinLeer == 0)
         // detrás de un juego no sale abajo
         val detras = ServicioAvisos(AjustesAvisos(), alFrente = { false })
-        detras.mandar(CategoriaAviso.Sistema, "Captura guardada")
+        detras.mandar(CategoriaAviso.Sistema, "Música no tiene nada cargado")
         assertEquals(0, detras.enPantalla.size)
         assertEquals(1, detras.historial.size)
         // se guardan
@@ -165,9 +80,9 @@ class MenusTest {
         assertEquals(setOf(CategoriaAviso.Sistema), b.apagadas)
     }
 
-    private fun tecla(escena: ImageComposeScene, tecla: Key, alt: Boolean = false) {
-        escena.sendKeyEvent(KeyEvent(tecla, KeyEventType.KeyDown, isAltPressed = alt))
-        escena.sendKeyEvent(KeyEvent(tecla, KeyEventType.KeyUp, isAltPressed = alt))
+    private fun tecla(escena: ImageComposeScene, tecla: Key) {
+        escena.sendKeyEvent(KeyEvent(tecla, KeyEventType.KeyDown))
+        escena.sendKeyEvent(KeyEvent(tecla, KeyEventType.KeyUp))
         escena.render(0)
     }
 
@@ -179,16 +94,6 @@ class MenusTest {
         }
         try {
             e.render(0)
-            tecla(e, Key.Q, alt = true)
-            assertNotNull(estado.menuRapido, "Alt + Q abre el menú rápido")
-            tecla(e, Key.E)
-            assertEquals(Seccion.Inicio, estado.seccion, "con el menú abierto los botones se quedan en él")
-            tecla(e, Key.Escape)
-            assertNull(estado.menuRapido, "B lo cierra")
-            tecla(e, Key.Q, alt = true)
-            tecla(e, Key.Q, alt = true)
-            assertNull(estado.menuRapido, "Alt + Q otra vez también")
-
             tecla(e, Key.MoveHome)
             assertTrue(estado.menuPrincipal, "Inicio (Guía) abre el menú principal")
             tecla(e, Key.DirectionDown)

@@ -205,12 +205,6 @@ internal class GamesSettings(private val store: KeyValueStore, private val secre
     var pointerSpeed: Float
         get() = store.float("pad_pointer_speed", 1f).coerceIn(0.3f, 3f)
         set(value) = store.putFloat("pad_pointer_speed", value)
-    var quickMenuHoldMs: Int
-        get() = store.int("pad_qm_hold", 600).coerceIn(250, 2_000)
-        set(value) = store.putInt("pad_qm_hold", value)
-    var quickMenuBackStart: Boolean
-        get() = store.bool("pad_qm_backstart", true)
-        set(value) = store.putBool("pad_qm_backstart", value)
     /** El atajo de Lossless Scaling («ctrl+alt+s»): el mismo que tengas en Lossless Scaling. */
     var losslessHotkey: String
         get() = store.getString("ls_hotkey")?.takeIf { HotkeySender.parse(it) != null } ?: "ctrl+alt+s"
@@ -219,9 +213,6 @@ internal class GamesSettings(private val store: KeyValueStore, private val secre
     var coverCacheMb: Int
         get() = store.int("cache_portadas_mb", 200).coerceIn(50, 5_000)
         set(value) = store.putInt("cache_portadas_mb", value)
-    var quickMenuHotkey: Boolean
-        get() = store.bool("qm_hotkey", true)
-        set(value) = store.putBool("qm_hotkey", value)
     var showButtonHints: Boolean
         get() = store.bool("pad_hints", true)
         set(value) = store.putBool("pad_hints", value)

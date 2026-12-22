@@ -21,7 +21,6 @@ import com.aio.cine.PedidoReproduccion
 import com.aio.cine.VistaFuentesCine
 import com.aio.reproduccion.LosslessCine
 import com.aio.reproduccion.LosslessScaling
-import com.aio.reproduccion.SistemaAio
 import com.nuvio.app.AioFuentes
 import com.nuvio.app.PlayerDestination
 import com.nuvio.app.StreamDestination
@@ -36,7 +35,6 @@ import com.nuvio.app.features.player.PlayerControllerBridge
 import com.nuvio.app.features.player.PlayerLaunch
 import com.nuvio.app.features.player.PlayerLaunchStore
 import com.nuvio.app.features.player.PlayerSettingsRepository
-import com.nuvio.app.features.player.skip.AutoSkipSegmentType
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.streams.StreamBadgeSettingsRepository
 import com.nuvio.app.features.streams.StreamDebridCacheState
@@ -50,9 +48,7 @@ import com.nuvio.app.navigation.AppRoute
 import com.nuvio.app.navigation.NuvioNavigator
 import com.nuvio.app.navigation.PlayerRoute
 import com.nuvio.app.navigation.StreamRoute
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * Fuentes y reproductor de Cine con lo de Nuvio: la lógica de abrir un stream es la de StreamDestination (último
@@ -61,13 +57,12 @@ import kotlinx.coroutines.withContext
  * «reemplazar» van a la pila de Cine).
  */
 internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
-    private val posters = mutableMapOf<Long, String?>()
     private val lossless = LosslessCine(enviar = { LosslessScaling.enviarAtajo(it, ventanaAio()) })
 
     fun pedir(p: PedidoReproduccion): Long {
         val t = p.titulo
         val ep = p.episodio
-        val clave = StreamLaunchStore.put(
+        return StreamLaunchStore.put(
             StreamLaunch(
                 profileId = ProfileRepository.activeProfileId,
                 type = t.tipo,
@@ -87,8 +82,6 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
                 startFromBeginning = p.desdeElPrincipio,
             ),
         )
-        posters[clave] = t.poster
-        return clave
     }
 
     fun reproducirDescarga(id: String): Long? {
@@ -122,7 +115,7 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
                 initialPositionMs = guardado?.lastPositionMs?.takeIf { it > 0L } ?: 0L,
                 initialProgressFraction = guardado?.progressFraction?.takeIf { it > 0f },
             ),
-        ).also { posters[it] = item.poster }
+        )
     }
 
     /** El tráiler de Sintel (Blender Foundation, CC BY), a 24 fps: para probar los 60 FPS sin buscar una película. */
@@ -283,12 +276,8 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
         val s = motor.servicios
         val mejoras = remember(clave) { MejorasReproductor(alcance, s.preferenciasReproductor, s.aviso) { com.nuvio.app.rutaLibmpvAio() } }
         DisposableEffect(clave) {
-            ReproductorAio.poster = posters[clave]
             ReproductorAio.imagenEnImagenPosible = motor.admiteImagenEnImagen
             ReproductorAio.mantener = null
-            ReproductorAio.acento = s.acento()
-            ReproductorAio.losslessPosible = LosslessScaling.compatible
-            ReproductorAio.losslessEnMenu = s.losslessEnMenu()
             ReproductorAio.losslessFactor = s.losslessFactor()
             ReproductorAio.extra = { mejoras.escribir(this) }
             ReproductorAio.alCrearse = { mejoras.alCrearse() }
@@ -302,7 +291,6 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
             onDispose {
                 lossless.alSalir(s.atajoLossless())
                 actualizarLossless()
-                ReproductorAio.menuAbierto = false
                 ReproductorAio.opcionesVentanita = false
                 ReproductorAio.mantener = null
                 ReproductorAio.alEvento = { _, _, _ -> }
@@ -321,20 +309,14 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
             while (!ReproductorAio.hayImagen() && intentos < 240) { kotlinx.coroutines.delay(500); intentos++ }
             if (!ReproductorAio.hayImagen()) return@LaunchedEffect
             kotlinx.coroutines.delay(1_500)
-            if (!lossless.activo && !ReproductorAio.menuAbierto) {
-                lossless.alternar(s.atajoLossless(), false)?.let(s.aviso)
-                actualizarLossless()
-            }
+            lossless.encender(s.atajoLossless())?.let(s.aviso)
+            actualizarLossless()
         }
         // la imagen en imagen de Nuvio entra o sale (R3, P, o la X de su ventana): AIO lo sabe para mover el reproductor
         LaunchedEffect(clave) {
             com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture.changes.collect {
                 nav.imagenEnImagen(com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture.isEnabled)
             }
-        }
-        LaunchedEffect(ajustes.autoSkipSegmentTypes) {
-            ReproductorAio.saltarIntro = AutoSkipSegmentType.INTRO in ajustes.autoSkipSegmentTypes
-            ReproductorAio.refrescar()
         }
         // se cambió el estilo de los subtítulos (desde Ajustes): el estilo guardado en uso cambia con él; y la imagen
         LaunchedEffect(ajustes.subtitleStyle, ajustes.assSubtitleStyle) { mejoras.alCambiarEstilo() }
@@ -359,60 +341,22 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
 
     private fun actualizarLossless() {
         ReproductorAio.losslessActivo = lossless.activo
-        ReproductorAio.losslessEnPausa = lossless.enPausa
         ReproductorAio.refrescar()
     }
 
-    /** Los eventos del menú rápido de la página del reproductor. */
-    private suspend fun evento(tipo: String, valor: Double, nav: NavegacionCine) {
-        val s = motor.servicios
+    /** Los eventos de la ventanita (imagen en imagen) que manda la página del reproductor. */
+    private fun evento(tipo: String, valor: Double, nav: NavegacionCine) {
         when (tipo) {
             // la ventanita: a pantalla completa, cerrar la película o cambiarla de esquina (0 a 3)
             "aioVentanitaVolver" -> motor.alternarImagenEnImagen()
             "aioVentanitaEsquina" -> com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture.moverAEsquina(valor.toInt())
-            "aioMenu" -> {
-                if (valor != 0.0) {
-                    lossless.alAbrirMenu(s.atajoLossless())
-                    // la batería y el brillo, sin trabar la interfaz
-                    val (b, br) = withContext(Dispatchers.IO) { SistemaAio.bateria() to SistemaAio.brillo() }
-                    ReproductorAio.bateria = b
-                    ReproductorAio.brillo = br
-                } else {
-                    lossless.alCerrarMenu(s.atajoLossless())
-                }
-                actualizarLossless()
-            }
-            "aioLossless" -> {
-                lossless.alternar(s.atajoLossless(), ReproductorAio.menuAbierto)?.let(s.aviso)
-                actualizarLossless()
-            }
             "aioExit" -> if (!PlayerControllerBridge.dispatch(PlayerCommand.Back)) nav.volver()
-            "aioCineSettings" -> s.abrirAjustesCine()
-            "aioCapture" -> {
-                val carpeta = java.nio.file.Paths.get(System.getProperty("user.home"), "Pictures", "AIO")
-                val f = withContext(Dispatchers.IO) { SistemaAio.captura(carpeta) }
-                s.aviso(if (f != null) "Captura guardada en ${f.parent}" else "No se pudo guardar la captura.")
-            }
-            "aioBrightness" -> {
-                val actual = ReproductorAio.brillo ?: return
-                val nuevo = (actual + valor.toInt()).coerceIn(0, 100)
-                if (withContext(Dispatchers.IO) { SistemaAio.ponerBrillo(nuevo) }) { ReproductorAio.brillo = nuevo; ReproductorAio.refrescar() }
-            }
-            "aioPower" -> {
-                val e = when (valor.toInt()) { 1 -> SistemaAio.Energia.Suspender; 2 -> SistemaAio.Energia.Reiniciar; 3 -> SistemaAio.Energia.Apagar; else -> return }
-                withContext(Dispatchers.IO) { SistemaAio.energia(e) }
-            }
-            "aioSkipIntro" -> {
-                val on = AutoSkipSegmentType.INTRO in PlayerSettingsRepository.uiState.value.autoSkipSegmentTypes
-                PlayerSettingsRepository.setAutoSkipSegmentTypeEnabled(AutoSkipSegmentType.INTRO, !on)
-            }
         }
     }
 
     fun orden(o: OrdenReproductor): Boolean {
         when (o) {
             OrdenReproductor.Salir -> return PlayerControllerBridge.dispatch(PlayerCommand.Back)
-            OrdenReproductor.MenuRapido -> { ReproductorAio.darFoco(); ReproductorAio.ordenar("menu") }
             OrdenReproductor.CerrarPanel -> ReproductorAio.ordenar("atras")
             OrdenReproductor.OpcionesVentanita -> ReproductorAio.ordenar("opciones")
         }

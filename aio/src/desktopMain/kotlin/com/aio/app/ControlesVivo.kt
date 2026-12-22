@@ -171,7 +171,7 @@ internal fun rememberControlesYTeclado(
         var ultimoPulso = 0L
         despachador.alUsarControl = { e ->
             val ahora = System.currentTimeMillis()
-            if (e.boton != Boton.Guia && e.boton != Boton.MenuRapido && ahora - ultimoPulso > 70) { ultimoPulso = ahora; control.pulsoDeNavegar() }
+            if (e.boton != Boton.Guia && ahora - ultimoPulso > 70) { ultimoPulso = ahora; control.pulsoDeNavegar() }
         }
         onDispose { despachador.remapeo = { emptyMap() }; despachador.interceptor = null; despachador.alUsarControl = null }
     }

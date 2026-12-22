@@ -45,7 +45,7 @@ internal fun NombrarPlaylistVentana(motor: MotorMusica, estado: EstadoMusica, n:
         if (e.tipo == TipoEvento.Pulsar && e.boton == BotonEntrada.B) {
             if (despachador?.escribiendo == true) runCatching { focoRaiz?.requestFocus() } else estado.nombrar = null
             true
-        } else e.boton != BotonEntrada.Guia && e.boton != BotonEntrada.Menu && e.boton != BotonEntrada.MenuRapido
+        } else e.boton != BotonEntrada.Guia && e.boton != BotonEntrada.Menu
     }
     fun aceptar() {
         val nombre = n.nombre.trim()

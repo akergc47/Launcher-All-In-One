@@ -167,7 +167,7 @@ class CapturasTest {
 
     @Test fun ajustesAnimInicio() = capturar("AjustesAnimInicio", 1440, 1240) { PaginaAnimacionInicio(elegida = 1) }
 
-    /** Sin ilustración: se revisan a ojo (Tiendas, Menú rápido, Mientras juegas, Horas y calificaciones). */
+    /** Sin ilustración: se revisan a ojo (Tiendas, Mientras juegas, Horas y calificaciones). */
     @Test fun ajustesTiendas() = capturar("App_AjustesTiendas", 1440, 1160) {
         val p = com.aio.juegos.PreferenciasJuegos().apply { tiendasApagadas = setOf("UBISOFT", "BATTLENET") }
         MarcoEn(PaginaAjustes.Tiendas) {
@@ -186,10 +186,6 @@ class CapturasTest {
                 busqueda = null,
             )
         }
-    }
-
-    @Test fun ajustesMenuRapido() = capturar("App_AjustesMenuRapido", 1440, 810) {
-        MarcoEn(PaginaAjustes.MenuRapido) { com.aio.configuracion.PaginaMenuRapido(com.aio.juegos.PreferenciasJuegos()) }
     }
 
     @Test fun ajustesRendimiento() = capturar("App_AjustesMientrasJuegas", 1440, 810) {

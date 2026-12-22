@@ -51,7 +51,7 @@ import com.aio.ui.Texto
 
 /*
  * El mini reproductor: una ventanita horizontal del tamaño de un aviso, arriba a la derecha de toda la app. Se abre
- * manteniendo L3 (M con el teclado) con el círculo de progreso, o desde el menú rápido; se cierra con B, manteniendo L3
+ * manteniendo L3 (M con el teclado) con el círculo de progreso; se cierra con B, manteniendo L3
  * otra vez, con su ✕ o con un clic fuera. Mientras está abierto, el control solo se mueve entre sus botones: A, B y la
  * cruceta no llegan a la pantalla de atrás. «Ver cola» despliega hacia abajo lo que sigue.
  */
@@ -82,7 +82,7 @@ fun MiniReproductor(
     ManejarEntrada(encima = true) { e ->
         when (e.boton) {
             // el menú lateral y el rápido se siguen abriendo (al abrir el lateral, AIO cierra el mini)
-            Boton.Guia, Boton.Menu, Boton.MenuRapido -> return@ManejarEntrada false
+            Boton.Guia, Boton.Menu -> return@ManejarEntrada false
             Boton.Arriba, Boton.Abajo, Boton.Izquierda, Boton.Derecha -> {
                 if (e.baja && mapa.mover(e.boton)) SonidosNavegacion.mover()
                 return@ManejarEntrada true

@@ -140,7 +140,7 @@ class CapturasControlesTest {
             PrimerInicioControl(
                 DatosControl(
                     true, true, "Ctrl+Alt+S", false, nombre = "DualSense", detalle = "USB-C · 70 %",
-                    botonA = "✕", menuRapido = "Crear + Opciones",
+                    botonA = "✕",
                 ),
             )
         }
@@ -148,7 +148,7 @@ class CapturasControlesTest {
             PrimerInicioControl(
                 DatosControl(
                     true, false, "Ctrl+Alt+S", false, nombre = "DualSense", detalle = "USB · batería 70 %", familia = FamiliaControl.PlayStation,
-                    presionados = setOf(Boton.A), botonA = "✕", menuRapido = "Crear + Opciones",
+                    presionados = setOf(Boton.A), botonA = "✕",
                 ),
             )
         }
@@ -156,7 +156,7 @@ class CapturasControlesTest {
             PrimerInicioControl(
                 DatosControl(
                     true, false, "Ctrl+Alt+S", false, nombre = "Joy-Con (I) + (D)", familia = FamiliaControl.Nintendo,
-                    vibra = false, botonA = "B", menuRapido = "− y +",
+                    vibra = false, botonA = "B",
                 ),
             )
         }

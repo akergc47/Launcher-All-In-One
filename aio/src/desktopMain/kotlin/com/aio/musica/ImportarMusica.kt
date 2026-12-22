@@ -55,7 +55,7 @@ internal fun ImportarMusica(motor: MotorMusica, estado: EstadoMusica, enlace: St
     fun cerrar() { motor.cerrarImportacion(); estado.importar = null; estado.revisando = false }
     fun empezar() { if (enlace.isNotBlank()) motor.importar(enlace.trim()) }
     ManejarMapa(mapa) { e ->
-        if (e.boton == BotonEntrada.Guia || e.boton == BotonEntrada.Menu || e.boton == BotonEntrada.MenuRapido) return@ManejarMapa false
+        if (e.boton == BotonEntrada.Guia || e.boton == BotonEntrada.Menu) return@ManejarMapa false
         if (e.tipo != TipoEvento.Pulsar) return@ManejarMapa true
         if (e.boton == BotonEntrada.B) {
             if (mapa.enfocado == ClaveCampoMusica) { runCatching { focoRaiz?.requestFocus() }; mapa.enfocado = null } else cerrar()

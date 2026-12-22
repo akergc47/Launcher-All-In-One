@@ -100,7 +100,7 @@ data class FichaDatos(
     val temaSimilares: String = "",
     /** Carpeta y ejecutable (aviso de «Archivos locales»). */
     val carpeta: String = "",
-    /** «Steam · la música se pausa sola · Vista + Menú abre el menú rápido». */
+    /** «Steam · la música se pausa sola». */
     val notaInicio: String = "",
 )
 

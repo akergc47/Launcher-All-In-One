@@ -76,32 +76,27 @@ class CineTest {
         assertTrue(pausada)
     }
 
-    @Test fun losslessSePausaConElMenuYSeApagaAlSalir() = runBlocking {
+    @Test fun losslessSePrendeUnaVezYSeApagaAlSalir() = runBlocking {
         val enviados = mutableListOf<String>()
         val ls = LosslessCine(asegurar = { null }, enviar = { enviados += it; true })
-        // se prende desde el menú abierto: queda en pausa hasta cerrarlo
-        assertNull(ls.alternar("ctrl+alt+s", menuAbierto = true))
-        assertTrue(ls.activo && ls.enPausa)
-        assertTrue(enviados.isEmpty())
-        ls.alCerrarMenu("ctrl+alt+s")
-        assertTrue(ls.corriendo)
-        assertEquals(1, enviados.size)
-        ls.alAbrirMenu("ctrl+alt+s")
-        assertTrue(ls.enPausa)
-        ls.alCerrarMenu("ctrl+alt+s")
-        assertEquals(3, enviados.size)
+        assertNull(ls.encender("ctrl+alt+s"))
+        assertTrue(ls.activo)
+        assertNull(ls.encender("ctrl+alt+s"))
+        assertEquals(1, enviados.size, "ya prendido no se manda otra vez (lo apagaría)")
         ls.alSalir("ctrl+alt+s")
         assertFalse(ls.activo)
-        assertEquals(4, enviados.size, "al salir del reproductor se apaga")
+        assertEquals(2, enviados.size, "al salir del reproductor se apaga")
+        ls.alSalir("ctrl+alt+s")
+        assertEquals(2, enviados.size, "apagado no manda nada")
         // sin Lossless Scaling instalado, se avisa y no se prende
         val sin = LosslessCine(asegurar = { "no instalado" }, enviar = { true })
-        assertEquals("no instalado", sin.alternar("ctrl+alt+s", false))
+        assertEquals("no instalado", sin.encender("ctrl+alt+s"))
         assertFalse(sin.activo)
     }
 
-    private fun tecla(escena: ImageComposeScene, tecla: Key, alt: Boolean = false) {
-        escena.sendKeyEvent(KeyEvent(tecla, KeyEventType.KeyDown, isAltPressed = alt))
-        escena.sendKeyEvent(KeyEvent(tecla, KeyEventType.KeyUp, isAltPressed = alt))
+    private fun tecla(escena: ImageComposeScene, tecla: Key) {
+        escena.sendKeyEvent(KeyEvent(tecla, KeyEventType.KeyDown))
+        escena.sendKeyEvent(KeyEvent(tecla, KeyEventType.KeyUp))
         escena.render(0)
     }
 
@@ -131,13 +126,9 @@ class CineTest {
             tecla(e, Key.DirectionDown)
             repeat(12) { if (cine.arriba !is PantallaCine.Reproductor) { tecla(e, Key.DirectionDown); tecla(e, Key.Enter) } }
             assertTrue(cine.arriba is PantallaCine.Reproductor, "A en una fuente abre el reproductor: ${motor.pedidos}")
-            // en el reproductor: LB no cambia de sección; Alt+Q abre el menú rápido y B lo cierra
+            // en el reproductor: LB no cambia de sección
             tecla(e, Key.Q)
             assertEquals(Seccion.Cine, estado.seccion)
-            tecla(e, Key.Q, alt = true)
-            assertTrue(motor.menuAbierto)
-            tecla(e, Key.Escape)
-            assertFalse(motor.menuAbierto)
             assertTrue(cine.arriba is PantallaCine.Reproductor)
             // un toque de B (Esc) ya no saca de la película: solo B mantenido (el motor de muestra no tiene reproductor que lo haga: lo hace Cine)
             tecla(e, Key.Escape)

@@ -24,14 +24,14 @@ import androidx.compose.ui.input.key.type
  * cambian de sección desde cualquier lugar).
  *
  * Teclado: flechas = cruceta; Enter o Espacio = A; Esc o Retroceso = B; X = X; F = Y (buscar); Q / E = LB / RB;
- * Re Pág / Av Pág = LT / RT; Alt + Q = menú rápido (Vista + Menú); Inicio = Guía; F10 = Menú; M = L3 y P = R3 (se usan
+ * Re Pág / Av Pág = LT / RT; Inicio = Guía; F10 = Menú; M = L3 y P = R3 (se usan
  * mantenidos: ver MantenerParaActivar). Con una caja de texto enfocada, las letras (M, P, Q, E, X, F), el Espacio y
  * Inicio son del texto: no llegan como botones (Inicio mueve el cursor al principio de la línea).
  */
 
 /** Botones de AIO (los de un control de Xbox). */
 enum class Boton {
-    Arriba, Abajo, Izquierda, Derecha, A, B, X, Y, LB, RB, LT, RT, Vista, Menu, Guia, MenuRapido,
+    Arriba, Abajo, Izquierda, Derecha, A, B, X, Y, LB, RB, LT, RT, Vista, Menu, Guia,
 
     /** El clic de la palanca izquierda (L3) y el de la derecha (R3). Se usan solo mantenidos (ver MantenerParaActivar). */
     L3, R3,
@@ -83,14 +83,10 @@ class Despachador(reloj: () -> Long = System::currentTimeMillis) {
     fun quitar(m: (EventoEntrada) -> Boolean) { pila.remove(m); encima.remove(m) }
 
     /**
-     * ¿Los botones son para AIO? (lo pone AppAio: una ventana de AIO está al frente o el menú rápido está abierto). El
-     * control se lee aunque AIO esté detrás de un juego: entonces solo pasa Vista + Menú, que va a [menuRapidoFuera].
-     * En las pruebas, siempre.
+     * ¿Los botones son para AIO? (lo pone AppAio: una ventana de AIO está al frente). El control se lee aunque AIO esté
+     * detrás de un juego: entonces no pasa ninguno. En las pruebas, siempre.
      */
     var paraAio: () -> Boolean = { true }
-
-    /** Lo que hace Vista + Menú (o Alt + Q en todo Windows) mientras AIO está detrás (de un juego, del escritorio). */
-    var menuRapidoFuera: ((Aparato) -> Unit)? = null
 
     /**
      * Botón físico → botón que AIO entiende (A, B, X e Y que el usuario cambió en Configuración › Controles y atajos › Control y botones).
@@ -122,10 +118,7 @@ class Despachador(reloj: () -> Long = System::currentTimeMillis) {
         }
         if (!paraAio()) {
             mantenedor.cancelar() // lo que se mantenía en AIO no se completa si AIO ya no está al frente
-            val fuera = menuRapidoFuera
-            if (e.boton != Boton.MenuRapido || fuera == null) return false
-            if (e.tipo == TipoEvento.Pulsar) { aparato = e.aparato; fuera(e.aparato) }
-            return true
+            return false
         }
         aparato = e.aparato
         if (mantenedor.evento(e)) return true
@@ -165,7 +158,7 @@ class Despachador(reloj: () -> Long = System::currentTimeMillis) {
             Key.Escape, Key.Backspace -> Boton.B
             Key.X -> Boton.X
             Key.F -> Boton.Y
-            Key.Q -> if (ev.isAltPressed) Boton.MenuRapido else Boton.LB
+            Key.Q -> Boton.LB
             Key.E -> Boton.RB
             Key.PageUp -> Boton.LT
             Key.PageDown -> Boton.RT

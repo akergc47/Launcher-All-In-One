@@ -24,7 +24,6 @@ Extra: en Música, «Liberar espacio» también borra solo las letras.
 **Páginas de Configuración sin ilustración (diciembre de 2026).** Se hacen con las mismas filas que las páginas dibujadas y solo con ajustes que ya funcionan:
 - General › Carpetas y almacenamiento: abrir cada carpeta, límite de la caché de portadas (100 MB a 2 GB) y Liberar espacio (las portadas elegidas nunca se borran).
 - Juegos › Tiendas y cuentas: las tiendas como en el paso 5 del primer inicio; una apagada no se busca y sus juegos se esconden. Buscar al iniciar, «Agregar mis apps como juegos» (programas instalados que parecen juegos) y Buscar ahora. Claves de Steam y SteamGridDB.
-- Juegos › Menú rápido y Big Picture: «Modo Big Picture» (al conectar un control, siempre o nunca). El menú rápido llega con el bloque 3.
 - Juegos › Rendimiento en juego: minimizar AIO al abrir un juego desde AIO, volver al cerrar el último, y el atajo de Lossless Scaling (se presiona la combinación; Esc cancela, Retroceso vuelve a Ctrl+Alt+S).
 - Juegos › Estadísticas y calificaciones: contar horas, calificaciones de la comunidad (Steam y GOG en segundo plano; OpenCritic con clave al abrir cada juego) y cuánto dura cada juego (HowLongToBeat).
 
@@ -48,8 +47,8 @@ Cada bloque termina con: comparaciones aprobadas, lista de revisión marcada, co
 
 1. **Base, barra, Inicio y temas.** Ventana sin bordes a pantalla completa, modo Big Picture / escritorio (cambia solo al conectar o soltar el control), barra de arriba (AIO, LB/RB, secciones, buscar, notificaciones, engrane, estado, perfil), navegación con control y teclado, 7 estilos de Inicio, 13 temas, editor de temas, Configuración › General › Apariencia y efectos (Liquid Glass, Desenfoque, Transparente, Sólido; intensidad; tinte) y Claves de servicios.
 2. **Juegos.** Biblioteca con filtros y amigos, ficha del juego (con sus animaciones: portada, corazón, banda sonora que baja), Descubrir y sus filtros, ficha de descarga, otras fuentes estilo Hydra, descargas, estadísticas, agregar app y editar datos, Lossless Scaling por juego, animaciones al iniciar (9) y Configuración › Juegos.
-3. **Menús y primer inicio.** Menú rápido (normal y edición) encima de los juegos, menú principal (Guía), avisos y centro de notificaciones, controles (DualSense, Xbox, Joy-Con, Legion Go), teclado en pantalla, asistente de 8 pasos, video de inicio y sus ajustes.
-4. **Cine.** Nuvio dentro de AIO con las pantallas de Cine (Inicio, Buscar, Biblioteca, Colecciones, Descargas, Complementos, Ficha, Fuentes, Reproductor con menú rápido y 60 FPS con Lossless Scaling) y Configuración › Cine con todos los ajustes de Nuvio.
+3. **Menús y primer inicio.** Menú principal (Guía), avisos y centro de notificaciones, controles (DualSense, Xbox, Joy-Con, Legion Go), teclado en pantalla, asistente de 8 pasos, video de inicio y sus ajustes.
+4. **Cine.** Nuvio dentro de AIO con las pantallas de Cine (Inicio, Buscar, Biblioteca, Colecciones, Descargas, Complementos, Ficha, Fuentes, Reproductor y 60 FPS con Lossless Scaling) y Configuración › Cine con todos los ajustes de Nuvio.
 5. **Música.** Inicio, álbum y menú de clic derecho, buscar (también por letra), letras sincronizadas (4 estilos), mini reproductor, Big Picture, ajustes (calidad, liberar espacio por canción, álbum, artista, playlist, letras o todo).
 6. **TV en vivo y Navegador (pospuesto: fuera de la app por ahora; sus diseños se conservan).** Canales y guía, deportes, mis listas M3U/Xtream, Navegador (solo modo escritorio), bajar videos de inicio desde el navegador, y sus ajustes.
 
@@ -57,9 +56,8 @@ Cada bloque termina con: comparaciones aprobadas, lista de revisión marcada, co
 
 - **Kotlin Multiplatform + Compose Multiplatform (escritorio, JVM).** Se compila con JDK 25 como Nuvio. Paquete propio `com.aio` dentro de `composeApp/src/desktopMain`; Nuvio queda en `com.nuvio.app` y se usa como librería de Cine.
 - **Cine:** se reutilizan los repositorios, modelos y el reproductor de Nuvio (complementos Stremio, plugins, colecciones JSON, servidores Plex/Jellyfin/Emby, Debrid/TorBox, Usenet, Trakt, MDBList, TMDB, descargas, mpv). Las pantallas se dibujan con el sistema de diseño de AIO siguiendo `Cine*.dc.html`. En Windows, la interfaz del reproductor de Nuvio es HTML sobre WebView2 (`resources/player-ui`): ahí está el reproductor de AIO, hecho como el de la app de Apple TV (NuvioTVOS): la página decide el enfoque, los paneles y los botones, y AIO solo le pasa los del control (`ReproductorAio`, `MejorasReproductor`). Se prueba y se fotografía en Chrome con `herramientas/reproductor/probar.py`. Se desactivan en la interfaz: cuenta, perfiles con inicio de sesión, membresía, Watch Party y Simkl.
-- **Ventana del menú rápido:** ventana aparte, transparente y siempre encima, que se abre con Vista + Menú (o Alt + Q) aunque el juego tenga el foco. Funciona sobre juegos en ventana o sin bordes; en pantalla completa exclusiva Windows normalmente no deja dibujar encima.
 - **Control:** XInput (Xbox, Legion Go) y HID/SDL para DualSense y Joy-Con; batería cada minuto y al conectar o desconectar.
-- **Funciones de Windows:** volumen y salida de audio (Core Audio), brillo, Wi‑Fi y Bluetooth, energía (suspender, reiniciar, apagar), atajos globales, envío del atajo de Lossless Scaling (SendInput).
+- **Funciones de Windows:** energía (suspender, bloquear, reiniciar, apagar, cerrar sesión), envío del atajo de Lossless Scaling (SendInput).
 
 ## Qué se reutiliza del repo anterior (`akergc47/AIO-Launcher`)
 
@@ -84,7 +82,7 @@ Solo motores, revisados y adaptados; nada de su interfaz:
 ## Reglas de reproducción
 
 - Al abrir una película o serie, la música se pausa y guarda su lugar.
-- Al abrir un juego se cierra la película o serie; la música sigue, salvo que se apague desde el menú rápido.
+- Al abrir un juego se cierra la película o serie; la música sigue.
 - Si Cine está en imagen en imagen y pones música, Cine se pausa; al pausar la música, Cine sigue solo.
 - La música de fondo de cada juego se pausa cuando escuchas música, ves Cine, o abres un juego; tu música siempre tiene prioridad.
 

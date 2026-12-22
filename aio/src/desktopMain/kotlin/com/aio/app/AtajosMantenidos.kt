@@ -70,7 +70,7 @@ internal fun AtajosMantenidos(
     avisos: ServicioAvisos,
     bloqueado: () -> Boolean,
 ) {
-    fun libre() = !bloqueado() && !estado.asistente && estado.menuRapido == null
+    fun libre() = !bloqueado() && !estado.asistente
     fun hayCancion() = musica?.ahora?.actual != null
 
     // L3 y M: el mini reproductor de Música

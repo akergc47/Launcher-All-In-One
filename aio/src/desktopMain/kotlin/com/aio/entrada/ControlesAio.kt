@@ -172,7 +172,7 @@ class ControlesAio(
     private val puntero: PunteroStick? = null,
 ) {
     private val xinput = List(4) { FuenteXInput(it) }
-    private val mezclador = MezcladorControles { ajustes.zonaMuertaNav.entra }.also { m -> m.combinacion = { ajustes.menuRapido } }
+    private val mezclador = MezcladorControles { ajustes.zonaMuertaNav.entra }
 
     /** Los controles conectados ahora (se actualiza solo). */
     var lista by mutableStateOf<List<InfoControl>>(emptyList())
@@ -217,7 +217,6 @@ class ControlesAio(
         var ultimoBarrido = 0L
         var vistas = emptyList<InfoControl>()
         var ultimoPuntero = System.nanoTime()
-        var externoPuesto: Mantenido? = null
         while (kotlinx.coroutines.currentCoroutineContext().isActive) {
             val ahoraMs = System.currentTimeMillis()
             // los lugares sin control XInput se revisan cada 2 s (cada medio segundo si no hay ningún control)
@@ -244,13 +243,9 @@ class ControlesAio(
             // el puntero de la palanca derecha (lo que mueve y hace clic lo decide él)
             puntero?.paso(mezclador.derechaX, mezclador.derechaY, lecturas.flatMapTo(mutableSetOf()) { it.botones }, dtMs, ahoraMs)
             val cambioLista = nueva != vistas
-            val externo = mezclador.mantenido
-            if (eventos.isNotEmpty() || hay != despachador.hayControl || cambioLista || botones != presionados || externo != externoPuesto) {
+            if (eventos.isNotEmpty() || hay != despachador.hayControl || cambioLista || botones != presionados) {
                 vistas = nueva
-                externoPuesto = externo
                 withContext(Dispatchers.Main) {
-                    // el círculo de Mantener Vista (la combinación del menú rápido)
-                    despachador.mantenedor.externo = externo
                     despachador.hayControl = hay
                     if (cambioLista) lista = nueva
                     if (botones != presionados) presionados = botones

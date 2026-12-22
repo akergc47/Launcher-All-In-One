@@ -48,7 +48,7 @@
 - [x] Ver todos 124 juegos
 - [x] SEGUIR VIENDO · CINE The Last of Us T1 E3 · El camino · faltan 24 min
 - [x] Reanudar
-- [x] A Elegir B Atrás Y Buscar Vista + Menú Menú rápido Guía Menú principal
+- [x] A Elegir B Atrás Y Buscar Guía Menú principal
 
 ## Comportamiento
 

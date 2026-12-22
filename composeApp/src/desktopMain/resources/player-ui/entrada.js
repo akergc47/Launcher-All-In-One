@@ -11,7 +11,7 @@ const Entrada = (() => {
   const largoMs = () => Math.max(pasoMs() * 4, 60000);
 
   /** Lo que está encima de todo, de arriba a abajo. */
-  const encima = () => estado.isInPip ? "ventanita" : MenuRapido.abierto ? "menuRapido" : PanelAjustes.Dialogo.abierto ? "dialogo" : estado.playbackErrorMessage && !Paneles.lateralAbierto ? "fallo" : PanelAjustes.abierta ? "ajustes" : Paneles.menuAbierto ? "menu" : Paneles.lateralAbierto ? "lateral" : PanelInferior.abierto ? "inferior" : estado.showOpeningOverlay ? "carga" : "pelicula";
+  const encima = () => estado.isInPip ? "ventanita" : PanelAjustes.Dialogo.abierto ? "dialogo" : estado.playbackErrorMessage && !Paneles.lateralAbierto ? "fallo" : PanelAjustes.abierta ? "ajustes" : Paneles.menuAbierto ? "menu" : Paneles.lateralAbierto ? "lateral" : PanelInferior.abierto ? "inferior" : estado.showOpeningOverlay ? "carga" : "pelicula";
 
   // ───── Mantener A (o Espacio, o el botón del mouse): más rápido mientras se presiona ─────
   const rapido = {
@@ -71,7 +71,6 @@ const Entrada = (() => {
     if (donde === "pelicula") { if (Hud.enPausa) { if (fase !== "pulsar") return; if (b === "A" || b === "Vista") { reproducir(true); sonido.elegir(); Hud.quitarPausa(); return; } Hud.quitarPausa(); } enPelicula(b, fase); return; }
     switch (donde) {
       case "ventanita": Ventanita.boton(b); break;
-      case "menuRapido": MenuRapido.boton(b); break;
       case "dialogo": PanelAjustes.Dialogo.boton(b); break;
       case "fallo": if (Flechas.includes(b)) Hud.focoFallo.mover(b.toLowerCase()); else if (b === "A" && Hud.focoFallo.actual) Hud.elegirFallo(Hud.focoFallo.actual.dataset.f); break;
       case "ajustes": PanelAjustes.boton(b); break;
@@ -84,7 +83,6 @@ const Entrada = (() => {
   const atras = () => {
     switch (encima()) {
       case "ventanita": Ventanita.atras(); break;
-      case "menuRapido": MenuRapido.atras(); break;
       case "dialogo": PanelAjustes.Dialogo.atras(); break;
       case "ajustes": PanelAjustes.atras(); break;
       case "menu": Paneles.atrasMenu(); break;
@@ -99,7 +97,7 @@ const Entrada = (() => {
     }
   };
   al("boton", m => { boton(m.b, m.f); if (manteniendo) manteniendo.delControl = true; });
-  al("orden", m => { if (m.o === "menu") MenuRapido.alternar(); else if (m.o === "atras") atras(); else if (m.o === "opciones") Ventanita.alternar(); });
+  al("orden", m => { if (m.o === "atras") atras(); else if (m.o === "opciones") Ventanita.alternar(); });
 
   // los subtítulos suben con los controles (1) y con el panel de abajo (2)
   let nivel = 0;
@@ -137,7 +135,6 @@ const Entrada = (() => {
   window.addEventListener("keydown", e => {
     const escribe = e.target && e.target.closest && e.target.closest("input, textarea");
     const usar = () => { e.preventDefault(); e.stopPropagation(); };
-    if (e.altKey && e.code === "KeyQ") { usar(); if (!e.repeat) MenuRapido.alternar(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (escribe) {
       if (e.code === "Enter") { usar(); PanelAjustes.Dialogo.aceptar(); } else if (e.code === "Escape") { usar(); PanelAjustes.Dialogo.atras(); } else if (e.code === "ArrowDown" || e.code === "ArrowUp") { usar(); boton(Teclas[e.code]); }
@@ -188,7 +185,7 @@ const Entrada = (() => {
   $("saltar").addEventListener("click", e => { e.stopPropagation(); Hud.elegirSaltar(); });
   $("siguiente").addEventListener("click", e => { e.stopPropagation(); Hud.elegirSiguiente(); });
   // un clic fuera de todo cierra el panel abierto o pausa; mantenido, acelera
-  const deFuera = e => !e.target.closest("button, .barra, .botones, .flotante, .lateral, .inferior .pestanas, .inferior .contenido, .ajustes, .menu-rapido, .dialogo, .fallo, input");
+  const deFuera = e => !e.target.closest("button, .barra, .botones, .flotante, .lateral, .inferior .pestanas, .inferior .contenido, .ajustes, .dialogo, .fallo, input");
   raiz.addEventListener("pointerdown", e => {
     if (estado.isInPip || e.button !== 0 || !deFuera(e)) return;
     if (encima() !== "pelicula") { presion = "panel"; return; }

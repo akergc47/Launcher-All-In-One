@@ -40,8 +40,6 @@ class EstadoAio(val persistir: Boolean = true) {
     val generales = AjustesGenerales()
     /** Se está viendo el asistente de primer inicio (lo abre el arranque si falta hacerlo). */
     var asistente by mutableStateOf(false)
-    /** El menú rápido abierto (null: cerrado). */
-    internal var menuRapido by mutableStateOf<AperturaMenuRapido?>(null)
     /** El menú lateral abierto (Guía, Menú, la tecla Inicio o el acceso de abajo a la izquierda). */
     var menuPrincipal by mutableStateOf(false)
     /** El centro de notificaciones abierto (Notificaciones del menú lateral). */

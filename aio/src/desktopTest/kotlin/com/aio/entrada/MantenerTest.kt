@@ -139,15 +139,6 @@ class MantenerTest {
         assertEquals(1, b.activadas)
     }
 
-    @Test fun elMantenerExternoDeMantenerVistaTambienSeDibuja() {
-        val b = Banco()
-        assertNull(b.d.mantenedor.visible)
-        b.d.mantenedor.externo = Mantenido("menuRapido", "Menú rápido", 0, 800)
-        assertEquals("Menú rápido", b.d.mantenedor.visible?.etiqueta)
-        b.d.mantenedor.externo = null
-        assertNull(b.d.mantenedor.visible)
-    }
-
     // ───────────── el teclado: M, P, Esc, Retroceso, Inicio
 
     private fun tecla(b: Banco, k: Key, tipo: KeyEventType = KeyEventType.KeyDown) = b.d.tecla(KeyEvent(k, tipo))

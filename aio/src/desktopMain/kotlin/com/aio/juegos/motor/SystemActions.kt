@@ -3,22 +3,13 @@ package com.aio.juegos.motor
 import com.sun.jna.Native
 import com.sun.jna.Pointer
 import com.sun.jna.Structure
-import com.sun.jna.platform.win32.Kernel32
 import com.sun.jna.platform.win32.User32
 import com.sun.jna.platform.win32.WinDef
 import com.sun.jna.platform.win32.WinUser
 import com.sun.jna.ptr.IntByReference
 import com.sun.jna.win32.StdCallLibrary
 import com.sun.jna.win32.W32APIOptions
-import java.awt.GraphicsEnvironment
-import java.awt.Rectangle
-import java.awt.Robot
 import java.lang.management.ManagementFactory
-import java.nio.file.Files
-import java.nio.file.Path
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import javax.imageio.ImageIO
 
 /** user32 functions the JNA platform interface doesn't declare. */
 internal interface User32Extra : StdCallLibrary {
@@ -72,18 +63,10 @@ internal data class SystemStats(
     val charging: Boolean?,
 )
 
-/** Power, windows, keys and other Windows actions used by the quick menu and the launcher. */
+/** Power, windows and battery: the Windows actions the launcher uses. */
 internal object SystemActions {
     private const val KEYEVENTF_KEYUP = 0x0002
-    private const val VK_LWIN = 0x5B
-    private const val VK_F11 = 0x7A
     private const val VK_MENU = 0x12
-    const val VK_VOLUME_MUTE = 0xAD
-    const val VK_VOLUME_DOWN = 0xAE
-    const val VK_VOLUME_UP = 0xAF
-    const val VK_MEDIA_NEXT = 0xB0
-    const val VK_MEDIA_PREV = 0xB1
-    const val VK_MEDIA_PLAY_PAUSE = 0xB3
 
     fun power(action: PowerAction): Boolean {
         if (!WinEnv.isWindows) return false
@@ -100,27 +83,6 @@ internal object SystemActions {
         }
         return ProcessRunner.spawn(command) != null
     }
-
-    fun tapKey(vk: Int) {
-        val u = User32Extra.instance ?: return
-        u.keybd_event(vk.toByte(), 0, 0, null)
-        u.keybd_event(vk.toByte(), 0, KEYEVENTF_KEYUP, null)
-    }
-
-    /** Windows 11's Xbox mode (full screen experience) is entered and left with Win + F11. */
-    fun toggleXboxMode(): Boolean {
-        val u = User32Extra.instance ?: return false
-        u.keybd_event(VK_LWIN.toByte(), 0, 0, null)
-        u.keybd_event(VK_F11.toByte(), 0, 0, null)
-        u.keybd_event(VK_F11.toByte(), 0, KEYEVENTF_KEYUP, null)
-        u.keybd_event(VK_LWIN.toByte(), 0, KEYEVENTF_KEYUP, null)
-        return true
-    }
-
-    /** Settings → Gaming, where "Full screen experience" (Xbox mode) is turned on and configured. */
-    fun openXboxModeSettings() = ProcessRunner.openUri("ms-settings:gaming-gamemode")
-
-    fun openGameBar() = ProcessRunner.openUri("ms-gamebar:")
 
     /** Top-level visible windows owned by the given processes. */
     fun windowsOf(pids: Set<Long>): List<WinDef.HWND> {
@@ -172,23 +134,6 @@ internal object SystemActions {
         return focusWindow(WinDef.HWND(pointer))
     }
 
-    fun minimizeProcessWindows(pids: Set<Long>) {
-        val user32 = runCatching { User32.INSTANCE }.getOrNull() ?: return
-        windowsOf(pids).forEach { runCatching { user32.ShowWindow(it, WinUser.SW_MINIMIZE) } }
-    }
-
-    /** Saves a picture of every screen into [folder] and returns the file. */
-    fun screenshot(folder: Path): Path? = runCatching {
-        val env = GraphicsEnvironment.getLocalGraphicsEnvironment()
-        var bounds = Rectangle()
-        env.screenDevices.forEach { bounds = bounds.union(it.defaultConfiguration.bounds) }
-        val image = Robot().createScreenCapture(bounds)
-        Files.createDirectories(folder)
-        val file = folder.resolve("Captura_${LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss"))}.png")
-        ImageIO.write(image, "png", file.toFile())
-        file
-    }.getOrNull()
-
     /** CPU, memory and battery. Never throws (some runtimes lack the com.sun.management bean). */
     fun stats(): SystemStats = runCatching { readStats() }.getOrElse { SystemStats(null, 0.0, 0.0, null, null) }
 
@@ -218,45 +163,5 @@ internal object SystemActions {
             batteryPercent = battery,
             charging = charging,
         )
-    }
-}
-
-/**
- * A system-wide keyboard shortcut (Ctrl + Alt + G by default) that opens the quick menu even while
- * a game has the focus. Runs its own message loop thread.
- */
-internal class GlobalHotkey(private val modifiers: Int, private val vk: Int, private val onPressed: () -> Unit) {
-    @Volatile private var threadId = 0
-    private var thread: Thread? = null
-
-    fun start() {
-        if (!WinEnv.isWindows || thread != null) return
-        thread = Thread({
-            val user32 = runCatching { User32.INSTANCE }.getOrNull() ?: return@Thread
-            threadId = Kernel32.INSTANCE.GetCurrentThreadId()
-            if (!user32.RegisterHotKey(null, 0x4E55, modifiers or WinUser.MOD_NOREPEAT, vk)) return@Thread
-            try {
-                val msg = WinUser.MSG()
-                while (user32.GetMessage(msg, null, 0, 0) > 0) {
-                    if (msg.message == WinUser.WM_HOTKEY) runCatching(onPressed)
-                }
-            } finally {
-                user32.UnregisterHotKey(null, 0x4E55)
-            }
-        }, "aio-global-hotkey").apply {
-            isDaemon = true
-            start()
-        }
-    }
-
-    fun stop() {
-        val id = threadId
-        if (id != 0) runCatching { User32.INSTANCE.PostThreadMessage(id, WinUser.WM_QUIT, WinDef.WPARAM(0), WinDef.LPARAM(0)) }
-        thread = null
-        threadId = 0
-    }
-
-    companion object {
-        fun ctrlAlt(vk: Int, onPressed: () -> Unit) = GlobalHotkey(WinUser.MOD_CONTROL or WinUser.MOD_ALT, vk, onPressed)
     }
 }

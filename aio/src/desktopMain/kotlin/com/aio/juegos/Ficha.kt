@@ -102,7 +102,7 @@ class AccionesFicha(
 )
 
 /** Botones que siempre llegan a la app (los menús). */
-private val BotonesGlobales = setOf(Boton.Menu, Boton.Guia, Boton.MenuRapido, Boton.Vista)
+private val BotonesGlobales = setOf(Boton.Menu, Boton.Guia, Boton.Vista)
 
 /** Pistas de la página del juego. */
 private val PistasFicha = listOf(
@@ -129,7 +129,7 @@ fun FichaJuego(
     // con el control: la cruceta recorre los botones de la página o, si hay un panel abierto, solo los del panel
     val mapaPanel = rememberMapaEnfoque()
     val hayPanel = estado.panel != PanelFicha.Ninguno
-    // lo que no usa la página no pasa a la pantalla de atrás (salvo Menú, Guía y el menú rápido; RT, jugar, sin panel abierto)
+    // lo que no usa la página no pasa a la pantalla de atrás (salvo Menú y Guía; RT, jugar, sin panel abierto)
     fun propio(e: com.aio.entrada.EventoEntrada) = e.boton !in BotonesGlobales
     ManejarMapa(mapaPagina, activa = !hayPanel && !estado.musica && !estado.iniciando) { e ->
         if (e.tipo != TipoEvento.Pulsar) return@ManejarMapa propio(e)

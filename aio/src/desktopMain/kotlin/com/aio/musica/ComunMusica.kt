@@ -317,7 +317,7 @@ internal fun PanelFiltrarMusica(estado: EstadoMusica, panel: PanelFiltrar, total
     val mapa = remember(panel) { MapaEnfoque() }
     ManejarMapa(mapa) { e ->
         if (e.tipo == TipoEvento.Pulsar && (e.boton == BotonEntrada.B || e.boton == BotonEntrada.LB)) { estado.filtrar = null; true }
-        else e.baja && e.boton != BotonEntrada.Guia && e.boton != BotonEntrada.Menu && e.boton != BotonEntrada.MenuRapido
+        else e.baja && e.boton != BotonEntrada.Guia && e.boton != BotonEntrada.Menu
     }
     AnotarMapa(estado, mapa)
     LaunchedEffect(mapa) { androidx.compose.runtime.withFrameNanos { }; if (mapa.enfocado == null) mapa.enfocado = "orden:" + if (panel.canciones) estado.filtroCanciones(panel.clave).orden.name else estado.filtroTarjetas(panel.clave).orden.name }
@@ -412,7 +412,7 @@ internal fun MenuOpcionesMusica(motor: MotorMusica, estado: EstadoMusica, m: Men
             }
             BotonEntrada.B, BotonEntrada.RB -> if (e.tipo == TipoEvento.Pulsar) { com.aio.ui.SonidosNavegacion.atras(); estado.volver() }
             // el menú lateral y el rápido siguen abriéndose
-            BotonEntrada.Guia, BotonEntrada.Menu, BotonEntrada.MenuRapido -> return@ManejarEntrada false
+            BotonEntrada.Guia, BotonEntrada.Menu -> return@ManejarEntrada false
             else -> Unit
         }
         true
@@ -529,7 +529,7 @@ internal fun ElegirPlaylistVentana(motor: MotorMusica, estado: EstadoMusica, e0:
             BotonEntrada.Abajo -> { estado.elegirPlaylist = a.copy(enfocada = (a.enfocada + 1).coerceAtMost(total - 1)); com.aio.ui.SonidosNavegacion.mover() }
             BotonEntrada.A -> if (e.tipo == TipoEvento.Pulsar) hacer(a.enfocada)
             BotonEntrada.B -> if (e.tipo == TipoEvento.Pulsar) estado.volver()
-            BotonEntrada.Guia, BotonEntrada.Menu, BotonEntrada.MenuRapido -> return@ManejarEntrada false
+            BotonEntrada.Guia, BotonEntrada.Menu -> return@ManejarEntrada false
             else -> Unit
         }
         true

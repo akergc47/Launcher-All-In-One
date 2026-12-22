@@ -179,15 +179,6 @@ class AtajosMantenidosTest {
         assertFalse(estado.menuPrincipal)
     }
 
-    @Test fun elMenuRapidoSigueAbriendoseSobreLaPelicula() = probar {
-        verPelicula()
-        toque(Boton.MenuRapido)
-        assertTrue(motorCine.menuAbierto, "Vista + Menú abre el menú rápido del reproductor")
-        toque(Boton.B)
-        assertFalse(motorCine.menuAbierto, "un toque de B lo cierra")
-        assertTrue(cine.arriba is PantallaCine.Reproductor)
-    }
-
     @Test fun losBotonesLeLleganALaInterfazDelReproductorAlPulsarRepetirYSoltar() = probar {
         verPelicula()
         motorCine.botones.clear()

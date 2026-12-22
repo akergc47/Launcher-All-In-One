@@ -31,7 +31,6 @@
 - [x] Tema del inicio
 - [x] Sonidos, música y animaciones
 - [x] Descargas de otras fuentes
-- [x] Menú rápido y Big Picture
 - [x] Rendimiento en juego
 - [x] Estadísticas y calificaciones
 - [ ] Tamaño de portadas — medir.py no encuentra este texto en la ilustración (puede estar oculto o en otro estado)

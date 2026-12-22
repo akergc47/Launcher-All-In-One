@@ -6,7 +6,7 @@ import androidx.compose.runtime.setValue
 
 /*
  * «Mantener para activar»: un botón que hace algo solo si se mantiene presionado un rato (L3, R3, M, P, B en el
- * reproductor de Cine, Esc o Retroceso en el reproductor, Vista en «Mantener Vista»). Mientras se mantiene, un círculo
+ * reproductor de Cine, Esc o Retroceso en el reproductor). Mientras se mantiene, un círculo
  * de progreso se llena (CirculoMantener, el mismo para todos); si se suelta antes, se cancela. Mientras se mantiene, el
  * botón no hace nada más: su acción de toque (si tiene) solo ocurre al soltarlo antes de tiempo, y si se llegó a
  * activar, al soltar no pasa nada. Así no hay dobles acciones.
@@ -14,7 +14,7 @@ import androidx.compose.runtime.setValue
 
 /** Lo que se está manteniendo ahora (lo que dibuja el círculo). */
 data class Mantenido(
-    /** Identifica el mantener (un botón de una regla, o «menuRapido» del Mantener Vista). */
+    /** Identifica el mantener (el botón de su regla). */
     val clave: String,
     /** Lo que dice debajo del círculo («Música», «Salir de la película»). */
     val etiqueta: String,
@@ -56,12 +56,6 @@ class MantenedorBotones(private val reloj: () -> Long = System::currentTimeMilli
     /** El mantener más nuevo que sigue llenándose (null: ninguno). Es estado de Compose: la interfaz lo dibuja. */
     var actual by mutableStateOf<Mantenido?>(null)
         private set
-
-    /** Un mantener que no pasa por botones sueltos (Mantener Vista del mezclador): lo pone el lector de controles. */
-    var externo by mutableStateOf<Mantenido?>(null)
-
-    /** Lo que se dibuja ahora: lo de las reglas o, si no hay, lo externo. */
-    val visible: Mantenido? get() = actual ?: externo
 
     /** true: nada se mantiene (la prueba de botones de Configuración › Controles: ahí cada botón solo se ve, no hace nada). */
     var suspendido = false
@@ -142,10 +136,9 @@ class MantenedorBotones(private val reloj: () -> Long = System::currentTimeMilli
 
 /**
  * Cuánto hay que mantener cada cosa (milisegundos): lo corto (L3, R3, M, P) para que se sienta ágil, lo que saca de
- * algo (B en el reproductor, Esc) o abre el menú rápido (Mantener Vista) un poco más para que no sea por accidente.
+ * algo (B en el reproductor, Esc) un poco más para que no sea por accidente.
  */
 object TiemposMantener {
     const val Atajo = 600L
     const val Salir = 800L
-    const val MenuRapido = 800L
 }

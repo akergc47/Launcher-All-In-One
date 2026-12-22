@@ -324,12 +324,11 @@ private fun ReproductorCine(motor: MotorCine, estado: EstadoCine, p: PantallaCin
         onDispose { quitar?.invoke() }
     }
     // el círculo se dibuja encima del video (la interfaz del reproductor es una ventana nativa: Compose queda debajo)
-    val manteniendo = despachador?.mantenedor?.visible
+    val manteniendo = despachador?.mantenedor?.actual
     LaunchedEffect(manteniendo, motor) { motor.indicarMantener(manteniendo) }
     DisposableEffect(motor) { onDispose { motor.indicarMantener(null) } }
     ManejarEntrada { e ->
         when (e.boton) {
-            Boton.MenuRapido -> if (e.tipo == TipoEvento.Pulsar) motor.ordenReproductor(OrdenReproductor.MenuRapido)
             // B (tocar y mantener), L3 y R3 los lleva MantenedorBotones; Guía y Menú no hacen nada sobre la película
             Boton.B, Boton.L3, Boton.R3, Boton.Guia, Boton.Menu -> Unit
             else -> motor.botonReproductor(e)

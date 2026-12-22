@@ -1,7 +1,6 @@
 package com.aio.ui
 
 import androidx.compose.runtime.staticCompositionLocalOf
-import com.aio.entrada.CombinacionMenuRapido
 import com.aio.entrada.FamiliaControl
 
 /**
@@ -12,9 +11,6 @@ import com.aio.entrada.FamiliaControl
 object GlifosBotones {
     /** El control que se está usando (AppAio lo pone según Configuración › Controles y atajos › Control y botones). */
     val Local = staticCompositionLocalOf { FamiliaControl.Xbox }
-
-    /** Cómo se abre el menú rápido con el control (Configuración › Juegos › Menú rápido): lo que nombran las pistas «Vista + Menú». */
-    val Combinacion = staticCompositionLocalOf { CombinacionMenuRapido.VistaMenu }
 
     private val playStation = mapOf(
         "A" to "✕", "B" to "○", "X" to "□", "Y" to "△", "LB" to "L1", "RB" to "R1", "LT" to "L2", "RT" to "R2",
@@ -31,11 +27,6 @@ object GlifosBotones {
         "L3" to "Palanca I", "R3" to "Palanca D",
     )
 
-    private val combos = mapOf(
-        FamiliaControl.PlayStation to ("Crear + Opciones"),
-        FamiliaControl.Nintendo to ("− y +"),
-    )
-
     private val palabra = Regex("(?<![\\p{L}\\p{N}])(A|B|X|Y|LB|RB|LT|RT|L3|R3|Vista|View|Menú|Guía)(?![\\p{L}\\p{N}])")
     private val soloDobles = Regex("(?<![\\p{L}\\p{N}])(LB|RB|LT|RT|L3|R3)(?![\\p{L}\\p{N}])")
 
@@ -45,30 +36,15 @@ object GlifosBotones {
         FamiliaControl.Nintendo -> nintendo
     }
 
-    /** El nombre de la combinación [c] que abre el menú rápido con los botones de la marca [f] («Crear + Opciones», «Mantener −»). */
-    fun combinacion(c: CombinacionMenuRapido, f: FamiliaControl): String {
-        if (c == CombinacionMenuRapido.VistaMenu) return combos[f] ?: c.texto
-        val m = mapa(f) ?: return c.texto
-        return palabra.replace(c.texto) { m[it.value] ?: it.value }
-    }
-
-    /**
-     * Lo que lleva escrito un botón de una pista («A», «Vista + Menú», «LB · RB», «Mantener A»). «Vista + Menú» es la
-     * pista del menú rápido: dice la combinación [c] que esté elegida.
-     */
-    fun etiqueta(t: String, f: FamiliaControl, c: CombinacionMenuRapido = CombinacionMenuRapido.VistaMenu): String {
-        if (t == "Vista + Menú" || t == "View + Menú") return combinacion(c, f)
+    /** Lo que lleva escrito un botón de una pista («A», «LB · RB», «Mantener A») con los nombres de la marca [f]. */
+    fun etiqueta(t: String, f: FamiliaControl): String {
         val m = mapa(f) ?: return t
         return palabra.replace(t) { m[it.value] ?: it.value }
     }
 
-    /**
-     * Un texto con botones dentro («/ RT Pestañas de Cine»): solo se cambian los que tienen dos letras, no la A, B, X o Y de
-     * una frase; «Vista + Menú» dentro de la frase dice la combinación elegida.
-     */
-    fun texto(t: String, f: FamiliaControl, c: CombinacionMenuRapido = CombinacionMenuRapido.VistaMenu): String {
-        val con = if ("Vista + Menú" in t) t.replace("Vista + Menú", combinacion(c, f)) else t
-        val m = mapa(f) ?: return con
-        return soloDobles.replace(con) { m[it.value] ?: it.value }
+    /** Un texto con botones dentro («/ RT Pestañas de Cine»): solo se cambian los que tienen dos letras, no la A, B, X o Y de una frase. */
+    fun texto(t: String, f: FamiliaControl): String {
+        val m = mapa(f) ?: return t
+        return soloDobles.replace(t) { m[it.value] ?: it.value }
     }
 }

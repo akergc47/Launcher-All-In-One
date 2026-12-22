@@ -174,7 +174,7 @@ interface MotorCine {
 
     /**
      * Un botón del control (o su tecla en el teclado) mientras se ve el reproductor, también al repetirse y al soltarse. La
-     * interfaz del reproductor decide qué hace según lo que tenga abierto (controles, panel, Ajustes, menú rápido…).
+     * interfaz del reproductor decide qué hace según lo que tenga abierto (controles, panel, Ajustes…).
      */
     fun botonReproductor(e: com.aio.entrada.EventoEntrada)
 
@@ -210,7 +210,7 @@ interface MotorCine {
     /** Sigue la película o serie (después de [pausarReproduccion]). */
     fun reanudarReproduccion() = Unit
 
-    /** Lo que AIO le da a Cine (atajo de Lossless Scaling, abrir Configuración, avisos…). Lo llama AppAio. */
+    /** Lo que AIO le da a Cine (atajo de Lossless Scaling, avisos…). Lo llama AppAio. */
     fun conectar(servicios: ServiciosCine)
 
     /** Se llama al quitar una pantalla de Fuentes o del reproductor de la pila (libera lo de Nuvio). */
@@ -251,11 +251,9 @@ class AccionesFuentesCine(
 
 /** Lo que se le pide al reproductor además de sus botones ([MotorCine.botonReproductor]). */
 enum class OrdenReproductor {
-    /** Vista + Menú o Alt + Q: abre o cierra el menú rápido. */
-    MenuRapido,
     /**
-     * Un toque de B: regresa un paso dentro del reproductor (cierra el menú rápido, el panel o Ajustes, o esconde los
-     * controles). Nunca saca de la película: eso es [Salir], que solo se pide manteniendo B.
+     * Un toque de B: regresa un paso dentro del reproductor (cierra el panel o Ajustes, o esconde los controles).
+     * Nunca saca de la película: eso es [Salir], que solo se pide manteniendo B.
      */
     CerrarPanel,
     Salir,
@@ -267,14 +265,9 @@ enum class OrdenReproductor {
 class ServiciosCine(
     /** El atajo que AIO envía a Lossless Scaling («ctrl+alt+s»), el de Configuración › Juegos. */
     val atajoLossless: () -> String = { "ctrl+alt+s" },
-    /** «Mostrar “60 FPS (LS)” en el menú rápido», «Activar al empezar» y el factor (2 o 3). */
-    val losslessEnMenu: () -> Boolean = { true },
+    /** «Activar al empezar una película o serie» y el factor (2 o 3). */
     val losslessAlEmpezar: () -> Boolean = { false },
     val losslessFactor: () -> Int = { 2 },
-    /** El color principal (ARGB) para la interfaz del reproductor. */
-    val acento: () -> Int = { 0xFF7C5CFF.toInt() },
-    /** «Ajustes de Cine» del menú rápido: Configuración › Cine. */
-    val abrirAjustesCine: () -> Unit = {},
     /** «Vista previa al enfocar»: el póster enfocado se abre en su fondo a los 3 s (se guarda en AIO). */
     val vistaPrevia: () -> Boolean = { true },
     val ponerVistaPrevia: (Boolean) -> Unit = {},

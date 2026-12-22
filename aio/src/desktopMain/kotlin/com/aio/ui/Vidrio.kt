@@ -207,7 +207,7 @@ fun brochaTinte(tinte: TinteCapas, acento: Color): Brush? = when (tinte) {
 }
 
 /**
- * Una capa flotante (aviso, mini reproductor, menú rápido…) con el efecto elegido: Liquid Glass (con su
+ * Una capa flotante (aviso, mini reproductor…) con el efecto elegido: Liquid Glass (con su
  * [nivel] de intensidad y el [tinte], que solo cambia el vidrio), Desenfoque (fondo borroso sin brillo),
  * Transparente o Sólido. Con borde de 1 px (dentro del tamaño) y su sombra, como «.fx-blur», «.fx-clear» y «.fx-solid».
  */

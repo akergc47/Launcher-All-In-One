@@ -64,7 +64,6 @@ private fun IconoAviso.imagen(): ImageVector = when (this) {
     IconoAviso.Descarga -> AioIconos.Descargar
     IconoAviso.Error -> AioIconos.Info
     IconoAviso.Juego -> AioIconos.Juegos
-    IconoAviso.Captura -> AioIconos.Camara
     IconoAviso.Info -> AioIconos.Imagen
 }
 

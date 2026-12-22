@@ -88,12 +88,6 @@ class PreferenciasJuegos internal constructor(private val almacen: KeyValueStore
     /** «Agregar mis apps como juegos»: programas instalados que parecen juegos (fuera de las tiendas). */
     var appsComoJuegos by si("aio_apps_como_juegos", false)
 
-    // ── Menú rápido
-    /** Vista + Menú (y Alt + Q en todo Windows) abren el menú rápido aunque un juego esté al frente. */
-    var menuSobreJuegos by si("aio_menu_sobre_juegos", true)
-    /** Los accesos del menú rápido en su orden («Volumen,Brillo,…»; vacío: los de fábrica). */
-    var menuRapido by texto("aio_menu_rapido", "") { true }
-
     // ── Mientras juegas
     var minimizarAlJugar by si("aio_minimizar_al_jugar", true)
     var volverAlSalir by si("aio_volver_al_salir", true)
@@ -102,7 +96,6 @@ class PreferenciasJuegos internal constructor(private val almacen: KeyValueStore
     /** Dónde está LosslessScaling.exe si AIO no lo encuentra solo (el archivo o su carpeta); vacío: la detección automática. */
     var rutaLossless by texto("aio_ls_ruta", "") { true }
     // Configuración › Cine › 60 FPS
-    var losslessCineEnMenu by si("aio_cine_ls_menu", true)
     var losslessCineAlEmpezar by si("aio_cine_ls_auto", false)
     var losslessCineTriple by si("aio_cine_ls_x3", false)
 

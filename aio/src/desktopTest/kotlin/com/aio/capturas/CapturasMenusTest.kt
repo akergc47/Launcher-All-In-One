@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -16,9 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.aio.avisos.Aviso
 import com.aio.avisos.CategoriaAviso
 import com.aio.avisos.CentroNotificaciones
@@ -27,17 +24,9 @@ import com.aio.avisos.IconoAviso
 import com.aio.avisos.PilaAvisos
 import com.aio.datos.Tienda
 import com.aio.menus.AccionEnergia
-import com.aio.menus.CabeceraMenu
-import com.aio.menus.ContenidoPanel
 import com.aio.menus.EntradaPrincipal
 import com.aio.menus.EstadoMenuPrincipal
-import com.aio.menus.EstadoMenuRapido
-import com.aio.menus.FuncionMenu
-import com.aio.menus.JuegoMenu
 import com.aio.menus.MenuPrincipal
-import com.aio.menus.MusicaMenu
-import com.aio.menus.OpcionPanel
-import com.aio.menus.PanelMenuRapido
 import com.aio.menus.PerfilMenu
 import com.aio.prueba.enHiloUi
 import com.aio.menus.EstadoSistema
@@ -46,23 +35,19 @@ import com.aio.ui.AioIconos
 import com.aio.ui.CajaCss
 import com.aio.ui.ConEstiloBase
 import com.aio.ui.FilaCss
-import com.aio.ui.FondoCompartido
 import com.aio.ui.Insignia
-import com.aio.ui.LocalFondoCompartido
 import com.aio.ui.LocalRegistroMedidas
 import com.aio.ui.RegistroMedidas
-import com.aio.ui.Texto
 import com.aio.ui.absolutoCss
 import com.aio.ui.degradadoLinealCss
 import com.aio.ui.degradadoRadialElipse
 import com.aio.ui.fondoMovilCss
-import com.aio.ui.texto
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
 import kotlin.test.Test
 
 /**
- * El menú rápido (normal y edición), el menú principal y los avisos con el centro de notificaciones, con los datos de
+ * El menú principal y los avisos con el centro de notificaciones, con los datos de
  * sus ilustraciones (solo aquí) para medir.py y comparar.py. Lo de atrás (el juego, AIO) es un fondo parecido al de
  * la ilustración: no es parte de lo que se revisa.
  */
@@ -82,64 +67,6 @@ class CapturasMenusTest {
             File(salida, "$nombre.medidas.json").writeText(registro.json())
         } finally {
             escena.close()
-        }
-    }
-
-    /** El «juego» de atrás de la ilustración del menú rápido. */
-    @Composable
-    private fun FondoJuego() {
-        Box(
-            Modifier.fillMaxSize()
-                .fondoMovilCss(120f, 0f to Color(0xFF33402F), 0.35f to Color(0xFF6B5A2E), 0.7f to Color(0xFF2E4A7A), 1f to Color(0xFF1E2A1E))
-                ,
-        )
-        Box(
-            Modifier.fillMaxSize().drawBehind {
-                degradadoRadialElipse(0.5f, 0.6f, 0.3f, 0.5f, Color(255, 200, 120).copy(alpha = 0.25f), 0.6f)
-                drawRect(Color.Black.copy(alpha = 0.2f))
-            },
-        )
-    }
-
-    @Test fun menuRapido() = capturar("MenuRapido", 1600, 900) {
-        val fondo = FondoCompartido(DpSize(1600.dp, 900.dp)) { Box(Modifier.size(1600.dp, 900.dp)) { FondoJuego() } }
-        CompositionLocalProvider(LocalFondoCompartido provides fondo) {
-            CajaCss(Modifier.fillMaxSize()) {
-                FondoJuego()
-                Texto(
-                    "El juego sigue detrás · Vista + Menú (o Alt + Q) abre y cierra el menú", texto(14.sp, color = Color.White.copy(alpha = 0.7f)),
-                    Modifier.absolutoCss(izquierda = 40.dp, arriba = 40.dp),
-                )
-                val cabecera = CabeceraMenu(
-                    "7:24", "domingo 6 de diciembre", "Batería 82 %", true,
-                    JuegoMenu("hd2", "HELLDIVERS 2", "Sesión: 1 h 12 min", Color(0xFF2E4A7A)),
-                    MusicaMenu("Luces de neón", "Los Satélites", true, Color(0xFF3D2E7A)),
-                )
-                fun etiquetas(e: EstadoMenuRapido) {
-                    e.etiquetaDe = { if (it == FuncionMenu.Volumen) "Volumen 72 %" else null }
-                    e.activoDe = { it == FuncionMenu.Wifi || it == FuncionMenu.Bluetooth }
-                }
-                val edicion = EstadoMenuRapido().apply { edicion = true; levantado = FuncionMenu.Captura; etiquetas(this) }
-                // en la edición de la ilustración no están Grabar, Lupa ni Suavizar: salen en «Agregar funciones»
-                PanelMenuRapido(
-                    edicion, cabecera, null, EstiloCapa(),
-                    Modifier.absolutoCss(izquierda = 696.dp, arriba = 12.dp, abajo = 12.dp),
-                )
-                val normal = EstadoMenuRapido().apply { abierto = FuncionMenu.SalidaAudio; etiquetas(this) }
-                normal.mapa.enfocado = "f:${FuncionMenu.SalidaAudio.name}"
-                val panel = ContenidoPanel(
-                    listOf(
-                        OpcionPanel("a", "Altavoces (Realtek)", AioIconos.Audifonos, elegida = true) {},
-                        OpcionPanel("b", "Auriculares", AioIconos.Audifonos) {},
-                        OpcionPanel("c", "Monitor HDMI", AioIconos.Audifonos) {},
-                    ),
-                    mas = OpcionPanel("mas", "+ 2 salidas más") {},
-                )
-                PanelMenuRapido(
-                    normal, cabecera, panel, EstiloCapa(),
-                    Modifier.absolutoCss(izquierda = 1148.dp, arriba = 12.dp, abajo = 12.dp),
-                )
-            }
         }
     }
 

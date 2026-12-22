@@ -13,7 +13,7 @@ import kotlinx.serialization.json.putJsonObject
 /**
  * Puente entre AIO y la interfaz del reproductor (resources/player-ui: la página que va encima del video). La página
  * decide qué hace cada botón y qué se ve; AIO le da los datos y hace lo que ella pide. En tres sentidos:
- * - [json]: lo de AIO que viaja con los controles de Nuvio, en `"aio": {…}` (ajustes, menú rápido, estilos…).
+ * - [json]: lo de AIO que viaja con los controles de Nuvio, en `"aio": {…}` (ajustes, estilos, insignia de 60 FPS…).
  * - [mensaje]: avisos cortos y al momento (un botón del control, una miniatura lista, lo que se está manteniendo).
  * - [evento]: lo que manda la página con un nombre que empieza con «aio», y las respuestas de mpv a AIO.
  *
@@ -35,23 +35,11 @@ internal object ReproductorAio {
     /** Lo que lleva el reproductor abierto en `aio` además de lo de aquí. */
     var extra: JsonObjectBuilder.() -> Unit = {}
 
-    /** El menú rápido está abierto (lo dice la página: Lossless Scaling se pausa mientras tanto). */
-    var menuAbierto by mutableStateOf(false)
-
     /** Las opciones de la ventanita (imagen en imagen) están abiertas: los botones del control son de ella. */
     var opcionesVentanita by mutableStateOf(false)
 
-    var poster: String? = null
-    var acento: Int = 0xFF7C5CFF.toInt()
-    var bateria: Int? = null
-    var brillo: Int? = null
-    /** Lossless Scaling: se puede (Windows), lo pidió el usuario, está en pausa por el menú. */
-    var losslessPosible = false
+    /** Lossless Scaling corre sobre la película (la insignia de arriba) y el factor de Configuración › Cine › 60 FPS (2 o 3). */
     var losslessActivo = false
-    var losslessEnPausa = false
-    var saltarIntro = false
-    /** Configuración › Cine › 60 FPS: si «60 FPS (LS)» sale en el menú y el factor elegido (2 o 3). */
-    var losslessEnMenu = true
     var losslessFactor = 2
 
     /** Lo que mantiene el usuario (B para salir, R3 para la imagen en imagen): la página dibuja el círculo encima del video. */
@@ -68,7 +56,6 @@ internal object ReproductorAio {
     fun desconectar(c: NativePlayerController) {
         if (control !== c) return
         control = null
-        menuAbierto = false
         opcionesVentanita = false
     }
 
@@ -83,16 +70,13 @@ internal object ReproductorAio {
     /** Vuelve a mandar los controles (algo de AIO cambió). */
     fun refrescar() { control?.reenviarAio() }
 
-    /** Le da el teclado a la página del reproductor. */
-    fun darFoco() { control?.requestKeyboardFocus() }
-
     /** Manda [m] a la página al momento (si aún no carga, se pierde: lo que debe quedar va en [json]). */
     fun mensaje(m: JsonObject) { control?.mensajeAio(m.toString()) }
 
     /** Un botón del control: «Arriba», «A», «LB»…; [fase]: pulsar, repetir o soltar. */
     fun boton(nombre: String, fase: String) = mensaje(buildJsonObject { put("t", "boton"); put("b", nombre); put("f", fase) })
 
-    /** Una orden: «menu» (abre o cierra el menú rápido), «atras» (un toque de B) u «opciones» (las de la ventanita). */
+    /** Una orden: «atras» (un toque de B) u «opciones» (las de la ventanita). */
     fun ordenar(o: String) = mensaje(buildJsonObject { put("t", "orden"); put("o", o) })
 
     /** El círculo de «mantener»: [Mantenido.desdeMs] es su id (la página arranca el círculo una vez por id). */
@@ -103,15 +87,9 @@ internal object ReproductorAio {
 
     /** Lo de AIO para la página (objeto JSON). */
     fun json(): String = buildJsonObject {
-        put("acento", String.format("#%06X", acento and 0xFFFFFF))
-        poster?.let { put("poster", it) }
-        bateria?.let { put("bateria", it) }
-        brillo?.let { put("brillo", it) }
-        put("saltarIntro", saltarIntro)
         put("pip", imagenEnImagenPosible)
         putJsonObject("ls") {
-            put("disponible", losslessPosible); put("activo", losslessActivo); put("enMenu", losslessEnMenu)
-            put("factor", losslessFactor); put("pausa", losslessEnPausa); put("fps", fps().takeIf { it.isFinite() } ?: 0.0)
+            put("activo", losslessActivo); put("factor", losslessFactor); put("fps", fps().takeIf { it.isFinite() } ?: 0.0)
         }
         extra()
     }.toString()
@@ -127,10 +105,7 @@ internal object ReproductorAio {
     fun evento(tipo: String, valor: Double): Boolean {
         if (!tipo.startsWith("aio") && !tipo.startsWith("mpvReply")) return false
         val nombre = tipo.substringBefore('|')
-        when (nombre) {
-            "aioMenu" -> menuAbierto = valor != 0.0
-            "aioOpcionesVentanita" -> opcionesVentanita = valor != 0.0
-        }
+        if (nombre == "aioOpcionesVentanita") opcionesVentanita = valor != 0.0
         alEvento(nombre, tipo.substringAfter('|', ""), valor)
         return true
     }

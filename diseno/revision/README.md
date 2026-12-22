@@ -8,13 +8,13 @@ Cada pantalla de la app se compara con su ilustración (captura a 1440 px de anc
 AIO ya no tiene temas, estilos de Inicio ni modo Big Picture / escritorio: el único Inicio es el Carrusel, la app siempre se ve como antes en Big Picture y Música solo tiene la variante de Big Picture. Estas listas (y sus ilustraciones en `diseno/ilustraciones`, que no se borran) describen cosas que ya no existen o que cambiaron; no se deben usar para dar una pantalla por lista:
 
 - Sin pantalla en la app: [Main](Main.md) (Inicio Consola), [InicioEscritorio](InicioEscritorio.md), [InicioMosaico](InicioMosaico.md), [InicioPanel](InicioPanel.md), [InicioMinimal](InicioMinimal.md), [InicioColumnas](InicioColumnas.md), los tres de «Temas de juegos» (TemasJuegos, TemasMas, [EditorTema](EditorTema.md)) y [PrimerInicioInicio](PrimerInicioInicio.md).
-- Cambiadas: [PrimerInicioBienvenida](PrimerInicioBienvenida.md) (ya no pregunta cómo se usa), [PrimerInicioColor](PrimerInicioColor.md) (solo color y fondo; el asistente es de 7 pasos y todos los pasos de después cambiaron de número), [PrimerInicioControl](PrimerInicioControl.md) (sin «Modo Big Picture»), [MenuRapido](MenuRapido.md) y [MenuPrincipal](MenuPrincipal.md) (sin Big Picture ni modo escritorio), [Notificaciones](Notificaciones.md) (sin avisos de Música ni de Cine), [AjustesSonidos](AjustesSonidos.md) (sin «Sonido del tema», «Al pulsar Jugar» ni la lista de sonidos; queda «Cristal»).
+- Cambiadas: [PrimerInicioBienvenida](PrimerInicioBienvenida.md) (ya no pregunta cómo se usa), [PrimerInicioColor](PrimerInicioColor.md) (solo color y fondo; el asistente es de 7 pasos y todos los pasos de después cambiaron de número), [PrimerInicioControl](PrimerInicioControl.md) (sin «Modo Big Picture»), [MenuPrincipal](MenuPrincipal.md) (sin Big Picture ni modo escritorio), [Notificaciones](Notificaciones.md) (sin avisos de Música ni de Cine), [AjustesSonidos](AjustesSonidos.md) (sin «Sonido del tema», «Al pulsar Jugar» ni la lista de sonidos; queda «Cristal»).
 - Música: [MusicaInicio](MusicaInicio.md), [MusicaAlbum](MusicaAlbum.md), [MusicaBuscar](MusicaBuscar.md), [MusicaLetras](MusicaLetras.md), [MusicaBigPicture](MusicaBigPicture.md) y la del mini reproductor son del diseño que se quitó por completo. Música tiene ahora dos estilos (Tarjetas y Barra) sin ilustración: sus capturas son `build/aio-capturas/Musica_<Estilo>_<Pantalla>[_1610].png` y se revisan a ojo.
 - Ya estaban quitadas: TV en vivo y Navegador.
 
 ## Cambios de la etapa 3 (entrada y mando, diciembre de 2026)
 
-La combinación que abre el menú rápido ya se elige en Configuración › Juegos › Menú rápido (Vista + Menú, Mantener Vista, L3 + R3 o LB + RB + Abajo), así que lo que dicen [MenuRapido](MenuRapido.md), [AjustesJuegos](AjustesJuegos.md), [PrimerInicioControl](PrimerInicioControl.md) y las pistas con «Vista + Menú» es solo la combinación de fábrica. El volumen y el brillo del menú rápido se ajustan con el control (A entra, ←/→ cambian, A o B salen) y L3 y R3 mantenidos (mini reproductor de Música, imagen en imagen de Cine) y B mantenido para salir del reproductor no están en ninguna ilustración: no hay casilla que marcar para ellos, se revisan con las pruebas.
+L3 y R3 mantenidos (mini reproductor de Música, imagen en imagen de Cine) y B mantenido para salir del reproductor no están en ninguna ilustración: no hay casilla que marcar para ellos, se revisan con las pruebas.
 
 ## Cambios de la etapa 4 (Juegos, diciembre de 2026)
 
@@ -33,7 +33,7 @@ Las ilustraciones de Juegos no se tocaron (siguen con la barra de aplicación de
 
 ## Cambios de la etapa 7b (el reproductor de Cine, diciembre de 2026)
 
-- [CineReproductor](CineReproductor.md) quedó obsoleta: el reproductor es ahora el de la app de Apple TV (NuvioTVOS), con sus controles, paneles, Ajustes a pantalla completa y panel de abajo. Del diseño anterior solo queda el menú rápido (Vista + Menú).
+- [CineReproductor](CineReproductor.md) quedó obsoleta: el reproductor es ahora el de la app de Apple TV (NuvioTVOS), con sus controles, paneles, Ajustes a pantalla completa y panel de abajo.
 - Se revisa a ojo contra los cuadros del video del usuario. Las capturas las hace `python3 herramientas/reproductor/probar.py --fotos` con la página de verdad en Chrome, en 16:9 y 16:10 (`build/aio-capturas/Reproductor_*.png` y `-1610`), y `--pruebas` recorre cada panel con el control, el teclado y el mouse.
 - Fuentes (`CineFuentes`, `CineFuentesNuevas`, `CineFuentesBuscando`, `CineFuentesPreparando`) se volvió a hacer igual que el selector del video.
 - [AjustesCine](AjustesCine.md): filas nuevas en Reproductor, Interfaz, Audio, Subtítulos y Vídeo que no están en su ilustración.
@@ -68,10 +68,9 @@ Las ilustraciones de Juegos no se tocaron (siguen con la barra de aplicación de
 
 ## Menús, controles y avisos
 
-- [ ] [Menú rápido: edición y normal](MenuRapido.md) — 24 de 60 casillas sin marcar
 - [ ] [Menú principal (Big Picture)](MenuPrincipal.md) — 14 de 29 casillas sin marcar
 - [ ] [Avisos de controles y centro de notificaciones](Notificaciones.md) — 16 de 37 casillas sin marcar
-- [ ] [Controles: el que tienes conectado (toca la lista)](Controles.md) — 29 de 47 casillas sin marcar
+- [ ] [Controles: el que tienes conectado (toca la lista)](Controles.md) — 27 de 45 casillas sin marcar
 - [ ] [Teclado en pantalla](Teclado.md) — 30 de 84 casillas sin marcar
 
 ## Música
@@ -89,7 +88,7 @@ Las ilustraciones de Juegos no se tocaron (siguen con la barra de aplicación de
 - [ ] [Cine · Inicio (catálogos de tus complementos)](CineInicio.md)
 - [ ] [Ficha de película o serie · episodios](CineFicha.md)
 - [ ] [Fuentes: complementos, plugins, servidores y Debrid](CineFuentes.md)
-- [ ] [Reproductor con menú rápido y 60 FPS (Lossless Scaling)](CineReproductor.md)
+- [ ] [Reproductor y 60 FPS (Lossless Scaling)](CineReproductor.md)
 - [ ] [Buscar con el teclado de AIO](CineBuscar.md)
 - [ ] [Biblioteca (sin cuenta)](CineBiblioteca.md)
 - [ ] [Colecciones · importar JSON](CineColecciones.md)
@@ -116,16 +115,16 @@ Las ilustraciones de Juegos no se tocaron (siguen con la barra de aplicación de
 - [ ] [Paso 4 · Color y tema](PrimerInicioColor.md) — 27 de 49 casillas sin marcar
 - [ ] [Paso 5 · Tiendas y horas](PrimerInicioTiendas.md) — 10 de 29 casillas sin marcar
 - [ ] [Paso 6 · Música y TV](PrimerInicioMusicaTV.md) — 16 de 33 casillas sin marcar
-- [ ] [Paso 7 · Control y atajos](PrimerInicioControl.md) — 4 de 25 casillas sin marcar
+- [ ] [Paso 7 · Control y atajos](PrimerInicioControl.md) — 4 de 23 casillas sin marcar
 - [ ] [Paso 8 · Listo](PrimerInicioListo.md) — 10 de 27 casillas sin marcar
 
 ## Configuración
 
 - [ ] [General · Apariencia y efectos (Liquid Glass, toca las opciones)](AjustesApariencia.md) — 19 de 51 casillas sin marcar
-- [ ] [Juegos · Biblioteca y portadas](AjustesJuegos.md) — 15 de 48 casillas sin marcar
+- [ ] [Juegos · Biblioteca y portadas](AjustesJuegos.md) — 15 de 47 casillas sin marcar
 - [ ] [Ajustes · Animación al iniciar un juego](AjustesAnimInicio.md) — 3 de 26 casillas sin marcar
-- [ ] [Juegos · Sonidos, música y animaciones](AjustesSonidos.md) — 17 de 50 casillas sin marcar
-- [ ] [Juegos · Descargas de otras fuentes](AjustesFuentes.md) — 16 de 49 casillas sin marcar
+- [ ] [Juegos · Sonidos, música y animaciones](AjustesSonidos.md) — 17 de 49 casillas sin marcar
+- [ ] [Juegos · Descargas de otras fuentes](AjustesFuentes.md) — 16 de 48 casillas sin marcar
 - [ ] [TV en vivo · Fuentes y listas](AjustesTV.md)
 - [ ] [Navegador](AjustesNavegador.md)
 - [ ] [Cine · Ajustes de Nuvio y 60 FPS con Lossless Scaling](AjustesCine.md)
@@ -144,7 +143,7 @@ Conteo de casillas por bloque. Las pantallas de Cine y Música y las de TV en vi
 
 - La barra de arriba (AIO, LB/RB, secciones, buscar, campana, engrane, pastilla de estado y perfil) ya no existe en ninguna pantalla: todas las casillas de la barra de todas las listas quedan obsoletas, y lo que estaba debajo subió 50 px (la barra medía 70; queda un margen de 20). Por eso las posiciones de casi todas las pantallas ya no coinciden con su ilustración en y; `medir.py --sin-barra` sigue sirviendo para ver las piezas, pero con ese corrimiento.
 - Se cambia de sección con el menú lateral (`MenuPrincipal`), que suma Buscar, Notificaciones (con su número), la marca de dónde estás y la hora y la batería abajo; ya no tiene TV en vivo, Navegador ni «Salir de Big Picture», y su pista dice «Menú» en vez de «Guía». Abajo a la izquierda de todas las pantallas hay un acceso «≡ Menú» (las filas de pistas pegadas a la izquierda empiezan después de él).
-- Inicio Carrusel: el panel de filtros está escondido (sale con el botón de filtro o Y) y las pistas de abajo cambiaron (A Ver juego, ↓ Jugar y más, Y Filtros, Vista + Menú). La captura `InicioCarrusel` se hace con las piezas en el lugar de la ilustración (`comoIlustracion`) para medirlas; `App_InicioCarrusel*` son como en la app. Grupo «Saga» quitado (AIO no lo sabe).
+- Inicio Carrusel: el panel de filtros está escondido (sale con el botón de filtro o Y) y las pistas de abajo cambiaron (A Ver juego, ↓ Jugar y más, Y Filtros). La captura `InicioCarrusel` se hace con las piezas en el lugar de la ilustración (`comoIlustracion`) para medirlas; `App_InicioCarrusel*` son como en la app. Grupo «Saga» quitado (AIO no lo sabe).
 
 ## Correcciones · etapa 5 (Configuración por grupos, diciembre de 2026)
 

@@ -1,7 +1,6 @@
 package com.aio.app
 
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.graphics.toArgb
 import com.aio.juegos.tiendaVisible
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -103,15 +102,8 @@ fun AppAio(
     avisos: com.aio.avisos.ServicioAvisos = remember { com.aio.avisos.ServicioAvisos(estado.avisos, alFrente = { !estado.persistir || com.aio.menus.PrimerPlano.esDeAio() }) },
 ) {
     val alcance = rememberCoroutineScope()
-    // lo de Windows de los menús (en las pruebas, nada)
-    val sistemaMenu: com.aio.menus.SistemaMenu = remember {
-        if (estado.persistir) {
-            // el script de PowerShell de volumen, brillo y radios se guarda junto a los datos de AIO
-            com.aio.juegos.motor.WinControls.scriptDir = com.aio.datos.Rutas.datos.toPath().resolve("scripts")
-            com.aio.menus.SistemaWindows
-        } else com.aio.menus.SinSistema
-    }
-    DisposableEffect(Unit) { onDispose { if (estado.persistir) runCatching { com.aio.juegos.motor.WinControls.shutdown() } } }
+    // Energía del menú lateral (en las pruebas, nada)
+    val sistemaMenu: com.aio.menus.SistemaMenu = remember { if (estado.persistir) com.aio.menus.SistemaWindows else com.aio.menus.SinSistema }
     // avisos de toda AIO (salen abajo solo si AIO está al frente; si no, quedan en el centro)
     val foco = remember { FocusRequester() }
     // los controles (XInput, DualSense, Joy-Con), el puntero con la palanca, los botones cambiados y el teclado en pantalla
@@ -169,19 +161,13 @@ fun AppAio(
     }
     // lo que recuerda el reproductor de Cine y Nuvio no tiene (cine-reproductor.json)
     val preferenciasReproductor = remember { com.aio.cine.reproductor.PreferenciasReproductor(if (estado.persistir) com.aio.datos.Rutas.archivo("cine-reproductor.json") else null) }
-    // Cine: lo que AIO le da (atajo de Lossless Scaling, color, Configuración › Cine, avisos)
+    // Cine: lo que AIO le da (atajo de Lossless Scaling, avisos)
     DisposableEffect(cine, estadoCine) {
         cine?.conectar(
             com.aio.cine.ServiciosCine(
                 atajoLossless = { motores.preferencias.atajoLossless },
-                losslessEnMenu = { motores.preferencias.losslessCineEnMenu },
                 losslessAlEmpezar = { motores.preferencias.losslessCineAlEmpezar },
                 losslessFactor = { if (motores.preferencias.losslessCineTriple) 3 else 2 },
-                acento = { estado.acento.toArgb() },
-                abrirAjustesCine = {
-                    estadoCine.cerrarReproduccion()
-                    estado.abrirConfiguracionCine()
-                },
                 vistaPrevia = { estado.generales.cineVistaPrevia },
                 ponerVistaPrevia = { estado.generales.cineVistaPrevia = it; estado.guardar() },
                 avisoEstreno = { estado.generales.cineAvisoEstreno },
@@ -253,40 +239,11 @@ fun AppAio(
             kotlinx.coroutines.delay(15_000)
         }
     }
-    // menú rápido: dentro de AIO o encima de un juego (en su propia ventana); al cerrar, el foco vuelve a donde estaba
-    fun abrirMenuRapido(aparato: com.aio.entrada.Aparato, edicion: Boolean = false) {
-        if (estado.menuRapido != null) return
-        estado.menuPrincipal = false
-        val previa = if (estado.persistir) com.aio.menus.PrimerPlano.actual() else null
-        estado.menuRapido = AperturaMenuRapido(edicion, previa, aparato == com.aio.entrada.Aparato.Control)
-    }
-    fun cerrarMenuRapido(devolverFoco: Boolean) {
-        val a = estado.menuRapido ?: return
-        estado.menuRapido = null
-        if (devolverFoco && estado.persistir) alcance.launch {
-            kotlinx.coroutines.delay(60)
-            withContext(Dispatchers.IO) { com.aio.menus.PrimerPlano.volverA(a.previa) }
-        }
-    }
-    fun irAAio(accion: () -> Unit) {
-        cerrarMenuRapido(false)
-        accion()
-        if (estado.persistir) ventanaAio()?.let { v ->
-            v.extendedState = v.extendedState and java.awt.Frame.ICONIFIED.inv()
-            v.toFront()
-            runCatching { com.aio.juegos.motor.SystemActions.focusAwtWindow(v) }
-        }
-    }
+    // detrás de un juego el control se lee, pero sus botones son del juego: a AIO solo le llegan con una ventana suya al frente
     DisposableEffect(despachador) {
-        // detrás de un juego, del control solo pasa la combinación del menú rápido (y Alt + Q, con el atajo global)
-        despachador.paraAio = { !estado.persistir || estado.menuRapido != null || com.aio.menus.PrimerPlano.esDeAio() }
-        despachador.menuRapidoFuera = { aparato ->
-            if (estado.menuRapido != null) cerrarMenuRapido(true)
-            else if (motores.preferencias.menuSobreJuegos && !estado.asistente) abrirMenuRapido(aparato)
-        }
-        onDispose { despachador.paraAio = { true }; despachador.menuRapidoFuera = null }
+        despachador.paraAio = { !estado.persistir || com.aio.menus.PrimerPlano.esDeAio() }
+        onDispose { despachador.paraAio = { true } }
     }
-    AtajoGlobalMenuRapido(estado.persistir && motores.preferencias.menuSobreJuegos && motores.biblioteca.abiertos.isNotEmpty(), despachador)
     AvisosDeAio(avisos, estado, motores, despachador.hayControl)
     // primer inicio y video de inicio: el asistente sale la primera vez; después, el video si está encendido
     var reproduccion by remember { mutableStateOf<ReproduccionVideo?>(null) }
@@ -327,7 +284,6 @@ fun AppAio(
             com.aio.entrada.LocalControlesAio provides control,
             com.aio.teclado.LocalTeclado provides teclado,
             com.aio.ui.GlifosBotones.Local provides control.familiaDeBotones(),
-            com.aio.ui.GlifosBotones.Combinacion provides estado.controles.menuRapido,
             com.aio.cine.calendario.LocalHora24 provides com.aio.sistema.Hora.en24(formatoHora),
             com.aio.cine.LocalVistaPreviaCine provides estado.generales.cineVistaPrevia,
         ) {
@@ -341,7 +297,6 @@ fun AppAio(
                     when (e.boton) {
                         Boton.LB, Boton.RB -> true
                         Boton.Guia, Boton.Menu -> { if (estado.menuPrincipal) estado.menuPrincipal = false else estado.abrirMenuLateral(); true }
-                        Boton.MenuRapido -> { if (estado.menuRapido == null) abrirMenuRapido(e.aparato) else cerrarMenuRapido(true); true }
                         // la raíz de una sección (nadie más usó B): el menú lateral, para ir a otra parte
                         Boton.B -> if (estado.encima == Encima.Nada) { estado.abrirMenuLateral(); true } else false
                         else -> false
@@ -366,14 +321,13 @@ fun AppAio(
                         }
                         Encima.Configuracion -> PantallaConfiguracion(
                             estado, abrirEnlace, motores, cine, estadoCine, musica, rutaLibmpv, version, ::reproducirVideo,
-                            alEditarMenuRapido = { abrirMenuRapido(despachador.aparato, edicion = true) },
                         )
                         Encima.AnimacionInicio -> PantallaAnimacionInicio(estado, motores)
                     }
                     // el reproductor de Cine: un solo lugar para toda la app, así sigue vivo (en una esquina) si lo pasas a
                     // imagen en imagen y sigues navegando
                     ReproductorDeCine(estado, cine, estadoCine, densidadOriginal)
-                    // el mini reproductor de Música: arriba a la derecha de toda la app, donde lo pidas (L3 o M, o el menú rápido)
+                    // el mini reproductor de Música: arriba a la derecha de toda la app, donde lo pidas (L3 o M)
                     if (musica != null && estadoMusica.miniAbierto) {
                         com.aio.musica.MiniReproductor(
                             musica, estadoMusica, reglas.cinePausadoPorMusica,
@@ -404,31 +358,12 @@ fun AppAio(
                     if (estadoCine.enImagenEnImagen && !viendoPelicula(estado, estadoCine) && !estado.menuPrincipal) {
                         PildoraImagenEnImagen(alVolver = { cine?.alternarImagenEnImagen() })
                     }
-                    // el círculo de lo que se está manteniendo (L3, R3, M, P, Mantener Vista…)
+                    // el círculo de lo que se está manteniendo (L3, R3, M, P…)
                     com.aio.entrada.CapaMantener(despachador.mantenedor)
                     }
                 }
-                // el teclado en pantalla, encima de todo lo de AIO (menos del menú rápido, que es otra ventana)
+                // el teclado en pantalla, encima de todo lo de AIO
                 com.aio.teclado.TecladoPantalla(teclado)
-                // el menú rápido: en su ventana (encima de lo que esté al frente) o, en las pruebas, dentro de AIO
-                val apertura = estado.menuRapido
-                if (apertura != null && enVideo == null && !estado.asistente) {
-                    val menu: @Composable () -> Unit = {
-                        MenuRapidoVivo(
-                            apertura, estado, motores, musica, avisos, sistemaMenu, despachador.hayControl, alcance,
-                            alCerrar = ::cerrarMenuRapido, alIrAAio = ::irAAio,
-                            alAbrirMini = {
-                                // sobre una película a pantalla completa quedaría debajo del video: no se abre
-                                if (viendoPelicula(estado, estadoCine)) avisos.mandar(
-                                    com.aio.avisos.CategoriaAviso.Sistema, "El mini reproductor no se ve sobre la película", "Pásala a imagen en imagen o sal de ella", com.aio.avisos.IconoAviso.Info,
-                                )
-                                else { estado.menuPrincipal = false; estado.centroAvisos = false; estadoMusica.abrirMini(musica?.ahora?.actual != null) }
-                            },
-                        )
-                    }
-                    if (estado.persistir) VentanaMenuRapido(despachador, { cerrarMenuRapido(false) }, menu)
-                    else CapaMenuRapidoEnAio(menu)
-                }
             }
         }
     }

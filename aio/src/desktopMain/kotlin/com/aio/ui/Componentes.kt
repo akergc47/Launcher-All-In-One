@@ -196,7 +196,7 @@ fun Kbd(etiqueta: String, modifier: Modifier = Modifier) {
             .padding(horizontal = 6.dp + borde),
         alineacion = Alignment.Center,
     ) {
-        Texto(GlifosBotones.etiqueta(etiqueta, GlifosBotones.Local.current, GlifosBotones.Combinacion.current), texto(11.sp, FontWeight.Bold, AioColores.Texto), sinCorte = true)
+        Texto(GlifosBotones.etiqueta(etiqueta, GlifosBotones.Local.current), texto(11.sp, FontWeight.Bold, AioColores.Texto), sinCorte = true)
     }
 }
 

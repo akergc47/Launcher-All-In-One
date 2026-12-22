@@ -103,9 +103,9 @@ class ConfiguracionTest {
         assertEquals(Encima.Nada, estado.encima)
     }
 
-    @Test fun lbRbNoHacenNadaYLtRtCambianDeGrupo() = probar(preparar = { abrirConfiguracion(PaginaAjustes.MenuRapido) }) {
+    @Test fun lbRbNoHacenNadaYLtRtCambianDeGrupo() = probar(preparar = { abrirConfiguracion(PaginaAjustes.Teclado) }) {
         boton(Boton.RB); boton(Boton.LB)
-        assertEquals(PaginaAjustes.MenuRapido, nav.pagina, "LB/RB no cambian de página ni de grupo")
+        assertEquals(PaginaAjustes.Teclado, nav.pagina, "LB/RB no cambian de página ni de grupo")
         assertEquals(NivelAjustes.Paginas, nav.nivel)
         boton(Boton.RT)
         assertEquals(GrupoAjustes.Juegos, nav.grupo, "RT: grupo siguiente")
@@ -167,7 +167,8 @@ class ConfiguracionTest {
         assertEquals("Color principal", titulos("color").first())
         assertTrue("Vibración al navegar" in titulos("vibracion"))
         assertTrue("Formato de hora" in titulos("reloj"), "encuentra por otras palabras")
-        assertTrue("Menú rápido" in titulos("menu rapido"), "encuentra páginas")
+        assertTrue("Teclado en pantalla" in titulos("teclado pantalla"), "encuentra páginas")
+        assertTrue(titulos("menu rapido").isEmpty(), "el menú rápido ya no existe")
         assertTrue(titulos("subtitulos").any { it == "Subtítulos" }, "encuentra páginas de Cine")
         assertTrue(titulos("estreno").any { it == "Notificaciones" }, "el aviso de estreno vive en Cine › Notificaciones")
         assertTrue(titulos("enfocar").any { it == "Vista previa al enfocar" })
@@ -219,9 +220,9 @@ class ConfiguracionTest {
         // la apariencia vieja traía «Sólido sin cargador» y «Pausar el efecto» al final y capas que ya no existen
         val vieja = leerApariencia("Desenfoque;Alta;Oscuro;Notificaciones,MiniReproductor,BarraSuperior,MenusYTeclado,MenuRapido;true;false")
         assertEquals(com.aio.ui.EfectoCapas.Desenfoque, vieja.efecto)
-        assertEquals(setOf(CapaConEfecto.Notificaciones, CapaConEfecto.MenuRapido), vieja.aplicaA)
+        assertEquals(setOf(CapaConEfecto.Notificaciones), vieja.aplicaA)
         assertEquals(vieja, leerApariencia(escribirApariencia(vieja)), "lo nuevo se lee igual")
-        // un archivo viejo con claves que ya no se usan (temas, Big Picture, idioma) se lee sin error
+        // un archivo viejo con claves que ya no se usan (temas, Big Picture, idioma, la combinación del menú rápido) se lee sin error
         val p = Properties().apply {
             setProperty("primerInicioHecho", "true"); setProperty("negroPuro", "true"); setProperty("textoGrande", "true")
             setProperty("formatoHora", "Veinticuatro"); setProperty("temaInicio", "Mosaico"); setProperty("aio_modo_big_picture", "Siempre")
@@ -273,7 +274,7 @@ class ConfiguracionTest {
     @Test fun capturasDeLasPantallasNuevas() {
         for ((sufijo, alto) in listOf("" to 810, "_1610" to 900)) {
             capturar("App_Configuracion_Grupos$sufijo", alto, { abrirConfiguracion(PaginaAjustes.Aspecto, NivelAjustes.Grupos) })
-            capturar("App_Configuracion_Pagina$sufijo", alto, { abrirConfiguracion(PaginaAjustes.MenuRapido, ajuste = "menuSobreJuegos"); ajustes.mapa.resaltado = null })
+            capturar("App_Configuracion_Pagina$sufijo", alto, { abrirConfiguracion(PaginaAjustes.Teclado, ajuste = "tecladoPosicion"); ajustes.mapa.resaltado = null })
             capturar("App_Configuracion_Buscador$sufijo", alto, { abrirConfiguracion(PaginaAjustes.Control) }) {
                 boton(Boton.Y)
                 nav.consulta = "volumen"; pintar()
@@ -282,9 +283,9 @@ class ConfiguracionTest {
         }
         // el camino de arriba dice dónde estás
         val registro = RegistroMedidas()
-        probar(registro = registro, preparar = { abrirConfiguracion(PaginaAjustes.MenuRapido) }) { pintar() }
+        probar(registro = registro, preparar = { abrirConfiguracion(PaginaAjustes.Teclado) }) { pintar() }
         val textos = arriba(registro.todas())
-        assertTrue(listOf("Configuración", "Controles y atajos", "Menú rápido").all { it in textos }, "camino: $textos")
+        assertTrue(listOf("Configuración", "Controles y atajos", "Teclado en pantalla").all { it in textos }, "camino: $textos")
     }
 
 }

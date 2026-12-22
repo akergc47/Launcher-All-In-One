@@ -317,8 +317,8 @@ const Hud = (() => {
   // ───── Lossless Scaling ─────
   const pintarInsignia = () => {
     const ls = AIO.aio.ls || {}, n = $("insignia"), fps = Number(ls.fps) || 0, veces = Number(ls.factor) || 2;
-    n.classList.toggle("visible", !!ls.activo && !estado.isInPip); n.classList.toggle("pausa", !!ls.pausa);
-    if (ls.activo) pintar(n, `<i></i><b>60 FPS · Lossless Scaling</b><em>${fps ? `${Math.round(fps)} → ${Math.round(fps * veces)} fps` : `×${veces}`}${ls.pausa ? " · en pausa mientras el menú está abierto" : ""}</em>`);
+    n.classList.toggle("visible", !!ls.activo && !estado.isInPip);
+    if (ls.activo) pintar(n, `<i></i><b>60 FPS · Lossless Scaling</b><em>${fps ? `${Math.round(fps)} → ${Math.round(fps * veces)} fps` : `×${veces}`}</em>`);
   };
 
   let sonaba = null;

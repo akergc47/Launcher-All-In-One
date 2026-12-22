@@ -1,4 +1,4 @@
-# Reproductor con menú rápido y 60 FPS (Lossless Scaling)
+# Reproductor y 60 FPS (Lossless Scaling)
 
 - Archivo de la ilustración: `CineReproductor.dc.html` · página «Cine (Nuvio)» · 1600×900
 - Referencia: `diseno/referencias/CineReproductor.png`
@@ -46,7 +46,7 @@
 - [x] Botón: Energía
 - [x] Energía
 - [ ] 60 FPS con Lossless Scaling Perfil «Cine AIO» · LSFG 1.1 · ×2. Mientras ves este menú el efecto se pausa y vuelve al cerrarlo. — *a propósito: AIO solo envía el atajo y no controla el perfil de Lossless Scaling, así que el texto lo dice así*
-- [ ] A Activar / desactivar A Mantener: editar B Cerrar — *a propósito: se quitó «Mantener: editar» porque la edición del menú rápido llega con el bloque 3*
+- [ ] A Activar / desactivar A Mantener: editar B Cerrar — *a propósito: se quitó «Mantener: editar» porque ya no se edita*
 
 ## Comportamiento
 

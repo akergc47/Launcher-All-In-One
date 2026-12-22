@@ -86,6 +86,6 @@ object MuestraFicha {
         ),
         temaSimilares = "Mundo abierto · Western · Historia larga",
         carpeta = "D:\\SteamLibrary\\steamapps\\common\\Red Dead Redemption 2 · RDR2.exe",
-        notaInicio = "Steam · la música se pausa sola · Vista + Menú abre el menú rápido",
+        notaInicio = "Steam · la música se pausa sola",
     )
 }

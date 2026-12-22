@@ -59,9 +59,8 @@ import com.aio.entrada.accion
 
 /** Capas a las que se les aplica el efecto («Se aplica a»). */
 enum class CapaConEfecto(val nombre: String) {
-    Notificaciones("Notificaciones"), MenuRapido("Menú rápido"),
-    // (la barra de arriba, el mini reproductor y «Menús y teclado» nunca usaron el efecto; si están guardados en
-    // aio.properties se ignoran al leerlo)
+    Notificaciones("Notificaciones"),
+    // (las capas guardadas en un aio.properties viejo que ya no existen se ignoran al leerlo)
 }
 
 /** Pantalla y sonido › Efecto de vidrio. De fábrica: Liquid Glass, intensidad media, tinte neutro. */
@@ -77,7 +76,7 @@ private val NombresNivel = listOf("Baja", "Media", "Alta")
 
 /**
  * La página «Efecto de vidrio» (diseno/ilustraciones/AjustesApariencia.dc.html): los cuatro efectos, la
- * intensidad y el tinte, una vista previa con tres capas flotantes sobre un fondo que se mueve y a qué capas se
+ * intensidad y el tinte, una vista previa con dos capas flotantes sobre un fondo que se mueve y a qué capas se
  * aplica. (El «Ahorro» de la ilustración se quitó: nada lo usaba.)
  */
 @Composable
@@ -162,7 +161,7 @@ private fun FondoVistaCapas(modifier: Modifier) {
     }
 }
 
-/** La vista previa de 430 de alto (radio 22) con un aviso, el mini reproductor y el menú rápido. */
+/** La vista previa de 430 de alto (radio 22) con un aviso y el mini reproductor. */
 @Composable
 private fun VistaCapas(a: AjustesApariencia) {
     val densidad = LocalDensity.current
@@ -216,24 +215,6 @@ private fun VistaCapas(a: AjustesApariencia) {
                         AioIcono(AioIconos.Pausa, AioColores.Texto, 20.dp)
                         AioIcono(AioIconos.Siguiente, AioColores.Texto, 18.dp)
                     }
-                }
-            }
-            // menú rápido (abajo a la izquierda)
-            CapaFlotante(Modifier.absolutoCss(izquierda = 22.dp, abajo = 22.dp, ancho = 300.dp), a.efecto, a.nivel, a.tinte) {
-                ColumnaCss(Modifier.fillMaxWidth().padding(8.dp), separacion = 2.dp) {
-                    listOf(AioIconos.Brillo to "Brillo", AioIconos.Wifi to "Wi-Fi", AioIconos.Bluetooth to "Bluetooth", AioIconos.Volumen to "Salida de audio")
-                        .forEachIndexed { i, (icono, t) ->
-                            val activo = i == 0
-                            val color = if (activo) Color(0xFF0B0D12) else AioColores.Texto
-                            FilaCss(
-                                Modifier.clip(RoundedCornerShape(14.dp)).background(if (activo) Color.White.copy(alpha = 0.85f) else Color.Transparent)
-                                    .padding(vertical = 10.dp, horizontal = 12.dp),
-                                separacion = 10.dp,
-                            ) {
-                                AioIcono(icono, color, 17.dp)
-                                Texto(t, texto(14.sp, if (activo) FontWeight.ExtraBold else FontWeight.Normal, color), sinCorte = true)
-                            }
-                        }
                 }
             }
         }

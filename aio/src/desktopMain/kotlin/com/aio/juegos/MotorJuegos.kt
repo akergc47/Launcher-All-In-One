@@ -431,21 +431,6 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
         }
     }
 
-    /** Cuándo empezó la sesión del juego abierto [id] (ms; null si no está abierto). */
-    fun inicioDe(id: String): Long? = monitor.startedAt(id)
-
-    /** Pone al frente la ventana del juego abierto [id] (menú rápido: «Volver al juego»). */
-    fun enfocar(id: String) {
-        alcance.launch { SystemActions.focusProcessWindow(monitor.pidsOf(id)) }
-    }
-
-    /** Cierra el juego abierto [id] (sus procesos: primero por las buenas). Menú rápido: «Cerrar juego». */
-    fun cerrar(id: String) {
-        val pids = monitor.pidsOf(id)
-        if (pids.isEmpty()) return
-        alcance.launch { GameProcesses.stop(pids) }
-    }
-
     fun instalar(id: String) {
         val g = juego(id) ?: return
         alcance.launch {
@@ -476,7 +461,7 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
     private fun activarLossless(g: Game) {
         if (!com.aio.reproduccion.LosslessScaling.compatible) return
         alcance.launch {
-            // el mismo Lossless Scaling que usa Cine (60 FPS desde el menú rápido del reproductor)
+            // el mismo Lossless Scaling que usa Cine (60 FPS en el reproductor)
             com.aio.reproduccion.LosslessScaling.asegurarAbierto()?.let { e ->
                 withContext(Dispatchers.Main) { error = e }
                 return@launch

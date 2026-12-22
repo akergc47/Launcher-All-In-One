@@ -31,7 +31,6 @@
 - [x] Tema del inicio
 - [x] Sonidos, música y animaciones
 - [x] Descargas de otras fuentes
-- [x] Menú rápido y Big Picture
 - [x] Rendimiento en juego
 - [x] Estadísticas y calificaciones
 - [x] AIO no trae fuentes incluidas. Solo se usan las listas JSON que tú agregues; tú eres responsable de lo que descargas.

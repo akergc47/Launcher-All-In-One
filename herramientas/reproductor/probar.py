@@ -84,7 +84,6 @@ class Pagina:
         """El nombre de lo enfocado en lo que está encima."""
         return self.val("""(() => { const e = Entrada.encima();
           if (e === 'pelicula') return Hud.visible || Hud.foco === 'saltar' || Hud.foco === 'siguiente' ? Hud.foco : null;
-          if (e === 'menuRapido') return MenuRapido.enfocado;
           const c = { ajustes: '#ajustes', menu: '#flotante', lateral: '#lateral', inferior: '#inferior', dialogo: '#dialogo', fallo: '#fallo', ventanita: '#ventanita' }[e];
           const f = document.querySelector(`${c} .foco`); return f ? f.dataset.f || f.dataset.v : null; })()""")
 
@@ -397,7 +396,7 @@ def sincronizar_por_linea(p):
     p.boton('Abajo', 'Derecha', 'A'); igual([x for x in p.eventos() if x.startswith('subtitle')], ['subtitleAutoSyncCue:1'])
 
 
-# ───────────── Tarjetas, menú rápido, fallo, ventanita ─────────────
+# ───────────── Tarjetas, fallo, ventanita ─────────────
 
 @prueba
 def saltar_la_intro(p):
@@ -411,14 +410,6 @@ def siguiente_episodio(p):
     p.js("Hud.esconder(); mandar({ nextEpisodeVisible: true, nextEpisodeTitle: 'T1 E3 · Otro', nextEpisodePlayable: true })"); p.eventos()
     igual(p.foco(), 'siguiente'); p.b(); igual([x for x in p.eventos() if 'pisode' in x], ['dismissNextEpisode:0'], 'B la quita, no sale')
     p.boton('A'); cierto('playNextEpisode:0' in p.eventos())
-
-
-@prueba
-def menu_rapido_completo(p):
-    p.js("window.aioMensaje({ t: 'orden', o: 'menu' })"); igual(p.encima(), 'menuRapido'); cierto('aioMenu:1' in p.eventos())
-    igual(p.foco(), 'ls'); p.boton('A'); cierto('aioLossless:0' in p.eventos()); p.boton('LB', 'RB'); igual(p.encima(), 'menuRapido')
-    p.boton('Abajo', 'Abajo'); igual(p.foco(), 'volumen'); p.boton('A', 'Izquierda', 'Izquierda'); igual([x for x in p.eventos() if x.startswith('vol')], ['volumeChange:0.95', 'volumeChange:0.9'], 'el volumen se cambia con ← →')
-    p.b(); igual(p.encima(), 'menuRapido', 'B sale primero del volumen'); p.b(); igual(p.encima(), 'pelicula'); cierto('aioMenu:0' in p.eventos())
 
 
 @prueba
@@ -461,7 +452,6 @@ def teclado(p):
     k.press('m'); igual([x for x in p.eventos() if x.startswith('vol')], ['volumeChange:0'], 'M silencia'); k.press('m'); p.eventos(); k.press('-'); igual([x for x in p.eventos() if x.startswith('vol')], ['volumeChange:0.95'])
     k.press('ArrowRight'); p.espera(500); igual([x for x in p.eventos() if x.startswith('scrub')], ['scrubFinish:110000'])
     k.press('f'); igual(p.encima(), 'menu'); k.press('ArrowDown'); k.press('Escape'); igual(p.encima(), 'pelicula')
-    k.press('Alt+q'); igual(p.encima(), 'menuRapido'); k.press('Alt+q'); igual(p.encima(), 'pelicula')
 
 
 @prueba
@@ -500,7 +490,6 @@ FOTOS = {
     'SaltarIntro': "mandar({ skipPromptVisible: true, skipPromptLabel: 'Saltar intro', skipPromptEndMs: 120000 })",
     'SiguienteEpisodio': "mandar({ nextEpisodeVisible: true, nextEpisodeTitle: 'T1 E3 · La torre', nextEpisodeThumbnail: window.__fondo, nextEpisodePlayable: true, nextEpisodeStatus: 'Empieza en 8 s' })",
     'EnPausa': "avanzar({ paused: true }); Hud.mostrar('barra')",
-    'MenuRapido': "MenuRapido.abrir()",
     'NombreDeEstilo': "PanelAjustes.abrir('subtitulos'); PanelAjustes.Dialogo.nombre('Guardar estilo', 'Mi estilo 1', () => {})",
     'Aviso': "Hud.mostrar(); window.aioMensaje({ t: 'aviso', texto: 'Subtítulo no disponible: español 2' }); AIO.volumen.poner(.6)",
     'Mantener': "window.aioMensaje({ t: 'mantener', id: 5, etiqueta: 'Salir de la película', ms: 800, lleva: 0 })",

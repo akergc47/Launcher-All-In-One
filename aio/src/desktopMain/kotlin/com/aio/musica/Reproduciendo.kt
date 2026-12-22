@@ -90,7 +90,7 @@ internal fun Reproduciendo(motor: MotorMusica, estado: EstadoMusica) {
                 if (mapa.mover(e.boton)) SonidosNavegacion.mover()
                 return@ManejarEntrada true
             }
-            Boton.Guia, Boton.Menu, Boton.MenuRapido, Boton.L3, Boton.R3 -> return@ManejarEntrada false
+            Boton.Guia, Boton.Menu, Boton.L3, Boton.R3 -> return@ManejarEntrada false
             else -> Unit
         }
         if (e.tipo != TipoEvento.Pulsar) return@ManejarEntrada true
@@ -108,7 +108,6 @@ internal fun Reproduciendo(motor: MotorMusica, estado: EstadoMusica) {
             Boton.LT -> motor.anterior()
             Boton.RT -> motor.siguiente()
             Boton.Vista -> motor.alternarPausa()
-            else -> Unit
         }
         true
     }

@@ -79,11 +79,7 @@ const AIO = (() => {
     calendario: '<rect x="3.500" y="5" width="17" height="15.500" rx="2.500"/><path d="M3.500 10h17M8 2.800V6.500M16 2.800V6.500"/>',
     bocina: '<path d="M4 9.500v5h3.600L12.500 19V5L7.600 9.500z" fill="currentColor"/><path d="M16 9a4.500 4.500 0 0 1 0 6M18.700 6.500a8 8 0 0 1 0 11"/>',
     mudo: '<path d="M4 9.500v5h3.600L12.500 19V5L7.600 9.500z" fill="currentColor"/><path d="M16.500 9.500l5 5M21.500 9.500l-5 5"/>',
-    rayo: '<path d="M13 2.500L4.500 13.500H11l-1 8 8.500-11.500H12z"/>', saltarIntro: '<path d="M5 4.500l10 7.500-10 7.500z"/><path d="M19 5v14"/>',
-    engrane: '<circle cx="12" cy="12" r="3.200"/><path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M18.700 5.300l-2.100 2.100M7.400 16.600l-2.100 2.100"/>',
-    brillo: '<circle cx="12" cy="12" r="4.200"/><path d="M12 2v2.200M12 19.800V22M4.900 4.900l1.600 1.600M17.500 17.500l1.600 1.600M2 12h2.200M19.800 12H22M4.900 19.100l1.600-1.600M17.500 6.500l1.600-1.600"/>',
-    camara: '<path d="M22 18a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.500a2 2 0 0 1 2-2h3.500L9.500 4h5l2 2.500H20a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="3.800"/>',
-    energia: '<path d="M18.400 6.600a9 9 0 1 1-12.800 0M12 2.500V12"/>', completa: '<path d="M4 9V5.500A1.500 1.500 0 0 1 5.500 4H9M15 4h3.500A1.500 1.500 0 0 1 20 5.500V9M20 15v3.500a1.500 1.500 0 0 1-1.500 1.500H15M9 20H5.500A1.500 1.500 0 0 1 4 18.500V15"/>',
+    completa: '<path d="M4 9V5.500A1.500 1.500 0 0 1 5.500 4H9M15 4h3.500A1.500 1.500 0 0 1 20 5.500V9M20 15v3.500a1.500 1.500 0 0 1-1.500 1.500H15M9 20H5.500A1.500 1.500 0 0 1 4 18.500V15"/>',
     mover: '<path d="M12 3v18M3 12h18M12 3L9.300 5.700M12 3l2.700 2.700M12 21l-2.700-2.700M12 21l2.700-2.700M3 12l2.700-2.700M3 12l2.700 2.700M21 12l-2.700-2.700M21 12l-2.700 2.700"/>',
     altavoz: '<rect x="6" y="2.500" width="12" height="19" rx="2.600"/><circle cx="12" cy="14.500" r="3.400"/><circle cx="12" cy="6.800" r="1.200" fill="currentColor" stroke="none"/>',
     recargar: '<path d="M20 11.500A8 8 0 1 0 17.600 17.700M20 5v6.500h-6.500"/>', borrar: '<path d="M8.500 5H21v14H8.500L2.500 12zM11.500 9.200l5.600 5.600M17.100 9.200l-5.600 5.600"/>',
@@ -283,7 +279,7 @@ const AIO = (() => {
     // el avance lo dice mpv (playerUpdate); esto solo sirve antes del primero
     if (!estado.conAvance) Object.assign(estado, { isPlaying, isLoading, durationMs, positionMs, bufferedPositionMs });
     if (typeof volumeLevel === "number" && !(estado.volumenPropio && performance.now() - estado.volumenPropio < 700)) estado.volumeLevel = volumeLevel;
-    if (a) { aio = { ...a, ajustes: { ...Ajustes, ...(a.ajustes || {}) } }; if (a.acento) css.setProperty("--acento", a.acento); }
+    if (a) { aio = { ...a, ajustes: { ...Ajustes, ...(a.ajustes || {}) } }; }
     raiz.classList.toggle("en-ventanita", !!estado.isInPip);
     if (estado.notificationToken && estado.notificationToken !== ultimoAviso) { ultimoAviso = estado.notificationToken; avisar(estado.notificationMessage); }
     if (eraPip !== estado.isInPip) decir("ventanita", estado.isInPip);

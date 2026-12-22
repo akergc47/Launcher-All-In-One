@@ -64,8 +64,8 @@ private val FondoEspecial = Color(0xFF2A3142)
 
 /** Lo que pasa con cada botón del control mientras el teclado está abierto (A y la cruceta las maneja el mapa de enfoque). */
 internal fun TecladoPantallaBoton(t: EstadoTeclado, e: com.aio.entrada.EventoEntrada): Boolean {
-    // Guía, Menú (el menú lateral) y el menú rápido siguen abriendo sus menús
-    if (e.boton == Boton.Guia || e.boton == Boton.Menu || e.boton == Boton.MenuRapido) return false
+    // Guía y Menú siguen abriendo el menú lateral
+    if (e.boton == Boton.Guia || e.boton == Boton.Menu) return false
     if (e.tipo != TipoEvento.Pulsar) return true
     when (e.boton) {
         Boton.B -> t.cerrar(true)

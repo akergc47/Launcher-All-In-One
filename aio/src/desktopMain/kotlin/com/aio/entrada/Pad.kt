@@ -42,17 +42,6 @@ data class InfoControl(
  * y soltar, y repetir las direcciones mientras se mantienen (la primera vez al pulsar, luego a los 400 ms y cada 120 ms).
  * Dos aparatos que dicen lo mismo (p. ej. un control de PlayStation y el Xbox virtual de Steam) no duplican nada.
  * Las palancas izquierdas valen como cruceta: entran a [zonaMuerta] de su recorrido y salen a dos tercios de eso.
- *
- * Aquí también se reconoce la combinación que abre el menú rápido ([combinacion], de Configuración › Juegos › Menú
- * rápido): sale como el botón [Boton.MenuRapido] y los botones que la forman no hacen otra cosa.
- * - Vista + Menú (de fábrica): Vista y Menú solos cuentan al soltarlos (se mandan Pulsar y Soltar juntos), y solo si no se
- *   juntaron con el otro mientras estaban presionados; así Vista + Menú abre el menú rápido y nada más, sin importar cuál
- *   se presionó primero (Menú solo abre el menú lateral).
- * - Mantener Vista: se mantiene [TiemposMantener.MenuRapido] ms (mientras, [mantenido] dice cuánto va); soltarlo antes
- *   cuenta como un toque de Vista (al soltarlo).
- * - L3 + R3: las dos palancas a la vez; salen sus Soltar para que lo que cada una mantenida hace (música, imagen en
- *   imagen) se cancele.
- * - LB + RB + Abajo: Abajo se pulsa con LB y RB ya presionados; ese Abajo no mueve el enfoque.
  */
 class MezcladorControles(private val zonaMuerta: () -> Float = { ZonaMuertaDeFabrica }) {
     private val antes = mutableSetOf<Boton>()
@@ -60,25 +49,11 @@ class MezcladorControles(private val zonaMuerta: () -> Float = { ZonaMuertaDeFab
     private val ultimaRepeticion = HashMap<Boton, Long>()
     private var palancaX = 0
     private var palancaY = 0
-    /** Vista y Menú presionados en la lectura anterior y los que ya se usaron en la combinación (no cuentan al soltarlos). */
-    private val toquesAntes = mutableSetOf<Boton>()
-    private val gastados = mutableSetOf<Boton>()
-    private var vistaDesde = 0L
-    private var parejaActiva = false
-    private var abajoGastado = false
-    private var comboAntes: CombinacionMenuRapido? = null
-
-    /** La combinación que abre el menú rápido (se lee en cada lectura: cambia al momento desde Configuración). */
-    var combinacion: () -> CombinacionMenuRapido = { CombinacionMenuRapido.VistaMenu }
 
     /** Palanca derecha de lo último leído (la usa el puntero). */
     var derechaX = 0f
         private set
     var derechaY = 0f
-        private set
-
-    /** Lo que se está manteniendo para abrir el menú rápido (Mantener Vista); null si nada. */
-    var mantenido: Mantenido? = null
         private set
 
     /** Los eventos de este instante ([ahoraMs]: reloj en milisegundos). */
@@ -107,56 +82,6 @@ class MezcladorControles(private val zonaMuerta: () -> Float = { ZonaMuertaDeFab
         if (palancaY > 0) ahora += Boton.Arriba
         if (palancaY < 0) ahora += Boton.Abajo
         val eventos = mutableListOf<EventoEntrada>()
-        fun toque(b: Boton) {
-            eventos += EventoEntrada(b, TipoEvento.Pulsar, Aparato.Control)
-            eventos += EventoEntrada(b, TipoEvento.Soltar, Aparato.Control)
-        }
-
-        // la combinación del menú rápido; si cambió, se empieza de cero
-        val combo = combinacion()
-        if (combo != comboAntes) {
-            comboAntes = combo
-            toquesAntes.clear(); gastados.clear(); parejaActiva = false; abajoGastado = false; mantenido = null
-        }
-        // los botones que cuentan al soltarse (porque pueden ser parte de la combinación)
-        val delToque = when (combo) {
-            CombinacionMenuRapido.VistaMenu -> setOf(Boton.Vista, Boton.Menu)
-            CombinacionMenuRapido.MantenerVista -> setOf(Boton.Vista)
-            else -> emptySet()
-        }
-        val toques = ahora.filterTo(mutableSetOf()) { it in delToque }
-        ahora -= delToque
-        when (combo) {
-            CombinacionMenuRapido.VistaMenu -> if (toques.containsAll(delToque)) { ahora += Boton.MenuRapido; gastados += delToque }
-            CombinacionMenuRapido.MantenerVista -> {
-                if (Boton.Vista in toques) {
-                    if (Boton.Vista !in toquesAntes) vistaDesde = ahoraMs
-                    if (Boton.Vista !in gastados && ahoraMs - vistaDesde >= TiemposMantener.MenuRapido) {
-                        toque(Boton.MenuRapido)
-                        gastados += Boton.Vista
-                    }
-                    mantenido = if (Boton.Vista in gastados) null else Mantenido("menuRapido", "Menú rápido", vistaDesde, TiemposMantener.MenuRapido)
-                } else mantenido = null
-            }
-            CombinacionMenuRapido.L3R3 -> {
-                if (Boton.L3 in ahora && Boton.R3 in ahora && !parejaActiva) { parejaActiva = true; toque(Boton.MenuRapido) }
-                if (parejaActiva) {
-                    if (Boton.L3 !in ahora && Boton.R3 !in ahora) parejaActiva = false
-                    else { ahora -= Boton.L3; ahora -= Boton.R3 }
-                }
-            }
-            CombinacionMenuRapido.LbRbAbajo -> {
-                if (Boton.Abajo !in ahora) abajoGastado = false
-                else if (!abajoGastado && Boton.Abajo !in antes && Boton.LB in ahora && Boton.RB in ahora) { toque(Boton.MenuRapido); abajoGastado = true }
-                if (abajoGastado) ahora -= Boton.Abajo
-            }
-        }
-        for (b in toquesAntes - toques) {
-            if (b !in gastados) toque(b)
-            gastados -= b
-        }
-        toquesAntes.clear(); toquesAntes += toques
-
         for (b in ahora - antes) { eventos += EventoEntrada(b, TipoEvento.Pulsar, Aparato.Control); desde[b] = ahoraMs; ultimaRepeticion[b] = ahoraMs }
         for (b in antes - ahora) { eventos += EventoEntrada(b, TipoEvento.Soltar, Aparato.Control); desde.remove(b) }
         for (b in ahora intersect antes) {

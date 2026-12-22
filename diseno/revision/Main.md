@@ -41,7 +41,7 @@
 - [ ] Botón: Reanudar The Last of Us — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
 - [x] ÚLTIMA CANCIÓN · MÚSICA Luces de neón Los Satélites · 1:42 de 3:58
 - [ ] Botón: Reproducir Luces de neón — botón sin texto (solo ícono): medir.py compara el ícono por su número, no su nombre; revisar a ojo
-- [x] A Elegir B Atrás Y Buscar Vista + Menú Menú rápido Guía Menú principal
+- [x] A Elegir B Atrás Y Buscar Guía Menú principal
 
 ## Comportamiento
 

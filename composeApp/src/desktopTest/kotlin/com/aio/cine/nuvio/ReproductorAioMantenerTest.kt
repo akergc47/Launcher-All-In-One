@@ -22,7 +22,6 @@ class ReproductorAioMantenerTest {
 
     @AfterTest fun limpiar() {
         ReproductorAio.imagenEnImagenPosible = false
-        ReproductorAio.menuAbierto = false
         ReproductorAio.opcionesVentanita = false
         ReproductorAio.alEvento = { _, _, _ -> }
         ReproductorAio.extra = {}
@@ -55,7 +54,7 @@ class ReproductorAioMantenerTest {
         val j = leer(ReproductorAio.agregarA("{\"title\":\"x\"}", ReproductorAio.json()))
         assertEquals("x", j.texto("title"))
         val aio = j.getValue("aio").jsonObject
-        assertTrue(aio.texto("acento").matches(Regex("#[0-9A-F]{6}")))
+        assertEquals(setOf("activo", "factor", "fps"), aio.getValue("ls").jsonObject.keys, "la insignia de 60 FPS")
         assertEquals(2, aio.getValue("aspecto").jsonPrimitive.int, "lo que pone el reproductor abierto")
         assertEquals(setOf("aio"), leer(ReproductorAio.agregarA("{}", "{}")).keys)
     }
@@ -68,7 +67,7 @@ class ReproductorAioMantenerTest {
         assertTrue(ReproductorAio.evento("mpvReply", 7.0), "las respuestas de mpv son de AIO")
         assertFalse(ReproductorAio.evento("seekTo", 1.0), "lo de Nuvio sigue su camino")
         assertEquals(listOf(Triple("aioEstiloNombre", "mio-1|Mi | estilo", 0.0), Triple("aioRetardo", "", -250.0), Triple("mpvReply", "", 7.0)), vistos)
-        ReproductorAio.evento("aioMenu", 1.0); ReproductorAio.evento("aioOpcionesVentanita", 1.0)
-        assertTrue(ReproductorAio.menuAbierto && ReproductorAio.opcionesVentanita)
+        ReproductorAio.evento("aioOpcionesVentanita", 1.0)
+        assertTrue(ReproductorAio.opcionesVentanita)
     }
 }

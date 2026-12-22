@@ -104,7 +104,7 @@ fun PaginaAjustesMusica(motor: MotorMusica, entrada: Int) {
         6 -> PaginaAspectoMusica(a) { e -> cambiar { it.copy(estilo = e) } }
         else -> {
             Texto(
-                "El mini reproductor se abre desde cualquier parte de AIO manteniendo L3 (la tecla M) o en la fila de Música del menú rápido. Se cierra con B o igual que se abrió.",
+                "El mini reproductor se abre desde cualquier parte de AIO manteniendo L3 (la tecla M). Se cierra con B o igual que se abrió.",
                 texto(13.sp, color = AioColores.TextoSecundario),
             )
             Grupo("Audio") {

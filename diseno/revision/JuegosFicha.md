@@ -105,7 +105,7 @@
 - [ ] 4 Pista 4 · Persecución 3:22 — dx +0.0 px, dy -1.0 px (medir.py) en «Pista 4 · Persecución»; dx +0.0 px, dy -1.0 px (medir.py) en «3:22»
 - [ ] 5 Pista 5 · Atardecer 5:10 — dx +0.0 px, dy -1.0 px (medir.py) en «Pista 5 · Atardecer»; dx +0.0 px, dy -1.0 px (medir.py) en «5:10»
 - [x] Abriendo la carpeta del juego D:\SteamLibrary\steamapps\common\Red Dead Redemption 2 · RDR2.exe
-- [ ] Iniciando Red Dead Redemption 2… Steam · la música se pausa sola · Vista + Menú abre el menú rápido — dx +0.0 px, dy -0.8 px (medir.py) en «Steam · la música se pausa sola · Vista + Menú abre el menú rápido»; dx +0.0 px, dy -0.8 px (medir.py) en «Iniciando Red Dead Redemption 2…»
+- [ ] Iniciando Red Dead Redemption 2… Steam · la música se pausa sola — dx +0.0 px, dy -0.8 px (medir.py) en «Steam · la música se pausa sola»; dx +0.0 px, dy -0.8 px (medir.py) en «Iniciando Red Dead Redemption 2…»
 
 ## Comportamiento
 

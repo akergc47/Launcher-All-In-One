@@ -43,7 +43,7 @@ const Muestra = {
       ...Array.from({ length: 60 }, (_, i) => fuente(2 + i, ["NoTorrent", "Peerflix"][i % 2], `[TB⚡] ${["NoTorrent", "Peerflix"][i % 2]} ${i % 3 ? "1080p" : "2160p"}`, "📦 WEB-DL 🎞️ HEVC 📺 iTunes\n🌐 Inglés", { badges: [i % 3 ? "1080p" : "4K", "HEVC"].map(sello), formattedSize: `${(3 + i / 7).toFixed(1)} GB` })),
     ],
     aio: {
-      acento: "#7C5CFF", pip: true, miniaturas: true, bateria: 82, brillo: 60, saltarIntro: true, ls: { disponible: true, activo: false, enMenu: true, factor: 2, pausa: false, fps: 23.976 },
+      pip: true, miniaturas: true, ls: { activo: false, factor: 2, fps: 23.976 },
       ajustes: { paso: 10, horaFin: true, horaActual: true, vistaPrevia: true, segmentos: true, datosEncima: false, mantenerAcelera: true, gestosMouse: true, estadoCarga: true, recordarAudio: false, porDispositivo: false, botones: ["pip", "episodios", "fuentes", "subtitulos", "audio", "velocidad"] },
       aspecto: 0, retardo: 0, ganancia: 0, suave: false, dialogo: 0, salidas: ["Predeterminada del sistema", "Altavoces (Realtek)", "Audífonos (WH-1000XM5)"], salida: 0, estilos: [["transparente", "Fondo transparente"], ["contorno", "Contorno negro"], ["caja", "Caja negra"]].map(([id, nombre]) => ({ id, nombre })), estilo: "transparente", nombreSugerido: "Mi estilo 1", grosor: 2, lugarSecundario: 0,
       segmentos: [{ desde: 0, hasta: 0, tipo: "intro" }, { desde: 7900000, hasta: 8700000, tipo: "outro" }],

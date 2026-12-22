@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.border
-import com.aio.ui.medida
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -193,17 +191,12 @@ class DatosControl(
     val vibra: Boolean = true,
     /** El botón A del control activo («A», «✕», «B»). */
     val botonA: String = "A",
-    /** La combinación que abre el menú rápido, con los botones del control activo («Vista + Menú», «Crear + Opciones», «− y +», «L3 + R3»…). */
-    val menuRapido: String = "Vista + Menú",
-    /** Lo que dice la combinación elegida debajo del nombre (para quien no la conoce). */
-    val menuRapidoNota: String = "Funciona también dentro de los juegos",
 )
 
 class AccionesControl(
     val alCambiarAtajo: () -> Unit = {},
     val alCambiarIconos: () -> Unit = {},
     val alCambiarTeclado: (Boolean) -> Unit = {},
-    val alCambiarCombinacion: () -> Unit = {},
     val alCambiarVibracion: (Boolean) -> Unit = {},
 )
 
@@ -250,10 +243,6 @@ fun PrimerInicioControl(
             ColumnaCss(Modifier.flexCss(crecer = 1f, base = 380.dp)) {
                 ColumnaCss(Modifier.tarjeta().padding(vertical = 4.dp, horizontal = 6.dp)) {
                     FilaPlana(
-                        "Abrir el menú rápido", datos.menuRapidoNota,
-                        Modifier.accion("combinacion", 12.dp, alElegir = acciones.alCambiarCombinacion),
-                    ) { KbdFila(datos.menuRapido) }
-                    FilaPlana(
                         "Íconos de botones", "Cambian solos según tu control",
                         Modifier.accion("iconos", 12.dp, alElegir = acciones.alCambiarIconos),
                     ) { Texto(datos.iconos, texto(12.sp, FontWeight.Bold), sinCorte = true) }
@@ -266,7 +255,6 @@ fun PrimerInicioControl(
                         "Vibración al navegar", datos.vibracion,
                         Modifier.accion("vibracion", 12.dp) { acciones.alCambiarVibracion(datos.vibracion == "Apagada") },
                     ) { Interruptor(datos.vibracion != "Apagada") }
-                    FilaPlana("Atajo con teclado", "Abrir el menú rápido") { KbdFila("Alt + Q") }
                     FilaPlana(
                         "Atajo de Lossless Scaling", if (datos.capturandoAtajo) "Presiona la combinación · Esc cancela" else "El mismo que tienes en Lossless Scaling",
                         Modifier.accion("atajoLossless", 12.dp, alElegir = acciones.alCambiarAtajo),
@@ -275,17 +263,6 @@ fun PrimerInicioControl(
             }
         }
     }
-}
-
-/** «.kbd» de las filas del paso 6: 28 de alto y relleno 0 10. */
-@Composable
-private fun KbdFila(etiqueta: String) {
-    val borde = com.aio.ui.bordeCss(1.5.dp)
-    CajaCss(
-        Modifier.medida("caja", "kbd").height(28.dp)
-            .border(borde, AioColores.TextoSecundario, RoundedCornerShape(999.dp)).padding(horizontal = 10.dp + borde),
-        alineacion = androidx.compose.ui.Alignment.Center,
-    ) { Texto(etiqueta, texto(11.sp, FontWeight.Bold), sinCorte = true) }
 }
 
 /** Una fila del resumen de «¡Todo listo!». */

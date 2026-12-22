@@ -239,7 +239,7 @@ internal fun MenuCrearMusica(motor: MotorMusica, estado: EstadoMusica) {
     AnotarMapa(estado, mapa)
     ManejarMapa(mapa) { e ->
         if (e.tipo == TipoEvento.Pulsar && e.boton == BotonEntrada.B) { estado.menuCrear = false; true }
-        else e.boton != BotonEntrada.Guia && e.boton != BotonEntrada.Menu && e.boton != BotonEntrada.MenuRapido
+        else e.boton != BotonEntrada.Guia && e.boton != BotonEntrada.Menu
     }
     @Composable
     fun Fila(texto: String, icono: ImageVector, clave: String, alElegir: () -> Unit) = Row(

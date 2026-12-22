@@ -198,7 +198,7 @@ class EstadoMusica {
     fun filtroCanciones(clave: String): FiltroCanciones = filtrosCanciones[clave] ?: FiltroCanciones()
     fun filtroTarjetas(clave: String): FiltroTarjetas = filtrosTarjetas[clave] ?: FiltroTarjetas()
 
-    /** Abre el mini reproductor (L3 o M mantenidos, el menú rápido). false (sin hacer nada) si Música no tiene nada cargado. */
+    /** Abre el mini reproductor (L3 o M mantenidos). false (sin hacer nada) si Música no tiene nada cargado. */
     fun abrirMini(hayCancion: Boolean): Boolean {
         if (!hayCancion) return false
         miniAbierto = true

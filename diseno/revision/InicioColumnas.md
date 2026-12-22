@@ -43,7 +43,7 @@
 - [ ] Noticias 24 Noticiero de la noche — no aparece en la app (medir.py) en «Noticiero de la noche»; no aparece en la app (medir.py) en «Noticias 24»
 - [ ] Cine Clásico El último faro — no aparece en la app (medir.py) en «El último faro»; no aparece en la app (medir.py) en «Cine Clásico»
 - [ ] Deportes hoy 3 en vivo — quitado de la app por decisión (TV en vivo o Navegador); no se reintroduce
-- [x] Izq. · Der. Columna A Abrir Y Buscar Vista + Menú Menú rápido
+- [x] Izq. · Der. Columna A Abrir Y Buscar
 
 ## Comportamiento
 

@@ -60,7 +60,7 @@
 - [x] The Last of Us T1 E3 · faltan 24 min
 - [x] CONTROL
 - [x] DualSense 70 % · USB-C
-- [x] A Abrir Mantener A Mover o quitar widgets Y Buscar Vista + Menú Menú rápido
+- [x] A Abrir Mantener A Mover o quitar widgets Y Buscar
 - [x] Editar panel
 
 ## Comportamiento

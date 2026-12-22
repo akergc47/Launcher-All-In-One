@@ -264,17 +264,6 @@ class EstilosMusicaTest {
         assertFalse(m.miniAbierto, "un clic fuera sí")
     }
 
-    @Test fun elMiniSeAbreDesdeElMenuRapido() = PruebaMusica.probar(EstiloMusica.Tarjetas, seccion = Seccion.Inicio) {
-        aio.menuRapido = com.aio.app.AperturaMenuRapido(edicion = false, previa = null, conControl = true)
-        cuadros()
-        // el botón del mini está en la fila de Música, arriba a la derecha de «siguiente»: se llega subiendo desde los accesos
-        repeat(12) { boton(Boton.Arriba) }
-        repeat(4) { boton(Boton.Derecha) }
-        boton(Boton.A)
-        assertNull(aio.menuRapido, "el menú rápido se cierra")
-        assertTrue(m.miniAbierto, "y sale el mini reproductor")
-    }
-
     // ───────────── Teclado, mouse y el cambio de estilo
 
     @Test fun conElTecladoTambien() = PruebaMusica.enCadaEstilo { es ->

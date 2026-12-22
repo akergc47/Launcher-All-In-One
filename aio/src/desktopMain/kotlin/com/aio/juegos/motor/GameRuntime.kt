@@ -51,28 +51,6 @@ internal object GameProcesses {
     }
 
     fun running(game: Game, processes: List<RunningProcess> = snapshot()): List<RunningProcess> = processes.filter { matches(game, it) }
-
-    /** Ends the game's processes (and their children): politely first, then forcibly. */
-    fun stop(pids: Collection<Long>) {
-        pids.forEach { pid ->
-            ProcessHandle.of(pid).ifPresent { handle ->
-                handle.descendants().forEach { runCatching { it.destroy() } }
-                runCatching { handle.destroy() }
-            }
-        }
-        Thread.sleep(1_500)
-        pids.forEach { pid ->
-            ProcessHandle.of(pid).ifPresent { handle ->
-                if (handle.isAlive) {
-                    if (WinEnv.isWindows) {
-                        ProcessRunner.run(listOf("taskkill", "/PID", pid.toString(), "/T", "/F"), 10)
-                    } else {
-                        handle.destroyForcibly()
-                    }
-                }
-            }
-        }
-    }
 }
 
 /** Splits a command-line argument string, keeping "quoted parts" together. */
@@ -198,8 +176,6 @@ internal class PlaytimeMonitor(
     val activeGameIds: Set<String> get() = active.keys.toSet()
 
     fun pidsOf(gameId: String): Set<Long> = active[gameId]?.pids.orEmpty()
-
-    fun startedAt(gameId: String): Long? = active[gameId]?.startMs
 
     /** Tells the monitor a game was just launched, so it polls faster until the game shows up. */
     fun expect(gameId: String) {

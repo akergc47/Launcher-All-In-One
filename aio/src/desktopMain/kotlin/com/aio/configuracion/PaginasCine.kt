@@ -156,19 +156,14 @@ private val PasosPerfil = listOf(
     "Escalado: Off. En video, el escalado da resultados irregulares según los reportes; aquí solo se generan fotogramas.",
     "Captura: prueba WGC y DXGI y deja la que no parpadee.",
     "Cierra overlays (Steam, Discord, grabación, RTSS). Un overlay encima puede cortar la generación de fotogramas.",
-    "Si al adelantar o cambiar de episodio se pierde el efecto, toca otra vez «60 FPS (LS)» en el menú rápido.",
+    "Si al adelantar o cambiar de episodio se pierde el efecto, presiona tu atajo de Lossless Scaling en el teclado.",
 )
 
 @Composable
 fun Pagina60Fps(p: PreferenciasJuegos, atajo: String, capturando: Boolean, acciones: AccionesSesentaFps = AccionesSesentaFps()) {
     val acento = LocalAioTema.current.acento
     TituloPaginaCine("60 FPS con Lossless Scaling")
-    GrupoCine("Menú rápido") {
-        FilaCineBase(
-            AioIconos.i029, "Mostrar «60 FPS (LS)» en el menú rápido",
-            "Aparece en la fila Cine del menú rápido mientras ves una película o serie", linea = true,
-            Modifier.accion("ls:menu", 12.dp) { p.losslessCineEnMenu = !p.losslessCineEnMenu },
-        ) { Interruptor(p.losslessCineEnMenu) }
+    GrupoCine("Al ver una película o serie") {
         FilaCineBase(
             AioIconos.Reproducir, "Activar al empezar una película o serie", "AIO envía el atajo cuando el reproductor ya está en pantalla", linea = true,
             Modifier.accion("ls:auto", 12.dp) { p.losslessCineAlEmpezar = !p.losslessCineAlEmpezar },
@@ -222,21 +217,6 @@ fun Pagina60Fps(p: PreferenciasJuegos, atajo: String, capturando: Boolean, accio
                 )
                 BotonCine("Abrir Lossless Scaling", "ls:abrir", alElegir = acciones.alAbrirLossless)
             }
-        }
-    }
-    ColumnaCss(separacion = 8.dp) {
-        EtiquetaGrupo("Menú rápido y Lossless Scaling juntos (sin probar)")
-        ColumnaCss(Modifier.fillMaxWidth().tarjeta().padding(vertical = 12.dp, horizontal = 16.dp), separacion = 6.dp) {
-            val familia = com.aio.ui.GlifosBotones.Local.current
-            val combinacion = com.aio.ui.GlifosBotones.Combinacion.current
-            Texto(
-                com.aio.ui.GlifosBotones.texto("Al abrir el menú rápido (Vista + Menú), AIO envía el atajo para pausar Lossless Scaling, así el menú no se deforma ni se genera encima. Al cerrarlo, lo reactiva. Puede verse un parpadeo breve al cambiar de estado.", familia, combinacion),
-                texto(12.sp, color = AioColores.TextoVidrio, interlineado = 18.sp),
-            )
-            Texto(
-                "La combinación del menú rápido (${com.aio.ui.GlifosBotones.combinacion(combinacion, familia)}) la atrapa AIO antes que Cine: el reproductor no recibe sus botones (por ejemplo Menú para Episodios o Vista para Fuentes) cuando la haces.",
-                texto(12.sp, color = AioColores.Apagado),
-            )
         }
     }
 }

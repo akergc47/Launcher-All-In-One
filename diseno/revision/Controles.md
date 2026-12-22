@@ -44,8 +44,6 @@
 - [ ] {{bLR}} Pestaña anterior / siguiente — es una plantilla de la ilustración ({{…}}), no texto real
 - [ ] {{bG}} Menú principal — es una plantilla de la ilustración ({{…}}), no texto real
 - [ ] Combinaciones — medir.py no encuentra este texto en la ilustración (puede estar oculto o en otro estado)
-- [ ] {{combo}} Menú rápido (también dentro de los juegos) — es una plantilla de la ilustración ({{…}}), no texto real
-- [ ] {{hold}} Editar el menú rápido — es una plantilla de la ilustración ({{…}}), no texto real
 - [ ] Control activo · lo que configuras aquí {{padName}} {{padInfo}} — es una plantilla de la ilustración ({{…}}), no texto real
 - [x] Probar vibración
 - [x] Probar botones

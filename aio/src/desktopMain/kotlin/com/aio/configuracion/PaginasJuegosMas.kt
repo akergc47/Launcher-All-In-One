@@ -18,7 +18,6 @@ import com.aio.juegos.PreferenciasJuegos
 import com.aio.ui.AioColores
 import com.aio.ui.AioIconos
 import com.aio.ui.CajaCss
-import com.aio.ui.GlifosBotones
 import com.aio.ui.ColumnaCss
 import com.aio.ui.FilaCss
 import com.aio.ui.Texto
@@ -28,8 +27,7 @@ import com.aio.ui.tarjeta
 import com.aio.ui.texto
 
 /*
- * Páginas sin ilustración propia (Juegos › Tiendas, Mientras juegas, Horas y calificaciones; Controles y atajos ›
- * Menú rápido). Usan las mismas filas que «Biblioteca y portadas»; las tiendas, las del paso de tiendas del primer
+ * Páginas sin ilustración propia (Juegos › Tiendas, Mientras juegas, Horas y calificaciones). Usan las mismas filas que «Biblioteca y portadas»; las tiendas, las del paso de tiendas del primer
  * inicio (PrimerInicioTiendas). Solo traen ajustes que ya funcionan.
  */
 
@@ -122,40 +120,6 @@ fun PaginaTiendas(
         }
     }
     Nota("Tu cuenta de Steam (juegos no instalados y amigos) y las portadas de SteamGridDB usan claves gratis: se ponen en Cuentas y claves.")
-}
-
-/**
- * Controles y atajos › Menú rápido: la combinación que lo abre, si se abre encima de los juegos y sus accesos (se editan en el propio menú).
- */
-@Composable
-fun PaginaMenuRapido(
-    p: PreferenciasJuegos,
-    /** Cuántos accesos tiene el menú ahora. */
-    accesos: Int = 14,
-    alEditarAccesos: () -> Unit = {},
-    alRestablecer: () -> Unit = {},
-    /** La combinación del control que abre (y cierra) el menú rápido, y el cambio a la siguiente. */
-    combinacion: com.aio.entrada.CombinacionMenuRapido = com.aio.entrada.CombinacionMenuRapido.VistaMenu,
-    alCambiarCombinacion: () -> Unit = {},
-) {
-    Grupo("Menú rápido") {
-        FilaValor(
-            "combinacionMenuRapido", AioIconos.Teclado, "Combinación para abrirlo",
-            combinacion.explicacion + " Alt + Q en el teclado siempre lo abre. Se escucha también con un juego al frente: elige una que tu juego no use.",
-            GlifosBotones.combinacion(combinacion, GlifosBotones.Local.current), alCambiarCombinacion,
-        )
-        FilaSi(
-            "menuSobreJuegos", AioIconos.Juegos, "Abrirlo encima de los juegos",
-            "Con un juego al frente se abre a la derecha, sin salir del juego (en pantalla completa exclusiva Windows puede taparlo)",
-            p.menuSobreJuegos,
-        ) { p.menuSobreJuegos = it }
-        FilaValor(
-            "editarAccesos", AioIconos.Cuadricula, "Accesos del menú",
-            "$accesos accesos. También se editan manteniendo A en el menú: mover, quitar y agregar",
-            "Editar", alEditarAccesos,
-        )
-        FilaValor("restablecerAccesos", AioIconos.Deshacer, "Restablecer los accesos", "Los de fábrica, en su orden", "Restablecer", alRestablecer)
-    }
 }
 
 /**
