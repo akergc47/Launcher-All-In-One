@@ -86,6 +86,10 @@ class VideoMpv(
     var hayImagen by mutableStateOf(false)
         private set
 
+    /** Llegó al final y se quedó en su último cuadro (solo con «keep-open»). */
+    var enElFinal by mutableStateOf(false)
+        private set
+
     val disponible: Boolean get() = iniciar() != null
 
     /** El tamaño en que mpv entrega cada cuadro (con barras negras si el video no es de esa proporción). */
@@ -148,6 +152,7 @@ class VideoMpv(
     fun abrir(ruta: String, volumen: Int, inicioPorciento: Int = 0, /** El sonido, si viene aparte. */ audio: String? = null, subtitulos: String? = null): Boolean {
         val c = iniciar() ?: run { estado = EstadoVideo.Fallo; mensaje = "No se encontró libmpv para el video."; return false }
         hayImagen = false
+        enElFinal = false
         fotograma = null
         posicionMs = 0
         duracionMs = 0
@@ -166,6 +171,13 @@ class VideoMpv(
 
     fun volumen(v: Int) = poner("volume", v.coerceIn(0, 100).toString())
     fun pausar(pausa: Boolean) = poner("pause", if (pausa) "yes" else "no")
+
+    /** Otra vez desde el principio, sin volver a abrirlo. */
+    fun volverAlInicio() {
+        val c = ctx ?: return
+        lib?.mpv_command(c, arrayOf("seek", "0", "absolute", null))
+        pausar(false)
+    }
 
     fun detener() {
         val c = ctx ?: return
@@ -208,6 +220,7 @@ class VideoMpv(
             if (estado == EstadoVideo.Reproduciendo && ahora - ultimoAviso >= 100) {
                 ultimoAviso = ahora
                 leer(l, c, "time-pos")?.toDoubleOrNull()?.let { posicionMs = (it * 1000).toLong() }
+                if (opcionesExtra["keep-open"] == "yes") enElFinal = leer(l, c, "eof-reached") == "yes"
                 leer(l, c, "duration")?.toDoubleOrNull()?.let { duracionMs = (it * 1000).toLong() }
             }
         }

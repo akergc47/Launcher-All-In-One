@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -22,29 +23,35 @@ internal const val DuracionDeslizarMs = 340
 
 /**
  * El Inicio y Juegos, uno encima del otro: al bajar del Inicio (EstadoAio.bajarABiblioteca) sube él mientras la Biblioteca sube
- * a ocupar su lugar, y al revés al volver. Es ligero: las dos pantallas ya dibujadas solo se corren (graphicsLayer, sin volver a
- * componerlas) y nada más mientras dura; el resto del tiempo existe una sola. Al cambiar de sección de otra forma (el menú
- * lateral) no hay movimiento.
+ * a ocupar su lugar, y al revés al volver. Al cambiar de sección de otra forma (el menú lateral) no hay movimiento.
  */
 @Composable
-internal fun DeslizarInicioYBiblioteca(estado: EstadoAio, inicio: @Composable () -> Unit, juegos: @Composable () -> Unit) {
-    val enJuegos = estado.seccion == Seccion.Juegos
-    val moviendo = estado.deslizando
-    // 0: el Inicio; 1: la Biblioteca
-    val avance = remember { Animatable(if (enJuegos && !moviendo) 1f else 0f) }
-    LaunchedEffect(enJuegos, moviendo) {
-        val destino = if (enJuegos) 1f else 0f
+internal fun DeslizarInicioYBiblioteca(estado: EstadoAio, inicio: @Composable () -> Unit, juegos: @Composable () -> Unit) =
+    DeslizarPantallas(estado.seccion == Seccion.Juegos, estado.deslizando, { estado.deslizando = false }, inicio, juegos)
+
+/**
+ * Dos pantallas, una encima de la otra: [enSegunda] dice cuál se ve y, con [moviendo], una sube mientras la otra ocupa su lugar
+ * (al volver, al revés). Es ligero: las dos ya dibujadas solo se corren (graphicsLayer, sin volver a componerlas) y nada más
+ * mientras dura; el resto del tiempo existe una sola.
+ */
+@Composable
+internal fun DeslizarPantallas(enSegunda: Boolean, moviendo: Boolean, alTerminar: () -> Unit, primera: @Composable () -> Unit, segunda: @Composable () -> Unit) {
+    val terminar by androidx.compose.runtime.rememberUpdatedState(alTerminar)
+    // 0: la primera; 1: la segunda
+    val avance = remember { Animatable(if (enSegunda != moviendo) 1f else 0f) }
+    LaunchedEffect(enSegunda, moviendo) {
+        val destino = if (enSegunda) 1f else 0f
         if (!moviendo) { avance.snapTo(destino); return@LaunchedEffect }
         // la pantalla que llega se compone en el primer cuadro (el más pesado): el movimiento empieza después
         withFrameNanos { }
         withFrameNanos { }
         avance.animateTo(destino, tween(DuracionDeslizarMs, easing = FastOutSlowInEasing))
-        estado.deslizando = false
+        terminar()
     }
-    DisposableEffect(Unit) { onDispose { estado.deslizando = false } }
+    DisposableEffect(Unit) { onDispose { terminar() } }
     Box(Modifier.fillMaxSize().clipToBounds()) {
-        if (!enJuegos || moviendo) Box(Modifier.fillMaxSize().graphicsLayer { translationY = if (moviendo) -avance.value * size.height else 0f }) { inicio() }
-        if (enJuegos || moviendo) Box(Modifier.fillMaxSize().graphicsLayer { translationY = if (moviendo) (1f - avance.value) * size.height else 0f }) { juegos() }
+        if (!enSegunda || moviendo) Box(Modifier.fillMaxSize().graphicsLayer { translationY = if (moviendo) -avance.value * size.height else 0f }) { primera() }
+        if (enSegunda || moviendo) Box(Modifier.fillMaxSize().graphicsLayer { translationY = if (moviendo) (1f - avance.value) * size.height else 0f }) { segunda() }
     }
     // mientras se deslizan, los botones no llegan a ninguna de las dos (soltar sí)
     ManejarEntrada(activo = moviendo, encima = true) { it.tipo != TipoEvento.Soltar }

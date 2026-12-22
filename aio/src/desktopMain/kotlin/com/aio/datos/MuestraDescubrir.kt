@@ -54,4 +54,21 @@ object MuestraDescubrir {
         degradado = listOf(0f to Color(0xFF2E4A7A), 0.55f to Color(0xFF3D2E7A), 1f to Color(0xFF0B0D12)),
         id = "clair-obscur-expedition-33",
     )
+
+    /** La página de un juego de ejemplo (diseño V). */
+    val pagina = com.aio.juegos.DatosPaginaFuente(
+        id = "hades-ii", nombre = "Hades II", recuadros = listOf("Supergiant", "Steam", "PEGI 16"), categorias = "Acción · Roguelike",
+        descripcion = "Melinoë, princesa del inframundo, lucha por romper la maldición de Cronos y llegar a la cima del Olimpo. Cada intento mejora tu arsenal, tus aliados y tus bendiciones.",
+        acerca = "Texto de ejemplo: el universo del juego, quién eres y qué buscas.\n\n• Un combate que cambia en cada intento\n• Un mundo que se descubre poco a poco",
+        fuentes = 3, comprar = "Comprar · $ 201 en Steam",
+        datos = listOf(
+            "Editor" to "Supergiant Games", "Desarrollador" to "Supergiant Games", "Lanzamiento" to "2025", "Historia principal" to "—", "Completarlo al 100 %" to "—",
+            "Reseñas en Steam" to "95 % positivas", "Precio más bajo" to "$ 201 · Steam", "Tamaño" to "18 GB", "Similares" to "10 juegos",
+        ).map { (t, v) -> com.aio.juegos.DatoPagina(t, v, "similares".takeIf { t == "Similares" }) },
+        capturas = (1..8).map { com.aio.juegos.motor.CapturaJuego("", "") },
+        tiendas = listOf(
+            com.aio.juegos.PrecioEnTienda("Steam", 201.0, "", oferta = true, menor = true), com.aio.juegos.PrecioEnTienda("GOG", null, ""),
+            com.aio.juegos.PrecioEnTienda("Epic", 335.0, "", aprox = true), com.aio.juegos.PrecioEnTienda("Xbox", null, ""),
+        ),
+    )
 }

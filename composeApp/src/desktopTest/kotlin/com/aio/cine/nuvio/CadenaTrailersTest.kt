@@ -67,6 +67,21 @@ class CadenaTrailersTest {
         assertTrue(f.busquedas.isEmpty())
     }
 
+    @Test fun elTrailerDeUnVideojuegoSoloSiEstaEnTuIdioma() {
+        val f = Falsas(youtube = {
+            listOf(
+                VideoEncontrado("inglesingle", "Hades II - Launch Trailer | PS5 Games", "x", 90), VideoEncontrado("gameplaygam", "Hades II Gameplay en español latino", "x", 200),
+                VideoEncontrado("latinolatin", "Hades II - Tráiler de lanzamiento en Español Latino | Nintendo Switch 2", "x", 95), VideoEncontrado("otrojuegoxx", "Hades | Tráiler oficial latino", "x", 95),
+            )
+        })
+        val c = CadenaTrailers(f)
+        assertEquals(listOf("latinolatin"), runBlocking { c.buscarJuego("Hades II", 2025, "es-419") })
+        runBlocking { c.buscarJuego("Hades II", 2025, "es-419") }
+        assertEquals(1, f.busquedas.size, "se recuerda")
+        f.youtube = { listOf(VideoEncontrado("inglesingle", "Celeste - Official Trailer", "x", 90)) }
+        assertEquals(emptyList(), runBlocking { c.buscarJuego("Celeste", 2018, "es-419") }, "sin uno en español queda el de Steam")
+    }
+
     @Test fun seRecuerdaTambienQueNoTiene() {
         var hora = 1_000_000L
         val archivo = File.createTempFile("trailers", ".json").apply { delete(); deleteOnExit() }

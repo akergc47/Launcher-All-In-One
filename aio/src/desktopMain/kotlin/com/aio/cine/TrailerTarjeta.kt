@@ -59,7 +59,15 @@ interface VideoTarjeta {
     val acabado: Boolean
     val posicionMs: Long
     val cuadro: ImageBitmap?
+    /** 0: todavía no se sabe. */
+    val duracionMs: Long get() = 0L
+    /** No se pudo abrir o se cortó. */
+    val fallo: Boolean get() = false
     fun correr()
+    /** Se queda en el cuadro que se ve. */
+    fun pausar() = Unit
+    /** Otra vez desde el principio (solo los de los juegos, que no se cierran al llegar al final). */
+    fun volverAlInicio() = Unit
     /** Suelta todo (puede tardar: fuera de la interfaz). */
     fun cerrar()
 }
@@ -81,10 +89,14 @@ class VideoTarjetaMpv(rutaLibmpv: () -> String?, opciones: Map<String, String> =
     }
     override fun volumen(v: Int) = video.volumen(v)
     override val listo get() = video.hayImagen
-    override val acabado get() = video.estado == EstadoVideo.Fallo || video.estado == EstadoVideo.Terminado
+    override val acabado get() = video.estado == EstadoVideo.Fallo || video.estado == EstadoVideo.Terminado || video.enElFinal
+    override val fallo get() = video.estado == EstadoVideo.Fallo
+    override val duracionMs get() = video.duracionMs
     override val posicionMs get() = video.posicionMs
     override val cuadro get() = video.fotograma
     override fun correr() = video.pausar(false)
+    override fun pausar() = video.pausar(true)
+    override fun volverAlInicio() = video.volverAlInicio()
     override fun cerrar() = video.cerrar()
 }
 
@@ -104,7 +116,7 @@ internal const val TrailerCortoMs = 40_000L
 internal const val BuscarTrailerMs = 700L
 
 /** Uno a la vez: el que sigue espera a que el de antes se haya cerrado. */
-private val uno = Mutex()
+internal val unVideoALaVez = Mutex()
 
 /**
  * El tráiler de [titulo] (el enfocado; null: ninguno). [abierta]: su tarjeta ya se abre a lo ancho. Al cambiar de título (o de
@@ -123,7 +135,7 @@ internal fun rememberTrailerTarjeta(motor: MotorCine, titulo: TituloCine?, abier
         if (titulo == null) return@LaunchedEffect
         delay(BuscarTrailerMs)
         val corto = try { withContext(Dispatchers.IO) { motor.trailerCorto(titulo) } } catch (e: CancellationException) { throw e } catch (_: Throwable) { null } ?: return@LaunchedEffect
-        uno.lock()
+        unVideoALaVez.lock()
         var v: VideoTarjeta? = null
         var suena = 0
         try {
@@ -159,8 +171,8 @@ internal fun rememberTrailerTarjeta(motor: MotorCine, titulo: TituloCine?, abier
             val cerrar = v
             val nivelFinal = suena
             // cerrar espera a los hilos de mpv
-            if (cerrar == null) uno.unlock()
-            else kotlin.concurrent.thread(isDaemon = true, name = "cerrar-trailer-cine") { try { apagar(cerrar, nivelFinal); cerrar.cerrar() } finally { uno.unlock() } }
+            if (cerrar == null) unVideoALaVez.unlock()
+            else kotlin.concurrent.thread(isDaemon = true, name = "cerrar-trailer-cine") { try { apagar(cerrar, nivelFinal); cerrar.cerrar() } finally { unVideoALaVez.unlock() } }
         }
     }
     return t
@@ -171,7 +183,7 @@ private const val PasoSonido = 5
 private const val FundidoSonidoMs = 600L
 
 /** El sonido se apaga en un cuarto de segundo (en el hilo que cierra). */
-private fun apagar(v: VideoTarjeta, desde: Int) { if (desde > 0) for (i in 5 downTo 0) { v.volumen(desde * i / 6); Thread.sleep(40) } }
+internal fun apagar(v: VideoTarjeta, desde: Int) { if (desde > 0) for (i in 5 downTo 0) { v.volumen(desde * i / 6); Thread.sleep(40) } }
 
 /** El video de la tarjeta de [clave], encima de su imagen. Cada cuadro solo vuelve a dibujar esta caja. */
 @Composable

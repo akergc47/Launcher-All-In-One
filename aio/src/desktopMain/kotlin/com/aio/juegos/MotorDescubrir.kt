@@ -20,6 +20,10 @@ import com.aio.juegos.motor.bool
 import com.aio.juegos.motor.LecturaCatalogo
 import com.aio.juegos.motor.PrecioMasBajo
 import com.aio.juegos.motor.PreciosJuego
+import com.aio.juegos.motor.DuracionJuego
+import com.aio.juegos.motor.FichaTienda
+import com.aio.juegos.motor.HowLongToBeat
+import com.aio.juegos.motor.PrecioGog
 import com.aio.juegos.motor.SourceEntry
 import com.aio.juegos.motor.SourceFetcher
 import com.aio.juegos.motor.SourceIndex
@@ -32,6 +36,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.nio.file.Files
@@ -51,6 +56,34 @@ internal interface ProveedorCatalogo {
     fun trailer(appId: String): TrailerJuego? = null
     /** Los juegos más conocidos con una etiqueta de la comunidad («Western»): por su app de Steam. */
     fun conEtiqueta(etiqueta: String): Map<String, JuegoEtiqueta> = emptyMap()
+    /** Lo de Steam para la página del juego ([previa]: lo que ya se sabía); null: no lo tiene. Las tres lanzan IOException sin red. */
+    fun ficha(appId: String, previa: FichaTienda): FichaTienda? = null
+    fun gog(nombre: String): PrecioGog? = null
+    /** Cuánto dura (HowLongToBeat); null: no se encontró. */
+    fun duracion(nombre: String): DuracionJuego? = null
+}
+
+/** Un juego en una tienda oficial. [pesos] null: no se sabe (se ofrece «Ver en tienda»). [aprox]: pasado de dólares. */
+data class PrecioEnTienda(val tienda: String, val pesos: Double?, val enlace: String, val aprox: Boolean = false, val oferta: Boolean = false, val menor: Boolean = false) {
+    val texto: String get() = pesos?.let { LecturaCatalogo.pesos(it) } ?: "Ver en tienda"
+}
+
+/** Steam, GOG, Epic y Xbox para un juego. Xbox no da sus precios sin clave: solo su enlace. */
+internal object TiendasOficiales {
+    fun lista(nombre: String, info: InfoSteam?, precios: PreciosJuego?, gog: com.aio.juegos.motor.PrecioGog?, cambio: Double?): List<PrecioEnTienda> {
+        val q = com.aio.juegos.motor.Http.encode(nombre)
+        val deGog = gog?.takeIf { cambio != null }?.let { PrecioEnTienda("GOG", it.usd * cambio!!, it.enlace, aprox = true, oferta = it.usd < it.normalUsd) }
+        val epic = precios?.ofertas?.firstOrNull { it.tienda == "Epic" }?.takeIf { cambio != null }?.let { PrecioEnTienda("Epic", it.precioUsd * cambio!!, it.enlace, aprox = true, oferta = it.ahorro > 0) }
+        val l = listOfNotNull(
+            info?.let { PrecioEnTienda("Steam", it.precioCentavos?.let { c -> c / 100.0 }, "https://store.steampowered.com/app/${it.appId}/", oferta = it.descuento > 0) }
+                ?: PrecioEnTienda("Steam", null, "https://store.steampowered.com/search/?term=$q"),
+            deGog ?: PrecioEnTienda("GOG", null, gog?.enlace ?: "https://www.gog.com/en/games?query=$q"),
+            epic ?: PrecioEnTienda("Epic", null, "https://store.epicgames.com/es-MX/browse?q=$q"),
+            PrecioEnTienda("Xbox", null, "https://www.xbox.com/es-MX/search/results/games?q=$q"),
+        )
+        val menor = l.filter { it.pesos != null }.minByOrNull { it.pesos!! } ?: return l
+        return l.map { if (it === menor) it.copy(menor = true) else it }
+    }
 }
 
 /** Los servicios de verdad, cada uno con su espera entre pedidos ([FuentesDatos]). */
@@ -63,6 +96,9 @@ internal object ProveedorReal : ProveedorCatalogo {
     override fun tipoCambio() = FuentesDatos.tipoCambio()
     override fun trailer(appId: String) = FuentesDatos.trailer(appId)
     override fun conEtiqueta(etiqueta: String) = FuentesDatos.conEtiqueta(etiqueta)
+    override fun ficha(appId: String, previa: FichaTienda) = FuentesDatos.fichaSteam(appId, previa)
+    override fun gog(nombre: String) = FuentesDatos.gog(nombre)
+    override fun duracion(nombre: String) = HowLongToBeat.lookup(nombre)?.takeIf { it.similarity >= 0.85 }?.let { DuracionJuego(it.mainHours, it.completionistHours) }
 }
 
 /** Un juego del catálogo: todas las entradas de tus fuentes que son el mismo juego. */
@@ -297,6 +333,71 @@ internal class MotorDescubrir(
     fun precio(clave: String): PrecioMasBajo? {
         val info = datos[clave]?.takeIf { !it.sinSteam } ?: return null
         return LecturaCatalogo.masBajo(info, precios[info.appId], tipoCambio)
+    }
+
+    // ---- la página de un juego de tus fuentes ----
+
+    /** Lo de la página de cada juego que se abrió (Steam, GOG y HowLongToBeat), por su clave. */
+    var fichas by mutableStateOf<Map<String, FichaTienda>>(emptyMap())
+        private set
+
+    private fun archivoFicha(clave: String): Path = carpetas.manifests.resolve("fichas").resolve(clave.replace(Regex("[^a-z0-9]+"), "-").take(80) + "-" + Integer.toHexString(clave.hashCode()) + ".json")
+
+    /**
+     * Completa la página de [clave]: primero lo guardado y luego, a la vez, lo que falte o esté viejo (Steam 7 días, GOG 1 día,
+     * duración 30 días; 1 si no se encontró). Cada parte se ve en cuanto llega; sin red queda lo que había. [enLinea] false:
+     * solo lo guardado.
+     */
+    suspend fun completarFicha(clave: String, enLinea: Boolean = true) = withContext(Dispatchers.IO) {
+        val nombre = datos[clave]?.nombre?.takeIf { it.isNotBlank() } ?: juego(clave)?.nombre ?: return@withContext
+        var f = fichas[clave] ?: runCatching { FichaTienda.fromJson(JSONObject(Files.readString(archivoFicha(clave)))) }.getOrDefault(FichaTienda())
+        val turno = kotlinx.coroutines.sync.Mutex()
+        suspend fun poner(cambio: (FichaTienda) -> FichaTienda) = turno.withLock {
+            f = cambio(f)
+            val lista = f
+            withContext(Dispatchers.Main) { fichas = fichas + (clave to lista) }
+        }
+        poner { it }
+        if (!enLinea) return@withContext
+        val ahora = System.currentTimeMillis()
+        val dia = 86_400_000L
+        val vieja = f
+        kotlinx.coroutines.coroutineScope {
+            if (ahora - vieja.steamMs > 7 * dia) launch {
+                // la app de Steam puede no saberse todavía (se abrió antes de que Descubrir la buscara)
+                var info = datos[clave]
+                if (info == null || (!info.sinSteam && !info.completo)) {
+                    val nueva = juego(clave)?.let { j -> runCatching { buscarInfo(j) }.getOrNull() }
+                    if (nueva != null) { info = nueva; withContext(Dispatchers.Main) { datos = datos + (clave to nueva) } }
+                }
+                val app = info?.takeIf { !it.sinSteam && it.appId.isNotBlank() }?.appId ?: return@launch
+                val nueva = runCatching { proveedor.ficha(app, FichaTienda()) }.getOrNull() ?: return@launch
+                poner { it.copy(desarrollador = nueva.desarrollador, editor = nueva.editor, clasificacion = nueva.clasificacion, generos = nueva.generos, acerca = nueva.acerca, capturas = nueva.capturas, trailer = nueva.trailer, steamMs = nueva.steamMs) }
+                if (precios[app] == null) runCatching {
+                    if (tiendas.isEmpty()) tiendas = proveedor.tiendas()
+                    proveedor.ofertas(app, tiendas)
+                }.getOrNull()?.let { p -> withContext(Dispatchers.Main) { precios = precios + (app to p) } }
+            }
+            if (ahora - vieja.gogMs > dia) launch {
+                val r = runCatching { proveedor.gog(nombre) }
+                if (r.isSuccess) poner { it.copy(gog = r.getOrNull(), gogMs = ahora) }
+            }
+            if (ahora - vieja.horasMs > (if (vieja.horas != null) 30 else 1) * dia) launch {
+                val r = runCatching { proveedor.duracion(nombre) }
+                if (r.isSuccess) poner { it.copy(horas = r.getOrNull(), horasMs = ahora) }
+            }
+        }
+        runCatching { escribir(archivoFicha(clave), f.toJson()) }
+    }
+
+    /** El tráiler de Steam de un juego, con lo guardado de su página si ya está. Bloquea: en IO. */
+    fun trailerDe(clave: String): TrailerJuego? = fichas[clave]?.takeIf { it.steamMs > 0 }?.trailer ?: trailer(clave)
+
+    /** Los precios de las tiendas oficiales: con precio si se sabe y, si no, solo el enlace a la tienda. La más barata, marcada. */
+    fun preciosEnTiendas(clave: String): List<PrecioEnTienda> {
+        val info = datos[clave]?.takeIf { !it.sinSteam && it.appId.isNotBlank() }
+        val nombre = info?.nombre?.takeIf { it.isNotBlank() } ?: juego(clave)?.nombre ?: return emptyList()
+        return TiendasOficiales.lista(nombre, info, info?.let { precios[it.appId] }, fichas[clave]?.gog, tipoCambio)
     }
 
     // ---- los parecidos a un juego (la página del juego) ----
@@ -613,6 +714,9 @@ internal object VistaCatalogo {
             fuentes = j.fuentes.map { FuenteJuego(it.name) },
             precio = precio?.let { "${LecturaCatalogo.pesos(it.pesos)} · ${it.tienda}" },
             portada = i?.appId?.let { SteamLibrary.coverUrlSmall(it) },
+            fondo = i?.appId?.let { SteamLibrary.heroUrl(it) },
+            generoCorto = descriptores(i).joinToString(" · "),
+            pesoTexto = peso,
             generos = generos(i),
             tipos = tipos(i),
             pesoGb = NombresCatalogo.gb(j.bytes),
@@ -630,11 +734,14 @@ internal object VistaCatalogo {
     fun destacados(juegos: List<JuegoCatalogo>, datos: Map<String, InfoSteam>, precio: (String) -> PrecioMasBajo?): List<DestacadoDescubrir> {
         val elegidos = juegos.asSequence().filter { datos[it.clave]?.let { d -> !d.sinSteam } == true }
             .sortedByDescending { it.agregadoMs }.take(5).toList()
+            // mientras llegan los datos de Steam, el más nuevo con lo que dice tu fuente
+            .ifEmpty { juegos.sortedByDescending { it.agregadoMs }.take(1) }
         return elegidos.mapIndexed { n, j ->
-            val i = datos.getValue(j.clave)
+            val i = datos[j.clave] ?: InfoSteam(appId = "", nombre = j.nombre)
             val fuentes = j.fuentes.size
             DestacadoDescubrir(
-                etiqueta = "NUEVO EN TUS FUENTES",
+                etiqueta = "DESTACADO DE TUS FUENTES",
+                descripcion = i.descripcion,
                 titulo = i.nombre.ifBlank { j.nombre },
                 datos = listOfNotNull(
                     descriptores(i, 1).firstOrNull(),
@@ -644,7 +751,7 @@ internal object VistaCatalogo {
                 ),
                 precio = precio(j.clave)?.let { "Desde ${LecturaCatalogo.pesos(it.pesos)} MXN · ${it.tienda}" },
                 degradado = listOf(0f to color(j.clave), 0.55f to Color(0xFF3D2E7A), 1f to Color(0xFF0B0D12)),
-                fondo = SteamLibrary.heroUrl(i.appId),
+                fondo = i.appId.takeIf { it.isNotBlank() }?.let { SteamLibrary.heroUrl(it) },
                 total = elegidos.size,
                 actual = n,
                 id = j.clave,

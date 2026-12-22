@@ -19,16 +19,26 @@ import com.aio.datos.MuestraDescargas
 import com.aio.datos.MuestraDescubrir
 import com.aio.datos.MuestraJuegos
 import com.aio.datos.MuestraFicha
+import com.aio.juegos.AccionesDescubrir
+import com.aio.juegos.AccionesPaginaFuente
+import com.aio.juegos.AccionesVerMas
+import com.aio.juegos.CategoriaDescubrir
+import com.aio.juegos.EstadoPaginaFuente
+import com.aio.juegos.FilasDescubrir
+import com.aio.juegos.MenuVerMas
+import com.aio.juegos.PaginaFuente
+import com.aio.juegos.PanelFuente
+import com.aio.juegos.PantallaDescubrir
+import com.aio.juegos.PrecioEnTienda
+import com.aio.juegos.RenglonPanel
+import com.aio.juegos.TarjetaDescubrir
+import com.aio.juegos.VerMasDescubrir
 import com.aio.juegos.DescargaDescubrir
 import com.aio.juegos.DescargasJuegos
 import com.aio.juegos.EstadoDescargas
 import com.aio.juegos.FiltroBusqueda
-import com.aio.juegos.DescubrirJuegos
 import com.aio.juegos.EstadoDescarga
 import com.aio.juegos.EstadoDescubrir
-import com.aio.juegos.GeneroJuego
-import com.aio.juegos.PanelFiltrosDescubrir
-import com.aio.juegos.PesoJuego
 import java.time.LocalDate
 import com.aio.juegos.EstadoFicha
 import com.aio.juegos.FichaJuego
@@ -220,29 +230,36 @@ class CapturasTest {
         PaginaJuegos(PestanaJuegos.Biblioteca) { m -> BibliotecaJuegos(estado, MuestraJuegos.biblioteca, 26, m, enfocadoSinMapa = 9) }
     }
 
-    /** Lo elegido en las ilustraciones de Descubrir: dos fuentes, Acción y RPG, y hasta 100 GB (3 filtros). */
-    private fun estadoDescubrir(panel: Boolean = false) = EstadoDescubrir().apply {
-        fuentes = setOf("Mi fuente 1", "Mi fuente 2")
-        generos = setOf(GeneroJuego.Accion, GeneroJuego.RPG)
-        pesos = setOf(PesoJuego.Menos10, PesoJuego.De10a30, PesoJuego.De30a60, PesoJuego.De60a100)
-        panelFiltros = panel
+    /** Descubrir (diseño Q): el destacado, las filas y una portada abierta. */
+    @Test fun juegosDescubrir() {
+        val filas = FilasDescubrir.de(CategoriaDescubrir.Destacados, MuestraDescubrir.tarjetas)
+        capturar("DescubrirQ", 1440, 810) { PantallaDescubrir(EstadoDescubrir(), filas, MuestraDescubrir.destacado, AccionesDescubrir(), totalJuegos = 16) }
+        // sin nada: lo dice
+        capturar("DescubrirQ__sinFuentes", 1440, 810) { PantallaDescubrir(EstadoDescubrir(), emptyList(), null, AccionesDescubrir(), aviso = "Todavía no tienes fuentes.") }
     }
 
-    @Test fun juegosDescubrir() {
-        capturar("JuegosDescubrir", 1440, 900) {
-            PaginaJuegos(PestanaJuegos.Descubrir) { m ->
-                DescubrirJuegos(estadoDescubrir(), MuestraDescubrir.tarjetas, MuestraDescubrir.destacado, m, enfocadoSinMapa = 3)
-            }
+    /** «Ver más» (diseño R) con sus precios a la derecha, y su menú de orden. */
+    @Test fun juegosVerMas() {
+        fun precios(t: TarjetaDescubrir) = listOf(
+            PrecioEnTienda("Steam", 289.0, "https://ejemplo.test"), PrecioEnTienda("GOG", 251.0, "https://ejemplo.test", aprox = true, oferta = true, menor = true),
+            PrecioEnTienda("Epic", null, "https://ejemplo.test"), PrecioEnTienda("Xbox", null, "https://ejemplo.test"),
+        )
+        capturar("DescubrirR", 1440, 810) { VerMasDescubrir(EstadoDescubrir(), MuestraDescubrir.tarjetas, ::precios, AccionesVerMas()) }
+        capturar("DescubrirR__orden", 1440, 810) { VerMasDescubrir(EstadoDescubrir().apply { menu = MenuVerMas.Orden }, MuestraDescubrir.tarjetas, ::precios, AccionesVerMas()) }
+        capturar("DescubrirR__filtros", 1440, 810) {
+            VerMasDescubrir(EstadoDescubrir().apply { panelFiltros = true }, MuestraDescubrir.tarjetas, ::precios, AccionesVerMas(), fuentesDisponibles = listOf("Mi fuente 1", "Mi fuente 2"), hoy = LocalDate.of(2026, 6, 1))
         }
-        capturar("JuegosDescubrirFiltros", 1440, 900) {
-            val e = estadoDescubrir(panel = true)
-            PaginaJuegos(PestanaJuegos.Descubrir) { m ->
-                DescubrirJuegos(
-                    e, MuestraDescubrir.tarjetas, MuestraDescubrir.destacado, m, enfocadoSinMapa = 3,
-                    fuentesDisponibles = listOf("Mi fuente 1", "Mi fuente 2"), hoy = LocalDate.of(2026, 6, 1),
-                )
-            }
+    }
+
+    /** La página de un juego (diseño V) y lo que se abre encima. */
+    @Test fun juegosPaginaFuente() {
+        val d = MuestraDescubrir.pagina
+        capturar("PaginaFuenteV", 1440, 810) { PaginaFuente(d, EstadoPaginaFuente(), AccionesPaginaFuente()) }
+        capturar("PaginaFuenteV__acerca", 1440, 810) { PaginaFuente(d, EstadoPaginaFuente().apply { panel = PanelFuente.Acerca }, AccionesPaginaFuente()) }
+        capturar("PaginaFuenteV__similares", 1440, 810) {
+            PaginaFuente(d, EstadoPaginaFuente().apply { panel = PanelFuente.Similares }, AccionesPaginaFuente(), MuestraDescubrir.tarjetas.take(10).map { RenglonPanel(it.id, it.nombre, it.detalle, it.precio) })
         }
+        capturar("PaginaFuenteV__captura", 1440, 810) { PaginaFuente(d, EstadoPaginaFuente().apply { captura = 2 }, AccionesPaginaFuente()) }
     }
 
     @Test fun juegosDescargaDescubrir() = capturar("JuegosDescargaDescubrir", 1440, 900) {

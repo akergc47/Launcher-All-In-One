@@ -94,7 +94,7 @@ class TecladoEnTodaLaAppTest {
         fun limpiar() {
             estado.menuPrincipal = false; estado.centroAvisos = false; estado.encima = Encima.Nada; estado.asistente = false
             estado.carrusel.panelAbierto = false; estado.carrusel.zona = ZonaCarrusel.Juegos; estado.ajustes.cerrarBusqueda()
-            juegos.ficha = null; juegos.descarga = null; juegos.agregar = null; juegos.lossless = false; juegos.biblioteca.panelAbierto = false
+            juegos.ficha = null; juegos.descarga = null; juegos.fuentesDe = null; juegos.descubrir.volverAPrincipal(); juegos.descubrir.deslizando = false; juegos.agregar = null; juegos.lossless = false; juegos.biblioteca.panelAbierto = false
             while (cine.volver()) Unit
             estadoMusica.irA(DestinoMusica.Inicio); while (estadoMusica.volver()) Unit; estadoMusica.cerrarMini()
             estado.seccion = Seccion.Inicio
@@ -164,7 +164,8 @@ class TecladoEnTodaLaAppTest {
             revisar("Juegos › $p") { estado.seccion = Seccion.Juegos; juegos.pestana = p }
         revisar("Juegos › Biblioteca, filtros") { estado.seccion = Seccion.Juegos; juegos.pestana = PestanaJuegos.Biblioteca; cuadros(); tecla(Key.F) }
         revisar("Juegos › Biblioteca, buscando") { estado.seccion = Seccion.Juegos; juegos.pestana = PestanaJuegos.Biblioteca; juegos.pedirBusqueda = true; cuadros(); tecla(Key.Enter) }
-        revisar("Juegos › Descubrir, filtros") { estado.seccion = Seccion.Juegos; juegos.pestana = PestanaJuegos.Descubrir; cuadros(); tecla(Key.F) }
+        // Y: «Ver más», ya escribiendo (después de su animación)
+        revisar("Juegos › Descubrir, Ver más") { estado.seccion = Seccion.Juegos; juegos.pestana = PestanaJuegos.Descubrir; cuadros(); tecla(Key.F); cuadros(40) }
         revisar("Juegos › Descargas, buscando") { estado.seccion = Seccion.Juegos; juegos.pestana = PestanaJuegos.Descargas; cuadros(); tecla(Key.F) }
         revisar("Juegos › Agregar") { estado.seccion = Seccion.Juegos; juegos.agregar = EdicionAgregar({ "" }, enLinea = false); juegos.pestana = PestanaJuegos.Agregar }
         val ids = motores.biblioteca.juegos.map { it.id }

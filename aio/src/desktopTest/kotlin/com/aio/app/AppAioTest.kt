@@ -15,7 +15,6 @@ import com.aio.configuracion.GrupoAjustes
 import com.aio.configuracion.PaginaAjustes
 import com.aio.juegos.EstadoJuegos
 import com.aio.juegos.PestanaJuegos
-import com.aio.juegos.OrdenDescubrir
 import com.aio.shell.Seccion
 import com.aio.ui.LocalRegistroMedidas
 import com.aio.ui.RegistroMedidas
@@ -111,16 +110,17 @@ class AppAioTest {
             assertEquals(PestanaJuegos.Descubrir, juegos.pestana, "RT: pestaña siguiente")
             e.render(500_000_000L)
             guardar(e, "App_JuegosDescubrir")
-            // en Descubrir LB/RB (Q/E) cambian el orden (como dicen sus pistas), LT/RT siguen cambiando de pestaña y Y abre los filtros
+            // en Descubrir LB/RB (Q/E) cambian la categoría, LT/RT siguen cambiando de pestaña y Y va a buscar en «Ver más»
             tecla(e, Key.E)
             assertEquals(PestanaJuegos.Descubrir, juegos.pestana, "RB no cambia de pestaña")
-            assertEquals(OrdenDescubrir.RecienEstrenados, juegos.descubrir.orden, "RB en Descubrir: siguiente orden (sin fechas de fuente, «Recién agregados» no se ofrece)")
+            assertEquals(com.aio.juegos.CategoriaDescubrir.Novedades, juegos.descubrir.categoria, "RB en Descubrir: siguiente categoría")
             tecla(e, Key.F)
-            assertEquals(true, juegos.descubrir.panelFiltros)
-            e.render(500_000_000L)
-            guardar(e, "App_JuegosDescubrirFiltros")
-            tecla(e, Key.Escape)
-            assertEquals(false, juegos.descubrir.panelFiltros, "B cierra el panel")
+            assertEquals(com.aio.juegos.VistaDescubrir.VerMas, juegos.descubrir.vista)
+            for (i in 1..40) e.render(500_000_000L + i * 25_000_000L)
+            assertEquals(false, juegos.descubrir.deslizando, "la animación termina")
+            tecla(e, Key.Escape); tecla(e, Key.Escape)
+            assertEquals(com.aio.juegos.VistaDescubrir.Principal, juegos.descubrir.vista, "B regresa a la pantalla principal")
+            for (i in 1..40) e.render(1_600_000_000L + i * 25_000_000L)
             tecla(e, Key.PageDown)
             assertEquals(PestanaJuegos.Descargas, juegos.pestana, "RT en Descubrir: pestaña siguiente")
             e.render(0)

@@ -103,6 +103,25 @@ internal class CadenaTrailers(private val fuentes: FuentesTrailer, private val a
         return ids
     }
 
+    /**
+     * Los videos que pueden ser el tráiler del videojuego [nombre] hablado en [idioma], del mejor al peor. Solo los que dicen
+     * estarlo: si no hay, el de Steam ya sirve. Se recuerda como los demás.
+     */
+    suspend fun buscarJuego(nombre: String, anio: Int?, idioma: String): List<String> {
+        val clave = "juego:${llano(nombre)}|$idioma"
+        guardados[clave]?.takeIf { it.hasta > ahora() }?.let { return it.ids }
+        if (ahora() < sinYouTubeHasta) return emptyList()
+        val vistos = try { withTimeoutOrNull(8_000L) { fuentes.buscar("$nombre ${palabrasDeTrailer(idioma)} videojuego") } } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+        if (vistos == null) { sinYouTubeHasta = ahora() + 3 * Minuto; return emptyList() }
+        val utiles = vistos.map { VideoEncontrado(it.id, it.titulo.replace(DeVideojuego, " "), it.canal, it.segundos) }
+            .aceptar(listOf(nombre), anio, serie = false).map { it.copy(idioma = idiomaDelNombre(it.nombre)) }
+            .filter { notaIdioma(it, idioma, null) >= 4 }
+        val ids = ordenar(utiles, idioma, null).map { it.id }.take(4)
+        guardados[clave] = Guardado(ids, ahora() + (if (ids.isEmpty()) 3 * 24 else 14 * 24) * Hora)
+        guardar()
+        return ids
+    }
+
     /** Ninguno se pudo abrir: se vuelven a buscar pasado un rato, no en dos semanas. */
     fun ningunoSirvio(t: TituloCine, idioma: String?) {
         val clave = "${t.clave}|${idioma.orEmpty()}"
@@ -130,6 +149,9 @@ internal class CadenaTrailers(private val fuentes: FuentesTrailer, private val a
         private val DiceCastellano = Regex("""(?i)\bcastellano\b|\bespa[ñn]a\b""")
         private val DiceSubtitulado = Regex("""(?i)\bsubt[ií]tul\w*|\bsub(?:s|bed|titled)?\b|\bvose?\b""")
         private val DiceEspanol = Regex("""(?i)\bespa[ñn]ol\b|\btr[aá]iler oficial\b""")
+
+        /** Lo que llevan los tráileres de juegos además de su nombre («PS5», «PC Games», «videojuego»). */
+        private val DeVideojuego = Regex("""(?i)\b(?:videojuegos?|video\s?games?|juego|games?|ps\s?[45]|playstation(?:\s?[45])?|xbox(?: series(?: x\|?s?)?| one)?|nintendo|switch(?: 2)?|pc|steam|epic games|lanzamiento|launch|cinem[aá]tico|cinematic|anuncio|announcement|historia|story)\b""")
 
         fun mismoIdioma(a: String, b: String) = a.substringBefore('-').equals(b.substringBefore('-'), true)
         private fun esLatino(idioma: String) = idioma.equals("es-419", true) || idioma.equals("es-MX", true)

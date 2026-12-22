@@ -135,6 +135,7 @@ fun AppAio(
             reglas.musica = object : com.aio.reproduccion.ControlMusica {
                 override val sonando get() = m.ahora.sonando
                 override fun pausarGuardando() = m.pausar()
+                override fun reanudar() = m.reanudar()
             }
             m.conectar(
                 com.aio.musica.ServiciosMusica(
@@ -160,6 +161,20 @@ fun AppAio(
             val d = preferenciasReproductor.datos
             if (!d.sonidoTrailers || musica?.ahora?.sonando == true || cine?.enImagenEnImagen == true || !despachador.paraAio()) 0 else d.volumenTrailers
         }
+    }
+    // los tráileres de los juegos: con su sonido, y lo que suena se pausa mientras tanto (el ajuste es el mismo de Cine)
+    val trailersJuegos = remember(motores, cine, musica) {
+        val buscador = BuscadorTrailerJuego(motores, alcance, { nombre, anio -> cine?.trailerDeJuego(nombre, anio) })
+        com.aio.juegos.TrailersDeJuegos(
+            alcance, buscador::buscar,
+            crear = { cine?.videoDeJuego() ?: com.aio.cine.VideoTarjetaMpv(rutaLibmpv, mapOf("keep-open" to "yes")) },
+            volumen = {
+                val d = preferenciasReproductor.datos
+                // si pusiste música a la mitad del tráiler, manda ella
+                if (!d.sonidoTrailers || !despachador.paraAio() || (reglas.enTrailer && musica?.ahora?.sonando == true && "Música" !in reglas.pausadoPorTrailer)) 0 else d.volumenTrailers
+            },
+            alEmpezar = reglas::alEmpezarTrailer, alTerminar = reglas::alTerminarTrailer,
+        )
     }
     // Cine: lo que AIO le da (atajo de Lossless Scaling, avisos)
     DisposableEffect(cine, estadoCine) {
@@ -292,6 +307,8 @@ fun AppAio(
             com.aio.cine.calendario.LocalHora24 provides com.aio.sistema.Hora.en24(formatoHora),
             com.aio.cine.LocalVistaPreviaCine provides estado.generales.cineVistaPrevia,
             com.aio.cine.LocalVolumenTrailer provides volumenTrailer,
+            LocalTrailersJuegos provides trailersJuegos,
+            LocalPausadoPorTrailer provides { reglas.pausadoPorTrailer },
         ) {
             ConEstiloBase {
                 // atrás de todo: Guía, Menú (≡) solo o la tecla Inicio abren el menú lateral; B sin nada que regresar también.
@@ -347,7 +364,7 @@ fun AppAio(
                             sinLeer = avisos.sinLeer > 0,
                             modifier = Modifier.align(Alignment.BottomStart),
                             comoCine = estado.encima == Encima.Nada && estado.seccion == Seccion.Cine,
-                            alto = if (estado.encima == Encima.Configuracion) com.aio.shell.AltoBarraAjustes else com.aio.shell.AltoBarraBotones,
+                            alto = altoDeLaBarra(estado, juegos),
                             alAbrir = { estado.abrirMenuLateral() },
                         )
                     }
@@ -391,6 +408,15 @@ private fun androidx.compose.foundation.layout.BoxScope.MiniDeToda(
     }
     if (!seAsomaElMini(estado, estadoMusica, estadoCine, juegos)) return
     com.aio.musica.EtiquetaMini(musica, Modifier.align(Alignment.TopEnd)) { estadoMusica.abrirMini(true) }
+}
+
+/** El alto de la barra de botones de lo que se ve: el acceso al menú queda centrado en ella. */
+private fun altoDeLaBarra(estado: EstadoAio, juegos: EstadoJuegos): androidx.compose.ui.unit.Dp = when {
+    estado.encima == Encima.Configuracion -> com.aio.shell.AltoBarraAjustes
+    juegos.ficha != null || juegos.fuentesDe != null -> com.aio.shell.AltoBarraBotones
+    juegos.descarga != null -> com.aio.juegos.AltoBarraPagina
+    estado.encima == Encima.Nada && estado.seccion == Seccion.Juegos && juegos.pestana == PestanaJuegos.Descubrir -> com.aio.juegos.AltoBarraDescubrir
+    else -> com.aio.shell.AltoBarraBotones
 }
 
 /** ¿Va la etiqueta del mini reproductor? (si además hay una canción cargada). */

@@ -481,6 +481,33 @@ class MotorCineNuvio : MotorCine {
         { com.nuvio.app.rutaLibmpvAio() }, com.nuvio.app.features.trailer.agenteDeTrailers()?.let { mapOf("user-agent" to it) }.orEmpty(), idiomasDeTrailers(),
     )
 
+    /**
+     * El tráiler de un videojuego hablado en tu idioma, de YouTube. Con inglés (o sin preferencia) el de Steam ya sirve: no se busca.
+     */
+    override suspend fun trailerDeJuego(nombre: String, anio: Int?): com.aio.juegos.TrailerHallado? {
+        val idioma = idiomaDeTrailers()?.takeIf { !it.startsWith("en") } ?: return null
+        val clave = "juego:$nombre|$idioma"
+        val ahora = System.currentTimeMillis()
+        fun listo(t: com.aio.cine.TrailerCorto?) = t?.let { com.aio.juegos.TrailerHallado(it, nombreDeIdioma(idioma)) }
+        trailersCortos[clave]?.takeIf { ahora < it.first }?.let { return listo(it.second) }
+        val ids = cadena.buscarJuego(nombre, anio, idioma)
+        val t = ids.take(2).firstNotNullOfOrNull { id ->
+            extractor.extractPreview("https://www.youtube.com/watch?v=$id", 720, idiomasDeTrailers())?.let { com.aio.cine.TrailerCorto(it.videoUrl, it.audioUrl, it.subtitlesUrl) }
+        }
+        trailersCortos[clave] = ahora + (if (t != null || ids.isEmpty()) 30 else 5) * 60_000L to t
+        return listo(t)
+    }
+
+    private fun nombreDeIdioma(i: String): String = when {
+        i.equals("es-419", true) -> "Español latino"
+        i.startsWith("es", true) -> "Español"
+        else -> java.util.Locale.forLanguageTag(i).getDisplayLanguage(java.util.Locale.forLanguageTag("es")).replaceFirstChar { it.uppercase() }
+    }
+
+    override fun videoDeJuego(): com.aio.cine.VideoTarjeta = com.aio.cine.VideoTarjetaMpv(
+        { com.nuvio.app.rutaLibmpvAio() }, mapOf("keep-open" to "yes") + com.nuvio.app.features.trailer.agenteDeTrailers()?.let { mapOf("user-agent" to it) }.orEmpty(), idiomasDeTrailers(),
+    )
+
     // ───────────── La fuente automática y los idiomas ─────────────
 
     override val eleccion: com.aio.cine.reproductor.EleccionCine get() = EleccionNuvio.leer(servicios.preferenciasReproductor)

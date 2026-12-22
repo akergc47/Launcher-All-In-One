@@ -114,7 +114,7 @@ internal data class TrailerJuego(val nombre: String, val url: String, val miniat
 /** Lo que da la búsqueda de Steam de un juego: su app, su nombre y (si se vende) su precio en centavos de peso. */
 internal data class CoincidenciaSteam(val id: String, val nombre: String, val precioCentavos: Int? = null, val descuento: Int = 0)
 
-/** El precio más bajo entre Steam, GOG, Fanatical y Humble, en pesos. */
+/** El precio más bajo entre Steam, GOG, Epic, Fanatical y Humble, en pesos. */
 internal data class PrecioMasBajo(val pesos: Double, val tienda: String, val enOferta: Boolean, val enlace: String)
 
 /** Lectura de las respuestas de Steam, SteamSpy, CheapShark y Frankfurter (aparte, para probarlas sin red). */
@@ -219,7 +219,7 @@ internal object LecturaCatalogo {
 
     /** CheapShark /stores: id de cada tienda que interesa (por nombre, porque los números no se publican fijos). */
     fun tiendas(json: JSONArray): Map<String, String> {
-        val buscadas = mapOf("gog" to "GOG", "humble store" to "Humble", "fanatical" to "Fanatical")
+        val buscadas = mapOf("gog" to "GOG", "humble store" to "Humble", "fanatical" to "Fanatical", "epic games store" to "Epic")
         val r = HashMap<String, String>()
         for (i in 0 until json.length()) {
             val o = json.optJSONObject(i) ?: continue
@@ -310,6 +310,19 @@ internal object FuentesDatos {
     fun trailer(appId: String): TrailerJuego? {
         turno("steam")
         return LecturaCatalogo.trailer(Http.getJson("https://store.steampowered.com/api/appdetails?" + Http.query(mapOf("appids" to appId, "filters" to "movies"))), appId)
+    }
+
+    /** Todo lo que Steam dice de un juego, para su página. null: no lo tiene. */
+    fun fichaSteam(appId: String, previa: FichaTienda): FichaTienda? {
+        turno("steam")
+        return LecturaFicha.steam(Http.getJson("https://store.steampowered.com/api/appdetails?" + Http.query(mapOf("appids" to appId, "cc" to "mx", "l" to "spanish"))), appId, previa, System.currentTimeMillis())
+    }
+
+    /** El catálogo público de GOG (sin clave), en dólares. */
+    fun gog(nombre: String): PrecioGog? {
+        turno("gog")
+        val url = "https://catalog.gog.com/v1/catalog?" + Http.query(mapOf("limit" to "8", "query" to "like:$nombre", "order" to "desc:score", "countryCode" to "MX", "locale" to "en-US", "currencyCode" to "USD"))
+        return LecturaFicha.gog(Http.getJson(url), nombre)
     }
 
     fun conEtiqueta(etiqueta: String): Map<String, JuegoEtiqueta> {

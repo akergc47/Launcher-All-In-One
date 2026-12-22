@@ -149,6 +149,7 @@ internal fun PantallaFicha(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuego
 /** Cierra la página del juego y abre [s] en Descubrir (su página, con los demás parecidos con LB y RB); B queda en Descubrir. */
 internal fun abrirEnDescubrir(app: EstadoAio, estado: EstadoJuegos, s: SimilarFicha, lista: List<SimilarFicha>) {
     estado.ficha = null
+    estado.fuentesDe = null
     estado.abrirPestana(PestanaJuegos.Descubrir)
     app.seccion = Seccion.Juegos
     estado.abrirDescarga(s.id, lista.map { it.id })

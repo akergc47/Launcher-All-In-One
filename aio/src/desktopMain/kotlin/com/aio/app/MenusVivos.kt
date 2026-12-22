@@ -84,7 +84,7 @@ internal fun MenuPrincipalVivo(
         estado.seccion = s
         estado.encima = Encima.Nada
         estado.centroAvisos = false
-        if (pestana != null) { juegos.ficha = null; juegos.descarga = null; juegos.pestana = pestana }
+        if (pestana != null) { juegos.ficha = null; juegos.descarga = null; juegos.fuentesDe = null; juegos.pestana = pestana }
         cerrar()
     }
     val actual = remember { entradaActual(estado, juegos) }
@@ -184,7 +184,7 @@ internal fun CentroAvisosVivo(estado: EstadoAio, juegos: EstadoJuegos, avisos: S
             alVaciar = { avisos.vaciar() },
             alElegir = { a ->
                 when (a.abrir) {
-                    DestinoAviso.DescargasJuegos -> { estado.seccion = Seccion.Juegos; juegos.ficha = null; juegos.descarga = null; juegos.pestana = PestanaJuegos.Descargas }
+                    DestinoAviso.DescargasJuegos -> { estado.seccion = Seccion.Juegos; juegos.ficha = null; juegos.descarga = null; juegos.fuentesDe = null; juegos.pestana = PestanaJuegos.Descargas }
                     DestinoAviso.Juegos -> estado.seccion = Seccion.Juegos
                     null -> return@CentroNotificaciones
                 }

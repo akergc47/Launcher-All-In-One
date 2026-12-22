@@ -100,6 +100,12 @@ interface MotorCine {
     /** Un reproductor nuevo para ese tráiler; null si este motor no tiene video. */
     fun videoDeTarjeta(): VideoTarjeta? = null
 
+    /** El tráiler de un videojuego hablado en tu idioma; null: no se halló (queda el de Steam). Fuera de la interfaz. */
+    suspend fun trailerDeJuego(nombre: String, anio: Int?): com.aio.juegos.TrailerHallado? = null
+
+    /** Un reproductor para los tráileres de los juegos: al llegar al final se queda en su último cuadro. */
+    fun videoDeJuego(): VideoTarjeta? = null
+
     /** La fuente automática y los idiomas (primer inicio y Configuración › Cine). Se lee dentro de una composición. */
     val eleccion: com.aio.cine.reproductor.EleccionCine get() = com.aio.cine.reproductor.EleccionCine()
     fun elegir(e: com.aio.cine.reproductor.EleccionCine) = Unit

@@ -12,9 +12,9 @@ import java.nio.file.Path
  * Los motores de Juegos, todos sobre la misma carpeta de datos (Juegos): la biblioteca, el catálogo de Descubrir
  * y la cola de descargas. [enLinea]: false en las pruebas (carpeta temporal, sin buscar en tiendas ni en internet).
  */
-internal class MotoresJuegos(raiz: Path, val enLinea: Boolean) {
+internal class MotoresJuegos(raiz: Path, val enLinea: Boolean, proveedor: com.aio.juegos.ProveedorCatalogo = com.aio.juegos.ProveedorReal) {
     val biblioteca = MotorJuegos(raiz)
-    val descubrir = MotorDescubrir(raiz)
+    val descubrir = MotorDescubrir(raiz, proveedor)
     val descargas = MotorDescargas(raiz, descubrir.almacen)
     /** De dónde salen las bandas sonoras y las imágenes de la página de un juego (las pruebas ponen las suyas, sin red). */
     var fuenteBanda: com.aio.juegos.FuenteBanda = com.aio.juegos.FuenteBandaYouTube
@@ -64,9 +64,10 @@ internal class MotoresJuegos(raiz: Path, val enLinea: Boolean) {
     }
 
     companion object {
-        fun crear(persistir: Boolean): MotoresJuegos =
+        /** [proveedor]: de dónde salen los datos de Steam y las tiendas (las pruebas ponen uno sin red). */
+        fun crear(persistir: Boolean, proveedor: com.aio.juegos.ProveedorCatalogo = com.aio.juegos.ProveedorReal): MotoresJuegos =
             if (persistir) MotoresJuegos(Rutas.datos.toPath().resolve("Juegos"), enLinea = true)
-            else MotoresJuegos(Files.createTempDirectory("aio-prueba-juegos"), enLinea = false)
+            else MotoresJuegos(Files.createTempDirectory("aio-prueba-juegos"), enLinea = false, proveedor)
     }
 }
 

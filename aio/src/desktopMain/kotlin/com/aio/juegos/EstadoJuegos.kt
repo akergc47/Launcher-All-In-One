@@ -22,10 +22,12 @@ class EstadoJuegos {
     var lossless by mutableStateOf(false)
     /** La página del juego abierta (id), encima de lo demás. */
     var ficha by mutableStateOf<String?>(null)
-    /** La página de descarga abierta (juego del catálogo de Descubrir), encima de las pestañas. */
+    /** La página abierta de un juego de tus fuentes (de Descubrir), encima de las pestañas. */
     var descarga by mutableStateOf<String?>(null)
+    /** La lista de fuentes de ese juego (la página de descarga de siempre), encima de su página. */
+    var fuentesDe by mutableStateOf<String?>(null)
     /**
-     * La lista de donde se abrió la página del juego o la de descarga (sus ids, en el orden y con los filtros que tenía):
+     * La lista de donde se abrió la página del juego (sus ids, en el orden y con los filtros que tenía):
      * LB y RB pasan al juego de al lado sin volver a la lista.
      */
     var listaFicha by mutableStateOf<List<String>>(emptyList())
@@ -38,7 +40,7 @@ class EstadoJuegos {
         listaFicha = lista; origenFicha = origen; ficha = id
     }
 
-    /** Abre la página de descarga de un juego de Descubrir recordando la lista (con su orden y filtros). */
+    /** Abre la página de un juego de Descubrir recordando la lista (con su orden y filtros). */
     fun abrirDescarga(id: String, lista: List<String>) {
         listaFicha = lista; origenFicha = OrigenFicha.Descubrir; descarga = id
     }

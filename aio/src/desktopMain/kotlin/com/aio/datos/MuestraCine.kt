@@ -377,6 +377,7 @@ class MotorCineMuestra(
     var video: () -> com.aio.cine.VideoTarjeta? = { null }
     override suspend fun trailerCorto(titulo: TituloCine) = trailer(titulo)?.let { com.aio.cine.TrailerCorto(it) }
     override fun videoDeTarjeta() = video()
+    override fun videoDeJuego() = video()
 
     override fun videoDePrueba(): Long { pedidos += "videoDePrueba"; return siguiente++ }
 

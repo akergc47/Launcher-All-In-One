@@ -1,6 +1,5 @@
 package com.aio.juegos
 
-import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -106,6 +105,12 @@ data class TarjetaDescubrir(
     val agregado: Long = 0,
     /** Reseñas de Steam en total (positivas y negativas), para «Más populares». */
     val resenas: Int? = null,
+    /** Sin el peso ni la fuente: «Acción · Roguelike». */
+    val generoCorto: String = "",
+    /** «18 GB». */
+    val pesoTexto: String? = null,
+    /** El arte a lo ancho (la portada abierta). */
+    val fondo: String? = null,
     /** Ya se consultaron sus datos completos en Steam (géneros, fecha, reseñas); si no, esos filtros no lo cuentan. */
     val datosListos: Boolean = false,
 )
@@ -123,7 +128,61 @@ data class DestacadoDescubrir(
     val total: Int = 5,
     val actual: Int = 0,
     val id: String? = null,
+    val descripcion: String? = null,
 )
+
+/** Las categorías de arriba de Descubrir (LB y RB). */
+enum class CategoriaDescubrir(val titulo: String) { Destacados("Destacados"), Novedades("Novedades"), Populares("Populares"), PorFuente("Por fuente") }
+
+/** Una fila de portadas de Descubrir. */
+data class FilaDescubrir(val clave: String, val titulo: String, val juegos: List<TarjetaDescubrir>)
+
+/** Las dos pantallas de Descubrir: la principal y «Ver más» (todo el catálogo, con sus fuentes para comparar). */
+enum class VistaDescubrir { Principal, VerMas }
+
+/** Las filas de cada categoría, con lo que se sabe hasta ahora. Las que no tienen nada que mostrar no salen. */
+object FilasDescubrir {
+    const val PorFila = 20
+    /** Con menos, la fila no dice nada: se espera a tener más datos. */
+    private const val Minimo = 3
+
+    fun de(c: CategoriaDescubrir, t: List<TarjetaDescubrir>, hoy: LocalDate = LocalDate.now()): List<FilaDescubrir> {
+        val porNombre = compareBy(Cotejo) { x: TarjetaDescubrir -> x.nombre }
+        fun fila(clave: String, titulo: String, minimo: Int = Minimo, lista: () -> List<TarjetaDescubrir>) = lista().take(PorFila).takeIf { it.size >= minimo }?.let { FilaDescubrir(clave, titulo, it) }
+        val recientes = t.sortedWith(compareByDescending<TarjetaDescubrir> { it.agregado }.then(porNombre))
+        val nuevas = fila("recientes", "Lo más reciente de tus fuentes", 1) { recientes }
+        val populares = fila("populares", "Populares ahora") { t.filter { (it.resenas ?: 0) > 0 }.sortedByDescending { it.resenas } }
+        val mejores = fila("mejores", "Muy bien calificados") { t.filter { (it.steam ?: 0) >= 90 && (it.resenas ?: 0) >= 500 }.sortedWith(compareByDescending<TarjetaDescubrir> { it.steam }.thenByDescending { it.resenas }) }
+        val oferta = fila("oferta", "En oferta en tiendas oficiales") { t.filter { it.enOferta }.sortedByDescending { it.resenas ?: 0 } }
+        return when (c) {
+            CategoriaDescubrir.Destacados -> listOfNotNull(nuevas, populares, mejores, oferta) +
+                listOf(GeneroJuego.Accion, GeneroJuego.RPG, GeneroJuego.Aventura, GeneroJuego.Indie, GeneroJuego.Estrategia).mapNotNull { g -> fila("genero:${g.name}", g.titulo) { recientes.filter { g in it.generos } } }
+            CategoriaDescubrir.Novedades -> listOfNotNull(
+                nuevas,
+                fila("estrenos", "Recién estrenados", 1) { t.filter { it.lanzamiento?.let { f -> LanzamientoJuego.Recientes.incluye(f, hoy) } == true }.sortedByDescending { it.lanzamiento } },
+                fila("proximos", "Próximos estrenos", 1) { t.filter { it.lanzamiento?.isAfter(hoy) == true }.sortedBy { it.lanzamiento } },
+                fila("anio", "De ${hoy.year}", 1) { t.filter { it.lanzamiento?.year == hoy.year && !it.lanzamiento.isAfter(hoy) }.sortedByDescending { it.lanzamiento } },
+            )
+            CategoriaDescubrir.Populares -> listOfNotNull(
+                populares, mejores, oferta,
+                fila("juntos", "Para jugar con amigos") { t.filter { x -> x.tipos.any { it != TipoJuego.UnJugador && it != TipoJuego.VR } }.sortedByDescending { it.resenas ?: 0 } },
+            ).ifEmpty { listOfNotNull(nuevas) }
+            CategoriaDescubrir.PorFuente -> t.flatMap { it.fuentes }.map { it.nombre }.distinct().mapNotNull { f -> fila("fuente:$f", f, 1) { recientes.filter { x -> x.fuentes.any { it.nombre == f } } } }
+        }
+    }
+
+    /**
+     * Los datos de Steam llegan poco a poco: la fila donde estás ([enfocada]) conserva su orden (se actualizan sus datos y lo nuevo
+     * va al final) para que lo enfocado no se mueva solo.
+     */
+    fun sinSaltos(antes: List<FilaDescubrir>, nuevas: List<FilaDescubrir>, enfocada: String?): List<FilaDescubrir> {
+        val previa = antes.firstOrNull { it.clave == enfocada } ?: return nuevas
+        val nueva = nuevas.firstOrNull { it.clave == enfocada } ?: return nuevas
+        val porId = nueva.juegos.associateBy { it.id }
+        val orden = previa.juegos.map { porId[it.id] ?: it } + nueva.juegos.filter { n -> previa.juegos.none { it.id == n.id } }
+        return nuevas.map { if (it.clave == enfocada) it.copy(juegos = orden.take(maxOf(PorFila, previa.juegos.size))) else it }
+    }
+}
 
 /**
  * Orden de Descubrir. Solo están los que se pueden calcular de verdad:
@@ -140,20 +199,61 @@ enum class OrdenDescubrir(val titulo: String, val usaSteam: Boolean) {
     NombreAZ("Nombre A–Z", false),
 }
 
-/** Cuántas columnas y filas trae cada página de Descubrir (70 juegos). */
-const val ColumnasDescubrir = 7
-const val FilasPorPagina = 10
-const val JuegosPorPagina = ColumnasDescubrir * FilasPorPagina
+/** Cuántas columnas y filas trae cada página de «Ver más» (60 juegos). */
+const val ColumnasVerMas = 3
+const val FilasPorPagina = 20
+const val JuegosPorPagina = ColumnasVerMas * FilasPorPagina
+
+/** Los menús de «Ver más» (Fuente, Tamaño y Ordenar). */
+enum class MenuVerMas { Fuente, Tamano, Orden }
 
 /** Lo que se elige en Descubrir mientras AIO está abierto. */
 class EstadoDescubrir {
+    var vista by mutableStateOf(VistaDescubrir.Principal)
+        private set
+    /** La animación entre las dos pantallas está corriendo (la misma del Inicio a la Biblioteca). */
+    var deslizando by mutableStateOf(false)
+    var categoria by mutableStateOf(CategoriaDescubrir.Destacados)
+    /** El enfoque de la pantalla principal, el de «Ver más» y el de su panel «Comparar fuentes». */
+    internal val foco = com.aio.cine.EnfoqueFilas()
+    internal val focoVerMas = com.aio.cine.EnfoqueFilas()
+    internal val focoComparar = com.aio.cine.EnfoqueFilas()
+    /** El enfoque está en «Comparar fuentes» (X). */
+    var comparando by mutableStateOf(false)
+    var menu by mutableStateOf<MenuVerMas?>(null)
+    /** Al abrir «Ver más» desde Buscar: el cursor va a su caja (una vez). */
+    var pedirBusqueda by mutableStateOf(false)
+    internal var filasVistas: List<FilaDescubrir> = emptyList()
+
+    fun abrirVerMas(buscar: Boolean = false) {
+        if (buscar) pedirBusqueda = true
+        if (vista == VistaDescubrir.VerMas) return
+        deslizando = true
+        vista = VistaDescubrir.VerMas
+    }
+
+    fun volverAPrincipal() {
+        if (vista == VistaDescubrir.Principal) return
+        comparando = false; menu = null; panelFiltros = false
+        deslizando = true
+        vista = VistaDescubrir.Principal
+    }
+
+    /** LB / RB en la pantalla principal. */
+    fun moverCategoria(d: Int) { val l = CategoriaDescubrir.entries; categoria = l[(categoria.ordinal + d + l.size) % l.size] }
+
+    /** LB / RB en «Ver más»: Todo y luego cada género (uno a la vez). */
+    fun moverGenero(d: Int) {
+        val l = listOf<GeneroJuego?>(null) + GeneroJuego.entries
+        val i = l.indexOf(generos.singleOrNull()).coerceAtLeast(0)
+        generos = setOfNotNull(l[(i + d + l.size) % l.size])
+    }
+
     var busqueda by mutableStateOf("")
     var orden by mutableStateOf(OrdenDescubrir.RecienAgregados)
     var panelFiltros by mutableStateOf(false)
-    /** El menú plano de orden está abierto. */
-    var menuOrden by mutableStateOf(false)
     var destacado by mutableIntStateOf(0)
-    /** Cuántas páginas de 70 juegos se ven (crece al acercarse al final; vuelve a 1 al cambiar búsqueda, filtros u orden). */
+    /** Cuántas páginas de 60 juegos se ven (crece al acercarse al final; vuelve a 1 al cambiar búsqueda, filtros u orden). */
     var paginas by mutableIntStateOf(1)
     /** Un juego al que hay que llevar la vista y el enfoque (el de la ficha que se acaba de cerrar o de pasar con LB/RB). */
     var enfocarId by mutableStateOf<String?>(null)
@@ -166,9 +266,6 @@ class EstadoDescubrir {
     var calificaciones by mutableStateOf(emptySet<CalificacionDescubrir>())
     var lanzamientos by mutableStateOf(emptySet<LanzamientoJuego>())
     var precios by mutableStateOf(emptySet<PrecioJuego>())
-
-    /** El desplazamiento del catálogo. */
-    val desplazamiento = ScrollState(0)
 
     /** El orden que de verdad se usa: «Recién agregados» sin fechas en las fuentes pasa a A–Z. */
     fun ordenEfectivo(todas: List<TarjetaDescubrir>): OrdenDescubrir =
