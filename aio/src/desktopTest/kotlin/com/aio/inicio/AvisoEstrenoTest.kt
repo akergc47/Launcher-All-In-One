@@ -119,6 +119,23 @@ class AvisoEstrenoTest {
         assertNull(com.aio.app.AjustesGenerales().apply { leer(Properties().apply { setProperty("cine.estrenoAnimado", "ayer") }) }.estrenoAnimado)
     }
 
+    @Test fun conElAvisoApagadoEnConfiguracionElInicioNoLoMuestra() {
+        val estado = EstadoAio(persistir = false).apply { generales.cineAvisoEstreno = false }
+        probar(conEpisodio("2026-12-21", "2026-12-21T18:00:00Z"), estado) {
+            assertEquals(0, naranja(), "sin aviso")
+            boton(Boton.Arriba)
+            assertEquals(ZonaCarrusel.Juegos, this.estado.carrusel.zona, "y no hay adónde subir")
+        }
+    }
+
+    @Test fun losInterruptoresDeCineSeGuardanYPorDefectoEstanActivados() {
+        val nuevo = com.aio.app.AjustesGenerales().apply { leer(Properties()) }
+        assertTrue(nuevo.cineVistaPrevia && nuevo.cineAvisoEstreno, "activados de fábrica y con un archivo viejo")
+        val g = com.aio.app.AjustesGenerales().apply { cineVistaPrevia = false; cineAvisoEstreno = false }
+        val leido = com.aio.app.AjustesGenerales().apply { leer(Properties().also(g::escribir)) }
+        assertFalse(leido.cineVistaPrevia || leido.cineAvisoEstreno)
+    }
+
     @Test fun conElPanelDeFiltrosElAvisoNoEstorba() = probar(conEpisodio("2026-12-21", "2026-12-21T18:00:00Z")) {
         boton(Boton.Y)
         assertTrue(estado.carrusel.panelAbierto)

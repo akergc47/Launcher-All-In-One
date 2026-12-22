@@ -169,6 +169,10 @@ class ConfiguracionTest {
         assertTrue("Formato de hora" in titulos("reloj"), "encuentra por otras palabras")
         assertTrue("Menú rápido" in titulos("menu rapido"), "encuentra páginas")
         assertTrue(titulos("subtitulos").any { it == "Subtítulos" }, "encuentra páginas de Cine")
+        assertTrue(titulos("estreno").any { it == "Notificaciones" }, "el aviso de estreno vive en Cine › Notificaciones")
+        assertTrue(titulos("enfocar").any { it == "Vista previa al enfocar" })
+        assertTrue("Licencia de AIO" in titulos("gpl"), "la licencia de AIO se busca por GPL")
+        assertTrue(titulos("catalogos de la portada").none { it.startsWith("Catálogos de la portada") })
         assertTrue(titulos("zzzz").isEmpty())
         assertTrue(buscarAjustes("letras", GrupoAjustes.entries - GrupoAjustes.Musica).none { it.ajuste.grupo == GrupoAjustes.Musica }, "sin Música no salen sus ajustes")
     }

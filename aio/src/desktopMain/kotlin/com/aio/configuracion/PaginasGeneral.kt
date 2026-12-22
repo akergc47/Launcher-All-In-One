@@ -104,7 +104,7 @@ fun PaginaRespaldo(d: DatosRespaldo, a: AccionesRespaldo = AccionesRespaldo()) {
  * (no hay «Releases»), así que no se ofrece «Buscar actualizaciones» y se dice.
  */
 @Composable
-fun PaginaAcercaDe(version: String, enlaceProyecto: String, alAbrirProyecto: () -> Unit = {}) {
+fun PaginaAcercaDe(version: String, enlaceProyecto: String, alAbrirLicencia: () -> Unit = {}, alAbrirProyecto: () -> Unit = {}) {
     Grupo("AIO") {
         FilaAjuste(AioIconos.Info, "Versión instalada", "AIO todavía no revisa versiones nuevas: el proyecto aún no publica versiones que bajar", linea = true) {
             Texto(version, texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
@@ -114,6 +114,13 @@ fun PaginaAcercaDe(version: String, enlaceProyecto: String, alAbrirProyecto: () 
             Modifier.accion("abrirProyecto", 12.dp, alElegir = alAbrirProyecto),
         ) {
             Texto("Abrir", texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
+            AioIcono(AioIconos.i043, AioColores.Apagado, 18.dp)
+        }
+        FilaAjuste(
+            AioIconos.Info, "Licencia", "AIO se distribuye bajo GPL-3.0", linea = false,
+            Modifier.accion("licencia", 12.dp, alElegir = alAbrirLicencia),
+        ) {
+            Texto("GPL-3.0", texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
             AioIcono(AioIconos.i043, AioColores.Apagado, 18.dp)
         }
     }

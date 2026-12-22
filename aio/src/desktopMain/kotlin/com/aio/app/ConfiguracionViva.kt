@@ -113,7 +113,7 @@ private fun PaginaViva(
             PaginaAjustes.Carpetas -> PaginaCarpetasViva(estado, motores, musica)
             else -> PaginaRespaldoViva(estado)
         }
-        GrupoAjustes.AcercaDe -> com.aio.configuracion.PaginaAcercaDe(version.ifBlank { "sin número" }, EnlaceProyecto) { abrirEnlace(EnlaceProyecto) }
+        GrupoAjustes.AcercaDe -> com.aio.configuracion.PaginaAcercaDe(version.ifBlank { "sin número" }, EnlaceProyecto, alAbrirLicencia = { abrirEnlace("$EnlaceProyecto/blob/main/LICENSE") }) { abrirEnlace(EnlaceProyecto) }
     }
 }
 

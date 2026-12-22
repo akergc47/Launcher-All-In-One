@@ -322,3 +322,6 @@ internal fun BoxScope.AvisoVacio(titulo: String, detalle: String? = null) {
         if (detalle != null) Texto(detalle, letra(22, color = Color.White.copy(alpha = 0.6f), interlineado = 30).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center))
     }
 }
+
+/** «Vista previa al enfocar» (Configuración › Cine): si el póster enfocado del Inicio se abre en su fondo a los 3 s. */
+val LocalVistaPreviaCine = androidx.compose.runtime.compositionLocalOf { true }

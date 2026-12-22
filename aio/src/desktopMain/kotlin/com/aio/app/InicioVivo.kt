@@ -101,7 +101,7 @@ internal fun InicioVivo(
     }
     fun jugar() { enfocadoJuego?.id?.let { iniciarConStart(motores, juegos, it) } }
     fun favorito() { enfocadoJuego?.id?.let { id -> motor.ponerFavorito(id, !enfocadoJuego.favorito) } }
-    val aviso = calendario?.let { avisoDelInicio(estado, it, alAbrirEstreno) }
+    val aviso = calendario?.takeIf { estado.generales.cineAvisoEstreno }?.let { avisoDelInicio(estado, it, alAbrirEstreno) }
     LaunchedEffect(aviso == null) { if (aviso == null && c.zona == ZonaCarrusel.Aviso) c.zona = ZonaCarrusel.Juegos }
     val mapaPanel = rememberMapaEnfoque()
     fun abrirPanel() {

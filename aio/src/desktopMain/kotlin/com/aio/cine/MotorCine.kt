@@ -269,6 +269,12 @@ class ServiciosCine(
     val acento: () -> Int = { 0xFF7C5CFF.toInt() },
     /** «Ajustes de Cine» del menú rápido: Configuración › Cine. */
     val abrirAjustesCine: () -> Unit = {},
+    /** «Vista previa al enfocar»: el póster enfocado se abre en su fondo a los 3 s (se guarda en AIO). */
+    val vistaPrevia: () -> Boolean = { true },
+    val ponerVistaPrevia: (Boolean) -> Unit = {},
+    /** «Aviso de estreno en el Inicio»: la serie que se estrena, arriba a la derecha del Inicio de AIO (se guarda en AIO). */
+    val avisoEstreno: () -> Boolean = { true },
+    val ponerAvisoEstreno: (Boolean) -> Unit = {},
     /** Un aviso abajo al centro (lo que falló, p. ej. «Lossless Scaling no está instalado»). */
     val aviso: (String) -> Unit = {},
     /** Abre una página (configurar un complemento) en el navegador del sistema. */

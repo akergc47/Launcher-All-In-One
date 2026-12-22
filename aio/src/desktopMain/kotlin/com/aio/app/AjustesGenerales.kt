@@ -32,6 +32,10 @@ class AjustesGenerales {
     var formatoHora by mutableStateOf(FormatoHora.Sistema)
     /** El último día (en México) en que el Inicio mostró la animación de «Hoy se estrena»: sale solo una vez al día. */
     var estrenoAnimado by mutableStateOf<java.time.LocalDate?>(null)
+    /** Configuración › Cine › Vista previa al enfocar: el póster enfocado se abre en su fondo a los 3 s (de fábrica, sí). */
+    var cineVistaPrevia by mutableStateOf(true)
+    /** Configuración › Cine › Notificaciones: el aviso de la serie que se estrena, arriba a la derecha del Inicio (de fábrica, sí). */
+    var cineAvisoEstreno by mutableStateOf(true)
     /** Mientras hay un juego abierto, AIO pide al sistema menos prioridad para dejarle el procesador al juego. */
     var prioridadBajaEnJuego by mutableStateOf(false)
 
@@ -51,6 +55,8 @@ class AjustesGenerales {
         textoGrande = p.getProperty("textoGrande")?.toBooleanStrictOrNull() ?: false
         formatoHora = FormatoHora.entries.find { it.name == p.getProperty("formatoHora") } ?: FormatoHora.Sistema
         estrenoAnimado = p.getProperty("cine.estrenoAnimado")?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
+        cineVistaPrevia = p.getProperty("cine.vistaPrevia")?.toBooleanStrictOrNull() ?: true
+        cineAvisoEstreno = p.getProperty("cine.avisoEstreno")?.toBooleanStrictOrNull() ?: true
         prioridadBajaEnJuego = p.getProperty("prioridadBajaEnJuego")?.toBooleanStrictOrNull() ?: false
         videoActivo = p.getProperty("video.activo")?.toBooleanStrictOrNull() ?: false
         videoAleatorio = p.getProperty("video.aleatorio")?.toBooleanStrictOrNull() ?: false
@@ -66,6 +72,8 @@ class AjustesGenerales {
         p.setProperty("textoGrande", textoGrande.toString())
         p.setProperty("formatoHora", formatoHora.name)
         estrenoAnimado?.let { p.setProperty("cine.estrenoAnimado", it.toString()) }
+        p.setProperty("cine.vistaPrevia", cineVistaPrevia.toString())
+        p.setProperty("cine.avisoEstreno", cineAvisoEstreno.toString())
         p.setProperty("prioridadBajaEnJuego", prioridadBajaEnJuego.toString())
         p.setProperty("video.activo", videoActivo.toString())
         p.setProperty("video.aleatorio", videoAleatorio.toString())

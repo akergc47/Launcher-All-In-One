@@ -180,6 +180,10 @@ fun AppAio(
                     estadoCine.cerrarReproduccion()
                     estado.abrirConfiguracionCine()
                 },
+                vistaPrevia = { estado.generales.cineVistaPrevia },
+                ponerVistaPrevia = { estado.generales.cineVistaPrevia = it; estado.guardar() },
+                avisoEstreno = { estado.generales.cineAvisoEstreno },
+                ponerAvisoEstreno = { estado.generales.cineAvisoEstreno = it; estado.guardar() },
                 aviso = { estadoCine.aviso = it },
                 abrirEnlace = abrirEnlace,
                 alEmpezarReproduccion = { reglas.alEmpezarCine() },
@@ -322,6 +326,7 @@ fun AppAio(
             com.aio.ui.GlifosBotones.Local provides control.familiaDeBotones(),
             com.aio.ui.GlifosBotones.Combinacion provides estado.controles.menuRapido,
             com.aio.cine.calendario.LocalHora24 provides com.aio.sistema.Hora.en24(formatoHora),
+            com.aio.cine.LocalVistaPreviaCine provides estado.generales.cineVistaPrevia,
         ) {
             ConEstiloBase {
                 // atrás de todo: Guía, Menú (≡) solo o la tecla Inicio abren el menú lateral; B sin nada que regresar también.

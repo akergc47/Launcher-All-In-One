@@ -185,6 +185,15 @@ val CatalogoAjustes: List<AjusteBuscable> = buildList {
     add(a(PaginaAjustes.Respaldo, "Traer un respaldo", "respaldoImportar", "importar restaurar"))
     // Acerca de
     add(a(PaginaAjustes.AcercaDe, "Página del proyecto", "abrirProyecto", "github versión"))
+    add(a(PaginaAjustes.AcercaDe, "Licencia de AIO", "licencia", "gpl gpl-3.0 software libre derechos"))
+}
+
+/** Lo que el buscador reconoce además del nombre de cada página de Cine, para los ajustes que viven en ella. */
+private fun palabrasDe(p: PaginaCine): String = when (p) {
+    PaginaCine.VistaPrevia -> "poster póster abrir grande fondo detenerse enfocar"
+    PaginaCine.Notificaciones -> "aviso estreno estrenos serie inicio carrusel"
+    PaginaCine.AcercaDe -> "licencia gpl gpl-3.0 software libre"
+    else -> ""
 }
 
 /** Un resultado del buscador: un ajuste o una página. */
@@ -203,7 +212,7 @@ fun buscarAjustes(consulta: String, grupos: List<GrupoAjustes>): List<ResultadoB
     val palabras = normalizar(consulta).split(Regex("\\s+")).filter { it.isNotBlank() }
     if (palabras.isEmpty()) return emptyList()
     val paginas = PaginaAjustes.entries.filter { it.grupo in grupos }.map { AjusteBuscable(it.nombre, it) } +
-        (if (GrupoAjustes.Cine in grupos) PaginaCine.entries.map { AjusteBuscable(it.nombre, cine = it) } else emptyList())
+        (if (GrupoAjustes.Cine in grupos) PaginaCine.entries.map { AjusteBuscable(it.nombre, cine = it, palabras = palabrasDe(it)) } else emptyList())
     val todos = paginas + CatalogoAjustes.filter { it.grupo in grupos }
     return todos.mapNotNull { aj ->
         val titulo = normalizar(aj.titulo)

@@ -174,13 +174,19 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
         PaginaCine.SeguirViendo -> seguirViendo()
         PaginaCine.Poster -> poster()
         PaginaCine.Streams -> streams()
-        PaginaCine.VistaPrevia -> aviso(
-            "Vista previa al enfocar", "AIO no tiene vista previa al enfocar",
-            "Las pantallas de Cine de AIO no abren la tarjeta flotante ni el tráiler de Nuvio al detenerte en un póster.",
+        PaginaCine.VistaPrevia -> listOf(
+            grupo(
+                "Vista previa al enfocar",
+                si("vista:previa", "Vista previa al enfocar", "Al detenerte 3 s en un póster del Inicio, se abre grande sobre su fondo", servicios().vistaPrevia(), cambiar = servicios().ponerVistaPrevia),
+                nota = "Como en NuvioTVOS. No hay tarjeta flotante ni tráiler: solo el póster que se abre.",
+            ),
         )
-        PaginaCine.Notificaciones -> aviso(
-            "Notificaciones", "Sin avisos de estrenos en Windows",
-            "Nuvio solo avisa de episodios nuevos en sus versiones móviles.",
+        PaginaCine.Notificaciones -> listOf(
+            grupo(
+                "Avisos",
+                si("aviso:estreno", "Aviso de estreno en el Inicio", "Arriba a la derecha, cuando una serie de tu calendario estrena hoy, mañana o pasado mañana", servicios().avisoEstreno(), cambiar = servicios().ponerAvisoEstreno),
+                nota = "Es un aviso dentro del Inicio de AIO, no una notificación de Windows.",
+            ),
         )
         PaginaCine.Avanzado -> avanzado()
         PaginaCine.AcercaDe -> acercaDe()
@@ -923,8 +929,6 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
     @Composable
     private fun inicio(): List<GrupoCineAjustes> {
         val h by HomeCatalogSettingsRepository.uiState.collectAsState()
-        val limite = HomeCatalogSettingsRepository.HERO_SOURCE_SELECTION_LIMIT
-        val elegidos = h.items.count { it.heroSourceEnabled && !it.isCollection }
         val catalogos = h.items.mapIndexed { i, c ->
             FilaElemento(
                 "cat:${c.key}", c.displayTitle, c.addonName, c.enabled,
@@ -937,14 +941,7 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
         return listOf(
             grupo(
                 "Portada e inicio",
-                si("portada", "Portada destacada", "El título grande de arriba", h.heroEnabled, cambiar = HomeCatalogSettingsRepository::setHeroEnabled),
-                varios("portada:de", "Catálogos de la portada", "Hasta $limite", h.items.filter { !it.isCollection }.map { it.key },
-                    h.items.filter { it.heroSourceEnabled }.map { it.key }, { k -> h.items.first { it.key == k }.displayTitle }, "Ninguno", h.heroEnabled) { marcadas ->
-                    for (c in h.items.filter { !it.isCollection }) {
-                        val quiero = c.key in marcadas
-                        if (quiero != c.heroSourceEnabled && (!quiero || elegidos < limite)) HomeCatalogSettingsRepository.setHeroSourceEnabled(c.key, quiero)
-                    }
-                },
+                si("portada", "Portada destacada", "El título grande de arriba, el del póster enfocado", h.heroEnabled, cambiar = HomeCatalogSettingsRepository::setHeroEnabled),
                 si("tipo", "Tipo en el nombre del catálogo", "«Popular · Películas»", h.showCatalogType, cambiar = HomeCatalogSettingsRepository::setShowCatalogType),
                 si("estrenados", "Ocultar lo no estrenado", "", h.hideUnreleasedContent, cambiar = HomeCatalogSettingsRepository::setHideUnreleasedContent),
                 si("orden", "Seguir el orden de los complementos", "", h.followAddonsOrder, cambiar = HomeCatalogSettingsRepository::setFollowAddonsOrder),
@@ -1075,6 +1072,7 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
                 "Acerca de",
                 FilaDato("version", "Nuvio dentro de AIO", "El motor de Cine", AppVersionConfig.VERSION_NAME),
                 FilaDato("actualizar", "Actualizaciones", "Llegan con las de AIO."),
+                FilaDato("licencia", "AIO", "AIO se distribuye bajo GPL-3.0", "GPL-3.0"),
             ),
             grupo(
                 "Licencias y atribuciones",

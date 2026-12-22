@@ -104,7 +104,7 @@ internal fun InicioCine(c: ContextoCine, foco: EnfoqueFilas) {
         }
     }
     val heroe = heroeAsentado(v, filas, foco)
-    val (abiertaFila, abiertaEn) = posterAbierto(v, filas, foco, menu == null)
+    val (abiertaFila, abiertaEn) = posterAbierto(v, filas, foco, menu == null && LocalVistaPreviaCine.current)
     BoxWithConstraints(Modifier.fillMaxSize().ruedaCine { if (menu == null && foco.mover(it)) SonidosNavegacion.mover() }) {
         // en 16:10 sobra alto: la mitad para el encabezado y la mitad para que se vea más de la fila de abajo
         val altoHeroe = if (v.conEncabezado) 500.tv + ((maxHeight - 810.dp).coerceAtLeast(0.dp) / 2) else 170.tv
@@ -146,7 +146,7 @@ private fun heroeAsentado(v: VistaInicioCine, filas: List<FilaCine>, foco: Enfoq
     return h ?: nuevo
 }
 
-/** Qué póster está abierto en su fondo: el enfocado, tras 3 s quieto y con su fondo ya leído. */
+/** Qué póster está abierto en su fondo: el enfocado, tras 3 s quieto y con su fondo ya leído (si «Vista previa al enfocar» está activa). */
 @Composable
 private fun posterAbierto(v: VistaInicioCine, filas: List<FilaCine>, foco: EnfoqueFilas, activo: Boolean): Pair<String?, Int> {
     var abierto by remember { mutableStateOf<Pair<String?, Int>>(null to -1) }
