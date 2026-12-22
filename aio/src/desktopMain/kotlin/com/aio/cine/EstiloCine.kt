@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -27,6 +28,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -41,11 +43,8 @@ import com.aio.ui.AioColores
 import com.aio.ui.CacheImagenes
 import com.aio.ui.Texto
 import com.aio.ui.texto
-import org.jetbrains.skia.FilterMipmap
-import org.jetbrains.skia.FilterMode
 import org.jetbrains.skia.FilterTileMode
 import org.jetbrains.skia.ImageFilter
-import org.jetbrains.skia.MipmapMode
 import org.jetbrains.skia.Paint
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.Surface
@@ -131,28 +130,31 @@ internal fun letra(puntos: Int, peso: FontWeight = FontWeight.Normal, color: Col
 
 // ───────────── Imágenes grandes ─────────────
 
-/** Los fondos ya leídos: a lo más del ancho de la pantalla (ocho; cada uno ocupa varios MB). */
-private val fondos = CacheImagenes(8)
+/** Los fondos ya leídos, del tamaño de la pantalla: hasta 96 MB (seis en 2560 × 1440). */
+private val fondos = CacheImagenes(8, 96L * 1024 * 1024)
 private val fondosDesenfocados = CacheImagenes(8)
-private val logos = CacheImagenes(60)
+private val logos = CacheImagenes(60, 48L * 1024 * 1024)
 
 private fun reducir(original: org.jetbrains.skia.Image, ancho: Int): org.jetbrains.skia.Image {
-    val e = ancho.toFloat() / original.width
-    val w = if (e >= 1f) original.width else ancho
-    val h = if (e >= 1f) original.height else (original.height * e).roundToInt().coerceAtLeast(1)
-    val s = Surface.makeRasterN32Premul(w, h)
-    s.canvas.drawImageRect(
-        original, Rect.makeWH(original.width.toFloat(), original.height.toFloat()), Rect.makeWH(w.toFloat(), h.toFloat()),
-        FilterMipmap(FilterMode.LINEAR, MipmapMode.LINEAR), null, true,
-    )
-    return s.makeImageSnapshot()
+    if (ancho >= original.width) return com.aio.ui.reescalar(original, Rect.makeWH(original.width.toFloat(), original.height.toFloat()), original.width, original.height)
+    return com.aio.ui.reescalar(original, Rect.makeWH(original.width.toFloat(), original.height.toFloat()), ancho, (original.height * ancho.toFloat() / original.width).roundToInt().coerceAtLeast(1))
 }
 
-/** El fondo de [url], reducido al ancho de la pantalla si es más grande. */
-internal suspend fun cargarFondo(url: String, anchoPx: Int): ImageBitmap? = fondos.cargar(url, "f$anchoPx") { reducir(it, anchoPx) }
+/** El fondo de [url] para llenar [anchoPx] × [altoPx]: se baja del tamaño justo y se reduce si es más grande. */
+internal suspend fun cargarFondo(url: String, anchoPx: Int, altoPx: Int = anchoPx * 9 / 16): ImageBitmap? {
+    val ancho = maxOf(anchoPx, (altoPx * 16f / 9f).roundToInt())
+    return fondos.cargar(url, "f$ancho", ancho, altoPx) { reducir(it, ancho) }
+}
+
+/** Su copia chica, solo si la nítida todavía hay que bajarla. */
+private suspend fun cargarFondoMini(url: String, anchoPx: Int, altoPx: Int): ImageBitmap? {
+    if (fondos.lista(url, "f${maxOf(anchoPx, (altoPx * 16f / 9f).roundToInt())}") != null) return null
+    val mini = fondos.mini(url, anchoPx, altoPx) ?: return null
+    return fondosDesenfocados.cargar(mini, "mini") { it }
+}
 
 /** El fondo desenfocado (22 puntos de una pantalla de 1920) hecho una sola vez en chico: el desenfoque no deja detalle que guardar. */
-internal suspend fun cargarFondoDesenfocado(url: String): ImageBitmap? = fondosDesenfocados.cargar(url, "borroso") { original ->
+internal suspend fun cargarFondoDesenfocado(url: String): ImageBitmap? = fondosDesenfocados.cargar(url, "borroso", 480, 270) { original ->
     val chico = reducir(original, 480)
     val radio = 22f * chico.width / 1920f
     val s = Surface.makeRasterN32Premul(chico.width, chico.height)
@@ -161,8 +163,8 @@ internal suspend fun cargarFondoDesenfocado(url: String): ImageBitmap? = fondosD
 }
 
 /** Un logo sin sus orillas transparentes (así todos quedan alineados y del mismo tamaño a la vista). */
-private fun recortarLogo(original: org.jetbrains.skia.Image): org.jetbrains.skia.Image? {
-    val o = reducir(original, 900)
+private fun recortarLogo(original: org.jetbrains.skia.Image, ancho: Int): org.jetbrains.skia.Image? {
+    val o = reducir(original, ancho)
     val bmp = org.jetbrains.skia.Bitmap.makeFromImage(o)
     val px = bmp.readPixels() ?: return o
     val w = o.width; val h = o.height
@@ -191,13 +193,16 @@ internal fun medidaLogo(proporcion: Float, anchoMax: Float, altoMax: Float): Siz
 /** El logo de un título (o su nombre, mientras se lee o si no tiene): cambia de uno a otro con un fundido corto. */
 @Composable
 internal fun LogoTitulo(url: String?, nombre: String, anchoMax: Dp, altoMax: Dp, letraNombre: Int, modifier: Modifier = Modifier) {
-    var imagen by remember { mutableStateOf<ImageBitmap?>(url?.let { logos.lista(it, "logo") }) }
+    // en píxeles y con lugar para sus orillas transparentes, que se recortan
+    val ancho = with(LocalDensity.current) { (anchoMax.toPx() * 1.25f).roundToInt() }.coerceIn(300, 1600)
+    val variante = "logo$ancho"
+    var imagen by remember { mutableStateOf<ImageBitmap?>(url?.let { logos.lista(it, variante) }) }
     var deUrl by remember { mutableStateOf(if (imagen != null) url else null) }
     val alfa = remember { Animatable(1f) }
     LaunchedEffect(url) {
         if (url == null) { imagen = null; deUrl = null; return@LaunchedEffect }
         if (deUrl == url) return@LaunchedEffect
-        val nueva = logos.cargar(url, "logo") { recortarLogo(it) }
+        val nueva = logos.cargar(url, variante, ancho, ancho / 3) { recortarLogo(it, ancho) }
         imagen = nueva
         deUrl = url
         if (nueva != null) { alfa.snapTo(0f); alfa.animateTo(1f, tween(140, easing = MovimientoCine.EaseInOut)) }
@@ -205,7 +210,7 @@ internal fun LogoTitulo(url: String?, nombre: String, anchoMax: Dp, altoMax: Dp,
     val img = imagen.takeIf { url != null && deUrl == url }
     if (img != null) {
         val m = medidaLogo(img.width.toFloat() / img.height, anchoMax.value, altoMax.value)
-        Image(img, nombre, modifier.size(m.width.dp, m.height.dp).graphicsLayer { alpha = alfa.value }, contentScale = ContentScale.Fit)
+        Image(img, nombre, modifier.size(m.width.dp, m.height.dp).graphicsLayer { alpha = alfa.value }, contentScale = ContentScale.Fit, filterQuality = FilterQuality.Medium)
     } else {
         Texto(nombre, letra(letraNombre, FontWeight.Bold), modifier.widthIn(max = anchoMax * 1.4f), lineas = 2)
     }
@@ -225,19 +230,29 @@ internal fun TituloCine.arteFondo() = ArteFondo((fondo ?: poster)?.takeIf { it.i
 internal fun FondoPantalla(arte: ArteFondo?, modifier: Modifier = Modifier, alinear: Alignment = Alignment.TopCenter, desenfoque: () -> Float = { 0f }, conDesenfoque: Boolean = false) {
     var actual by remember { mutableStateOf<Triple<ArteFondo, ImageBitmap?, ImageBitmap?>?>(null) }
     var anterior by remember { mutableStateOf<Triple<ArteFondo, ImageBitmap?, ImageBitmap?>?>(null) }
+    var listo by remember { mutableStateOf<Triple<ArteFondo, Int, Int>?>(null) }
     val alfa = remember { Animatable(1f) }
-    val ancho = with(LocalDensity.current) { LocalAnchoCine.current.roundToPx() }.coerceIn(960, 2560)
-    LaunchedEffect(arte, ancho) {
-        if (arte == null || actual?.first == arte) return@LaunchedEffect
-        val nitida = arte.url?.let { cargarFondo(it, ancho) }
-        val borrosa = if (conDesenfoque && nitida != null) arte.url.let { cargarFondoDesenfocado(it) } else null
-        anterior = actual
-        if (anterior != null) alfa.snapTo(0f)
-        actual = Triple(arte, nitida, borrosa)
-        alfa.animateTo(1f, tween(300, easing = MovimientoCine.EaseInOut))
-        anterior = null
-    }
-    Box(modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        // los píxeles de verdad: en 16:10 el fondo se recorta de los lados y tiene que ser más ancho que la pantalla
+        val ancho = constraints.maxWidth.coerceIn(960, 3840)
+        val alto = constraints.maxHeight.coerceIn(540, 2160)
+        LaunchedEffect(arte, ancho, alto) {
+            if (arte == null || listo == Triple(arte, ancho, alto)) return@LaunchedEffect
+            suspend fun poner(nitida: ImageBitmap?, borrosa: ImageBitmap?) {
+                anterior = actual
+                if (anterior != null) alfa.snapTo(0f)
+                actual = Triple(arte, nitida, borrosa)
+                alfa.animateTo(1f, tween(300, easing = MovimientoCine.EaseInOut))
+                anterior = null
+            }
+            val url = arte.url
+            // la primera vez, la chica mientras baja la nítida, que entra después con otro fundido
+            if (url != null && actual?.first != arte) cargarFondoMini(url, ancho, alto)?.let { poner(it, if (conDesenfoque) cargarFondoDesenfocado(url) else null) }
+            val nitida = url?.let { cargarFondo(it, ancho, alto) }
+            val borrosa = if (conDesenfoque && nitida != null) cargarFondoDesenfocado(url) else null
+            if (nitida != null || actual?.first != arte) poner(nitida, borrosa)
+            listo = Triple(arte, ancho, alto)
+        }
         anterior?.let { CapaFondo(it, alinear, { 1f }, desenfoque) }
         actual?.let { CapaFondo(it, alinear, { alfa.value }, desenfoque) }
     }
@@ -251,7 +266,7 @@ private fun CapaFondo(c: Triple<ArteFondo, ImageBitmap?, ImageBitmap?>, alinear:
             Modifier.fillMaxSize().drawBehind {
                 drawRect(Brush.radialGradient(listOf(arte.color, arte.color.copy(alpha = 0.25f)), center = androidx.compose.ui.geometry.Offset(size.width * 0.68f, size.height * 0.3f), radius = size.width * 0.6f))
             },
-        ) else Image(nitida, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = alinear)
+        ) else Image(nitida, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = alinear, filterQuality = FilterQuality.High)
         if (borrosa != null) Image(borrosa, null, Modifier.fillMaxSize().graphicsLayer { alpha = desenfoque() }, contentScale = ContentScale.Crop, alignment = alinear)
     }
 }

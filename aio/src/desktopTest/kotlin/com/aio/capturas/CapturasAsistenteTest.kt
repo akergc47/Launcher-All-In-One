@@ -28,6 +28,7 @@ import com.aio.asistente.FilaResumen
 import com.aio.asistente.PortadaVistaPrevia
 import com.aio.asistente.PrimerInicioBienvenida
 import com.aio.asistente.PrimerInicioCarpetas
+import com.aio.asistente.PrimerInicioCine
 import com.aio.asistente.PrimerInicioColor
 import com.aio.asistente.PrimerInicioControl
 import com.aio.asistente.PrimerInicioListo
@@ -121,6 +122,8 @@ class CapturasAsistenteTest {
     @Test fun musica() = capturar("PrimerInicioMusicaTV") {
         PrimerInicioMusica(DatosMusica("Alta (recomendada)", "Opus ~130 kbps · ~3.4 MB · sin recomprimir", 0))
     }
+
+    @Test fun cine() = capturar("PrimerInicioCine") { PrimerInicioCine(com.aio.cine.reproductor.EleccionCine()) }
 
     @Test fun control() = capturar("PrimerInicioControl") {
         PrimerInicioControl(DatosControl(true, false, "Ctrl+Alt+S", false))

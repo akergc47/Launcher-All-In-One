@@ -310,7 +310,7 @@ fun AppAio(
                         mensaje = { mensajeDeVideo(estado, motores) },
                         alTerminar = { reproduccion = null },
                     )
-                    estado.asistente -> AsistenteVivo(estado, motores, musica) { estado.asistente = false }
+                    estado.asistente -> AsistenteVivo(estado, motores, musica, cine) { estado.asistente = false }
                     else -> Box(Modifier.fillMaxSize()) {
                     when (estado.encima) {
                         Encima.Nada -> CajaCss(Modifier.fillMaxSize()) {

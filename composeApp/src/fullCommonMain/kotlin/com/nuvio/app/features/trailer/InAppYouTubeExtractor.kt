@@ -142,9 +142,17 @@ class InAppYouTubeExtractor {
     suspend fun extractSingleUrl(youtubeUrl: String): String? =
         extract(youtubeUrl, singleUrl = true)?.videoUrl
 
+    /**
+     * AIO: a light video for a small silent preview, at most [maxHeight] lines, preferring H.264 (cheap to decode). The first
+     * client that offers one is enough, so it opens sooner than [extractPlaybackSource].
+     */
+    suspend fun extractPreviewUrl(youtubeUrl: String, maxHeight: Int): String? =
+        extract(youtubeUrl, singleUrl = false, previewMaxHeight = maxHeight)?.videoUrl
+
     private suspend fun extract(
         youtubeUrl: String,
         singleUrl: Boolean,
+        previewMaxHeight: Int? = null,
     ): TrailerPlaybackSource? = withContext(Dispatchers.Default) {
         if (youtubeUrl.isBlank()) {
             TrailerExtractionPlatform.diagnostic("blocked stage=input reason=blank_url")
@@ -153,7 +161,7 @@ class InAppYouTubeExtractor {
 
         runCatching {
             withTimeout(EXTRACTOR_TIMEOUT_MS) {
-                extractPlaybackSourceInternal(youtubeUrl, singleUrl)
+                extractPlaybackSourceInternal(youtubeUrl, singleUrl, previewMaxHeight)
             }
         }.onFailure {
             TrailerExtractionPlatform.diagnostic(
@@ -166,6 +174,7 @@ class InAppYouTubeExtractor {
     private suspend fun extractPlaybackSourceInternal(
         youtubeUrl: String,
         singleUrl: Boolean,
+        previewMaxHeight: Int? = null,
     ): TrailerPlaybackSource? {
         val videoId = extractVideoId(youtubeUrl)
         if (videoId == null) {
@@ -314,6 +323,16 @@ class InAppYouTubeExtractor {
                         "message=${it.message.orEmpty()}",
                 )
             }
+            if (previewMaxHeight != null) {
+                val candidate = pickPreviewCandidate(adaptiveVideo.filter { it.client == client.key }, previewMaxHeight)
+                candidate?.let { TrailerExtractionPlatform.buildPlaybackSource(null, null, it, null) }?.let { return it }
+                // The master playlist: the player picks a light variant by bitrate.
+                manifestUrls.firstOrNull()?.let { return TrailerPlaybackSource(videoUrl = it.third) }
+            }
+        }
+        if (previewMaxHeight != null) {
+            val progressiveCandidate = pickPreviewCandidate(progressive, previewMaxHeight) ?: return null
+            return TrailerExtractionPlatform.buildPlaybackSource(null, progressiveCandidate, null, null)
         }
 
         if (manifestUrls.isEmpty() && progressive.isEmpty() && adaptiveVideo.isEmpty() && adaptiveAudio.isEmpty()) {
@@ -379,6 +398,10 @@ class InAppYouTubeExtractor {
             bestAudio = bestAudio,
         )
     }
+
+    internal fun pickPreviewCandidate(items: List<StreamCandidate>, maxHeight: Int): StreamCandidate? =
+        items.filter { it.height in 1..maxHeight }
+            .maxWithOrNull(compareBy({ it.height >= 480 }, { it.mimeType.contains("avc1") }, { it.height }, { -it.bitrate }))
 
     private suspend fun singleUrlSource(
         bestManifest: ManifestCandidate?,

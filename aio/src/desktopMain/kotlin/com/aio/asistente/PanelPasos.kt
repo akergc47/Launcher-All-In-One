@@ -30,11 +30,11 @@ import com.aio.ui.flexCss
 import com.aio.ui.pesoCss
 import com.aio.ui.texto
 
-/** Los siete pasos del primer inicio (diseno/ilustraciones/PrimerInicio*.dc.html; sin «Elige tu inicio»: el Inicio es solo el Carrusel). */
-val PasosPrimerInicio = listOf("Bienvenida", "Carpeta principal", "Color y fondo", "Tiendas y horas", "Música", "Control y atajos", "Listo")
+/** Los ocho pasos del primer inicio (diseno/ilustraciones/PrimerInicio*.dc.html; sin «Elige tu inicio»: el Inicio es solo el Carrusel). */
+val PasosPrimerInicio = listOf("Bienvenida", "Carpeta principal", "Color y fondo", "Tiendas y horas", "Música", "Cine", "Control y atajos", "Listo")
 
 /**
- * Panel izquierdo del primer inicio (300 px): AIO con «Configuración inicial · Paso N de 7», los pasos (hechos con
+ * Panel izquierdo del primer inicio (300 px): AIO con «Configuración inicial · Paso N de 8», los pasos (hechos con
  * palomita, el actual marcado) y abajo «Todo se puede cambiar después en Configuración.».
  */
 @Composable

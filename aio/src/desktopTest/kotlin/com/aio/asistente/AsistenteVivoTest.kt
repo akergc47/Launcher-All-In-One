@@ -53,7 +53,7 @@ class AsistenteVivoTest {
                 ConEstiloBase {
                     Box(Modifier.fillMaxSize().onKeyEvent { d.tecla(it) }.focusRequester(foco).focusable()) {
                         // sin Música (null) el paso 4 se salta
-                        AsistenteVivo(estado, motores, null, mapa, pasoInicial = 2, alCambiarPaso = { paso = it }) { terminado = true; estado.asistente = false }
+                        AsistenteVivo(estado, motores, null, null, mapa, pasoInicial = 2, alCambiarPaso = { paso = it }) { terminado = true; estado.asistente = false }
                     }
                 }
             }
@@ -71,13 +71,71 @@ class AsistenteVivoTest {
             mapa.enfocado = "siguiente"; tecla(escena, Key.Enter)
             assertEquals(3, paso)
             mapa.enfocado = "omitir"; tecla(escena, Key.Enter)
-            assertEquals(5, paso, "sin Música se salta de Tiendas a Control")
+            assertEquals(6, paso, "sin Música ni Cine se salta de Tiendas a Control")
             mapa.enfocado = "siguiente"; tecla(escena, Key.Enter)
-            assertEquals(6, paso)
+            assertEquals(7, paso)
             assertFalse(terminado)
             mapa.enfocado = "entrar"; tecla(escena, Key.Enter)
             assertTrue(terminado, "Entrar a AIO termina el asistente")
             assertTrue(estado.generales.primerInicioHecho)
+        } finally { escena.close() }
+    }
+
+    @Test fun elPasoDeCineSeUsaConLaCruceta() = enHiloUi {
+        val estado = EstadoAio(persistir = false).apply { asistente = true }
+        val motores = MotoresJuegos.crear(false)
+        val cine = com.aio.datos.MotorCineMuestra()
+        val mapa = MapaEnfoque()
+        var paso = -1
+        val d = Despachador()
+        val foco = FocusRequester()
+        val escena = ImageComposeScene(1440, 810, Density(1f)) {
+            CompositionLocalProvider(LocalDespachador provides d, LocalAioTema provides AioTema(estado.acento)) {
+                ConEstiloBase {
+                    Box(Modifier.fillMaxSize().onKeyEvent { d.tecla(it) }.focusRequester(foco).focusable()) {
+                        AsistenteVivo(estado, motores, null, cine, mapa, pasoInicial = 3, alCambiarPaso = { paso = it }) {}
+                    }
+                }
+            }
+        }
+        fun foto(n: String) = java.io.File("build/aio-capturas/$n.png").apply { parentFile.mkdirs() }.writeBytes(escena.render(900_000_000L).encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)!!.bytes)
+        try {
+            escena.render(0); escena.render(1_000_000L)
+            runCatching { foco.requestFocus() }
+            escena.render(2_000_000L)
+            foto("App_AsistenteTiendas")
+            mapa.enfocado = "siguiente"; tecla(escena, Key.Enter)
+            assertEquals(5, paso, "sin Música, de Tiendas a Cine")
+            escena.render(3_000_000L)
+            mapa.enfocado = "cine:fuente"; tecla(escena, Key.DirectionRight)
+            assertEquals(com.aio.cine.reproductor.CalidadFuente.CuatroK, cine.eleccion.calidad, "→ cambia el valor")
+            assertEquals("cine:fuente", mapa.enfocado, "y no mueve el enfoque")
+            tecla(escena, Key.DirectionRight)
+            assertFalse(cine.eleccion.automatica, "«La elijo yo»")
+            tecla(escena, Key.DirectionLeft)
+            assertTrue(cine.eleccion.automatica)
+            tecla(escena, Key.DirectionDown)
+            assertEquals("cine:audio", mapa.enfocado)
+            tecla(escena, Key.Enter)
+            assertEquals("es", cine.eleccion.audio, "A pasa al siguiente; solo se ofrecen los tuyos")
+            tecla(escena, Key.DirectionLeft)
+            foto("App_AsistenteCine")
+            tecla(escena, Key.DirectionDown); tecla(escena, Key.Enter)
+            assertFalse(cine.eleccion.conSubtitulos)
+            // apagados, su idioma no cambia
+            val antes = cine.eleccion.subtitulos
+            tecla(escena, Key.DirectionDown); assertEquals("cine:idiomaSubs", mapa.enfocado); tecla(escena, Key.DirectionRight)
+            assertEquals(antes, cine.eleccion.subtitulos)
+            tecla(escena, Key.DirectionDown); tecla(escena, Key.Enter)
+            assertTrue(cine.eleccion.todosLosIdiomas)
+            assertTrue("fr" in cine.eleccion.idiomas)
+            tecla(escena, Key.Escape)
+            assertEquals(3, paso, "Esc regresa")
+            mapa.enfocado = "siguiente"; tecla(escena, Key.Enter); assertEquals(5, paso)
+            mapa.enfocado = "siguiente"; tecla(escena, Key.Enter); assertEquals(6, paso)
+            foto("App_AsistenteControl")
+            mapa.enfocado = "siguiente"; tecla(escena, Key.Enter); assertEquals(7, paso)
+            foto("App_AsistenteListo")
         } finally { escena.close() }
     }
 

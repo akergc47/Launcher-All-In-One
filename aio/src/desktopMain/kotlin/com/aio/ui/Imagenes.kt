@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -44,7 +45,7 @@ private fun esRemota(u: String) = u.startsWith("http://", true) || u.startsWith(
 private fun archivoDe(ubicacion: String): File {
     if (!esRemota(ubicacion)) return File(ubicacion)
     val hash = MessageDigest.getInstance("SHA-1").digest(ubicacion.toByteArray()).joinToString("") { "%02x".format(it) }
-    val ext = ubicacion.substringBefore('?').substringAfterLast('.', "img").lowercase().take(5)
+    val ext = ubicacion.substringBefore('?').substringAfterLast('.', "img").lowercase().take(5).takeIf { '/' !in it } ?: "img"
     return File(carpetaCache, "$hash.$ext")
 }
 
@@ -71,42 +72,69 @@ private suspend fun archivoListo(ubicacion: String): File? {
             if (!archivo.isFile) runCatching { Http.download(ubicacion, archivo.toPath()) }.onFailure { fallidas += ubicacion }
         }
     }
-    return archivo.takeIf { it.isFile }
+    // la fecha dice cuándo se usó por última vez (al recortar la caché se van las que ya no se ven)
+    return archivo.takeIf { it.isFile }?.also { if (esDeVariosTamanos(ubicacion)) it.setLastModified(System.currentTimeMillis()) }
 }
 
-/** Imágenes ya decodificadas y reducidas al tamaño en que se dibujan (clave «ubicación@ancho×alto»; las últimas 160). */
-private val cacheEscaladas: MutableMap<String, ImageBitmap> = Collections.synchronizedMap(
-    object : LinkedHashMap<String, ImageBitmap>(64, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>?) = size > 160
-    },
-)
+/** Las últimas imágenes preparadas: a lo más [maximo] y [maxBytes] de memoria (la última siempre se queda). */
+private class UltimasImagenes(private val maximo: Int, private val maxBytes: Long) {
+    private val mapa = LinkedHashMap<String, ImageBitmap>(64, 0.75f, true)
+    private var bytes = 0L
+    private fun peso(i: ImageBitmap) = i.width.toLong() * i.height * 4
+
+    @Synchronized operator fun get(clave: String): ImageBitmap? = mapa[clave]
+
+    @Synchronized operator fun set(clave: String, imagen: ImageBitmap) {
+        mapa.put(clave, imagen)?.let { bytes -= peso(it) }
+        bytes += peso(imagen)
+        val viejas = mapa.entries.iterator()
+        while (mapa.size > 1 && (mapa.size > maximo || bytes > maxBytes)) { val v = viejas.next(); bytes -= peso(v.value); viejas.remove() }
+    }
+}
+
+/** Imágenes ya decodificadas y reducidas al tamaño en que se dibujan (clave «ubicación@ancho×alto»). */
+private val cacheEscaladas = UltimasImagenes(200, 96L * 1024 * 1024)
 
 /** La que ya está lista en la caché (sin leer nada). */
 fun imagenEscaladaEnCache(ubicacion: String, ancho: Int, alto: Int): ImageBitmap? = cacheEscaladas["$ubicacion@${ancho}x$alto"]
 
+/** El archivo de [ubicacion] en el tamaño justo para [ancho] × [alto] (o, si ese no se puede bajar, el que daba el catálogo). */
+private suspend fun archivoNitido(ubicacion: String, ancho: Int, alto: Int): File? {
+    val nitida = direccionNitida(ubicacion, ancho, alto)
+    if (nitida != ubicacion && nitida !in fallidas) archivoListo(nitida)?.let { return it }
+    return if (ubicacion in fallidas) null else archivoListo(ubicacion)
+}
+
+/** ¿Hay que bajarla? (con su copia chica a la mano, se muestra esa mientras tanto). */
+private suspend fun miniMientrasBaja(ubicacion: String, ancho: Int, alto: Int): String? {
+    val mini = direccionMini(ubicacion, ancho, alto) ?: return null
+    return withContext(Dispatchers.IO) { mini.takeIf { !archivoDe(direccionNitida(ubicacion, ancho, alto)).isFile } }
+}
+
 /**
  * La imagen recortada como object-fit: cover y reducida a [ancho] × [alto] píxeles, decodificada fuera del hilo de la
- * interfaz: al dibujarla no hay que decodificar ni reducir nada (las portadas del carrusel se mueven sin tirones).
+ * interfaz: al dibujarla no hay que decodificar ni reducir nada (las portadas del carrusel se mueven sin tirones). Si la
+ * imagen es más chica que eso, sale a su tamaño.
  */
-suspend fun cargarImagenEscalada(ubicacion: String, ancho: Int, alto: Int): ImageBitmap? {
+suspend fun cargarImagenEscalada(ubicacion: String, ancho: Int, alto: Int): ImageBitmap? = escalada(ubicacion, ancho, alto, exacta = false)
+
+/** [exacta]: esa misma dirección, sin buscar otro tamaño (las copias chicas). */
+private suspend fun escalada(ubicacion: String, ancho: Int, alto: Int, exacta: Boolean): ImageBitmap? {
     if (ancho <= 0 || alto <= 0) return null
-    val clave = "$ubicacion@${ancho}x$alto"
+    val clave = "$ubicacion@${ancho}x$alto" + if (exacta) "=" else ""
     cacheEscaladas[clave]?.let { return it }
     if (ubicacion in fallidas) return null
     return withContext(Dispatchers.IO) {
-        val archivo = archivoListo(ubicacion) ?: return@withContext null
+        val archivo = (if (exacta) archivoListo(ubicacion) else archivoNitido(ubicacion, ancho, alto)) ?: return@withContext null
         runCatching {
             val original = org.jetbrains.skia.Image.makeFromEncoded(archivo.readBytes())
             val escala = maxOf(ancho.toFloat() / original.width, alto.toFloat() / original.height)
             val sw = ancho / escala
             val sh = alto / escala
             val origen = org.jetbrains.skia.Rect.makeXYWH((original.width - sw) / 2f, (original.height - sh) / 2f, sw, sh)
-            val lienzo = org.jetbrains.skia.Surface.makeRasterN32Premul(ancho, alto)
-            lienzo.canvas.drawImageRect(
-                original, origen, org.jetbrains.skia.Rect.makeWH(ancho.toFloat(), alto.toFloat()),
-                org.jetbrains.skia.FilterMipmap(org.jetbrains.skia.FilterMode.LINEAR, org.jetbrains.skia.MipmapMode.LINEAR), null, true,
-            )
-            lienzo.makeImageSnapshot().toComposeImageBitmap().also { cacheEscaladas[clave] = it }
+            val lista = reescalar(original, origen, ancho, alto)
+            original.close()
+            lista.toComposeImageBitmap().also { lista.close(); cacheEscaladas[clave] = it }
         }.getOrNull() ?: run { fallidas += ubicacion; null }
     }
 }
@@ -115,26 +143,31 @@ suspend fun cargarImagenEscalada(ubicacion: String, ancho: Int, alto: Int): Imag
  * Unas pocas imágenes grandes ya preparadas (los fondos y los logos de Cine), las últimas [maximo]: se leen, se recortan
  * o se desenfocan una sola vez, fuera del hilo de la interfaz.
  */
-class CacheImagenes(private val maximo: Int) {
-    private val listas: MutableMap<String, ImageBitmap> = Collections.synchronizedMap(
-        object : LinkedHashMap<String, ImageBitmap>(16, 0.75f, true) {
-            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>?) = size > maximo
-        },
-    )
+class CacheImagenes(maximo: Int, maxBytes: Long = Long.MAX_VALUE) {
+    private val listas = UltimasImagenes(maximo, maxBytes)
 
     fun lista(ubicacion: String, variante: String): ImageBitmap? = listas["$ubicacion@$variante"]
 
-    /** La imagen de [ubicacion] como la deja [preparar]; [variante] la distingue de otras de la misma dirección. */
-    suspend fun cargar(ubicacion: String, variante: String, preparar: (org.jetbrains.skia.Image) -> org.jetbrains.skia.Image?): ImageBitmap? {
+    /**
+     * La imagen de [ubicacion] como la deja [preparar]; [variante] la distingue de otras de la misma dirección. [ancho] y
+     * [alto]: los píxeles que va a llenar (se baja el tamaño justo); 0: la dirección tal cual.
+     */
+    suspend fun cargar(ubicacion: String, variante: String, ancho: Int = 0, alto: Int = 0, preparar: (org.jetbrains.skia.Image) -> org.jetbrains.skia.Image?): ImageBitmap? {
         lista(ubicacion, variante)?.let { return it }
         if (ubicacion in fallidas) return null
         return withContext(Dispatchers.IO) {
-            val archivo = archivoListo(ubicacion) ?: return@withContext null
+            val archivo = (if (ancho > 0) archivoNitido(ubicacion, ancho, alto) else archivoListo(ubicacion)) ?: return@withContext null
             runCatching {
-                preparar(org.jetbrains.skia.Image.makeFromEncoded(archivo.readBytes()))?.toComposeImageBitmap()
+                val original = org.jetbrains.skia.Image.makeFromEncoded(archivo.readBytes())
+                val lista = preparar(original)
+                if (lista !== original) original.close()
+                lista?.let { l -> l.toComposeImageBitmap().also { l.close() } }
             }.getOrNull()?.also { listas["$ubicacion@$variante"] = it }
         }
     }
+
+    /** Su copia chica, si la nítida aún no está en el disco (para mostrar algo mientras baja). */
+    suspend fun mini(ubicacion: String, ancho: Int, alto: Int): String? = miniMientrasBaja(ubicacion, ancho, alto)
 }
 
 /**
@@ -147,8 +180,17 @@ fun ImagenPortadaEscalada(ubicacion: String, ancho: androidx.compose.ui.unit.Dp,
     val w = with(densidad) { ancho.roundToPx() }
     val h = with(densidad) { alto.roundToPx() }
     var imagen by remember(ubicacion, w, h) { mutableStateOf(imagenEscaladaEnCache(ubicacion, w, h)) }
-    LaunchedEffect(ubicacion, w, h) { if (imagen == null) imagen = cargarImagenEscalada(ubicacion, w, h) }
-    imagen?.let { Image(it, contentDescription = null, modifier = modifier, contentScale = ContentScale.FillBounds) }
+    LaunchedEffect(ubicacion, w, h) {
+        if (imagen != null) return@LaunchedEffect
+        // la primera vez, la chica (pocos KB) mientras baja la nítida
+        miniMientrasBaja(ubicacion, w, h)?.let { m -> escalada(m, w, h, exacta = true)?.let { imagen = it } }
+        cargarImagenEscalada(ubicacion, w, h)?.let { imagen = it }
+    }
+    imagen?.let {
+        // la que es más chica que su lugar se agranda con el filtro bueno
+        val calidad = if (it.width < w || it.height < h) FilterQuality.High else FilterQuality.Medium
+        Image(it, contentDescription = null, modifier = modifier, contentScale = ContentScale.FillBounds, filterQuality = calidad)
+    }
 }
 
 /**
@@ -188,7 +230,7 @@ fun ImagenPortada(ubicacion: String, modifier: Modifier = Modifier, animada: Boo
             i = (i + 1) % n
         }
     }
-    (cuadro ?: imagen)?.let { Image(it, contentDescription = null, modifier = modifier, contentScale = ContentScale.Crop) }
+    (cuadro ?: imagen)?.let { Image(it, contentDescription = null, modifier = modifier, contentScale = ContentScale.Crop, filterQuality = FilterQuality.Medium) }
 }
 
 /** Imagen (archivo o dirección) completa dentro de su caja, a la izquierda (logos con fondo transparente). */

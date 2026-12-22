@@ -19,6 +19,7 @@ import com.aio.cine.OrdenReproductor
 import com.aio.cine.PantallaCine
 import com.aio.cine.PedidoReproduccion
 import com.aio.cine.VistaFuentesCine
+import com.aio.cine.reproductor.FuenteAutomatica
 import com.aio.reproduccion.LosslessCine
 import com.aio.reproduccion.LosslessScaling
 import com.nuvio.app.AioFuentes
@@ -212,6 +213,18 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
         // Configuración › Cine › Streams
         val etiquetado by remember { StreamBadgeSettingsRepository.ensureLoaded(); StreamBadgeSettingsRepository.uiState }.collectAsState()
         val meta = MetaDetailsRepository.uiState.value.meta?.takeIf { it.id == (l.parentMetaId ?: f.videoId) }
+        // la fuente automática: mientras busca lo dice y, si ninguna cumple, la mejor va primero con el porqué
+        val ajustes by PlayerSettingsRepository.uiState.collectAsState()
+        val automatica = ajustes.streamAutoPlayMode == com.nuvio.app.features.streams.StreamAutoPlayMode.BEST_MATCH && !l.manualSelection
+        val datosReproductor = motor.servicios.preferenciasReproductor.datos
+        val sugerida = remember(streams, automatica, ui.isDirectAutoPlayFlow, datosReproductor.calidadFuente, ajustes.preferredAudioLanguage, ajustes.preferredSubtitleLanguage, meta) {
+            if (!automatica || ui.isDirectAutoPlayFlow || streams.isEmpty() || ui.groups.all { it.addonId == "embedded" }) null
+            else {
+                val p = EleccionNuvio.preferencia(datosReproductor)
+                val d = streams.map { it.datos(meta?.language) }
+                FuenteAutomatica.ordenar(streams.indices.toList(), p) { d[it] }.first().first.let { i -> i to FuenteAutomatica.motivo(d[i], p) }
+            }
+        }
         val vista = VistaFuentesCine(
             titulo = l.title,
             episodio = if (l.seasonNumber != null && l.episodeNumber != null) listOfNotNull("T${l.seasonNumber} E${l.episodeNumber}", l.episodeTitle).joinToString(" · ") else null,
@@ -235,9 +248,11 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
                     val fu = s.aFuente(i).copy(clave = "$clave#$n")
                     if (etiquetado.showFileSizeBadges) fu else fu.copy(tamano = null)
                 }
-            },
+            }.let { f -> sugerida?.first?.let { i -> f.getOrNull(i) }?.let { s -> listOf(s.copy(destacadas = listOf("Sugerida") + s.destacadas)) + (f - s) } ?: f },
+            motivoSugerida = sugerida?.second,
             preparando = f.preparando,
-            mensajePreparando = f.mensajePreparando,
+            mensajePreparando = f.mensajePreparando
+                ?: if (automatica && ui.isDirectAutoPlayFlow && ui.autoPlayStream == null) "Buscando la mejor fuente…" else null,
             mensaje = ui.emptyStateReason?.let { motivoFuentes(it) },
             anio = meta?.releaseInfo?.take(4)?.takeIf { a -> a.length == 4 && a.all(Char::isDigit) },
             duracion = meta?.let { m -> m.videos.firstOrNull { it.id == f.videoId }?.runtime?.let { min -> tiempoTexto(min * 60_000L) } ?: m.runtime },

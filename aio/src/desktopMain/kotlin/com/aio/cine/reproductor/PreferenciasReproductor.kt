@@ -104,6 +104,13 @@ data class DatosReproductor(
     val estilos: List<EstiloSubtitulos> = EstiloSubtitulos.DeFabrica,
     val estiloElegido: String? = null,
     val lugarSecundario: LugarSecundario = LugarSecundario.Arriba,
+    /** La calidad que busca la fuente automática. */
+    val calidadFuente: CalidadFuente = CalidadFuente.FullHd,
+    /** Tus idiomas: los únicos que salen en las listas de idiomas y de subtítulos, menos con [todosLosIdiomas]. */
+    val idiomas: List<String> = IdiomasDeFabrica,
+    val todosLosIdiomas: Boolean = false,
+    /** El idioma de los subtítulos que vuelve al encenderlos (apagados, Nuvio no lo recuerda). */
+    val idiomaSubtitulos: String? = null,
 ) {
     /** Los botones que se ven, en su orden. */
     val visibles: List<BotonReproductor> get() = botones.filter { it !in botonesOcultos }
@@ -207,6 +214,8 @@ class PreferenciasReproductor(private val archivo: File? = null) {
             .put("botones", JSONArray(d.botones.map { it.id })).put("ocultos", JSONArray(d.botonesOcultos.map { it.id }))
             .put("recorteAutomatico", d.recorteAutomatico).put("retardoAudio", d.retardoAudio).put("recordarAudio", d.recordarAudio)
             .put("porDispositivo", d.porDispositivo).put("retardos", JSONObject(d.retardos)).put("ganancia", d.ganancia)
+            .put("calidadFuente", d.calidadFuente.id).put("idiomas", JSONArray(d.idiomas)).put("todosLosIdiomas", d.todosLosIdiomas)
+            .put("idiomaSubtitulos", d.idiomaSubtitulos ?: JSONObject.NULL)
             .put("suave", d.suave).put("dialogo", d.dialogo).put("lugarSecundario", d.lugarSecundario.id)
             .put("estiloElegido", d.estiloElegido ?: JSONObject.NULL)
             .put("estilos", JSONArray(d.estilos.map { e ->
@@ -251,6 +260,10 @@ class PreferenciasReproductor(private val archivo: File? = null) {
                 estilos = estilos.ifEmpty { b.estilos },
                 estiloElegido = j.optString("estiloElegido", "").takeIf { x -> x.isNotEmpty() && x != "null" },
                 lugarSecundario = LugarSecundario.de(j.optString("lugarSecundario")),
+                calidadFuente = CalidadFuente.de(j.optString("calidadFuente")),
+                idiomas = textos("idiomas")?.filter { it.isNotBlank() }?.distinct()?.ifEmpty { null } ?: b.idiomas,
+                todosLosIdiomas = j.optBoolean("todosLosIdiomas", b.todosLosIdiomas),
+                idiomaSubtitulos = j.optString("idiomaSubtitulos", "").takeIf { x -> x.isNotEmpty() && x != "null" },
             )
         }
     }

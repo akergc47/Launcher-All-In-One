@@ -87,6 +87,7 @@ internal object ArranqueCine {
                 val perfil = ProfileRepository.state.value.activeProfile ?: ProfileRepository.state.value.profiles.firstOrNull()
                 perfil?.let { ProfileRepository.switchToProfile(it.profileIndex) }
                 warmProfileBoundRepositories()
+                EleccionNuvio.deFabrica()
                 ServerRepository.ensureLoaded()
                 // sin Simkl: si venía de Nuvio con la biblioteca de Simkl, vuelve a la local
                 TrackingSettingsRepository.ensureLoaded()

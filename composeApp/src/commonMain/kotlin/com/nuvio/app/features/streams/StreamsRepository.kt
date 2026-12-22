@@ -444,12 +444,26 @@ object StreamsRepository {
                             val allStreams = _uiState.value.groups.flatMap { it.streams }
                             if (allStreams.isNotEmpty()) {
                                 val evaluation = evaluateAutoPlay()
-                                if (evaluation.stream != null || !evaluation.hasPendingDebridCandidate) {
+                                // AIO: si aún no hay una que cumpla y faltan complementos, se les da un poco más
+                                val waitForBetter = autoPlayMode == StreamAutoPlayMode.BEST_MATCH &&
+                                    evaluation.stream == null && _uiState.value.isAnyLoading
+                                if (!waitForBetter && (evaluation.stream != null || !evaluation.hasPendingDebridCandidate)) {
                                     settleAutoPlay(evaluation)
                                 }
                             }
                         }
                     }
+                }
+            } else {
+                null
+            }
+
+            val bestMatchCapJob = if (isDirectAutoPlayFlow && autoPlayMode == StreamAutoPlayMode.BEST_MATCH &&
+                playerSettings.streamAutoPlayTimeoutSeconds != Int.MAX_VALUE
+            ) {
+                launch {
+                    delay(maxOf(StreamBestMatch.MAX_WAIT_MILLIS, playerSettings.streamAutoPlayTimeoutSeconds * 1_000L + 1_000L))
+                    if (!autoSelectTriggered) settleAutoPlay(evaluateAutoPlay())
                 }
             } else {
                 null
@@ -546,6 +560,7 @@ object StreamsRepository {
                 settleAutoPlay(evaluateAutoPlay())
             }
             timeoutJob?.cancel()
+            bestMatchCapJob?.cancel()
         }
     }
 

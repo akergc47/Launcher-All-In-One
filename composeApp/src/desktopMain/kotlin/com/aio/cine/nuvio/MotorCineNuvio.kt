@@ -55,6 +55,7 @@ import com.nuvio.app.features.details.MetaScreenSectionKey
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import com.nuvio.app.features.details.MetaScreenSettingsUiState
 import com.nuvio.app.features.details.seriesPrimaryAction
+import com.nuvio.app.features.details.youtubePlaybackUrl
 import com.nuvio.app.features.downloads.DownloadItem
 import com.nuvio.app.features.downloads.DownloadStatus
 import com.nuvio.app.features.downloads.DownloadsRepository
@@ -446,6 +447,33 @@ class MotorCineNuvio : MotorCine {
         return lista
     }
 
+    // ───────────── El tráiler de la tarjeta que se abre ─────────────
+
+    private val extractor by lazy { com.nuvio.app.features.trailer.InAppYouTubeExtractor() }
+    /** Los ya buscados y hasta cuándo valen: las direcciones de YouTube duran horas. null: no tiene o no se pudo. */
+    private val trailersCortos = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, String?>>()
+
+    /** El mismo tráiler que elige Nuvio (TMDB o el del complemento, en YouTube), solo la imagen y hasta 720p. */
+    override suspend fun trailerCorto(titulo: TituloCine): String? {
+        val ahora = System.currentTimeMillis()
+        trailersCortos[titulo.clave]?.takeIf { ahora < it.first }?.let { return it.second }
+        val meta = MetaDetailsRepository.peek(titulo.tipo, titulo.id) ?: MetaDetailsRepository.fetch(titulo.tipo, titulo.id) ?: return null
+        val trailer = com.nuvio.app.features.details.selectHeroTrailer(meta.trailers)
+        val url = trailer?.let { extractor.extractPreviewUrl(it.youtubePlaybackUrl(), 720) }
+        // si había y no se pudo (sin red, o YouTube pide esperar), se intenta otra vez en unos minutos
+        trailersCortos[titulo.clave] = ahora + (if (url != null || trailer == null) 30 else 5) * 60_000L to url
+        return url
+    }
+
+    override fun videoDeTarjeta(): com.aio.cine.VideoTarjeta = com.aio.cine.VideoTarjetaMpv(
+        { com.nuvio.app.rutaLibmpvAio() }, com.nuvio.app.features.trailer.agenteDeTrailers()?.let { mapOf("user-agent" to it) }.orEmpty(),
+    )
+
+    // ───────────── La fuente automática y los idiomas ─────────────
+
+    override val eleccion: com.aio.cine.reproductor.EleccionCine get() = EleccionNuvio.leer(servicios.preferenciasReproductor)
+    override fun elegir(e: com.aio.cine.reproductor.EleccionCine) = EleccionNuvio.guardar(e, servicios.preferenciasReproductor)
+
     override fun reproducirTrailer(trailer: com.aio.cine.TrailerCine) = servicios.abrirEnlace(trailer.url)
 
     // ───────────── Acciones ─────────────
@@ -564,7 +592,10 @@ class MotorCineNuvio : MotorCine {
     override fun importarTipografia(nombre: String, bytes: ByteArray): String? =
         runCatching { com.nuvio.app.features.player.SubtitleFonts.import(nombre, bytes) }.exceptionOrNull()?.let { "No es una tipografía .ttf u .otf que se pueda usar." }
 
-    override fun conectar(servicios: ServiciosCine) { this.servicios = servicios }
+    override fun conectar(servicios: ServiciosCine) {
+        this.servicios = servicios
+        EleccionNuvio.conectar { this.servicios.preferenciasReproductor.datos }
+    }
 
     // ───────────── Configuración › Cine ─────────────
 

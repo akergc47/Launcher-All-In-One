@@ -7,6 +7,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import com.aio.cine.reproductor.CalidadFuente
+import com.aio.cine.reproductor.idiomasOfrecidos
+import com.aio.cine.reproductor.nombreIdioma
 import com.aio.cine.reproductor.AspectoVideo
 import com.aio.cine.reproductor.BotonReproductor
 import com.aio.cine.reproductor.DatosReproductor
@@ -58,10 +61,10 @@ import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.features.p2p.P2pStreamingEngine
 import com.nuvio.app.features.p2p.P2pTorrentProfile
 import com.nuvio.app.features.player.AudioLanguageOption
-import com.nuvio.app.features.player.AvailableLanguageOptions
 import com.nuvio.app.features.player.MAX_STILL_WATCHING_EPISODE_THRESHOLD
 import com.nuvio.app.features.player.MIN_STILL_WATCHING_EPISODE_THRESHOLD
 import com.nuvio.app.features.player.PlayerSettingsRepository
+import com.nuvio.app.features.player.PlayerSettingsUiState
 import com.nuvio.app.features.player.SOURCE_FALLBACK_MAX_SOURCES_RANGE
 import com.nuvio.app.features.player.STREAM_AUTO_PLAY_TIMEOUT_VALUES
 import com.nuvio.app.features.player.SubtitleColorSwatches
@@ -178,8 +181,8 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
         PaginaCine.VistaPrevia -> listOf(
             grupo(
                 "Vista previa al enfocar",
-                si("vista:previa", "Vista previa al enfocar", "Al detenerte 3 s en un póster del Inicio, se abre grande sobre su fondo", servicios().vistaPrevia(), cambiar = servicios().ponerVistaPrevia),
-                nota = "Como en NuvioTVOS. No hay tarjeta flotante ni tráiler: solo el póster que se abre.",
+                si("vista:previa", "Vista previa al enfocar", "Al detenerte 3 s en un póster del Inicio, se abre a lo ancho con su tráiler", servicios().vistaPrevia(), cambiar = servicios().ponerVistaPrevia),
+                nota = "El tráiler dura unos segundos, sin sonido. Si el título no tiene, se queda su imagen.",
             ),
         )
         PaginaCine.Notificaciones -> listOf(
@@ -227,12 +230,6 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
         GrupoCineAjustes(p.nombre, p.hijas.map { FilaIr("ir:${it.name}", it.nombre, "", it) }),
     )
 
-    private fun idioma(codigo: String): String =
-        java.util.Locale.forLanguageTag(codigo).getDisplayName(java.util.Locale.forLanguageTag("es"))
-            .replaceFirstChar { it.uppercase() }.ifBlank { codigo }
-
-    private val idiomas: List<String> get() = AvailableLanguageOptions.map { it.code }.sortedBy { idioma(it) }
-
     private fun segundos(n: Int) = "$n s"
 
     private fun decimal(x: Float): String = if (x % 1f == 0f) x.toInt().toString() else x.toString().trimEnd('0').replace('.', ',')
@@ -276,19 +273,24 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
         val addons by AddonRepository.uiState.collectAsState()
         val plugins by PluginRepository.uiState.collectAsState()
         val auto = a.streamAutoPlayMode != StreamAutoPlayMode.MANUAL
+        val p = preferencias()
         val complementos = addons.addons.filter { x -> x.enabled && x.manifest?.resources.orEmpty().any { it.name == "stream" } }
             .mapNotNull { it.manifest?.name }.distinct()
         val proveedores = plugins.scrapers.filter { it.enabled }.map { it.name }.distinct()
         return listOf(
             grupo(
-                "Reproducción automática",
-                uno("auto", "Cómo se elige la fuente", "Manual: tú eliges en Fuentes", StreamAutoPlayMode.entries, a.streamAutoPlayMode, {
+                "Al pulsar Reproducir",
+                uno("auto", "Cómo se elige la fuente", "Con «La mejor fuente» no eliges nada: se abre la que cumpla tu calidad, tu idioma y tus subtítulos; si ninguna cumple, sale la lista con la mejor arriba. Para elegirla a mano: X en la película y «Elegir la fuente»",
+                    listOf(StreamAutoPlayMode.BEST_MATCH, StreamAutoPlayMode.FIRST_STREAM, StreamAutoPlayMode.REGEX_MATCH, StreamAutoPlayMode.MANUAL), a.streamAutoPlayMode, {
                     when (it) {
-                        StreamAutoPlayMode.MANUAL -> "Manual"
+                        StreamAutoPlayMode.BEST_MATCH -> "La mejor fuente"
                         StreamAutoPlayMode.FIRST_STREAM -> "La primera fuente"
                         StreamAutoPlayMode.REGEX_MATCH -> "La que cumpla la expresión"
+                        StreamAutoPlayMode.MANUAL -> "La elijo yo"
                     }
                 }, elegir = PlayerSettingsRepository::setStreamAutoPlayMode),
+                uno("calidad", "Calidad preferida", "La de la fuente automática", CalidadFuente.entries, p.datos.calidadFuente, { it.nombre }, a.streamAutoPlayMode == StreamAutoPlayMode.BEST_MATCH) { c -> p.cambiar { it.copy(calidadFuente = c) } },
+                filaAudio(a), filaConSubtitulos(a), filaIdiomaSubtitulos(a),
                 if (a.streamAutoPlayMode == StreamAutoPlayMode.REGEX_MATCH) FilaTexto(
                     "regex", "Expresión regular", "Se usa la primera fuente cuyo texto la cumpla", a.streamAutoPlayRegex, "4K|2160p",
                     guardar = PlayerSettingsRepository::setStreamAutoPlayRegex,
@@ -312,6 +314,7 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
                     when (it) { 0 -> "Sin espera"; Int.MAX_VALUE -> "Hasta que respondan todas"; else -> segundos(it) }
                 }, auto, PlayerSettingsRepository::setStreamAutoPlayTimeoutSeconds),
             ),
+            grupoIdiomas(),
             grupo(
                 "Si la fuente falla",
                 si("respaldo", "Probar la siguiente fuente", "Si la elegida no arranca", a.streamAutoPlayFallbackOnFailure, auto, PlayerSettingsRepository::setStreamAutoPlayFallbackOnFailure),
@@ -327,6 +330,59 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
                     when (it) { 1 -> "1 hora"; 168 -> "7 días"; else -> "$it horas" }
                 }, a.streamReuseLastLinkEnabled, PlayerSettingsRepository::setStreamReuseLastLinkCacheHours),
             ),
+        )
+    }
+
+    // ───── Tus idiomas (los comparten Fuentes, Audio y Subtítulos) ─────
+
+    /** Los que se ofrecen: los tuyos y el elegido, o todos. */
+    private fun ofrecidos(actual: String?): List<String> = preferencias().datos.let { idiomasOfrecidos(EleccionNuvio.Codigos, it.idiomas, it.todosLosIdiomas, actual) }
+
+    private fun filaAudio(a: PlayerSettingsUiState) = uno(
+        "audio1", "Idioma de audio preferido", "La pista que se pone sola y lo que busca la fuente automática",
+        listOf(AudioLanguageOption.DEFAULT, AudioLanguageOption.DEVICE, AudioLanguageOption.ORIGINAL) + ofrecidos(a.preferredAudioLanguage), a.preferredAudioLanguage, ::nombreAudio,
+        elegir = PlayerSettingsRepository::setPreferredAudioLanguage,
+    )
+
+    private fun nombreAudio(c: String?) = when (c) {
+        null -> "Ninguno"
+        AudioLanguageOption.DEFAULT -> "El del archivo"
+        AudioLanguageOption.DEVICE -> "El de Windows"
+        AudioLanguageOption.ORIGINAL -> "El original"
+        else -> nombreIdioma(c)
+    }
+
+    private fun filaConSubtitulos(a: PlayerSettingsUiState) = si(
+        "subs", "Subtítulos", "Se ponen solos al empezar", a.preferredSubtitleLanguage != SubtitleLanguageOption.NONE,
+    ) { EleccionNuvio.ponerSubtitulos(it, preferencias()) }
+
+    private fun filaIdiomaSubtitulos(a: PlayerSettingsUiState): FilaCineAjuste {
+        val con = a.preferredSubtitleLanguage != SubtitleLanguageOption.NONE
+        // apagados se ve el que volverá al encenderlos
+        val actual = if (con) a.preferredSubtitleLanguage else preferencias().datos.idiomaSubtitulos ?: EleccionNuvio.idiomaDe(a.preferredAudioLanguage)
+        return uno(
+            "sub1", "Idioma de los subtítulos", "El que se pone solo", listOf(SubtitleLanguageOption.DEVICE, SubtitleLanguageOption.FORCED) + ofrecidos(actual), actual, ::nombreSubtitulo, con,
+        ) { it?.let(PlayerSettingsRepository::setPreferredSubtitleLanguage) }
+    }
+
+    private fun nombreSubtitulo(c: String?) = when (c) {
+        null, SubtitleLanguageOption.NONE -> "Ninguno"
+        SubtitleLanguageOption.DEVICE -> "El de Windows"
+        SubtitleLanguageOption.FORCED -> "Forzados"
+        else -> nombreIdioma(c)
+    }
+
+    private fun grupoIdiomas(): GrupoCineAjustes {
+        val p = preferencias()
+        val d = p.datos
+        val orden = d.idiomas.filter { it in EleccionNuvio.Codigos } + EleccionNuvio.Codigos.filter { it !in d.idiomas }.sortedBy { nombreIdioma(it) }
+        return grupo(
+            "Tus idiomas",
+            varios("mios", "Tus idiomas", "Los únicos que salen en estas listas y en los subtítulos del reproductor", orden, d.idiomas, { nombreIdioma(it) }, "Ninguno") { l ->
+                // al menos uno
+                if (l.isNotEmpty()) p.cambiar { it.copy(idiomas = l) }
+            },
+            si("todos", "Mostrar todos los idiomas", "También los que no son tuyos. En el reproductor hay un botón para verlos solo esa vez", d.todosLosIdiomas) { on -> p.cambiar { it.copy(todosLosIdiomas = on) } },
         )
     }
 
@@ -426,21 +482,14 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
         val a = jugador()
         val p = preferencias()
         val d = p.datos
-        val primarios = listOf(AudioLanguageOption.DEFAULT, AudioLanguageOption.DEVICE, AudioLanguageOption.ORIGINAL) + idiomas
-        fun nombre(c: String?) = when (c) {
-            null -> "Ninguno"
-            AudioLanguageOption.DEFAULT -> "El del archivo"
-            AudioLanguageOption.DEVICE -> "El de Windows"
-            AudioLanguageOption.ORIGINAL -> "El original"
-            else -> idioma(c)
-        }
         return listOf(
             grupo(
                 "Idioma del audio",
-                uno("audio1", "Preferido", "", primarios, a.preferredAudioLanguage, ::nombre, elegir = PlayerSettingsRepository::setPreferredAudioLanguage),
-                uno("audio2", "Segunda opción", "Si no está el preferido", listOf(null, AudioLanguageOption.ORIGINAL) + idiomas, a.secondaryPreferredAudioLanguage, ::nombre,
+                filaAudio(a),
+                uno("audio2", "Segunda opción", "Si no está el preferido", listOf(null, AudioLanguageOption.ORIGINAL) + ofrecidos(a.secondaryPreferredAudioLanguage), a.secondaryPreferredAudioLanguage, ::nombreAudio,
                     elegir = PlayerSettingsRepository::setSecondaryPreferredAudioLanguage),
             ),
+            grupoIdiomas(),
             grupo(
                 "Sonido",
                 si("suave", "Reducir los sonidos fuertes", "Baja las explosiones y sube lo que casi no se oye", d.suave) { on -> p.cambiar { it.copy(suave = on) } },
@@ -485,26 +534,18 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
         fun opacidad(clave: String, titulo: String, actual: Color, activa: Boolean = true, poner: (Color) -> Unit) =
             uno(clave, titulo, "", opacidades, opacidades.minBy { kotlin.math.abs(it - actual.alpha * 100) }, { "$it %" }, activa) { poner(actual.copy(alpha = it / 100f)) }
 
-        val principales = listOf(SubtitleLanguageOption.NONE, SubtitleLanguageOption.DEVICE, SubtitleLanguageOption.FORCED) + idiomas
-        fun nombre(c: String?) = when (c) {
-            null, SubtitleLanguageOption.NONE -> "Ninguno"
-            SubtitleLanguageOption.DEVICE -> "El de Windows"
-            SubtitleLanguageOption.FORCED -> "Forzados"
-            else -> idioma(c)
-        }
         val tipografias = listOf("default") + letras.map { it.id }
 
         return listOf(
             grupo(
                 "Idioma",
-                uno("sub1", "Preferido", "", principales, a.preferredSubtitleLanguage, ::nombre, elegir = PlayerSettingsRepository::setPreferredSubtitleLanguage),
-                uno("sub2", "Segunda opción", "", listOf(null, SubtitleLanguageOption.FORCED) + idiomas, a.secondaryPreferredSubtitleLanguage, ::nombre,
+                filaConSubtitulos(a), filaIdiomaSubtitulos(a),
+                uno("sub2", "Segunda opción", "Si no hay en el preferido", listOf(null, SubtitleLanguageOption.FORCED) + ofrecidos(a.secondaryPreferredSubtitleLanguage), a.secondaryPreferredSubtitleLanguage, ::nombreSubtitulo,
                     elegir = PlayerSettingsRepository::setSecondaryPreferredSubtitleLanguage),
-                si("solo", "Mostrar solo los idiomas preferidos", "En la lista del reproductor", e.showOnlyPreferredLanguages,
-                    a.preferredSubtitleLanguage != SubtitleLanguageOption.NONE) { estilo(e.copy(showOnlyPreferredLanguages = it)) },
                 si("forzados", "Usar subtítulos forzados", "Cuando el audio ya está en tu idioma", e.useForcedSubtitles) { estilo(e.copy(useForcedSubtitles = it)) },
                 si("sdh", "Quitar descripciones para sordos", "Borra [música], (risas) y nombres de quien habla", e.stripSdh) { estilo(e.copy(stripSdh = it)) },
             ),
+            grupoIdiomas(),
             grupo(
                 "Letra",
                 uno("fuente", "Tipografía", "Las importadas se guardan en tu PC", tipografias, e.appearance.fontId,
@@ -708,7 +749,7 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
                 "TMDB",
                 si("tmdb", "Enriquecer con TMDB", if (conClave) "Completa las fichas con datos de TMDB" else "Necesita tu clave de TMDB (Configuración › Cuentas)",
                     t.enabled, conClave || t.enabled, TmdbSettingsRepository::setEnabled),
-                uno("tmdb:idioma", "Idioma de los datos", "", if (t.language in idiomasTmdb) idiomasTmdb else idiomasTmdb + t.language, t.language, ::idioma,
+                uno("tmdb:idioma", "Idioma de los datos", "", if (t.language in idiomasTmdb) idiomasTmdb else idiomasTmdb + t.language, t.language, ::nombreIdioma,
                     t.enabled, TmdbSettingsRepository::setLanguage),
             ),
             grupo(
@@ -872,7 +913,7 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
                 lista("d:p:aud", "Audio", DebridStreamAudioTag.entries, p.preferredAudioTags, { it.label }, "Ninguno") { preferencias(p.copy(preferredAudioTags = it)) },
                 lista("d:p:can", "Canales", DebridStreamAudioChannel.entries, p.preferredAudioChannels, { it.label }, "Ninguno") { preferencias(p.copy(preferredAudioChannels = it)) },
                 lista("d:p:cod", "Códecs", DebridStreamEncode.entries, p.preferredEncodes, { it.label }, "Ninguno") { preferencias(p.copy(preferredEncodes = it)) },
-                lista("d:p:idi", "Idiomas", DebridStreamLanguage.entries, p.preferredLanguages, { idioma(it.code) }, "Ninguno") { preferencias(p.copy(preferredLanguages = it)) },
+                lista("d:p:idi", "Idiomas", DebridStreamLanguage.entries, p.preferredLanguages, { nombreIdioma(it.code) }, "Ninguno") { preferencias(p.copy(preferredLanguages = it)) },
             ),
             grupo(
                 "Obligatorias (solo estas)",
@@ -882,7 +923,7 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
                 lista("d:r:aud", "Audio", DebridStreamAudioTag.entries, p.requiredAudioTags, { it.label }, "Cualquiera") { preferencias(p.copy(requiredAudioTags = it)) },
                 lista("d:r:can", "Canales", DebridStreamAudioChannel.entries, p.requiredAudioChannels, { it.label }, "Cualquiera") { preferencias(p.copy(requiredAudioChannels = it)) },
                 lista("d:r:cod", "Códecs", DebridStreamEncode.entries, p.requiredEncodes, { it.label }, "Cualquiera") { preferencias(p.copy(requiredEncodes = it)) },
-                lista("d:r:idi", "Idiomas", DebridStreamLanguage.entries, p.requiredLanguages, { idioma(it.code) }, "Cualquiera") { preferencias(p.copy(requiredLanguages = it)) },
+                lista("d:r:idi", "Idiomas", DebridStreamLanguage.entries, p.requiredLanguages, { nombreIdioma(it.code) }, "Cualquiera") { preferencias(p.copy(requiredLanguages = it)) },
             ),
             grupo(
                 "Excluidas (no se muestran)",
@@ -892,7 +933,7 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
                 lista("d:x:aud", "Audio", DebridStreamAudioTag.entries, p.excludedAudioTags, { it.label }, "Ninguno") { preferencias(p.copy(excludedAudioTags = it)) },
                 lista("d:x:can", "Canales", DebridStreamAudioChannel.entries, p.excludedAudioChannels, { it.label }, "Ninguno") { preferencias(p.copy(excludedAudioChannels = it)) },
                 lista("d:x:cod", "Códecs", DebridStreamEncode.entries, p.excludedEncodes, { it.label }, "Ninguno") { preferencias(p.copy(excludedEncodes = it)) },
-                lista("d:x:idi", "Idiomas", DebridStreamLanguage.entries, p.excludedLanguages, { idioma(it.code) }, "Ninguno") { preferencias(p.copy(excludedLanguages = it)) },
+                lista("d:x:idi", "Idiomas", DebridStreamLanguage.entries, p.excludedLanguages, { nombreIdioma(it.code) }, "Ninguno") { preferencias(p.copy(excludedLanguages = it)) },
                 FilaTexto("d:g:si", "Grupos de lanzamiento obligatorios", "Separados por comas", p.requiredReleaseGroups.joinToString(", "), "GRUPO1, GRUPO2", activa = d.enabled) {
                     preferencias(p.copy(requiredReleaseGroups = grupos(it)))
                 },

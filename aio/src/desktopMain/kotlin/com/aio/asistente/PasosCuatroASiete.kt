@@ -198,7 +198,7 @@ class AccionesControl(
 )
 
 /**
- * Paso 6: «Tu control» (PrimerInicioControl). AIO lee controles XInput (Xbox, Legion Go) y HID (DualSense, Joy-Con); el
+ * Paso 7: «Tu control» (PrimerInicioControl). AIO lee controles XInput (Xbox, Legion Go) y HID (DualSense, Joy-Con); el
  * dibujo es el de la marca del control activo y la prueba es con A. Las filas son solo lo que ya hace algo.
  */
 @Composable
@@ -208,7 +208,7 @@ fun PrimerInicioControl(
     acciones: AccionesControl = AccionesControl(),
     nav: NavegacionPaso = NavegacionPaso(),
 ) {
-    MarcoPaso(5, "Tu control", "AIO reconoce tu control y ajusta los botones solo.", nav, modifier) {
+    MarcoPaso(6, "Tu control", "AIO reconoce tu control y ajusta los botones solo.", nav, modifier) {
         FilaCss(separacion = 22.dp, alinear = AlinearCss.Inicio, envolver = true) {
             ColumnaCss(Modifier.flexCss(encoger = 0f, base = 400.dp).tarjeta().padding(16.dp), separacion = 10.dp, alinear = AlinearCss.Centro) {
                 FilaCss(Modifier.fillMaxWidth(), separacion = 6.dp, justificar = com.aio.ui.Justificar.Entre) {
@@ -264,7 +264,7 @@ fun PrimerInicioControl(
 class FilaResumen(val titulo: String, val valor: String)
 
 /**
- * Paso 7: «¡Todo listo!» (PrimerInicioListo): lo que se configuró, el aviso de lo que AIO sigue haciendo
+ * Paso 8: «¡Todo listo!» (PrimerInicioListo): lo que se configuró, el aviso de lo que AIO sigue haciendo
  * ([trabajando], solo mientras busca juegos o baja portadas) y «Entrar a AIO». Sin «recorrido rápido»: no existe.
  */
 @Composable
@@ -277,7 +277,7 @@ fun PrimerInicioListo(
     alEntrar: () -> Unit = {},
 ) {
     val acento = LocalAioTema.current.acento
-    MarcoPasoFinal(6, "¡Todo listo!", "Esto es lo que configuraste. Todo se puede cambiar después.", alAtras, modifier) {
+    MarcoPasoFinal(7, "¡Todo listo!", "Esto es lo que configuraste. Todo se puede cambiar después.", alAtras, modifier) {
         FilaCss(separacion = 24.dp, alinear = AlinearCss.Inicio, envolver = true) {
             ColumnaCss(Modifier.flexCss(crecer = 1f, base = 520.dp).tarjeta().padding(vertical = 4.dp, horizontal = 6.dp)) {
                 for (f in resumen) {

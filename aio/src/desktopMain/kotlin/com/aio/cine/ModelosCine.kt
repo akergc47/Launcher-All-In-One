@@ -449,6 +449,8 @@ data class VistaFuentesCine(
     val anio: String? = null,
     /** Cuántos complementos faltan de responder. */
     val pendientes: Int = grupos.count { it.cargando },
+    /** La fuente automática no abrió ninguna: por qué. La mejor va primero en [fuentes]. */
+    val motivoSugerida: String? = null,
     /** Hay un reproductor externo (Y). Nuvio no lo tiene en Windows. */
     val externoDisponible: Boolean = false,
 )

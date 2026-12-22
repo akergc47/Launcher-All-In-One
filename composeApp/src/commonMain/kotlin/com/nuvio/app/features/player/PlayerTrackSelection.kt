@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import com.nuvio.app.features.addons.AddonResource
 import com.nuvio.app.features.addons.ManagedAddon
 import com.nuvio.app.features.addons.enabledAddons
@@ -439,13 +441,24 @@ private fun subtitleHasAnyTag(track: SubtitleTrack, tags: List<String>): Boolean
     )
 }
 
+/**
+ * AIO: los idiomas del usuario (Configuración › Cine). Con [languages] la lista de subtítulos solo muestra esos y los
+ * preferidos, en lugar de «mostrar solo los preferidos» de Nuvio; [showAll] los enseña todos mientras dura la película.
+ */
+internal object OwnSubtitleLanguages {
+    var languages by androidx.compose.runtime.mutableStateOf<List<String>?>(null)
+    var showAll by androidx.compose.runtime.mutableStateOf(false)
+}
+
 internal fun filterAddonSubtitlesForSettings(
     subtitles: List<AddonSubtitle>,
     settings: PlayerSettingsUiState,
 ): List<AddonSubtitle> {
-    if (!settings.subtitleStyle.showOnlyPreferredLanguages) return subtitles
+    val own = OwnSubtitleLanguages.languages
+    if (own != null && OwnSubtitleLanguages.showAll) return subtitles
+    if (own == null && !settings.subtitleStyle.showOnlyPreferredLanguages) return subtitles
 
-    val targets = preferredSubtitleTargetsForSettings(settings)
+    val targets = own?.let { (preferredSubtitleTargetsForSettings(settings) + it).distinct() } ?: preferredSubtitleTargetsForSettings(settings)
     if (targets.isEmpty()) return subtitles
 
     return subtitles.filter { subtitle ->

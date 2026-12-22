@@ -5,6 +5,7 @@ import com.aio.datos.MotorCineMuestra
 import com.aio.datos.MuestraCine
 import com.aio.entrada.Boton
 import com.aio.ui.SonidosNavegacion
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -399,6 +400,17 @@ class PantallasCineTest {
         boton(Boton.A)
         assertTrue(estado.arriba is PantallaCine.Reproductor)
         assertTrue("elegir:1" in motor.pedidos)
+    }
+
+    @Test fun laFuenteSugeridaDicePorQue() = conCine(preparar = { it.abrir(PantallaCine.Fuentes(1)) }) {
+        val f = motor.fuentes
+        motor.fuentes = f.copy(motivoSugerida = "No hay 4K en español latino. La mejor: 1080p en español latino.", fuentes = f.fuentes.mapIndexed { i, x -> if (i == 0) x.copy(destacadas = listOf("Sugerida") + x.destacadas) else x })
+        esperar(900)
+        assertEquals("$FilaFuentes:0", donde, "el enfoque está en la sugerida")
+        guardar(File("build/aio-capturas/CineFuentesSugerida.png"))
+        motor.fuentes = f.copy(preparando = true, mensajePreparando = "Buscando la mejor fuente…", motivoSugerida = null)
+        esperar(500)
+        guardar(File("build/aio-capturas/CineBuscandoFuente.png"))
     }
 
     @Test fun lasFuentesNuevasDeArribaEsperanAQueSubas() = conCine(preparar = { it.abrir(PantallaCine.Fuentes(1)) }) {

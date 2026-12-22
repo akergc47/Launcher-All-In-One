@@ -181,6 +181,8 @@ private fun QueSeVe(v: VistaFuentesCine, modifier: Modifier) {
         v.episodio?.let { Texto(it, centro(36, FontWeight.SemiBold, 1f, 46), lineas = 2) }
         listOfNotNull(v.anio.takeIf { v.episodio == null }, v.duracion).joinToString("  •  ").takeIf { it.isNotEmpty() }?.let { Texto(it, centro(34, FontWeight.Medium, 0.68f, null), lineas = 2) }
         v.reanudar?.let { Texto(it, centro(24, FontWeight.Medium, 0.6f, null), lineas = 1) }
+        // la fuente automática no encontró una que cumpla: por qué, y cuál es la mejor
+        v.motivoSugerida?.let { Texto(it, centro(24, FontWeight.Medium, 0.85f, 32), lineas = 4) }
     }
 }
 

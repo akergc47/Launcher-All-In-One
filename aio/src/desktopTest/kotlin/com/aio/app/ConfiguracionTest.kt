@@ -226,7 +226,7 @@ class ConfiguracionTest {
         estado.abrirConfiguracionCine(); completa()
         assertEquals(PaginaCine.SesentaFps, nav.paginaCine)
         estado.abrirConfiguracionCine(PaginaCine.Reproduccion); pintar()
-        assertEquals(PaginaCine.Subtitulos, nav.paginaCine)
+        assertEquals(PaginaCine.Fuentes, nav.paginaCine)
         assertTrue(nav.paneles.isEmpty(), "abrir otra parte cierra los paneles")
     }
 
@@ -274,6 +274,7 @@ class ConfiguracionTest {
             "Boton" to (PaginaAjustes.Aspecto to "color:propio"), "Panel" to (PaginaAjustes.Claves to "clave:SteamGridDB"), "Mando" to (PaginaAjustes.Control to "btn:A"),
             "Vista" to (PaginaAjustes.Efecto to "efecto"),
         )) capturar("N_Fila_$n", preparar = { abrirConfiguracion(a.first, ajuste = a.second) }) { nav.resaltado = null }
+        capturar("N_Cine_Fuentes", preparar = { abrirConfiguracionCine(PaginaCine.Fuentes) }) { nav.resaltado = null; repeat(4) { boton(Boton.Abajo) } }
         capturar("N_Panel_Opciones", preparar = { abrirConfiguracion(PaginaAjustes.Aspecto, ajuste = "color") }) { boton(Boton.A) }
         capturar("N_Panel_Botones", preparar = { abrirConfiguracion(PaginaAjustes.Control, ajuste = "btn:otros") }) { boton(Boton.A) }
         capturar("N_Panel_Clave", preparar = { abrirConfiguracion(PaginaAjustes.Claves, ajuste = "clave:TorBox") }) { boton(Boton.A) }

@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aio.configuracion.lineaAbajo
 import com.aio.entrada.accion
+import com.aio.shell.Pista
 import com.aio.ui.AioColores
 import com.aio.ui.AlinearCss
 import com.aio.ui.Boton
@@ -41,6 +42,17 @@ class NavegacionPaso(
     val alSiguiente: () -> Unit = {},
 )
 
+private val PistasPaso = listOf(Pista("↑ ↓ ← →", "Moverse"), Pista("A", "Elegir"), Pista("B", "Atrás"))
+
+/** El panel de los pasos y lo del paso, con la barra de botones de AIO abajo. */
+@Composable
+private fun ConBarra(pistas: List<Pista>, modifier: Modifier, contenido: @Composable () -> Unit) {
+    androidx.compose.foundation.layout.Column(modifier.fillMaxSize().background(AioColores.Fondo)) {
+        FilaCss(Modifier.weight(1f).fillMaxWidth(), alinear = AlinearCss.Estirar, contenido = contenido)
+        com.aio.shell.BarraBotones(pistas, linea = true, reservarMenu = false, relleno = PaddingValues(horizontal = 34.dp))
+    }
+}
+
 /** El marco de un paso: título de 32 px, subtítulo de 15 px, lo del paso y los botones de abajo. */
 @Composable
 fun MarcoPaso(
@@ -49,12 +61,13 @@ fun MarcoPaso(
     subtitulo: String,
     nav: NavegacionPaso,
     modifier: Modifier = Modifier,
+    pistas: List<Pista> = PistasPaso,
     contenido: @Composable () -> Unit,
 ) {
     val acento = LocalAioTema.current.acento
-    FilaCss(modifier.fillMaxSize().background(AioColores.Fondo), alinear = AlinearCss.Estirar) {
+    ConBarra(if (nav.alAtras != null) pistas else pistas.filter { it.boton != "B" }, modifier) {
         PasosAsistente(paso)
-        ColumnaCss(Modifier.pesoCss().fillMaxHeight().padding(start = 48.dp, end = 48.dp, top = 40.dp, bottom = 26.dp), separacion = 20.dp) {
+        ColumnaCss(Modifier.pesoCss().fillMaxHeight().padding(start = 48.dp, end = 48.dp, top = 34.dp, bottom = 16.dp), separacion = 20.dp) {
             ColumnaCss(separacion = 8.dp) {
                 Texto(encabezado, titulo(32.sp))
                 Texto(subtitulo, texto(15.sp, color = AioColores.Apagado))
@@ -81,9 +94,9 @@ fun MarcoPaso(
 /** El marco del último paso: solo «Atrás» abajo (el botón de entrar va dentro). */
 @Composable
 fun MarcoPasoFinal(paso: Int, encabezado: String, subtitulo: String, alAtras: () -> Unit, modifier: Modifier = Modifier, contenido: @Composable () -> Unit) {
-    FilaCss(modifier.fillMaxSize().background(AioColores.Fondo), alinear = AlinearCss.Estirar) {
+    ConBarra(PistasPaso, modifier) {
         PasosAsistente(paso)
-        ColumnaCss(Modifier.pesoCss().fillMaxHeight().padding(start = 48.dp, end = 48.dp, top = 40.dp, bottom = 26.dp), separacion = 20.dp) {
+        ColumnaCss(Modifier.pesoCss().fillMaxHeight().padding(start = 48.dp, end = 48.dp, top = 34.dp, bottom = 16.dp), separacion = 20.dp) {
             ColumnaCss(separacion = 8.dp) {
                 Texto(encabezado, titulo(32.sp))
                 Texto(subtitulo, texto(15.sp, color = AioColores.Apagado))

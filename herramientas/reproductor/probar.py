@@ -239,6 +239,19 @@ def subtitulos_entra_a_un_idioma_y_elige(p):
 
 
 @prueba
+def mostrar_todos_los_idiomas(p):
+    p.boton('Y'); p.eventos()
+    p.js("document.querySelector('#flotante [data-f=todos]').click()"); p.espera(60)
+    cierto(any(x.startswith('aioTodosIdiomas') and '1' in x for x in p.eventos()), 'pide todos los idiomas')
+    igual(p.encima(), 'menu', 'y el menú sigue abierto')
+    igual(p.val("Paneles.tituloIdiomas()"), 'Mostrar solo mis idiomas')
+    p.boton('B'); p.js("PanelAjustes.abrir('subtitulos')"); p.eventos()
+    p.js("document.querySelector('[data-grupo=idiomas] [data-f=todos]').click()"); p.espera(60)
+    cierto(any(x.startswith('aioTodosIdiomas') for x in p.eventos()), 'también desde Ajustes')
+    igual(p.val("Paneles.tituloIdiomas()"), 'Mostrar todos los idiomas')
+
+
+@prueba
 def subtitulo_secundario_y_estilos(p):
     p.boton('Y')
     for _ in range(6):

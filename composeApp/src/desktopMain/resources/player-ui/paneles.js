@@ -51,6 +51,11 @@ const Paneles = (() => {
   const ponerVelocidad = v => { enviar("setPlaybackSpeed", v); estado.playbackSpeedLabel = `${v}x`; avisar(`Velocidad ${v}x`); };
   const textoAudioFuente = () => { const a = aio().audioFuente; return !a ? "" : a.estado === "buscando" ? `Abriendo ${a.nombre}…` : a.nombre; };
 
+  // solo salen tus idiomas (Configuración › Cine); esto los enseña todos hasta cerrar la película
+  const alternarIdiomas = () => { aio().todosLosIdiomas = !aio().todosLosIdiomas; enviar("aioTodosIdiomas", aio().todosLosIdiomas ? 1 : 0); };
+  const tituloIdiomas = () => aio().todosLosIdiomas ? "Mostrar solo mis idiomas" : "Mostrar todos los idiomas";
+  const filaIdiomas = () => fila("todos", tituloIdiomas(), { icono: aio().todosLosIdiomas ? "menos" : "mas2", hacer: alternarIdiomas });
+
   const Paginas = {
     subtitulos: () => {
       const f = [], s = estadoSincronia(), hayExterno = !!estado.hasSelectedAddonSubtitle;
@@ -64,6 +69,7 @@ const Paneles = (() => {
         const o = deIdioma(i.key).find(x => x.isSelected), nombre = nombreIdioma(i);
         f.push(fila(`i:${i.key}`, nombre, { sub: o ? (o.title && o.title.toLowerCase() !== nombre.toLowerCase() ? o.title : o.sourceLabel) : "", elegida: !!o, flecha: true, hacer: () => entrar("idioma", i, `i:${i.key}`) }));
       }
+      f.push(raya, filaIdiomas());
       if (estado.isLoadingAddonSubtitles) f.push(fila("buscando", "Buscando más subtítulos…", { icono: "recargar", apagada: true }));
       return { titulo: "Subtítulos", filas: f, foco: "ninguno" };
     },
@@ -73,6 +79,7 @@ const Paneles = (() => {
       const s = aio().secundario;
       const f = [fila("lugar", "Posición", { icono: "mover", sub: Lugares[aio().lugarSecundario || 0], hacer: () => enviar("aioSecundarioLugar", aio().lugarSecundario ? 0 : 1) }), raya, fila("sec-no", "Ninguno", { elegida: !s, cierra: true, hacer: () => elegirSecundario(null) })];
       for (const i of estado.subtitleLanguageItems) if (i.key !== "__off__") { const es = deIdioma(i.key).some(esSecundario); f.push(fila(`s:${i.key}`, nombreIdioma(i), { elegida: es, sub: es ? s.titulo : "", flecha: true, hacer: () => entrar("idiomaSecundario", i, `s:${i.key}`) })); }
+      f.push(raya, filaIdiomas());
       return { titulo: "Subtítulo secundario", filas: f, foco: "sec-no" };
     },
     idiomaSecundario: i => ({ titulo: nombreIdioma(i), filas: opciones(deIdioma(i.key), esSecundario, elegirSecundario) }),
@@ -291,7 +298,7 @@ const Paneles = (() => {
 
   return {
     abrirMenu, cerrarMenu, abrirFuentes, abrirEpisodios, cerrarLateral, get menuAbierto() { return !!menu; }, get lateralAbierto() { return !!panel; },
-    datosPista, pistas, elegirPista, elegirSubtitulo, elegirSecundario, esSecundario, deIdioma, nombreIdioma, detalle, nombreEstilo, Lugares, Dialogos, Velocidades, nombreVelocidad, ponerVelocidad, textoAudioFuente, estadoSincronia,
+    alternarIdiomas, tituloIdiomas, datosPista, pistas, elegirPista, elegirSubtitulo, elegirSecundario, esSecundario, deIdioma, nombreIdioma, detalle, nombreEstilo, Lugares, Dialogos, Velocidades, nombreVelocidad, ponerVelocidad, textoAudioFuente, estadoSincronia,
     botonMenu(b) { if (b === "Arriba" || b === "Abajo") foco.mover(b.toLowerCase()); else if (b === "A" || b === "Derecha") { const f = foco.actual && filas[foco.actual.dataset.f]; if (f && (b === "A" || f.flecha)) elegirFila(foco.actual.dataset.f); } else if (b === "Izquierda") { if (menu.pila.length > 1) atrasMenu(); } else if (b === "X") abrirMenu("audio"); else if (b === "Y") abrirMenu("subtitulos"); },
     atrasMenu, botonLateral, atrasLateral,
   };

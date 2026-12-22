@@ -1478,12 +1478,13 @@ private fun PlayerScreenRuntime.buildPlayerControlSubtitleSelection(): PlayerCon
             selectedAddonSubtitle = selectedAddon,
         ).orEmpty()
     }
-    val preferredLanguages = preferredSubtitleTargetsForSettings(playerSettingsUiState)
+    val own = OwnSubtitleLanguages.languages
+    val preferredLanguages = (preferredSubtitleTargetsForSettings(playerSettingsUiState) + own.orEmpty()).distinct()
     val languageItems = buildSubtitleLanguageItems(
         subtitleTracks = subtitleTracks,
         addonSubtitles = visibleAddonSubtitles,
         preferredLanguages = preferredLanguages,
-        showOnlyPreferredLanguages = subtitleStyle.showOnlyPreferredLanguages && preferredLanguages.isNotEmpty(),
+        showOnlyPreferredLanguages = (if (own != null) !OwnSubtitleLanguages.showAll else subtitleStyle.showOnlyPreferredLanguages) && preferredLanguages.isNotEmpty(),
         selectedLanguageKey = selectedLanguageKey,
     )
     val noneLabel = stringResource(Res.string.compose_player_none)

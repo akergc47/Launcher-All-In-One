@@ -157,6 +157,8 @@ private fun BoxScope.TarjetaAbierta(t: TituloCine, seguir: SeguirViendoCine?, pr
     ) {
         Box(Modifier.fillMaxSize().background(t.colorFondo))
         if (fondo != null) ImagenPortadaEscalada(fondo, MedidasCine.AnchoFondo, alto, Modifier.fillMaxSize().sinAdelantos(seguir?.desenfocar == true))
+        // el tráiler corto, cuando está listo
+        CuadroTrailer(t.clave)
         Box(
             Modifier.fillMaxSize().drawBehind {
                 drawRect(

@@ -88,7 +88,7 @@ internal fun aplicarCarpetaPrincipal(principal: Path, motores: MotoresJuegos, es
 }
 
 /**
- * El asistente de primer inicio (los 7 pasos de diseno/ilustraciones/PrimerInicio*.dc.html) con lo de verdad: cada
+ * El asistente de primer inicio (los 8 pasos; los de diseno/ilustraciones/PrimerInicio*.dc.html) con lo de verdad: cada
  * paso aplica lo que eliges al momento (carpeta, color y fondo, tiendas, música, control). Con B
  * se vuelve al paso de antes. «Entrar a AIO» deja guardado que ya se hizo; si se cierra AIO antes, vuelve a salir.
  * [alTerminar] se llama al entrar.
@@ -98,6 +98,8 @@ internal fun AsistenteVivo(
     estado: EstadoAio,
     motores: MotoresJuegos,
     musica: MotorMusica?,
+    /** El motor de Cine (null: no hay y su paso se salta). */
+    cine: com.aio.cine.MotorCine? = null,
     /** El mapa de enfoque y el paso con el que empieza: solo las pruebas los dan. */
     mapa: com.aio.entrada.MapaEnfoque = rememberMapaEnfoque(),
     pasoInicial: Int = 0,
@@ -116,13 +118,14 @@ internal fun AsistenteVivo(
     var probado by remember { mutableStateOf(false) }
     val (capturando, capturarAtajo) = capturaDeAtajo(motores)
 
-    fun siguiente() { paso = (paso + 1).let { if (it == 4 && musica == null) 5 else it }.coerceAtMost(6) }
-    fun atras() { paso = (paso - 1).let { if (it == 4 && musica == null) 3 else it }.coerceAtLeast(0) }
+    fun hay(p: Int) = when (p) { 4 -> musica != null; 5 -> cine != null; else -> true }
+    fun siguiente() { paso = generateSequence(paso + 1) { it + 1 }.first(::hay).coerceAtMost(7) }
+    fun atras() { paso = generateSequence(paso - 1) { it - 1 }.first(::hay).coerceAtLeast(0) }
     fun nav(omitible: Boolean = true, alSiguiente: () -> Unit = { siguiente() }) =
         NavegacionPaso(alAtras = { atras() }, alOmitir = if (omitible) ({ siguiente() }) else null, alSiguiente = alSiguiente)
 
-    // el control probado en el paso 6: A con el control (no con el teclado)
-    ManejarEntrada(activo = paso == 5) { e ->
+    // el control probado en el paso 7: A con el control (no con el teclado)
+    ManejarEntrada(activo = paso == 6) { e ->
         if (e.boton == Boton.A && e.tipo == TipoEvento.Pulsar && e.aparato == Aparato.Control) probado = true
         false
     }
@@ -206,7 +209,15 @@ internal fun AsistenteVivo(
                         nav = nav(),
                     )
                 }
-                5 -> {
+                5 -> if (cine != null) {
+                    // la primera vez se proponen los subtítulos encendidos; se guarda con cada cambio y con Siguiente
+                    var e by remember { mutableStateOf(cine.eleccion.let { x -> if (g.primerInicioHecho) x else x.copy(conSubtitulos = true) }) }
+                    com.aio.asistente.PrimerInicioCine(
+                        e, alCambiar = { n -> cine.elegir(n); e = n.copy(idiomas = cine.eleccion.idiomas, mios = cine.eleccion.mios) },
+                        nav = nav(alSiguiente = { cine.elegir(e); siguiente() }),
+                    )
+                }
+                6 -> {
                     val controles = com.aio.entrada.LocalControlesAio.current
                     val aj = estado.controles
                     val activo = controles?.activo
@@ -248,6 +259,7 @@ internal fun AsistenteVivo(
                             add(FilaResumen("Juegos encontrados", if (visibles.isEmpty()) "Ninguno todavía" else "${visibles.size} en $tiendasConJuegos ${if (tiendasConJuegos == 1) "tienda" else "tiendas"}"))
                             add(FilaResumen("Portadas animadas", if (p.portadasAnimadas) "Activadas" else "Apagadas"))
                             if (musicaAjustes != null) add(FilaResumen("Música", "YouTube Music · ${musicaAjustes.carpetasPc.size} ${if (musicaAjustes.carpetasPc.size == 1) "carpeta" else "carpetas"} de tu PC"))
+                            cine?.eleccion?.let { c -> add(FilaResumen("Cine", (if (c.automatica) "Fuente automática ${c.calidad.nombre}" else "Eliges la fuente") + " · ${com.aio.cine.reproductor.nombreIdioma(c.audio)} · " + if (c.conSubtitulos) "con subtítulos" else "sin subtítulos")) }
                             add(FilaResumen("Control", if (despachador?.hayControl == true) (if (probado) "Conectado · probado" else "Conectado") else "Sin control conectado"))
                         },
                         trabajando = if (b.buscando) (b.estadoBusqueda ?: "Buscando tus juegos…") + " Puedes entrar: sigue en segundo plano." else null,

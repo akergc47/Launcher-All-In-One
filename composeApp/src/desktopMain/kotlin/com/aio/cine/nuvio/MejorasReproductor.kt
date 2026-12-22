@@ -98,6 +98,11 @@ internal class MejorasReproductor(
     private var trabajoSubtitulos: Job? = null
     private val descargas = ArrayDeque<Double>()
 
+    init {
+        com.nuvio.app.features.player.OwnSubtitleLanguages.showAll = d.todosLosIdiomas
+        aplicarIdiomas()
+    }
+
     private class AudioExterno(val nombre: String, val estado: String)
     private class Secundario(val interno: Int?, val url: String?, val idioma: String, val titulo: String)
 
@@ -147,7 +152,7 @@ internal class MejorasReproductor(
     }
 
     /** Algo de lo guardado cambió, también desde Configuración › Cine (con la película en la ventanita). */
-    fun alCambiarPreferencias() = aplicarSonido()
+    fun alCambiarPreferencias() { aplicarSonido(); aplicarIdiomas() }
 
     fun cerrar() {
         trabajoInfo?.cancel()
@@ -199,6 +204,7 @@ internal class MejorasReproductor(
             "aioEstiloGuardar" -> avisar("Estilo guardado: ${preferencias.guardarEstilo(estiloActual(), texto).nombre}")
             "aioEstiloNombre" -> { preferencias.renombrarEstilo(texto.substringBefore('|'), texto.substringAfter('|')); avisar("Estilo renombrado") }
             "aioEstiloBorrar" -> { val e = d.estilos.firstOrNull { it.id == texto }; preferencias.borrarEstilo(texto); e?.let { avisar("Estilo eliminado: ${it.nombre}") } }
+            "aioTodosIdiomas" -> { com.nuvio.app.features.player.OwnSubtitleLanguages.showAll = si; ReproductorAio.refrescar() }
             "aioSecundario" -> elegirSecundario(texto, n)
             "aioSecundarioLugar" -> { preferencias.cambiar { it.copy(lugarSecundario = LugarSecundario.entries.getOrElse(n) { LugarSecundario.Arriba }) }; aplicarLugarSecundario() }
             "aioAudioFuente" -> usarAudioDe(n)
@@ -519,7 +525,13 @@ internal class MejorasReproductor(
     // ───── Lo que lee la página ─────
 
     /** Los ajustes y el estado de aquí, dentro de `aio`. */
+    /** Los subtítulos de tus idiomas; «Mostrar todos los idiomas» los enseña todos hasta cerrar la película. */
+    private fun aplicarIdiomas() {
+        com.nuvio.app.features.player.OwnSubtitleLanguages.languages = EleccionNuvio.idiomasDeSubtitulos(d)
+    }
+
     fun escribir(j: JsonObjectBuilder) = with(j) {
+        put("todosLosIdiomas", com.nuvio.app.features.player.OwnSubtitleLanguages.showAll)
         putJsonObject("ajustes") {
             put("paso", d.paso); put("horaFin", d.horaFin); put("horaActual", d.horaActual); put("vistaPrevia", d.vistaPrevia); put("segmentos", d.segmentosEnBarra)
             put("datosEncima", d.datosEncima); put("mantenerAcelera", d.mantenerAcelera); put("gestosMouse", d.gestosMouse)

@@ -91,6 +91,19 @@ interface MotorCine {
     fun alternarBiblioteca(titulo: TituloCine)
     fun enBiblioteca(titulo: TituloCine): Boolean
 
+    /**
+     * La dirección de video del tráiler de [titulo] para la tarjeta que se abre en el Inicio (sin audio, hasta 720p); null si no
+     * hay. Puede tardar: se llama fuera de la interfaz.
+     */
+    suspend fun trailerCorto(titulo: TituloCine): String? = null
+
+    /** Un reproductor nuevo para ese tráiler; null si este motor no tiene video. */
+    fun videoDeTarjeta(): VideoTarjeta? = null
+
+    /** La fuente automática y los idiomas (primer inicio y Configuración › Cine). Se lee dentro de una composición. */
+    val eleccion: com.aio.cine.reproductor.EleccionCine get() = com.aio.cine.reproductor.EleccionCine()
+    fun elegir(e: com.aio.cine.reproductor.EleccionCine) = Unit
+
     /** Reproduce un tráiler (en Windows, en el navegador del sistema). */
     fun reproducirTrailer(trailer: TrailerCine)
 
