@@ -39,26 +39,69 @@ data class DatosEditables(
 data class PartidaGuardada(val titulo: String, val detalle: String)
 
 /** Una pista de la banda sonora. */
-data class PistaBanda(val titulo: String, val duracion: String)
+data class PistaBanda(val titulo: String, val duracion: String, val id: String = titulo)
 
-/** La banda sonora del juego (YouTube Music). [pistas] vacía mientras se busca o si no se encontró. */
+/** En qué va la búsqueda de la banda sonora. */
+enum class EstadoBanda { Buscando, Lista, NoEncontrada, SinRed, SinMusica }
+
+/** La banda sonora del juego (YouTube Music, con el motor de Música). */
 data class BandaSonora(
-    val detalle: String,
-    val pistas: List<PistaBanda>,
-    val degradado: List<Pair<Float, Color>>,
+    val estado: EstadoBanda,
+    /** El álbum o la playlist encontrada. */
+    val titulo: String = "",
+    val detalle: String = "",
+    val pistas: List<PistaBanda> = emptyList(),
     val portada: String? = null,
-    /** Mientras no hay pistas: por qué («Buscando…», «No se encontró»…). */
-    val aviso: String? = null,
+    /** La pista que está puesta en Música (null: ninguna de estas). */
+    val suena: Int? = null,
+    val sonando: Boolean = false,
 )
 
-/** Una portada para elegir (panel «Portadas»). */
-data class OpcionPortada(
-    val etiqueta: String,
+/** Un juego parecido, del catálogo de Descubrir. */
+data class SimilarFicha(
+    /** Su clave en Descubrir. */
+    val id: String,
+    val nombre: String,
+    /** «RPG · Mundo abierto · 46 GB». */
+    val detalle: String,
+    /** Por qué está aquí: «En común: Western · Mundo abierto», «De la misma saga» o «Reciente en tus fuentes». */
+    val motivo: String,
     val color: Color,
-    /** Degradado que se mueve (portada animada de ejemplo); null = color liso o imagen. */
-    val degradado: List<Pair<Float, Color>>? = null,
-    val ubicacion: String? = null,
-    val elegida: Boolean = false,
+    val portada: String? = null,
+    val precio: String? = null,
+    /** false: no se sabe que se parezca (completa la lista de 10). */
+    val parecido: Boolean = true,
+)
+
+/** En qué va un mini tráiler. */
+enum class FaseTrailer { Buscando, Sonando, NoHay, Fallo }
+
+/** El mini tráiler pedido: de qué juego parecido y cómo va. */
+data class TrailerFicha(val id: String, val fase: FaseTrailer, val mensaje: String = "", val miniatura: String? = null)
+
+/** Una imagen para elegir (portada, fondo o logo). */
+data class OpcionArte(
+    val id: String,
+    /** La que se dibuja para elegir (chica). */
+    val miniatura: String?,
+    /** «Steam», «SteamGridDB»… */
+    val fuente: String,
+    /** «600×900 · Se adapta bien». */
+    val detalle: String,
+    val enUso: Boolean = false,
+    val color: Color = AioColores.Circulo,
+)
+
+/** Las opciones que se ven de una imagen: 4 a la vez. */
+data class VistaArte(
+    val opciones: List<OpcionArte> = emptyList(),
+    val buscando: Boolean = false,
+    /** La que se está guardando. */
+    val guardando: String? = null,
+    /** Lo que hay que saber («Ya viste todas…», «Sin conexión…»). */
+    val mensaje: String? = null,
+    /** El mensaje se arregla con tu clave de SteamGridDB: se ofrece ponerla. */
+    val faltaClave: Boolean = false,
 )
 
 /** Todo lo que muestra la página de un juego. */
@@ -74,14 +117,11 @@ data class FichaDatos(
     /** La portada de la animación de inicio cuando no hay imagen. */
     val degradadoInicio: List<Pair<Float, Color>> = degradadoPortada,
     val portada: String? = null,
-    /** Banda de arriba (detrás de la barra) y fondo grande del juego cuando no hay imagen. */
-    val degradadoBanda: List<Pair<Float, Color>>,
+    /** El fondo del juego cuando no hay imagen. */
     val degradadoFondo: List<Pair<Float, Color>>,
     val fondo: String? = null,
     val logo: String? = null,
-    /** Sin logo: en la ilustración se ve el recuadro punteado; con datos reales, el nombre en grande. */
-    val recuadroLogo: Boolean = false,
-    /** «Fondo: portada animada · Steam · 1.4 MB» (null = no se muestra). */
+    /** De dónde es el fondo: «Fondo: imagen del juego · Steam» (null = no se sabe). Sale al cambiarlo. */
     val etiquetaFondo: String? = null,
     val calificacion: Int = 0,
     val favorito: Boolean = false,
@@ -91,11 +131,14 @@ data class FichaDatos(
     val duracion: DuracionFicha? = null,
     val editables: DatosEditables,
     val partidas: List<PartidaGuardada> = emptyList(),
-    val opcionesPortada: List<OpcionPortada> = emptyList(),
-    /** «Vertical ✓», «Horizontal ✓»… (formatos ya descargados). */
-    val formatosPortada: List<String> = emptyList(),
+    val arte: Map<TipoImagen, VistaArte> = emptyMap(),
     val bandaSonora: BandaSonora? = null,
-    val similares: List<JuegoBiblioteca> = emptyList(),
+    val similares: List<SimilarFicha> = emptyList(),
+    /** Mientras se buscan o si no hay de dónde sacarlos. */
+    val avisoSimilares: String? = null,
+    /** No hay juegos en Descubrir: se ofrece agregar una fuente. */
+    val sinFuentes: Boolean = false,
+    val trailer: TrailerFicha? = null,
     /** «Mundo abierto · Western · Historia larga» (de qué se parecen). */
     val temaSimilares: String = "",
     /** Carpeta y ejecutable (aviso de «Archivos locales»). */
@@ -142,8 +185,10 @@ class EstadoFicha(calificacion: Int = 0, favorito: Boolean = false) {
     var musicaSaliendo by mutableStateOf(false)
     /** Aviso «Abriendo la carpeta del juego» (2.8 s). */
     var avisoCarpeta by mutableStateOf(false)
-    /** Enfoque de los botones con el control (índice en la fila de botones). */
-    var boton by mutableIntStateOf(0)
+    /** Qué imagen se está cambiando en el panel «Portada, fondo y logo». */
+    var tipoArte by mutableStateOf(TipoImagen.Portada)
+    /** El juego parecido con el enfoque (su clave): se queda en su lugar aunque la lista se complete. */
+    var similarActual by mutableStateOf<String?>(null)
 
     fun calificar(r: Int) {
         calificacion = r

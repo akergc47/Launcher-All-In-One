@@ -169,7 +169,6 @@ fun PantallaAjustes(nav: NavegacionAjustes, modifier: Modifier = Modifier, solta
 @Composable
 private fun Barra(nav: NavegacionAjustes) = BarraBotones(
     pistasDe(nav), alto = AltoBarraAjustes, linea = true, relleno = PaddingValues(horizontal = 64.n),
-    final = { Texto("Sin páginas: todo está en una sola lista.", texto(19.ns, color = ColoresAjustes.Tenue), sinCorte = true) },
 )
 
 /** Lo que dice la barra de abajo según lo enfocado. */

@@ -84,7 +84,7 @@ val AltoBarraPestanas = com.aio.shell.MargenSuperior + 30.dp + 10.dp
 
 /**
  * La barra de pestañas de Juegos completa: su margen de arriba y su fila de chips sobre el fondo liso. La usan
- * Biblioteca, Descubrir, Descargas, Estadísticas y la página de un juego, así que son iguales en todas.
+ * Biblioteca, Descubrir, Descargas, Estadísticas y la página de descarga, así que son iguales en todas.
  */
 @Composable
 fun BarraPestanasJuegos(

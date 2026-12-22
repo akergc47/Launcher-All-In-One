@@ -16,6 +16,13 @@ internal class MotoresJuegos(raiz: Path, val enLinea: Boolean) {
     val biblioteca = MotorJuegos(raiz)
     val descubrir = MotorDescubrir(raiz)
     val descargas = MotorDescargas(raiz, descubrir.almacen)
+    /** De dónde salen las bandas sonoras y las imágenes de la página de un juego (las pruebas ponen las suyas, sin red). */
+    var fuenteBanda: com.aio.juegos.FuenteBanda = com.aio.juegos.FuenteBandaYouTube
+    var proveedorArte: com.aio.juegos.ProveedorArte = com.aio.juegos.ProveedorArteReal
+    /** ¿Se buscan los parecidos, la banda sonora, los tráileres y las imágenes? (las pruebas lo encienden con sus fuentes). */
+    var fichaEnLinea = enLinea
+    /** Las bandas sonoras ya buscadas, por juego (null: no se encontró). */
+    internal val bandas = androidx.compose.runtime.mutableStateMapOf<String, com.aio.juegos.BandaHallada?>()
     /** Ajustes de Juegos (en el mismo Ajustes.json de la carpeta de datos). */
     val ajustes = com.aio.juegos.motor.GamesSettings(descubrir.almacen)
     /** Configuración › Juegos y Pantalla y sonido › Sonidos y movimiento. */

@@ -30,10 +30,6 @@ import com.aio.entrada.ManejarMapa
 import com.aio.entrada.TipoEvento
 import com.aio.entrada.rememberMapaEnfoque
 import com.aio.juegos.AccionesBiblioteca
-import com.aio.juegos.AccionesFicha
-import com.aio.juegos.EstadoFicha
-import com.aio.juegos.FichaJuego
-import com.aio.juegos.fichaDe
 import com.aio.juegos.motor.Game
 import com.aio.shell.BarraBotones
 import com.aio.ui.CajaCss
@@ -86,6 +82,7 @@ import com.aio.juegos.aBiblioteca
 import com.aio.juegos.textoHoras
 import com.aio.shell.Seccion
 import com.aio.ui.AioColores
+import com.aio.ui.tapaElRaton
 import com.aio.ui.Texto
 import com.aio.ui.texto
 
@@ -122,9 +119,15 @@ internal fun iniciarConStart(m: MotoresJuegos, estado: EstadoJuegos, id: String)
  * la página de descarga de un juego de Descubrir y los avisos.
  */
 @Composable
-internal fun CapasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuegos, abrirEnlace: (String) -> Unit) {
+internal fun CapasDeJuegos(
+    app: EstadoAio, m: MotoresJuegos, estado: EstadoJuegos, abrirEnlace: (String) -> Unit,
+    /** Para la banda sonora de un juego (null: Música no está disponible). */
+    musica: com.aio.musica.MotorMusica? = null,
+    /** Dónde está libmpv (los mini tráileres). */
+    rutaLibmpv: () -> String? = { null },
+) {
     m.descubrir.juego(estado.descarga)?.let { j -> PantallaDescarga(app, m, estado, j, abrirEnlace) }
-    m.biblioteca.juego(estado.ficha)?.let { g -> PantallaFicha(app, m, estado, g) }
+    m.biblioteca.juego(estado.ficha)?.let { g -> PantallaFicha(app, m, estado, g, musica, rutaLibmpv) }
     estado.agregar?.takeIf { estado.lossless }?.let { e -> PantallaLossless(m, estado, e) }
     m.biblioteca.juego(estado.iniciandoConStart)?.let { g ->
         // «Reducir animaciones sin cargador»: sin cargador, se abre sin animación
@@ -136,81 +139,12 @@ internal fun CapasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuego
     m.biblioteca.error?.let { Aviso(it, AioColores.Naranja) { m.biblioteca.error = null } }
 }
 
-/** Abre Juegos en una de sus pestañas (la barra de arriba de la página de un juego): cierra la página y va a esa pestaña. */
+/** Abre Juegos en una de sus pestañas (la barra de arriba de la página de descarga): cierra la página y va a esa pestaña. */
 internal fun irAPestanaDeJuegos(app: EstadoAio, estado: EstadoJuegos, p: PestanaJuegos) {
     estado.ficha = null
     estado.descarga = null
     estado.abrirPestana(p)
     app.seccion = Seccion.Juegos
-}
-
-/**
- * La página de un juego con sus acciones de verdad. LB y RB pasan al juego de al lado de la lista de donde se abrió
- * (Biblioteca, Carrusel o Descubrir) con su orden y sus filtros; la página se reconstruye con una entrada corta que viene
- * del lado hacia donde se va, y el enfoque se queda en el mismo botón.
- */
-@Composable
-private fun PantallaFicha(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuegos, g: Game) {
-    val motor = m.biblioteca
-    val p = m.preferencias
-    val mapaPagina = remember { com.aio.entrada.MapaEnfoque() }
-    // hacia dónde se va (-1: el anterior, 1: el siguiente, 0: se abrió) y dónde estaba el enfoque, para ponerlo igual en la página nueva
-    var direccion by remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    var enfoqueGuardado by remember { mutableStateOf<Any?>(null) }
-    val anterior = estado.juegoAlLado(g.id, -1)?.takeIf { motor.juego(it) != null }
-    val siguiente = estado.juegoAlLado(g.id, 1)?.takeIf { motor.juego(it) != null }
-    fun pasarA(id: String?, d: Int) {
-        if (id == null) return
-        enfoqueGuardado = mapaPagina.enfocado
-        direccion = d
-        estado.ficha = id
-        com.aio.ui.SonidosNavegacion.mover()
-    }
-    // al pasar a otro juego, el enfoque vuelve al mismo botón cuando la página nueva ya los tiene
-    LaunchedEffect(g.id) {
-        val k = enfoqueGuardado ?: return@LaunchedEffect
-        androidx.compose.runtime.withFrameNanos { }
-        androidx.compose.runtime.withFrameNanos { }
-        mapaPagina.enfocado = k
-        enfoqueGuardado = null
-    }
-    androidx.compose.runtime.key(g.id) {
-        val ficha = remember(g.id) {
-            val reducir = m.reducirAnimaciones()
-            EstadoFicha(g.userRating ?: 0, g.favorite).apply {
-                animarEntrada = p.portadaAlAbrir && !reducir
-                chispas = p.favoritoChispas && !reducir
-                portadaAnimada = p.portadasAnimadas && p.animadasEnFicha && !reducir
-                transiciones = if (reducir) com.aio.juegos.Transiciones.Ninguna else p.transiciones
-            }
-        }
-        // RT: abrir el juego con la animación de inicio (antes era Start; Menú ahora abre el menú lateral)
-        ManejarEntrada { e ->
-            if (e.tipo == TipoEvento.Pulsar && e.boton == Boton.RT) { iniciarConStart(m, estado, g.id); true } else false
-        }
-        // calificaciones (con OpenCritic si tienes su clave) y cuánto dura, si aún no se saben
-        LaunchedEffect(g.id) { if (m.enLinea) motor.completarFicha(g.id) }
-        val datos = remember(g, motor.juegos, motor.sesiones, motor.amigos.amigos, motor.amigos.porJuego) {
-            fichaDe(g, motor.juegos, motor.sesiones, motor.amigos.enFicha(g))
-        }
-        FichaJuego(
-            datos, ficha, Modifier.fillMaxSize(),
-            AccionesFicha(
-                alCerrar = { estado.ficha = null },
-                alJugar = { ficha.iniciando = true; motor.jugar(g.id) },
-                alCalificar = { motor.calificar(g.id, it) },
-                alFavorito = { motor.ponerFavorito(g.id, it) },
-                alAbrirCarpeta = { motor.abrirCarpeta(g.id) },
-                alGuardarDatos = { motor.editar(g.id, it) },
-                alAbrirSimilar = { direccion = 0; estado.ficha = it.id },
-                alAnterior = if (anterior != null) ({ pasarA(anterior, -1) }) else null,
-                alSiguiente = if (siguiente != null) ({ pasarA(siguiente, 1) }) else null,
-                alIrAPestana = { irAPestanaDeJuegos(app, estado, it) },
-            ),
-            mapaPagina = mapaPagina,
-            direccion = direccion,
-        )
-    }
 }
 
 /** Un aviso abajo al centro (5 s): verde lo que salió bien, naranja lo que falló. */
@@ -580,7 +514,7 @@ private fun PantallaDescarga(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
         if (ev.tipo == TipoEvento.Pulsar && ev.boton == Boton.B) { e.panelFiltro = false; true } else false
     }
     CompositionLocalProvider(LocalMapaEnfoque provides mapa) {
-        DescargaDescubrir(datos, e, Modifier.fillMaxSize(), acciones, favorito = favorito, mapaFiltro = mapaFiltro, direccion = direccion)
+        DescargaDescubrir(datos, e, Modifier.fillMaxSize().tapaElRaton(), acciones, favorito = favorito, mapaFiltro = mapaFiltro, direccion = direccion)
     }
 }
 

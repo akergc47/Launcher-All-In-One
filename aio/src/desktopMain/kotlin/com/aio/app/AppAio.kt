@@ -315,7 +315,7 @@ fun AppAio(
                     when (estado.encima) {
                         Encima.Nada -> CajaCss(Modifier.fillMaxSize()) {
                             SeccionActual(estado, motores, juegos, cine, estadoCine, calendario, sistema.hora, densidadOriginal, abrirEnlace, musica, estadoMusica)
-                            CapasDeJuegos(estado, motores, juegos, abrirEnlace)
+                            CapasDeJuegos(estado, motores, juegos, abrirEnlace, musica, rutaLibmpv)
                         }
                         Encima.Configuracion -> PantallaConfiguracion(
                             estado, abrirEnlace, motores, cine, estadoCine, musica, rutaLibmpv, ::reproducirVideo,

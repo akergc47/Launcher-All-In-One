@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import com.aio.datos.Rutas
+import com.aio.juegos.motor.TrailerJuego
 import com.aio.juegos.motor.AlmacenArchivo
 import com.aio.juegos.motor.DataFolders
 import com.aio.juegos.motor.DownloadSource
@@ -46,6 +47,10 @@ internal interface ProveedorCatalogo {
     fun tiendas(): Map<String, String>
     fun ofertas(appId: String, tiendas: Map<String, String>): PreciosJuego
     fun tipoCambio(): Double?
+    /** El tráiler de un juego (null: no tiene). */
+    fun trailer(appId: String): TrailerJuego? = null
+    /** Los juegos más conocidos con una etiqueta de la comunidad («Western»): por su app de Steam. */
+    fun conEtiqueta(etiqueta: String): Map<String, JuegoEtiqueta> = emptyMap()
 }
 
 /** Los servicios de verdad, cada uno con su espera entre pedidos ([FuentesDatos]). */
@@ -56,6 +61,8 @@ internal object ProveedorReal : ProveedorCatalogo {
     override fun tiendas() = FuentesDatos.tiendasCheapShark()
     override fun ofertas(appId: String, tiendas: Map<String, String>) = FuentesDatos.ofertas(appId, tiendas)
     override fun tipoCambio() = FuentesDatos.tipoCambio()
+    override fun trailer(appId: String) = FuentesDatos.trailer(appId)
+    override fun conEtiqueta(etiqueta: String) = FuentesDatos.conEtiqueta(etiqueta)
 }
 
 /** Un juego del catálogo: todas las entradas de tus fuentes que son el mismo juego. */
@@ -292,6 +299,50 @@ internal class MotorDescubrir(
         return LecturaCatalogo.masBajo(info, precios[info.appId], tipoCambio)
     }
 
+    // ---- los parecidos a un juego (la página del juego) ----
+
+    /** Los juegos de cada etiqueta ya pedida: clave del catálogo → su app de Steam y lo que se sabe. */
+    private val porEtiqueta = java.util.concurrent.ConcurrentHashMap<String, Map<String, Pair<String, JuegoEtiqueta>>>()
+
+    /**
+     * Lo que hace falta para hallar parecidos a [nombre] en el catálogo: sus propios datos de Steam (de lo guardado o
+     * pedidos ahora) y qué juegos comparten sus etiquetas más propias. Bloquea: en IO. [enLinea] false: solo lo guardado.
+     */
+    suspend fun parecidosA(nombre: String, appId: String?, enLinea: Boolean = true): BaseSimilares {
+        val clave = NombresCatalogo.clave(nombre)
+        var info = datos[clave]?.takeIf { !it.sinSteam && it.completo }
+            ?: datos.values.firstOrNull { appId != null && it.appId == appId && it.completo && !it.sinSteam }
+        if (!enLinea) return BaseSimilares(info)
+        var sinRed = false
+        fun <T> intentar(bloque: () -> T?): T? = try { bloque() } catch (e: java.io.IOException) { sinRed = true; null } catch (e: Exception) { null }
+        if (info == null) {
+            val app = appId?.takeIf { it.isNotBlank() } ?: intentar { proveedor.buscar(nombre)?.id }
+            val d = app?.let { a -> intentar { proveedor.detalles(a) } }
+            if (d != null) {
+                val (etiquetas, pos, neg) = intentar { proveedor.etiquetas(d.appId) } ?: Triple(emptyList(), null, null)
+                val nueva = d.copy(etiquetas = etiquetas, positivas = pos, negativas = neg, completo = true)
+                info = nueva
+                if (etiquetas.isNotEmpty()) withContext(Dispatchers.Main) { datos = datos + (clave to nueva) }
+            }
+        }
+        val propias = Similares.propias(info?.etiquetas.orEmpty())
+        val comunes = HashMap<String, CoincidenciaEtiquetas>()
+        val raras = HashSet<String>()
+        for (e in propias) {
+            val juegosDeEtiqueta = porEtiqueta[e] ?: intentar { proveedor.conEtiqueta(e) }
+                ?.entries?.associate { (app, j) -> NombresCatalogo.clave(j.nombre) to (app to j) }?.also { if (it.isNotEmpty()) porEtiqueta[e] = it } ?: continue
+            if (juegosDeEtiqueta.size < 100) raras += e
+            for ((k, x) in juegosDeEtiqueta) comunes[k] = comunes[k]?.let { it.copy(etiquetas = it.etiquetas + e) } ?: CoincidenciaEtiquetas(x.first, setOf(e), x.second.positivas)
+        }
+        return BaseSimilares(info, comunes, sinRed, raras)
+    }
+
+    /** El tráiler de un juego del catálogo (null: no tiene o no está en Steam). Bloquea: en IO; sin red, lanza IOException. */
+    fun trailer(clave: String, appId: String? = null): TrailerJuego? {
+        val app = appId ?: datos[clave]?.let { if (it.sinSteam) return null else it.appId } ?: juego(clave)?.let { proveedor.buscar(it.nombre)?.id } ?: return null
+        return proveedor.trailer(app)
+    }
+
     // ---- por dentro ----
 
     private fun necesita(clave: String): Boolean {
@@ -508,6 +559,9 @@ internal object VistaCatalogo {
     )
     private val etiquetasTirador = setOf("FPS", "Shooter", "Third-Person Shooter", "First-Person", "Looter Shooter")
     private val etiquetasTerror = setOf("Horror", "Survival Horror", "Psychological Horror")
+
+    /** Una etiqueta de la comunidad en español (null: no es de las que se muestran). */
+    fun etiqueta(e: String): String? = etiquetas[e]
 
     fun generos(info: InfoSteam?): Set<GeneroJuego> {
         info ?: return emptySet()

@@ -1,0 +1,259 @@
+package com.aio.juegos
+
+import com.aio.juegos.motor.CoincidenciaSteam
+import com.aio.juegos.motor.Game
+import com.aio.juegos.motor.GameSource
+import com.aio.juegos.motor.InfoSteam
+import com.aio.juegos.motor.LecturaCatalogo
+import com.aio.juegos.motor.MediaType
+import com.aio.juegos.motor.PreciosJuego
+import com.aio.juegos.motor.TrailerJuego
+import com.aio.musica.ArtistaRef
+import com.aio.musica.CancionMusica
+import com.aio.musica.TipoColeccion
+import com.aio.musica.motor.ItemListaYt
+import com.aio.prueba.enHiloUi
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** Lo que hay detrás de la página de un juego: los 10 parecidos, la banda sonora, el tráiler y elegir las imágenes. */
+class FichaPartesTest {
+    // ───────────── Similares
+
+    private fun juego(nombre: String, ms: Long = 0) = JuegoCatalogo(NombresCatalogo.clave(nombre), nombre, emptyList(), emptyList(), null, ms)
+    private fun info(app: String, nombre: String, vararg etiquetas: String, resenas: Int = 100) = InfoSteam(app, nombre, etiquetas = etiquetas.toList(), positivas = resenas, negativas = 0)
+
+    private val base = BaseSimilares(info("1", "Red Dead Redemption 2", "Open World", "Story Rich", "Western", "Action", "Horses"))
+
+    @Test fun sonDiezYLosMasParecidosVanPrimero() {
+        val catalogo = listOf(juego("Red Dead Redemption 2")) + (1..30).map { juego("Relleno $it", it.toLong()) } +
+            listOf(juego("Desperados III"), juego("Days Gone"), juego("Red Dead Redemption"))
+        val datos = mapOf(
+            "desperados iii" to info("10", "Desperados III", "Western", "Stealth"),
+            "days gone" to info("11", "Days Gone", "Open World", "Zombies", "Western"),
+            // la misma app con otro nombre: es el mismo juego
+            "relleno 5" to info("1", "RDR2"),
+        )
+        val l = Similares.elegir("Red Dead Redemption 2", base, catalogo, datos)
+        assertEquals(10, l.size)
+        assertEquals(10, l.map { it.id }.distinct().size)
+        assertEquals(setOf("Red Dead Redemption", "Days Gone"), l.take(2).map { it.nombre }.toSet(), "la saga y el que comparte dos etiquetas")
+        assertEquals("Desperados III", l[2].nombre)
+        assertEquals("En común: Western", l[2].motivo)
+        assertTrue(l.none { it.id == "red dead redemption 2" || it.id == "relleno 5" }, "nunca él mismo")
+        assertTrue(l.take(3).all { it.parecido } && l.drop(3).none { it.parecido }, "los que completan la lista se distinguen")
+        assertEquals("Relleno 30", l[3].nombre, "y son los más recientes")
+        assertEquals("Reciente en tus fuentes", l[3].motivo)
+    }
+
+    @Test fun conLasListasPorEtiquetaNoHaceFaltaPreguntarPorCadaJuego() {
+        val catalogo = (1..40).map { juego("Juego $it", it.toLong()) }
+        val b = base.copy(comunes = (1..12).associate { "juego $it" to CoincidenciaEtiquetas("app$it", if (it <= 4) setOf("Western", "Open World") else setOf("Western")) })
+        val l = Similares.elegir("Red Dead Redemption 2", b, catalogo, emptyMap())
+        assertEquals(10, l.size)
+        assertTrue(l.all { it.parecido })
+        assertEquals((1..4).map { "juego $it" }.toSet(), l.take(4).map { it.id }.toSet())
+        assertTrue(l.first().portada!!.contains("/app"), "con la portada de Steam")
+    }
+
+    @Test fun elEnfocadoSeQuedaEnSuLugarYLosTuyosVanAlFinal() {
+        val catalogo = (1..20).map { juego("Juego $it", it.toLong()) }
+        val previos = Similares.elegir("Otro", BaseSimilares(null), catalogo, emptyMap()).map { it.id }
+        assertEquals(10, previos.size, "aunque no se sepa nada del juego")
+        val b = base.copy(comunes = (1..10).associate { "juego $it" to CoincidenciaEtiquetas("a$it", setOf("Western")) })
+        val l = Similares.elegir("Otro", b, catalogo, emptyMap(), previos = previos, fijo = previos[3])
+        assertEquals(10, l.size)
+        assertEquals(previos[3], l[3].id, "llegaron otros mejores y el que se está viendo no se mueve")
+        val sinMios = Similares.elegir("Otro", b, catalogo, emptyMap(), mios = setOf("juego 1"))
+        assertEquals("juego 1", sinMios.last().id)
+        assertEquals(3, Similares.elegir("Otro", b, catalogo.take(3), emptyMap()).size, "si no hay 10, los que haya")
+    }
+
+    @Test fun reconoceLaSaga() {
+        assertTrue(Similares.mismaSaga("hades", "hades ii"))
+        assertTrue(Similares.mismaSaga("resident evil 4", "resident evil village"))
+        assertFalse(Similares.mismaSaga("red dead redemption 2", "red alert 3"))
+        assertFalse(Similares.mismaSaga("dead space", "dead cells"))
+    }
+
+    @Test fun elMotorJuntaSusDatosYLasEtiquetas() {
+        val raiz = Files.createTempDirectory("aio-similares")
+        var pedidos = 0
+        val motor = MotorDescubrir(raiz, object : ProveedorCatalogo {
+            override fun buscar(nombre: String) = CoincidenciaSteam("77", nombre)
+            override fun detalles(appId: String) = InfoSteam(appId, "Hades")
+            override fun etiquetas(appId: String) = Triple(listOf("Action", "Roguelike", "Mythology"), 90, 10)
+            override fun tiendas() = emptyMap<String, String>()
+            override fun ofertas(appId: String, tiendas: Map<String, String>) = PreciosJuego(emptyList())
+            override fun tipoCambio(): Double? = null
+            override fun trailer(appId: String) = TrailerJuego("T", "https://video/$appId", null)
+            override fun conEtiqueta(etiqueta: String): Map<String, JuegoEtiqueta> { pedidos++; return mapOf("5" to JuegoEtiqueta("Dead Cells", 900), "6" to JuegoEtiqueta("Balatro")) }
+        })
+        try {
+            val b = runBlocking(Dispatchers.Default) { enOtroHilo { motor.parecidosA("Hades", null) } }
+            assertEquals("77", b.info?.appId)
+            assertEquals(2, pedidos, "«Action» no dice nada: solo se piden las propias")
+            assertEquals(setOf("Roguelike", "Mythology"), b.comunes.getValue("dead cells").etiquetas)
+            runBlocking(Dispatchers.Default) { enOtroHilo { motor.parecidosA("Hades", null) } }
+            assertEquals(2, pedidos, "y se recuerdan")
+            assertEquals("https://video/77", motor.trailer("hades")?.url)
+        } finally { motor.detener() }
+    }
+
+    private suspend fun <T> enOtroHilo(b: suspend () -> T): T = b()
+
+    @Test fun leeElTrailerDeSteam() {
+        val nuevo = """{"1":{"success":true,"data":{"movies":[{"name":"A","hls_h264":"https://x/a.m3u8","highlight":false},{"name":"B","thumbnail":"https://x/b.jpg","dash_h264":"https://x/b.mpd","hls_h264":"https://x/b.m3u8","highlight":true}]}}}"""
+        assertEquals(TrailerJuego("B", "https://x/b.m3u8", "https://x/b.jpg"), LecturaCatalogo.trailer(JSONObject(nuevo), "1"))
+        val viejo = """{"1":{"success":true,"data":{"movies":[{"name":"V","webm":{"480":"http://x/v.webm"},"highlight":true}]}}}"""
+        assertEquals("https://x/v.webm", LecturaCatalogo.trailer(JSONObject(viejo), "1")?.url)
+        assertNull(LecturaCatalogo.trailer(JSONObject("""{"1":{"success":true,"data":[]}}"""), "1"), "sin tráiler")
+    }
+
+    // ───────────── Banda sonora
+
+    private fun item(id: String, titulo: String) = ItemListaYt(id, titulo, "Autor", null, -1, "")
+    private fun cancion(id: String, titulo: String = id) = CancionMusica("yt:$id", titulo, listOf(ArtistaRef("Autor")), duracionSeg = 120)
+
+    private class Banda(val a: List<ItemListaYt> = emptyList(), val p: List<ItemListaYt> = emptyList(), val c: List<CancionMusica> = emptyList(), val l: Map<String, List<CancionMusica>> = emptyMap()) : FuenteBanda {
+        override fun albumes(texto: String) = a
+        override fun playlists(texto: String) = p
+        override fun canciones(texto: String) = c
+        override fun lista(id: String) = l[id].orEmpty()
+    }
+
+    @Test fun distingueLaBandaSonoraDeLoQueSeLeParece() {
+        fun si(j: String, t: String, lista: Boolean = false) = BuscadorBanda.puntos(j, t, esLista = lista) > 0
+        assertTrue(si("Hades", "Hades: Original Soundtrack"))
+        assertFalse(si("Hades", "Hades II Original Soundtrack"), "otra entrega")
+        assertTrue(si("Hades II", "Hades 2 (Original Soundtrack)"), "el número en romano o no")
+        assertTrue(si("Red Dead Redemption 2", "The Music of Red Dead Redemption 2 (Original Score)"))
+        assertFalse(si("Red Dead Redemption 2", "Red Dead Redemption (Original Soundtrack)"))
+        assertFalse(si("Control", "Out of Control"), "sin decir que es una banda sonora")
+        assertFalse(si("Control", "Conquer & Control Original Soundtrack"), "otro juego")
+        assertFalse(si("Celeste", "Celeste Piano Collections OST"), "una versión de otro")
+        assertFalse(si("Celeste", "Celeste", lista = true), "una playlist tiene que decirlo")
+    }
+
+    @Test fun prefiereElAlbumYSiNoHayDiceQueNo() {
+        val dos = (1..6).map { cancion("$it") }
+        val f = Banda(a = listOf(item("mal", "Otra cosa"), item("ok", "Celeste Original Soundtrack")), p = listOf(item("pl", "Celeste OST")), l = mapOf("ok" to dos, "pl" to dos, "mal" to dos))
+        val h = assertNotNull(BuscadorBanda.buscar("Celeste", f))
+        assertEquals("ok", h.ref?.id); assertEquals(TipoColeccion.Album, h.ref?.tipo)
+        assertEquals("6 canciones · 12 min", BuscadorBanda.resumen(h.canciones))
+        assertEquals("pl", BuscadorBanda.buscar("Celeste", Banda(p = f.p, l = f.l))?.ref?.id, "sin álbum, la playlist")
+        // un sencillo cede su lugar a lo completo, pero es mejor que nada
+        val sencillo = item("s", "Celeste OST: Una")
+        assertEquals("pl", BuscadorBanda.buscar("Celeste", Banda(a = listOf(sencillo), p = f.p, l = f.l + ("s" to dos.take(2))))?.ref?.id)
+        assertEquals("s", BuscadorBanda.buscar("Celeste", Banda(a = listOf(sencillo), l = mapOf("s" to dos.take(2))))?.ref?.id)
+        assertNull(BuscadorBanda.buscar("Celeste", Banda(a = listOf(item("mal", "Otra cosa")), l = f.l)))
+        assertFailsWith<java.io.IOException>("sin red no es «no se encontró»") {
+            BuscadorBanda.buscar("Celeste", object : FuenteBanda {
+                private fun no(): Nothing = throw java.io.IOException("sin red")
+                override fun albumes(texto: String) = no(); override fun playlists(texto: String) = no()
+                override fun canciones(texto: String) = no(); override fun lista(id: String) = no()
+            })
+        }
+    }
+
+    // ───────────── Portada, fondo y logo
+
+    private fun candidata(t: TipoImagen, i: Int, url: String = "https://x/$t$i.png") = ImagenCandidata("$t$i", url, url, t, MediaType.IMAGE, 600, 900, "SteamGridDB")
+
+    private class Arte(val hay: Int, val porTanda: Int = 6, val rotas: Set<String> = emptySet(), val sinRed: Boolean = false, val hacer: (TipoImagen, Int) -> ImagenCandidata) : ProveedorArte {
+        override fun tanda(juego: Game, tipo: TipoImagen, clave: String, pagina: Int): List<ImagenCandidata> {
+            if (sinRed) throw java.io.IOException("sin red")
+            return (0 until hay).drop(pagina * porTanda).take(porTanda).map { hacer(tipo, it) }
+        }
+        override fun sirve(c: ImagenCandidata) = c.id !in rotas
+    }
+
+    private val juegoDe = Game(id = "manual:x", source = GameSource.MANUAL, sourceId = "x", title = "X")
+    private fun selector(p: ProveedorArte, clave: String = "k", enLinea: Boolean = true, guardar: suspend (ImagenCandidata) -> String? = { null }) =
+        SelectorArte({ juegoDe }, { clave }, p, CoroutineScope(Dispatchers.Unconfined), guardar, enLinea, Dispatchers.Unconfined)
+
+    @Test fun cuatroOpcionesYOtrasCuatroCadaVez() {
+        for (t in TipoImagen.entries) {
+            val s = selector(Arte(11, rotas = setOf("${t}2"), hacer = ::candidata))
+            s.abrir(t)
+            val primeras = s.vista(t).opciones.map { it.id }
+            assertEquals(listOf("${t}0", "${t}1", "${t}3", "${t}4"), primeras, "4, saltando la que no existe")
+            s.otras(t)
+            val segundas = s.vista(t).opciones.map { it.id }
+            assertEquals(4, segundas.size)
+            assertTrue(segundas.none { it in primeras }, "otras 4")
+            assertNull(s.vista(t).mensaje)
+            s.otras(t)
+            assertEquals(4, s.vista(t).opciones.size, "las que quedan y se empieza otra vez")
+            assertTrue(s.vista(t).mensaje!!.startsWith("Ya viste todas"))
+            repeat(4) { s.otras(t); assertEquals(4, s.vista(t).opciones.map { it.id }.distinct().size) }
+        }
+    }
+
+    @Test fun sinRedOSinClaveLoDice() {
+        val t = TipoImagen.Logo
+        selector(Arte(8, sinRed = true, hacer = ::candidata)).let { it.abrir(t); assertEquals(SelectorArte.SinRed, it.vista(t).mensaje); assertFalse(it.vista(t).buscando) }
+        selector(Arte(8, hacer = ::candidata), enLinea = false).let { it.abrir(t); assertEquals(SelectorArte.SinRed, it.vista(t).mensaje) }
+        selector(Arte(0, hacer = ::candidata), clave = "").let { it.abrir(t); assertTrue(it.vista(t).faltaClave); assertTrue("SteamGridDB" in it.vista(t).mensaje!!) }
+        selector(Arte(1, hacer = ::candidata), clave = "").let { it.abrir(t); assertEquals(1, it.vista(t).opciones.size); assertTrue(it.vista(t).faltaClave) }
+        val mala = object : ProveedorArte {
+            override fun tanda(juego: Game, tipo: TipoImagen, clave: String, pagina: Int) = throw com.aio.juegos.motor.HttpException(401, "no")
+            override fun sirve(c: ImagenCandidata) = true
+        }
+        selector(mala).let { it.abrir(t); assertTrue("no aceptó tu clave" in it.vista(t).mensaje!!) }
+    }
+
+    @Test fun laElegidaSeGuardaEnElJuegoYNoLaCambiaUnaBusqueda() = enHiloUi {
+        val raiz = Files.createTempDirectory("aio-arte")
+        val imagen = File(raiz.toFile(), "origen.png").apply {
+            javax.imageio.ImageIO.write(java.awt.image.BufferedImage(1000, 1000, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", this)
+        }
+        val motor = MotorJuegos(raiz)
+        val g = motor.agregar("Juego", raiz.resolve("juego.exe"), esJuego = true)
+        for (t in TipoImagen.entries) {
+            val c = candidata(t, 0, imagen.path).copy(local = true)
+            val error = runBlockingUi { motor.ponerImagen(g.id, c) }
+            assertNull(error)
+            val puesta = motor.juego(g.id)!!.artwork[t.clase()]!!
+            assertTrue(File(puesta.location).isFile && !puesta.isRemote, "queda en la carpeta de Portadas: sirve sin conexión")
+            assertTrue(motor.juego(g.id)!!.isEdited(Game.artworkField(t.clase())))
+        }
+        val conArte = motor.juego(g.id)!!
+        assertEquals(conArte.artwork.cover!!.location, conArte.aBiblioteca().portada, "la misma en la Biblioteca y el Inicio")
+        fichaDe(conArte, emptyList()).let { f ->
+            assertEquals(listOf(conArte.artwork.cover!!.location, conArte.artwork.hero!!.location, conArte.artwork.logo!!.location), listOf(f.portada, f.fondo, f.logo))
+        }
+        // otra portada: la de antes se borra y solo cambia esa
+        val vieja = File(conArte.artwork.cover!!.location)
+        Thread.sleep(5)
+        assertNull(runBlockingUi { motor.ponerImagen(g.id, candidata(TipoImagen.Portada, 1, imagen.path).copy(local = true)) })
+        val despues = motor.juego(g.id)!!
+        assertNotEquals(vieja.path, despues.artwork.cover!!.location)
+        assertFalse(vieja.exists())
+        assertEquals(conArte.artwork.hero, despues.artwork.hero)
+        // se guarda y se vuelve a leer
+        val leido = Game.fromJson(JSONObject(despues.toJson().toString()))!!
+        assertEquals(despues.artwork, leido.artwork); assertEquals(despues.userEdited, leido.userEdited)
+        // una búsqueda en la tienda no la cambia
+        val nueva = com.aio.juegos.motor.DetectedGame(GameSource.MANUAL, despues.sourceId, "Juego", true, artwork = com.aio.juegos.motor.GameArtwork(cover = com.aio.juegos.motor.ArtworkRef("https://tienda/x.jpg")))
+        assertEquals(despues.artwork.cover, com.aio.juegos.motor.LibraryMerger.update(despues, nueva).artwork.cover)
+        // una que no se puede bajar no cambia nada
+        assertNotNull(runBlockingUi { motor.ponerImagen(g.id, candidata(TipoImagen.Portada, 2, "/no/existe.png").copy(local = true)) })
+        assertEquals(despues.artwork, motor.juego(g.id)!!.artwork)
+        motor.detener()
+    }
+
+    private fun <T> runBlockingUi(b: suspend () -> T): T = runBlocking { b() }
+}

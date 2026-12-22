@@ -80,7 +80,7 @@ internal class SteamGridDb(private val apiKey: String) {
         Http.getJson("$Base/games/steam/$appId", headers).optJSONObject("data")?.optLong("id")?.takeIf { it > 0 }?.toString()
     }.getOrNull()
 
-    fun artwork(gameId: String, kind: ArtworkKind, animated: Boolean? = null): List<ArtworkCandidate> {
+    fun artwork(gameId: String, kind: ArtworkKind, animated: Boolean? = null, page: Int = 0): List<ArtworkCandidate> {
         val endpoint = when (kind) {
             ArtworkKind.COVER -> "grids"
             ArtworkKind.HERO -> "heroes"
@@ -90,6 +90,7 @@ internal class SteamGridDb(private val apiKey: String) {
         val params = buildMap {
             put("nsfw", "false")
             put("humor", "any")
+            if (page > 0) put("page", page.toString())
             if (kind == ArtworkKind.COVER) put("dimensions", "600x900,342x482,660x930")
             when (animated) {
                 true -> put("types", "animated")

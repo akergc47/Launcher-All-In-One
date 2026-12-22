@@ -57,7 +57,7 @@ class TecladoEnTodaLaAppTest {
         val musica: MotorMusicaMuestra, val estadoMusica: EstadoMusica, val motores: MotoresJuegos, val focos: () -> FocusManager,
     ) {
         var t = 0L
-        fun cuadros(n: Int = 3) = repeat(n) { t += 16_666_667L; e.render(t) }
+        fun cuadros(n: Int = 3) = repeat(n) { t += 16_666_667L; e.render(t).close() }
         fun tecla(k: Key) {
             e.sendKeyEvent(KeyEvent(k, KeyEventType.KeyDown)); e.sendKeyEvent(KeyEvent(k, KeyEventType.KeyUp)); cuadros()
         }
@@ -169,6 +169,13 @@ class TecladoEnTodaLaAppTest {
         revisar("Juegos › Agregar") { estado.seccion = Seccion.Juegos; juegos.agregar = EdicionAgregar({ "" }, enLinea = false); juegos.pestana = PestanaJuegos.Agregar }
         val ids = motores.biblioteca.juegos.map { it.id }
         revisar("Página de un juego") { estado.seccion = Seccion.Juegos; juegos.abrirFicha(ids[1], ids, OrigenFicha.Biblioteca) }
+        fun ficha() { estado.seccion = Seccion.Juegos; juegos.abrirFicha(ids[1], ids, OrigenFicha.Biblioteca); cuadros(6) }
+        revisar("Página de un juego › Editar datos") { ficha(); tecla(Key.F) }
+        revisar("Página de un juego › Editar datos, escribiendo") { ficha(); tecla(Key.F); tecla(Key.Enter); tecla(Key.Escape) }
+        revisar("Página de un juego › Similares", conMovimiento = false) { ficha(); tecla(Key.PageUp) }
+        revisar("Página de un juego › Banda sonora", conMovimiento = false) { ficha(); repeat(4) { tecla(Key.DirectionDown) }; tecla(Key.Enter) }
+        revisar("Página de un juego › Portada, fondo y logo", conMovimiento = false) { ficha(); repeat(5) { tecla(Key.DirectionDown) }; tecla(Key.Enter) }
+        revisar("Página de un juego › Partidas") { ficha(); repeat(6) { tecla(Key.DirectionDown) }; tecla(Key.Enter) }
         revisar("Página de un juego desde el Inicio") { juegos.abrirFicha(ids[0], ids, OrigenFicha.Carrusel) }
     }
 

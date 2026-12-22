@@ -168,7 +168,7 @@ internal object OpcionesImagen {
 
 /** Busca en Steam (sin clave) y en SteamGridDB (con tu clave) las imágenes de un programa por su nombre. */
 internal object BuscadorImagenes {
-    private fun existe(url: String): Boolean = runCatching { Http.request(url, method = "HEAD", timeoutMs = 8_000).status in 200..299 }.getOrDefault(false)
+    fun existe(url: String): Boolean = runCatching { Http.request(url, method = "HEAD", timeoutMs = 8_000).status in 200..299 }.getOrDefault(false)
 
     fun buscar(nombre: String, claveSgdb: String): Map<TipoImagen, List<ImagenCandidata>> {
         val salida = TipoImagen.entries.associateWith { mutableListOf<ImagenCandidata>() }

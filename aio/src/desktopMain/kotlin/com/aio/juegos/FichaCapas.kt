@@ -1,360 +1,426 @@
 package com.aio.juegos
 
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
-import com.aio.entrada.accion
-import com.aio.shell.Seccion
+import com.aio.app.LocalFocoRaiz
+import com.aio.configuracion.ColoresAjustes
+import com.aio.entrada.LocalMapaEnfoque
+import com.aio.shell.GlifoBoton
 import com.aio.ui.AioColores
 import com.aio.ui.AioIcono
 import com.aio.ui.AioIconos
 import com.aio.ui.AlinearCss
-import com.aio.ui.Boton
 import com.aio.ui.CajaCss
 import com.aio.ui.ColumnaCss
 import com.aio.ui.EaseCss
 import com.aio.ui.EaseInOutCss
 import com.aio.ui.FilaCss
-import com.aio.ui.FondoCompartido
+import com.aio.ui.ImagenAjustada
 import com.aio.ui.ImagenPortada
-import com.aio.ui.Justificar
+import com.aio.ui.ImagenPortadaEscalada
 import com.aio.ui.LocalAioTema
-import com.aio.ui.LocalFondoCompartido
 import com.aio.ui.PortadaBase
-import com.aio.ui.RejillaCss
 import com.aio.ui.Sombra
 import com.aio.ui.Texto
-import com.aio.ui.Vidrio
 import com.aio.ui.absolutoCss
 import com.aio.ui.clavesCss
 import com.aio.ui.degradadoLinealCss
-import com.aio.ui.filtroDesenfoque
-import com.aio.ui.flexCss
-import com.aio.ui.fondoMovilCss
 import com.aio.ui.medida
-import com.aio.ui.pesoCss
+import com.aio.ui.rellenar
 import com.aio.ui.sombras
 import com.aio.ui.texto
 import com.aio.ui.titulo
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Fondo de los paneles de vidrio de la página del juego. */
-private val FondoPanel = degradadoLinealCss(135f, 0f to Color(40, 46, 62).copy(alpha = 0.75f), 1f to Color(20, 24, 33).copy(alpha = 0.7f))
-private val FondoSimilares = degradadoLinealCss(135f, 0f to Color(40, 46, 62).copy(alpha = 0.78f), 1f to Color(20, 24, 33).copy(alpha = 0.72f))
-private val FondoAviso = degradadoLinealCss(135f, 0f to Color(40, 46, 62).copy(alpha = 0.7f), 1f to Color(20, 24, 33).copy(alpha = 0.6f))
-
-/** Paneles, banda sonora, aviso y animación de inicio, encima de la página (con la página desenfocada detrás). */
-@Composable
-internal fun CapasFicha(d: FichaDatos, estado: EstadoFicha, acciones: AccionesFicha) {
-    BoxWithConstraints(Modifier.absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp)) {
-        val fondo = remember(d) { FondoCompartido(DpSize(maxWidth, maxHeight)) { PaginaFicha(d, estado, acciones, Modifier.fillMaxSize()) } }
-        CompositionLocalProvider(LocalFondoCompartido provides FondoCompartido(DpSize(maxWidth, maxHeight), fondo.dibujar)) {
-            CajaCss(Modifier.fillMaxSize()) {
-                when (estado.panel) {
-                    PanelFicha.Editar -> PanelCentrado(estado, 640.dp) { PanelEditar(d, estado, acciones) }
-                    PanelFicha.Portadas -> PanelCentrado(estado, 680.dp) { PanelPortadas(d, estado) }
-                    PanelFicha.Partidas -> PanelCentrado(estado, 620.dp) { PanelPartidas(d, estado) }
-                    PanelFicha.Similares -> PanelSimilares(d, estado, acciones)
-                    PanelFicha.Ninguno -> {}
-                }
-                if (estado.musica) BandaSonoraFicha(d, estado)
-                if (estado.avisoCarpeta) AvisoCarpeta(d, estado)
-                if (estado.iniciando) AnimacionInicio(d, estado)
-            }
-        }
-    }
-}
-
-/** Velo oscuro que aparece en 0.25 s; tocarlo cierra el panel. */
-@Composable
-private fun Velo(alfa: Float, alTocar: () -> Unit) {
-    val t = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { t.animateTo(1f, tween(250, easing = EaseCss)) }
-    Box(
-        Modifier.absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp)
-            .graphicsLayer { alpha = t.value }
-            .background(Color(5, 6, 10).copy(alpha = alfa))
-            .clickable(remember { MutableInteractionSource() }, null, onClick = alTocar),
-    )
-}
-
-/**
- * Panel de vidrio centrado (radio 24, relleno 22, separación 14) que entra subiendo y creciendo desde arriba a la
- * izquierda (sheetIn, 0.42 s).
+/*
+ * Lo que se abre encima de la página de un juego: Editar datos, Portada fondo y logo, Partidas guardadas, Similares, la Banda
+ * sonora, el aviso de la carpeta y la animación de inicio. Con el estilo de los paneles de Configuración: fondo liso, filas
+ * grandes y lo enfocado con el color principal; sin vidrio ni desenfoques.
  */
+
 @Composable
-private fun PanelCentrado(estado: EstadoFicha, ancho: Dp, contenido: @Composable () -> Unit) {
-    Velo(0.55f) { estado.panel = PanelFicha.Ninguno }
-    val t = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { t.animateTo(1f, tween(420, easing = LinearEasing)) }
-    val curva = CubicBezierEasing(0.2f, 1.2f, 0.35f, 1f)
-    // (max-width:92% nunca aplica: la pantalla siempre mide 1440 de diseño de ancho)
-    CajaCss(Modifier.absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp), alineacion = Alignment.Center) {
-        val a = ancho
-        run {
-            Vidrio(
-                Modifier.width(a).graphicsLayer {
-                    val v = t.value
-                    alpha = clavesCss(v, curva, 0f to 0f, 1f to 1f).coerceIn(0f, 1f)
-                    val e = clavesCss(v, curva, 0f to 0.9f, 1f to 1f)
-                    scaleX = e; scaleY = e
-                    translationY = clavesCss(v, curva, 0f to 24f, 1f to 0f) * density
-                    transformOrigin = TransformOrigin(0.3f, 0f)
-                },
-                radio = 24.dp,
-                fondoPropio = FondoPanel,
-            ) {
-                ColumnaCss(Modifier.width(a - 2.dp).padding(22.dp), separacion = 14.dp, contenido = contenido)
-            }
-        }
+internal fun Modifier.clicFicha(alTocar: () -> Unit): Modifier {
+    val accion by rememberUpdatedState(alTocar)
+    return this.clickable(remember { MutableInteractionSource() }, null) { accion() }
+}
+
+@Composable
+internal fun PanelesFicha(d: FichaDatos, estado: EstadoFicha, acciones: AccionesFicha, cuadroTrailer: () -> ImageBitmap?, cerrar: () -> Unit) {
+    when (estado.panel) {
+        PanelFicha.Editar -> PanelLiso("Editar datos", d.nombre, 760.dp, cerrar) { PanelEditar(d, acciones, cerrar) }
+        PanelFicha.Portadas -> PanelLiso("Portada, fondo y logo", d.nombre, 1160.dp, cerrar) { PanelArte(d, estado, acciones) }
+        PanelFicha.Partidas -> PanelLiso("Partidas guardadas", d.nombre, 760.dp, cerrar) { PanelPartidas(d) }
+        PanelFicha.Similares -> PanelLiso(
+            "Juegos similares", listOf("Parecidos a ${d.nombre}", d.temaSimilares).filter { it.isNotBlank() }.joinToString(" · "), 1240.dp, cerrar, llenar = true,
+        ) { PanelSimilares(d, estado, acciones, cuadroTrailer) }
+        PanelFicha.Ninguno -> {}
     }
 }
 
-/** Título del panel (Space Grotesk 22) y el botón de cerrar (40, fondo blanco al 8 %). */
+/** El panel: título, de qué es y su contenido. Un clic afuera o en la ✕ lo cierran (con el control, B). [llenar]: usa todo el alto. */
 @Composable
-private fun EncabezadoPanel(titulo: String, alCerrar: () -> Unit, debajo: String? = null) {
-    FilaCss(Modifier.fillMaxWidth(), justificar = Justificar.Entre) {
-        if (debajo == null) Texto(titulo, titulo(22.sp), sinCorte = true)
-        else ColumnaCss {
-            Texto(titulo, titulo(22.sp), sinCorte = true)
-            Texto(debajo, texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
-        }
-        CajaCss(
-            Modifier.medida("caja", "ib").size(40.dp).accion("cerrarPanel", 12.dp, alElegir = alCerrar)
-                .clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.08f)),
-            alineacion = Alignment.Center,
-        ) { AioIcono(AioIconos.Cerrar, AioColores.TextoSecundario, 18.dp) }
-    }
-}
-
-/** Un campo del panel Editar datos: etiqueta y caja de 42 (radio 12, fondo negro al 30 %, borde blanco al 12 %). */
-@Composable
-private fun Campo(etiqueta: String, valor: String, alCambiar: (String) -> Unit, modifier: Modifier) {
-    ColumnaCss(modifier, separacion = 5.dp) {
-        Texto(etiqueta, texto(12.sp, color = AioColores.Apagado), sinCorte = true)
-        val forma = RoundedCornerShape(12.dp)
-        FilaCss(
-            Modifier.fillMaxWidth().height(42.dp).clip(forma).background(Color.Black.copy(alpha = 0.3f))
-                .border(1.dp, Color.White.copy(alpha = 0.12f), forma).padding(1.dp).padding(horizontal = 12.dp),
+private fun PanelLiso(nombre: String, debajo: String, ancho: Dp, cerrar: () -> Unit, llenar: Boolean = false, contenido: @Composable () -> Unit) {
+    val soltar = LocalFocoRaiz.current
+    val forma = RoundedCornerShape(21.dp)
+    Box(
+        Modifier.fillMaxSize().background(AioColores.Fondo.copy(alpha = 0.82f)).clicFicha { runCatching { soltar?.requestFocus() }; cerrar() }.padding(vertical = 24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier.medida("caja", "panel").width(ancho).let { if (llenar) it.fillMaxHeight() else it }.clip(forma).background(ColoresAjustes.Panel)
+                .border(1.dp, Color(0xFF232A3C), forma).clicFicha {}.padding(26.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            CampoTexto(valor, valor.ifEmpty { "—" }, texto(14.sp), alCambiar, Modifier.pesoCss(1f))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Texto(nombre, titulo(24.sp), lineas = 1)
+                    Texto(debajo, texto(13.sp, color = ColoresAjustes.Detalle), lineas = 1)
+                }
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).clicFicha(cerrar), contentAlignment = Alignment.Center) { AioIcono(AioIconos.Cerrar, ColoresAjustes.Detalle, 18.dp) }
+            }
+            contenido()
         }
     }
 }
 
+/** Al abrir (y cuando llega lo que se esperaba, [cuando]) el enfoque va a lo primero que cumpla [cuales], si no hay nada enfocado. */
 @Composable
-private fun PanelEditar(d: FichaDatos, estado: EstadoFicha, acciones: AccionesFicha) {
+private fun EnfocarAlAbrir(cuando: Any?, listo: Boolean = true, cuales: (Any) -> Boolean = { true }) {
+    val mapa = LocalMapaEnfoque.current ?: return
+    LaunchedEffect(cuando, listo) {
+        if (!listo) return@LaunchedEffect
+        repeat(3) { withFrameNanos { } }
+        if (mapa.enfocado == null) mapa.enfocarPrimero(cuales) || mapa.enfocarPrimero()
+    }
+}
+
+/** Un botón de panel: enfocado, lleno de blanco; [principal]: con el color principal. */
+@Composable
+private fun BotonPanel(clave: String, nombre: String, icono: ImageVector? = null, principal: Boolean = false, atajo: String? = null, chico: Boolean = false, alElegir: () -> Unit) {
+    val si = enfocada(clave)
+    val fondo = when { si -> Color.White; principal -> LocalAioTema.current.acento; else -> Color(0xFF242A3B) }
+    val tinta = if (si) AioColores.FondoOscuro else AioColores.Texto
+    Row(
+        Modifier.medida("caja", "btn").height(if (chico) 38.dp else 44.dp).accionFicha(clave, 12.dp, alElegir = alElegir).clip(RoundedCornerShape(12.dp)).background(fondo)
+            .padding(horizontal = if (chico) 13.dp else 18.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icono != null) AioIcono(icono, tinta, 16.dp)
+        Texto(nombre, texto(if (chico) 13.sp else 14.5.sp, FontWeight.SemiBold, tinta), sinCorte = true)
+        if (atajo != null) GlifoBoton(atajo, lado = 19.dp)
+    }
+}
+
+/** Un mensaje claro en lugar de un hueco: qué pasa y, si se puede, qué hacer. */
+@Composable
+private fun MensajePanel(icono: ImageVector, nombre: String, detalle: String, modifier: Modifier = Modifier, boton: (@Composable () -> Unit)? = null) {
+    Column(modifier.fillMaxWidth().padding(vertical = 26.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        AioIcono(icono, ColoresAjustes.Tenue, 34.dp)
+        Texto(nombre, titulo(19.sp), lineas = 2)
+        if (detalle.isNotEmpty()) Texto(detalle, texto(14.sp, color = ColoresAjustes.Detalle, interlineado = 20.sp).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center), Modifier.width(520.dp))
+        boton?.invoke()
+    }
+}
+
+// ───────────── Editar datos
+
+@Composable
+private fun PanelEditar(d: FichaDatos, acciones: AccionesFicha, cerrar: () -> Unit) {
     var x by remember(d.editables) { mutableStateOf(d.editables) }
-    val acento = LocalAioTema.current.acento
-    EncabezadoPanel("Editar datos", { estado.panel = PanelFicha.Ninguno })
-    FilaCss(Modifier.fillMaxWidth(), separacion = 12.dp, envolver = true) {
-        val m = Modifier.flexCss(crecer = 1f, base = 220.dp)
-        Campo("Nombre", x.nombre, { x = x.copy(nombre = it) }, m)
-        Campo("Saga", x.saga, { x = x.copy(saga = it) }, m)
-        Campo("Género", x.genero, { x = x.copy(genero = it) }, m)
-        Campo("Lanzamiento", x.lanzamiento, { x = x.copy(lanzamiento = it) }, m)
-    }
-    FilaCss(Modifier.fillMaxWidth(), separacion = 12.dp, envolver = true) {
-        val m = Modifier.flexCss(crecer = 1f, base = 220.dp)
-        Campo("Ejecutable", x.ejecutable, { x = x.copy(ejecutable = it) }, m)
-        Campo("Argumentos", x.argumentos, { x = x.copy(argumentos = it) }, m)
-    }
-    FilaCss(Modifier.fillMaxWidth(), separacion = 8.dp, justificar = Justificar.Fin) {
-        Boton(Modifier.accion("cancelarDatos", 12.dp) { estado.panel = PanelFicha.Ninguno }) { Texto("Cancelar", texto(14.sp), sinCorte = true) }
-        Boton(Modifier.accion("guardarDatos", 12.dp) { acciones.alGuardarDatos(x); estado.panel = PanelFicha.Ninguno }, fondo = acento) {
-            Texto("Guardar", texto(14.sp, FontWeight.Bold), sinCorte = true)
-        }
-    }
-}
-
-/** Chip claro de los paneles de vidrio (fondo blanco al 10 %). */
-@Composable
-private fun ChipVidrio(t: String, modifier: Modifier = Modifier, elegido: Boolean = false) {
-    Boton(
-        modifier,
-        clase = "chip",
-        fondo = if (elegido) AioColores.Texto else Color.White.copy(alpha = 0.1f),
-        forma = RoundedCornerShape(999.dp),
-        relleno = PaddingValues(vertical = 7.dp, horizontal = 13.dp),
-    ) {
-        Texto(
-            t,
-            texto(13.sp, if (elegido) FontWeight.Bold else FontWeight.Normal, if (elegido) AioColores.Fondo else AioColores.TextoSecundario),
-            sinCorte = true,
-        )
-    }
-}
-
-@Composable
-private fun PanelPortadas(d: FichaDatos, estado: EstadoFicha) {
-    EncabezadoPanel("Portadas", { estado.panel = PanelFicha.Ninguno })
-    FilaCss(Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 4.dp), separacion = 16.dp) {
-        d.opcionesPortada.forEachIndexed { i, o ->
-            ColumnaCss(separacion = 12.dp, alinear = AlinearCss.Centro) {
-                PortadaBase(
-                    color = o.color,
-                    enfocada = o.elegida,
-                    ancho = 92.dp,
-                    alto = 130.dp,
-                    radio = 10.dp,
-                    fondoMovil = o.degradado,
-                    modifier = Modifier.accion("opcionPortada:$i", 10.dp, anillo = false) {},
-                ) {
-                    o.ubicacion?.let { ImagenPortada(it, Modifier.fillMaxSize()) }
-                }
-                Texto(o.etiqueta, texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
-            }
-        }
-    }
-    FilaCss(Modifier.fillMaxWidth(), separacion = 8.dp, envolver = true) {
-        d.formatosPortada.forEach { ChipVidrio(it) }
-    }
-    Texto(
-        "Cada portada se descarga en todos los formatos para que se vea bien en cualquier pantalla. Animadas en WebP ligero (≈ 1–3 MB).",
-        texto(12.sp, color = AioColores.TextoSecundario),
+    val raiz = LocalFocoRaiz.current
+    fun soltar() { runCatching { raiz?.requestFocus() } }
+    EnfocarAlAbrir(Unit)
+    val campos: List<Triple<String, String, (String) -> Unit>> = listOf(
+        Triple("Nombre", x.nombre) { v -> x = x.copy(nombre = v) }, Triple("Saga", x.saga) { v -> x = x.copy(saga = v) },
+        Triple("Género", x.genero) { v -> x = x.copy(genero = v) }, Triple("Lanzamiento", x.lanzamiento) { v -> x = x.copy(lanzamiento = v) },
+        Triple("Ejecutable", x.ejecutable) { v -> x = x.copy(ejecutable = v) }, Triple("Argumentos", x.argumentos) { v -> x = x.copy(argumentos = v) },
     )
-}
-
-@Composable
-private fun PanelPartidas(d: FichaDatos, estado: EstadoFicha) {
-    val acento = LocalAioTema.current.acento
-    EncabezadoPanel("Partidas guardadas", { estado.panel = PanelFicha.Ninguno })
-    ColumnaCss(separacion = 8.dp) {
-        if (d.partidas.isEmpty()) {
-            Texto("Aún no hay respaldos de este juego.", texto(12.sp, color = AioColores.Apagado))
-        }
-        d.partidas.forEachIndexed { i, p ->
-            FilaCss(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.25f)).padding(vertical = 10.dp, horizontal = 12.dp),
-                separacion = 12.dp,
-            ) {
-                AioIcono(AioIconos.Carpeta, AioColores.Texto, 18.dp)
-                ColumnaCss(Modifier.pesoCss(1f)) {
-                    Texto(p.titulo, texto(14.sp, FontWeight.SemiBold), lineas = 1)
-                    Texto(p.detalle, texto(12.sp, color = AioColores.Apagado), lineas = 1)
-                }
-                ChipVidrio("Restaurar", Modifier.accion("restaurar:$i", 999.dp) {})
-            }
+    campos.chunked(2).forEach { par ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            par.forEach { (nombre, valor, cambiar) -> Campo(nombre, valor, cambiar, ::soltar, Modifier.weight(1f)) }
         }
     }
-    FilaCss(separacion = 8.dp) {
-        Boton(Modifier.accion("respaldar", 12.dp) {}, fondo = acento) {
-            AioIcono(AioIconos.Sincronizar, AioColores.Texto, 16.dp)
-            Texto("Respaldar ahora", texto(14.sp, FontWeight.Bold), sinCorte = true)
-        }
-        Boton(Modifier.accion("carpetaPartidas", 12.dp) {}) {
-            AioIcono(AioIconos.Carpeta, AioColores.Texto, 16.dp)
-            Texto("Abrir carpeta de partidas", texto(14.sp), sinCorte = true)
-        }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+        BotonPanel("cancelarDatos", "Cancelar") { soltar(); cerrar() }
+        BotonPanel("guardarDatos", "Guardar", AioIconos.Palomita, principal = true) { soltar(); acciones.alGuardarDatos(x); cerrar() }
     }
 }
 
-/** Juegos similares: panel de vidrio de 470 a la derecha (16 de los bordes) que entra deslizándose (0.45 s). */
+/** Un dato que se edita: se llega con la cruceta y A empieza a escribir. */
 @Composable
-private fun PanelSimilares(d: FichaDatos, estado: EstadoFicha, acciones: AccionesFicha) {
-    Velo(0.45f) { estado.panel = PanelFicha.Ninguno }
-    val t = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { t.animateTo(1f, tween(450, easing = LinearEasing)) }
-    val curva = CubicBezierEasing(0.2f, 1.1f, 0.3f, 1f)
-    Vidrio(
-        Modifier.absolutoCss(derecha = 16.dp, arriba = 16.dp, abajo = 16.dp, ancho = 470.dp).graphicsLayer {
-            val v = t.value
-            alpha = clavesCss(v, curva, 0f to 0f, 1f to 1f).coerceIn(0f, 1f)
-            translationX = clavesCss(v, curva, 0f to 60f, 1f to 0f) * density
-        },
-        radio = 24.dp,
-        fondoPropio = FondoSimilares,
-    ) {
-        ColumnaCss(Modifier.fillMaxSize().padding(22.dp), separacion = 14.dp) {
-            EncabezadoPanel("Juegos similares", { estado.panel = PanelFicha.Ninguno }, debajo = d.temaSimilares)
-            var filtro by remember { mutableStateOf(0) }
-            FilaCss(separacion = 8.dp, envolver = true) {
-                listOf("Todos", "En mi biblioteca", "En mis fuentes", "En oferta").forEachIndexed { i, c ->
-                    ChipVidrio(c, Modifier.accion("filtroSimilar:$i", 999.dp) { filtro = i }, elegido = filtro == i)
-                }
+private fun Campo(etiqueta: String, valor: String, alCambiar: (String) -> Unit, soltar: () -> Unit, modifier: Modifier) {
+    val clave = "campo:$etiqueta"
+    val si = enfocada(clave)
+    val pedir = remember { FocusRequester() }
+    val forma = RoundedCornerShape(12.dp)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Texto(etiqueta, texto(13.sp, color = ColoresAjustes.Detalle), sinCorte = true)
+        Row(
+            Modifier.fillMaxWidth().height(48.dp).accionFicha(clave, 12.dp) { runCatching { pedir.requestFocus() } }.clip(forma)
+                .background(if (si) ColoresAjustes.foco else AioColores.Fondo).border(1.5.dp, if (si) ColoresAjustes.acento else ColoresAjustes.Apagado, forma).padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) { CampoTexto(valor, valor.ifEmpty { "—" }, texto(15.sp), alCambiar, Modifier.weight(1f), pedir = pedir, alEnter = soltar) }
+    }
+}
+
+// ───────────── Portada, fondo y logo
+
+/** El tamaño en que se ve cada opción (4 a la vez: en fila las portadas, de dos en dos lo ancho). */
+private fun tamanoOpcion(t: TipoImagen): Pair<Dp, Dp> = when (t) {
+    TipoImagen.Portada -> 176.dp to 264.dp
+    TipoImagen.Fondo -> 496.dp to 160.dp
+    TipoImagen.Logo -> 496.dp to 130.dp
+}
+
+@Composable
+private fun PanelArte(d: FichaDatos, estado: EstadoFicha, acciones: AccionesFicha) {
+    val t = estado.tipoArte
+    val v = d.arte[t] ?: VistaArte()
+    // qué se cambia: LB y RB, o un clic
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        GlifoBoton("LB")
+        TipoImagen.entries.forEach { x ->
+            val si = x == t
+            Box(Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(if (si) Color.White else Color(0xFF242A3B)).clicFicha { estado.tipoArte = x }.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+                Texto(x.titulo, texto(14.sp, if (si) FontWeight.Bold else FontWeight.Normal, if (si) AioColores.FondoOscuro else AioColores.TextoSecundario), sinCorte = true)
             }
-            RejillaCss(3, separacion = 14.dp) {
-                d.similares.forEach { j ->
-                    CajaCss(Modifier.fillMaxWidth(), alineacion = Alignment.TopCenter) {
-                        PortadaJuego(
-                            j.copy(minutos = 0, esApp = false),
-                            TamanoPortadas.Mediana,
-                            enfocada = false,
-                            modifier = Modifier.accion("similar:${j.id}", 12.dp, anillo = false) { acciones.alAbrirSimilar(j) },
-                            ancho = 120.dp,
-                            alto = 170.dp,
-                            sinDetalle = true,
-                        )
+        }
+        GlifoBoton("RB")
+        if (t == TipoImagen.Fondo && d.etiquetaFondo != null) Texto(d.etiquetaFondo, texto(12.5.sp, color = ColoresAjustes.Tenue), Modifier.padding(start = 10.dp), sinCorte = true)
+    }
+    val (_, alto) = tamanoOpcion(t)
+    val filas = if (t == TipoImagen.Portada) listOf(v.opciones) else v.opciones.chunked(2)
+    // el alto no cambia mientras se buscan otras
+    Box(Modifier.fillMaxWidth().heightIn(min = if (t == TipoImagen.Portada) alto + 58.dp else (alto + 50.dp) * 2 + 16.dp), contentAlignment = Alignment.Center) {
+        when {
+            v.buscando -> MensajePanel(AioIconos.Buscar, "Buscando ${when (t) { TipoImagen.Portada -> "portadas"; TipoImagen.Fondo -> "fondos"; TipoImagen.Logo -> "logos" }}…", "En Steam y, con tu clave, en SteamGridDB.")
+            v.opciones.isEmpty() -> MensajePanel(AioIconos.Imagen, "No hay imágenes para elegir", v.mensaje ?: "Busca otras 4 para intentarlo de nuevo.")
+            else -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                filas.forEach { fila ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(26.dp, Alignment.CenterHorizontally)) {
+                        fila.forEach { o -> key(o.id) { OpcionDeArte(t, o, v.guardando == o.id) { acciones.alElegirImagen(t, o.id) } } }
                     }
                 }
             }
         }
     }
+    if (v.mensaje != null && v.opciones.isNotEmpty()) Texto(v.mensaje, texto(13.5.sp, color = ColoresAjustes.Ayuda), Modifier.fillMaxWidth())
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        BotonPanel("otras4", "Buscar otras 4", AioIconos.Recargar, principal = true, atajo = "Y") { acciones.alOtrasImagenes(t) }
+        if (v.faltaClave) BotonPanel("ponerClave", "Poner mi clave de SteamGridDB", AioIconos.Llave) { acciones.alPonerClave() }
+        Spacer(Modifier.weight(1f))
+        Texto("Se guarda en tu PC y se usa en toda AIO.", texto(12.5.sp, color = ColoresAjustes.Tenue), sinCorte = true)
+    }
+    EnfocarAlAbrir(t to v.opciones.map { it.id }, listo = !v.buscando) { it is String && it.startsWith("arte:") }
 }
 
+@Composable
+private fun OpcionDeArte(t: TipoImagen, o: OpcionArte, guardando: Boolean, alElegir: () -> Unit) {
+    val clave = "arte:${o.id}"
+    val si = enfocada(clave)
+    val (ancho, alto) = tamanoOpcion(t)
+    val forma = RoundedCornerShape(12.dp)
+    Column(Modifier.width(ancho).accionFicha(clave, 12.dp, alElegir = alElegir), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(
+            Modifier.size(ancho, alto).clip(forma).background(if (t == TipoImagen.Logo) Color(0xFF232838) else o.color)
+                .border(if (si) 3.dp else if (o.enUso) 2.dp else 1.dp, if (si) Color.White else if (o.enUso) AioColores.Verde else ColoresAjustes.Apagado, forma),
+        ) {
+            if (o.miniatura != null) {
+                if (t == TipoImagen.Logo) ImagenAjustada(o.miniatura, Modifier.fillMaxSize().padding(16.dp), Alignment.Center)
+                else ImagenPortadaEscalada(o.miniatura, ancho, alto, Modifier.fillMaxSize().padding(if (si) 3.dp else 1.dp).clip(RoundedCornerShape(10.dp)))
+            }
+            if (guardando) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) { Texto("Guardando…", texto(15.sp, FontWeight.Bold), sinCorte = true) }
+        }
+        Column {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (o.enUso) AioIcono(AioIconos.Palomita, AioColores.Verde, 15.dp)
+                Texto(if (o.enUso) "En uso" else o.fuente, texto(13.5.sp, FontWeight.SemiBold, if (o.enUso) AioColores.Verde else AioColores.Texto), lineas = 1)
+            }
+            Texto(o.detalle, texto(11.5.sp, color = ColoresAjustes.Tenue), lineas = 1)
+        }
+    }
+}
+
+// ───────────── Partidas guardadas
+
+@Composable
+private fun PanelPartidas(d: FichaDatos) {
+    EnfocarAlAbrir(Unit)
+    if (d.partidas.isEmpty()) MensajePanel(AioIconos.Sincronizar, "Aún no hay respaldos de este juego", "")
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        d.partidas.forEachIndexed { i, p ->
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AioIcono(AioIconos.Carpeta, ColoresAjustes.Detalle, 20.dp)
+                Column(Modifier.weight(1f)) {
+                    Texto(p.titulo, texto(15.sp, FontWeight.SemiBold), lineas = 1)
+                    Texto(p.detalle, texto(12.sp, color = ColoresAjustes.Tenue), lineas = 1)
+                }
+                BotonPanel("restaurar:$i", "Restaurar", chico = true) {}
+            }
+        }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        BotonPanel("respaldar", "Respaldar ahora", AioIconos.Sincronizar, principal = true) {}
+        BotonPanel("carpetaPartidas", "Abrir carpeta de partidas", AioIconos.Carpeta) {}
+    }
+}
+
+// ───────────── Similares
+
 /**
- * Banda sonora: pantalla negra de Música que baja desde arriba (0.75 s, con rebote) y sube al volver al juego
- * (0.48 s); la música sigue sonando.
+ * Los 10 juegos parecidos de Descubrir, en lista: cada fila con su portada, qué tienen en común y sus dos botones (el mini
+ * tráiler y abrirlo en Descubrir). A la derecha, el tráiler y los datos de la fila enfocada.
  */
 @Composable
-private fun BandaSonoraFicha(d: FichaDatos, estado: EstadoFicha) {
-    val acento = LocalAioTema.current.acento
+private fun PanelSimilares(d: FichaDatos, estado: EstadoFicha, acciones: AccionesFicha, cuadroTrailer: () -> ImageBitmap?) {
+    if (d.similares.isEmpty()) {
+        MensajePanel(AioIconos.Capas, if (d.sinFuentes) "Todavía no hay juegos en Descubrir" else d.avisoSimilares ?: "Buscando juegos parecidos…", if (d.sinFuentes) d.avisoSimilares.orEmpty() else "") {
+            if (d.sinFuentes) BotonPanel("agregarFuentes", "Agregar una fuente", AioIconos.Mas, principal = true) { acciones.alAgregarFuentes() }
+        }
+        EnfocarAlAbrir(d.sinFuentes)
+        return
+    }
+    val mapa = LocalMapaEnfoque.current
+    val enfocadoId = (mapa?.enfocado as? String)?.takeIf { it.startsWith("trailer:") || it.startsWith("descubrir:") }?.substringAfter(':')
+    SideEffect { if (enfocadoId != null) estado.similarActual = enfocadoId }
+    val actual = d.similares.firstOrNull { it.id == (enfocadoId ?: estado.similarActual) } ?: d.similares.first()
+    EnfocarAlAbrir(d.similares.map { it.id }) { it is String && it.startsWith("trailer:") }
+    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(26.dp)) {
+        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            d.similares.forEach { s -> key(s.id) { FilaSimilar(s, s.id == enfocadoId, d.trailer?.takeIf { it.id == s.id }, acciones) } }
+        }
+        Column(Modifier.width(400.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            CajaTrailer(d, actual, cuadroTrailer)
+            Texto(actual.nombre, titulo(21.sp), lineas = 2)
+            Texto(actual.detalle, texto(14.sp, color = ColoresAjustes.Ayuda), lineas = 2)
+            Texto(actual.motivo, texto(14.sp, color = if (actual.parecido) AioColores.Texto else ColoresAjustes.Tenue), lineas = 2)
+            if (actual.precio != null) Texto(actual.precio, texto(15.sp, FontWeight.Bold, AioColores.Verde), lineas = 1)
+            val nota = d.avisoSimilares ?: "Los últimos de la lista no se parecen tanto: son lo más reciente de tus fuentes.".takeIf { d.similares.any { !it.parecido } }
+            if (nota != null) Texto(nota, texto(12.5.sp, color = ColoresAjustes.Tenue, interlineado = 18.sp))
+        }
+    }
+}
+
+@Composable
+private fun FilaSimilar(s: SimilarFicha, si: Boolean, trailer: TrailerFicha?, acciones: AccionesFicha) {
+    val forma = RoundedCornerShape(12.dp)
+    val viendo = trailer?.fase == FaseTrailer.Buscando || trailer?.fase == FaseTrailer.Sonando
+    Row(
+        Modifier.medida("caja", "similar").fillMaxWidth().height(57.dp).clip(forma).background(if (si) ColoresAjustes.foco else Color.Transparent)
+            .let { if (si) it.border(1.5.dp, ColoresAjustes.acento, forma) else it }.padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(33.dp, 48.dp).clip(RoundedCornerShape(6.dp)).background(s.color)) { s.portada?.let { ImagenPortadaEscalada(it, 33.dp, 48.dp, Modifier.fillMaxSize()) } }
+        Column(Modifier.weight(1f)) {
+            Texto(s.nombre, texto(15.5.sp, FontWeight.SemiBold), lineas = 1)
+            Texto(s.motivo, texto(12.sp, color = ColoresAjustes.Detalle), lineas = 1)
+        }
+        BotonPanel("trailer:${s.id}", if (viendo) "Detener" else "Mini tráiler", if (viendo) AioIconos.Cerrar else AioIconos.Reproducir, chico = true) { acciones.alTrailer(s) }
+        BotonPanel("descubrir:${s.id}", "Abrir en Descubrir", AioIconos.FlechaDerecha, chico = true) { acciones.alAbrirEnDescubrir(s) }
+    }
+}
+
+/** Donde se ve el mini tráiler: el video, su miniatura mientras abre o por qué no se puede. */
+@Composable
+private fun CajaTrailer(d: FichaDatos, actual: SimilarFicha, cuadro: () -> ImageBitmap?) {
+    val t = d.trailer
+    Box(Modifier.medida("caja", "trailer").size(400.dp, 225.dp).clip(RoundedCornerShape(14.dp)).background(Color.Black), contentAlignment = Alignment.Center) {
+        when (t?.fase) {
+            FaseTrailer.Sonando -> CuadroTrailer(cuadro)
+            FaseTrailer.Buscando -> {
+                t.miniatura?.let { ImagenPortada(it, Modifier.fillMaxSize().graphicsLayer { alpha = 0.45f }) }
+                Texto("Abriendo el tráiler…", texto(14.sp, FontWeight.SemiBold), sinCorte = true)
+            }
+            FaseTrailer.NoHay, FaseTrailer.Fallo -> Texto(t.mensaje, texto(14.sp, color = ColoresAjustes.Ayuda).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center), Modifier.padding(24.dp))
+            null -> {
+                actual.portada?.let { ImagenPortada(it, Modifier.fillMaxSize().graphicsLayer { alpha = 0.3f }) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    AioIcono(rellenar(AioIconos.Jugar), Color.White, 20.dp)
+                    Texto("Mini tráiler de 30 s", texto(14.sp, FontWeight.SemiBold), sinCorte = true)
+                }
+            }
+        }
+    }
+}
+
+/** El video aparte: solo esto se dibuja otra vez con cada cuadro. */
+@Composable
+private fun CuadroTrailer(cuadro: () -> ImageBitmap?) { cuadro()?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } }
+
+// ───────────── Banda sonora
+
+/**
+ * Banda sonora: baja desde arriba y sube al volver al juego («Transiciones entre páginas»). Arriba, el álbum y qué hacer con
+ * él; abajo, sus canciones (A toca desde esa). Si no se encontró o no hay red, lo dice y ofrece buscarla otra vez. La música
+ * sigue sonando al volver.
+ */
+@Composable
+internal fun BandaSonoraFicha(d: FichaDatos, estado: EstadoFicha, acciones: AccionesFicha) {
     val t = remember { Animatable(0f) }
     LaunchedEffect(estado.musicaSaliendo) {
-        // «Transiciones entre páginas»: Completas (con rebote), Sencillas (sin rebote y más rápidas) o Ninguna
+        // Completas (con rebote), Sencillas (sin rebote y más rápidas) o Ninguna
         if (!estado.musicaSaliendo) {
             t.snapTo(0f)
             when (estado.transiciones) {
-                Transiciones.Completas -> t.animateTo(1f, tween(750, easing = CubicBezierEasing(0.2f, 1.15f, 0.3f, 1f)))
+                Transiciones.Completas -> t.animateTo(1f, tween(600, easing = CubicBezierEasing(0.2f, 1.02f, 0.3f, 1f)))
                 Transiciones.Sencillas -> t.animateTo(1f, tween(300, easing = LinearOutSlowInEasing))
                 Transiciones.Ninguna -> t.snapTo(1f)
             }
@@ -368,125 +434,110 @@ private fun BandaSonoraFicha(d: FichaDatos, estado: EstadoFicha) {
             estado.musicaSaliendo = false
         }
     }
-    val b = d.bandaSonora
-    ColumnaCss(
-        Modifier.absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp).zIndex(55f)
-            .graphicsLayer { translationY = -(1f - t.value) * size.height }
-            .sombras(0f, Sombra(Color.Black.copy(alpha = 0.6f), y = 30f, desenfoque = 60f))
-            .background(Color.Black),
+    val b = d.bandaSonora ?: BandaSonora(EstadoBanda.Buscando)
+    val volver = { estado.musicaSaliendo = true }
+    Column(
+        Modifier.fillMaxSize().graphicsLayer { translationY = -(1f - t.value) * size.height }.background(AioColores.Fondo).clicFicha {}
+            .padding(start = 48.dp, end = 48.dp, top = 36.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        Spacer(Modifier.height(com.aio.shell.MargenSuperior))
-        FilaCss(
-            Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF5A1A1A), Color.Black)))
-                .padding(start = 32.dp, end = 32.dp, top = 10.dp, bottom = 18.dp),
-            separacion = 22.dp,
-            alinear = AlinearCss.Fin,
-        ) {
-            Box(
-                Modifier.size(170.dp).clip(RoundedCornerShape(8.dp))
-                    .let { m -> if (b?.portada == null) m.fondoMovilCss(135f, *(b?.degradado ?: d.degradadoPortada).toTypedArray()) else m },
-            ) { b?.portada?.let { ImagenPortada(it, Modifier.fillMaxSize()) } }
-            ColumnaCss(separacion = 6.dp) {
-                Texto("Banda sonora", texto(12.sp, FontWeight.SemiBold), sinCorte = true)
-                Texto(d.nombre, titulo(44.sp), lineas = 1)
-                Texto(b?.detalle ?: "", texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
-            }
-        }
-        FilaCss(Modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, bottom = 10.dp), separacion = 12.dp) {
-            CajaCss(Modifier.size(52.dp).clip(CircleShape).background(AioColores.Verde), alineacion = Alignment.Center) {
-                AioIcono(AioIconos.Pausa, Color.Black, 22.dp)
-            }
-            Boton(Modifier.accion("descargarBanda", 12.dp) {}) {
-                AioIcono(AioIconos.Descargar, AioColores.Texto, 16.dp)
-                Texto("Descargar", texto(14.sp), sinCorte = true)
-            }
-            Box(Modifier.pesoCss(1f))
-            Boton(Modifier.accion("volverAlJuego", 12.dp) { estado.musicaSaliendo = true }, fondo = acento) {
-                AioIcono(AioIconos.FlechaIzquierda, AioColores.Texto, 16.dp, Modifier.graphicsLayer { rotationZ = 90f })
-                Texto("Volver al juego", texto(14.sp, FontWeight.Bold), sinCorte = true)
-            }
-        }
-        ColumnaCss(Modifier.fillMaxWidth().padding(horizontal = 20.dp), separacion = 2.dp) {
-            if (b == null || b.pistas.isEmpty()) {
-                Texto(b?.aviso ?: "Buscando la banda sonora…", texto(14.sp, color = AioColores.Apagado), Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
-            }
-            b?.pistas?.forEachIndexed { i, p ->
-                FilaCss(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if (i == 0) Color.White.copy(alpha = 0.08f) else Color.Transparent)
-                        .padding(vertical = 8.dp, horizontal = 12.dp),
-                    separacion = 14.dp,
-                ) {
-                    CajaCss(Modifier.width(18.dp), alineacion = Alignment.CenterEnd) {
-                        Texto("${i + 1}", texto(14.sp, color = AioColores.Apagado), sinCorte = true)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(150.dp).clip(RoundedCornerShape(14.dp)).background(d.degradadoPortada.first().second)) { b.portada?.let { ImagenPortada(it, Modifier.fillMaxSize()) } }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Texto("BANDA SONORA", texto(11.5.sp, color = ColoresAjustes.Tenue, espaciado = 1.4.sp), sinCorte = true)
+                Texto(if (b.estado == EstadoBanda.Lista) b.titulo else d.nombre, titulo(30.sp), lineas = 1)
+                Texto(if (b.estado == EstadoBanda.Lista) b.detalle else "", texto(14.sp, color = ColoresAjustes.Detalle), lineas = 1)
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (b.estado == EstadoBanda.Lista) {
+                        val suena = b.suena != null && b.sonando
+                        BotonPanel("tocarBanda", if (suena) "Pausar" else if (b.suena != null) "Seguir" else "Reproducir", if (suena) AioIconos.Pausa else AioIconos.Reproducir, principal = true) { acciones.alReproducirPista(b.suena ?: 0) }
+                        BotonPanel("descargarBanda", "Descargar", AioIconos.Descargar) { acciones.alDescargarBanda() }
                     }
-                    Texto(p.titulo, texto(14.sp, FontWeight.SemiBold, if (i == 0) AioColores.Verde else AioColores.Texto), Modifier.pesoCss(1f), lineas = 1)
-                    Texto(p.duracion, texto(12.sp, color = AioColores.Apagado), sinCorte = true)
+                    if (b.estado == EstadoBanda.NoEncontrada || b.estado == EstadoBanda.SinRed) BotonPanel("buscarBanda", "Buscar otra vez", AioIconos.Recargar, principal = true) { acciones.alBuscarBanda() }
+                    BotonPanel("volverAlJuego", "Volver al juego", AioIconos.FlechaIzquierda, alElegir = volver)
                 }
             }
         }
+        when (b.estado) {
+            EstadoBanda.Buscando -> MensajePanel(AioIconos.Buscar, "Buscando la banda sonora…", "En YouTube Music.")
+            EstadoBanda.NoEncontrada -> MensajePanel(AioIconos.Musica, "No se encontró la banda sonora", "YouTube Music no tiene un álbum ni una lista con la música de ${d.nombre}.")
+            EstadoBanda.SinRed -> MensajePanel(AioIconos.Wifi, "No se pudo buscar", "No hubo respuesta de YouTube Music. Revisa tu internet y busca otra vez.")
+            EstadoBanda.SinMusica -> MensajePanel(AioIconos.Musica, "Música no está disponible", "La banda sonora se toca con la sección Música, y esta compilación no la trae.")
+            EstadoBanda.Lista -> Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+                b.pistas.forEachIndexed { i, p -> FilaPista(i, p, b.suena == i, b.sonando) { acciones.alReproducirPista(i) } }
+            }
+        }
+    }
+    EnfocarAlAbrir(b.estado) { it == "tocarBanda" || it == "buscarBanda" }
+}
+
+@Composable
+private fun FilaPista(i: Int, p: PistaBanda, puesta: Boolean, sonando: Boolean, alElegir: () -> Unit) {
+    val clave = "pista:$i"
+    val si = enfocada(clave)
+    val forma = RoundedCornerShape(12.dp)
+    Row(
+        Modifier.medida("caja", "pista").fillMaxWidth().heightIn(min = 50.dp).accionFicha(clave, 12.dp, alElegir = alElegir).clip(forma)
+            .background(if (si) ColoresAjustes.foco else Color.Transparent).let { if (si) it.border(1.5.dp, ColoresAjustes.acento, forma) else it }.padding(horizontal = 18.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(24.dp), contentAlignment = Alignment.CenterEnd) {
+            if (puesta) AioIcono(if (sonando) AioIconos.Volumen else AioIconos.Pausa, AioColores.Verde, 17.dp)
+            else Texto("${i + 1}", texto(14.sp, color = ColoresAjustes.Tenue), sinCorte = true)
+        }
+        Texto(p.titulo, texto(16.sp, if (puesta) FontWeight.Bold else FontWeight.Normal, if (puesta) AioColores.Verde else AioColores.Texto), Modifier.weight(1f), lineas = 1)
+        Texto(p.duracion, texto(13.sp, color = ColoresAjustes.Tenue), sinCorte = true)
     }
 }
 
-/** «Abriendo la carpeta del juego»: aviso de vidrio abajo al centro (toastIn 0.45 s) que se va a los 2.8 s. */
+// ───────────── El aviso y la animación de inicio
+
+/** «Abriendo la carpeta del juego»: aviso abajo al centro que se va a los 2.8 s. */
 @Composable
-private fun AvisoCarpeta(d: FichaDatos, estado: EstadoFicha) {
+internal fun AvisoCarpeta(d: FichaDatos, estado: EstadoFicha) {
     val t = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        launch { t.animateTo(1f, tween(450, easing = LinearEasing)) }
+        launch { t.animateTo(1f, tween(250, easing = LinearOutSlowInEasing)) }
         delay(2800)
         estado.avisoCarpeta = false
     }
-    val curva = CubicBezierEasing(0.2f, 1.3f, 0.4f, 1f)
-    CajaCss(Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, abajo = 58.dp).zIndex(45f), alineacion = Alignment.BottomCenter) {
-        Vidrio(
-            Modifier.graphicsLayer {
-                val v = t.value
-                alpha = clavesCss(v, curva, 0f to 0f, 1f to 1f).coerceIn(0f, 1f)
-                translationY = clavesCss(v, curva, 0f to 24f, 1f to 0f) * density
-                val e = clavesCss(v, curva, 0f to 0.9f, 1f to 1f)
-                scaleX = e; scaleY = e
-            },
-            radio = 18.dp,
-            fondoPropio = FondoAviso,
+    Box(Modifier.fillMaxSize().padding(bottom = 20.dp), contentAlignment = Alignment.BottomCenter) {
+        val forma = RoundedCornerShape(16.dp)
+        Row(
+            Modifier.graphicsLayer { alpha = t.value; translationY = (1f - t.value) * 20f * density }.clip(forma).background(ColoresAjustes.Panel).border(1.dp, Color(0xFF2E3650), forma)
+                .padding(vertical = 12.dp, horizontal = 18.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
-            FilaCss(Modifier.padding(vertical = 12.dp, horizontal = 18.dp), separacion = 12.dp) {
-                AioIcono(AioIconos.Carpeta, AioColores.Naranja, 20.dp)
-                ColumnaCss {
-                    Texto("Abriendo la carpeta del juego", texto(14.sp, FontWeight.Bold), sinCorte = true)
-                    Texto(d.carpeta, texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
-                }
+            AioIcono(AioIconos.Carpeta, AioColores.Naranja, 20.dp)
+            Column {
+                Texto("Abriendo la carpeta del juego", texto(14.sp, FontWeight.Bold), sinCorte = true)
+                Texto(d.carpeta, texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
             }
         }
     }
 }
 
 /**
- * Animación de inicio (3.4 s): el fondo se oscurece y desenfoca, la portada viaja al centro y crece (con un brillo
+ * Animación de inicio (3.4 s): el fondo se oscurece, la portada viaja al centro y crece (con un brillo
  * que la cruza dos veces) y abajo el anillo de carga con «Iniciando …». Tocar la cierra.
  */
 @Composable
-private fun AnimacionInicio(d: FichaDatos, estado: EstadoFicha) {
+internal fun AnimacionInicio(d: FichaDatos, estado: EstadoFicha) {
     val acento = LocalAioTema.current.acento
     val ms = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         ms.animateTo(3600f, tween(3600, easing = LinearEasing))
         estado.iniciando = false
     }
-    val densidad = LocalDensity.current.density
     CajaCss(
-        Modifier.absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp).zIndex(60f)
+        Modifier.absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp)
             .clickable(remember { MutableInteractionSource() }, null) { estado.iniciando = false },
         alineacion = Alignment.Center,
     ) {
-        // launchBg: velo y desenfoque del fondo (ease por tramo)
+        // launchBg: velo del fondo (ease por tramo)
         val tb = (ms.value / 3400f).coerceIn(0f, 1f)
         val veloAlfa = clavesCss(tb, EaseCss, 0f to 0f, 0.15f to 0.82f, 0.85f to 0.9f, 1f to 1f)
-        val desenfoque = clavesCss(tb, EaseCss, 0f to 0f, 0.15f to 10f, 1f to 10f)
-        LocalFondoCompartido.current?.let { f ->
-            if (desenfoque > 0.05f) Box(Modifier.absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp).graphicsLayer {
-                renderEffect = filtroDesenfoque(desenfoque, densidad); clip = true
-            }) { f.dibujar() }
-        }
         Box(
             Modifier.absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp)
                 .background(if (tb >= 1f) Color.Black else Color(5, 6, 10).copy(alpha = veloAlfa)),
@@ -519,7 +570,7 @@ private fun AnimacionInicio(d: FichaDatos, estado: EstadoFicha) {
                         fondoMovil = if (d.portada == null) d.degradadoInicio else null,
                     ) {
                         d.portada?.let { ImagenPortada(it, Modifier.fillMaxSize()) }
-                        CajaCss(Modifier.fillMaxSize().padding(10.dp), alineacion = Alignment.BottomStart) {
+                        if (d.portada == null) CajaCss(Modifier.fillMaxSize().padding(10.dp), alineacion = Alignment.BottomStart) {
                             Texto(d.nombre, texto(13.sp, FontWeight.Bold, Color.White, interlineado = 15.6.sp))
                         }
                     }

@@ -371,6 +371,29 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
         }
     }
 
+    /**
+     * Pone en el juego la imagen que elegiste (portada, fondo o logo): la baja a la carpeta de Portadas (así se ve sin
+     * conexión y en toda AIO) y la marca como tuya, para que una nueva búsqueda no la cambie. Devuelve el error o null.
+     */
+    suspend fun ponerImagen(id: String, c: ImagenCandidata): String? {
+        val almacen = com.aio.juegos.motor.ArtworkStore(carpetas.artwork)
+        val ref = try {
+            withContext(Dispatchers.IO) { GuardarImagen.guardar(c, id, CalidadImagen.Buena, almacen) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return "No se pudo descargar esa imagen. Revisa tu internet y vuelve a intentar."
+        }
+        val antes = juego(id) ?: return "Ese juego ya no está en tu biblioteca."
+        actualizar(antes.conImagenes(mapOf(c.tipo to ref)))
+        // la que se había elegido antes ya no se usa: no se acumulan
+        val vieja = antes.artwork[c.tipo.clase()]?.takeIf { !it.isRemote && it.location != ref.location } ?: return null
+        withContext(Dispatchers.IO) {
+            runCatching { Path.of(vieja.location).takeIf { it.startsWith(almacen.dirFor(id)) }?.let(Files::deleteIfExists) }
+        }
+        return null
+    }
+
     private fun buscarArte(g: Game, claveSgdb: String): Pair<GameArtwork, String?>? {
         val idSteam = g.steamAppId ?: runCatching {
             SteamStoreArtwork.search(g.title).firstOrNull { HowLongToBeat.similarity(it.name, g.title) > 0.8 }?.id

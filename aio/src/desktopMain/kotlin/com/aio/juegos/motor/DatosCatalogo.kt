@@ -1,5 +1,6 @@
 package com.aio.juegos.motor
 
+import com.aio.juegos.JuegoEtiqueta
 import java.text.Normalizer
 import java.time.LocalDate
 import java.util.Locale
@@ -107,6 +108,9 @@ internal data class PreciosJuego(val ofertas: List<OfertaTienda>, val revisadoMs
     }
 }
 
+/** El tráiler de un juego en Steam: [url] es lo que abre mpv. */
+internal data class TrailerJuego(val nombre: String, val url: String, val miniatura: String?)
+
 /** Lo que da la búsqueda de Steam de un juego: su app, su nombre y (si se vende) su precio en centavos de peso. */
 internal data class CoincidenciaSteam(val id: String, val nombre: String, val precioCentavos: Int? = null, val descuento: Int = 0)
 
@@ -167,6 +171,26 @@ internal object LecturaCatalogo {
             descripcion = d.optString("short_description").takeIf { it.isNotBlank() }?.let { limpiarHtml(it) },
         )
     }
+
+    /**
+     * appdetails (movies): el tráiler destacado. Steam los da en HLS y DASH; los viejos, en webm o mp4. Primero HLS (mpv
+     * puede tomar una calidad chica).
+     */
+    fun trailer(json: JSONObject, appId: String): TrailerJuego? {
+        val a = json.optJSONObject(appId)?.optJSONObject("data")?.optJSONArray("movies") ?: return null
+        val videos = (0 until a.length()).mapNotNull { a.optJSONObject(it) }.mapNotNull { m ->
+            fun texto(o: JSONObject?, k: String) = o?.optString(k)?.takeIf { it.startsWith("http") }
+            val url = texto(m, "hls_h264") ?: texto(m, "dash_h264") ?: texto(m.optJSONObject("webm"), "480") ?: texto(m.optJSONObject("mp4"), "480")
+                ?: texto(m.optJSONObject("mp4"), "max") ?: return@mapNotNull null
+            m.optBoolean("highlight") to TrailerJuego(m.optString("name"), url.replace("http://", "https://"), texto(m, "thumbnail"))
+        }
+        return (videos.firstOrNull { it.first } ?: videos.firstOrNull())?.second
+    }
+
+    /** SteamSpy tag: los juegos por su app de Steam. */
+    fun conEtiqueta(json: JSONObject): Map<String, JuegoEtiqueta> = json.keySet().mapNotNull { k ->
+        json.optJSONObject(k)?.let { o -> o.optString("name").takeIf { it.isNotBlank() }?.let { k to JuegoEtiqueta(it, o.optInt("positive")) } }
+    }.toMap()
 
     /** SteamSpy appdetails: etiquetas (de la más votada) y reseñas. */
     fun spy(json: JSONObject): Triple<List<String>, Int?, Int?> {
@@ -281,6 +305,16 @@ internal object FuentesDatos {
     fun steamSpy(appId: String): Triple<List<String>, Int?, Int?> {
         turno("spy")
         return LecturaCatalogo.spy(Http.getJson("https://steamspy.com/api.php?" + Http.query(mapOf("request" to "appdetails", "appid" to appId))))
+    }
+
+    fun trailer(appId: String): TrailerJuego? {
+        turno("steam")
+        return LecturaCatalogo.trailer(Http.getJson("https://store.steampowered.com/api/appdetails?" + Http.query(mapOf("appids" to appId, "filters" to "movies"))), appId)
+    }
+
+    fun conEtiqueta(etiqueta: String): Map<String, JuegoEtiqueta> {
+        turno("spy")
+        return LecturaCatalogo.conEtiqueta(Http.getJson("https://steamspy.com/api.php?" + Http.query(mapOf("request" to "tag", "tag" to etiqueta))))
     }
 
     fun tiendasCheapShark(): Map<String, String> {
