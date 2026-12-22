@@ -27,9 +27,16 @@ Las ilustraciones de Juegos no se tocaron (siguen con la barra de aplicación de
 
 ## Cambios de la etapa 7a (Cine, diciembre de 2026)
 
-- Cine ya no sigue sus ilustraciones: manda la app NuvioTVOS (Apple TV) y el video del usuario. Quedaron obsoletas [CineInicio](CineInicio.md), [CineFicha](CineFicha.md), [CineFuentes](CineFuentes.md), [CineBuscar](CineBuscar.md) y [CineBiblioteca](CineBiblioteca.md). [CineColecciones](CineColecciones.md), [CineDescargas](CineDescargas.md) y [CineComplementos](CineComplementos.md) siguen valiendo para lo de dentro, pero ya no son pestañas (son páginas con su título arriba y sin la fila de pestañas ni el riel). [CineReproductor](CineReproductor.md) no cambió.
+- Cine ya no sigue sus ilustraciones: manda la app NuvioTVOS (Apple TV) y el video del usuario. Quedaron obsoletas [CineInicio](CineInicio.md), [CineFicha](CineFicha.md), [CineFuentes](CineFuentes.md), [CineBuscar](CineBuscar.md) y [CineBiblioteca](CineBiblioteca.md). [CineColecciones](CineColecciones.md), [CineDescargas](CineDescargas.md) y [CineComplementos](CineComplementos.md) siguen valiendo para lo de dentro, pero ya no son pestañas (son páginas con su título arriba y sin la fila de pestañas ni el riel). [CineReproductor](CineReproductor.md) cambió en la etapa 7b.
 - Pantallas sin ilustración, revisadas a ojo contra los cuadros del video y las medidas de su código, en 16:9 y 16:10 (`-1610`): `CineInicio`, `CineInicioAbierto`, `CineInicioColeccion`, `CineInicioPestanas`, `CineFicha`, `CineFichaEpisodios`, `CineFichaReparto`, `CineFichaMas`, `CineFichaPelicula`, `CinePersona`, `CineCompania`, `CineCarpeta`, `CineBuscar`, `CineDescubrir`, `CineBuscarResultados`, `CineBiblioteca`, `CineCalendario`, `CineCalendarioDia`, `CineCalendarioLista`, `CineFuentes`, `CineMenu`.
 - [InicioCarrusel](InicioCarrusel.md): arriba a la derecha sale la serie que está por estrenarse (`InicioAvisoHoy`, `InicioAvisoHoyVuelta`, `InicioAvisoDosDias`, `InicioAvisoEnfocado`), que no está en la ilustración.
+
+## Cambios de la etapa 7b (el reproductor de Cine, diciembre de 2026)
+
+- [CineReproductor](CineReproductor.md) quedó obsoleta: el reproductor es ahora el de la app de Apple TV (NuvioTVOS), con sus controles, paneles, Ajustes a pantalla completa y panel de abajo. Del diseño anterior solo queda el menú rápido (Vista + Menú).
+- Se revisa a ojo contra los cuadros del video del usuario. Las capturas las hace `python3 herramientas/reproductor/probar.py --fotos` con la página de verdad en Chrome, en 16:9 y 16:10 (`build/aio-capturas/Reproductor_*.png` y `-1610`), y `--pruebas` recorre cada panel con el control, el teclado y el mouse.
+- Fuentes (`CineFuentes`, `CineFuentesNuevas`, `CineFuentesBuscando`, `CineFuentesPreparando`) se volvió a hacer igual que el selector del video.
+- [AjustesCine](AjustesCine.md): filas nuevas en Reproductor, Interfaz, Audio, Subtítulos y Vídeo que no están en su ilustración.
 
 ## Inicio
 

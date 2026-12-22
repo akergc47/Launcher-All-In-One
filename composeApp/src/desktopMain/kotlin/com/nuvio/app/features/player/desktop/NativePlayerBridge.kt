@@ -11,6 +11,11 @@ internal interface NativePlayerEventSink {
 }
 
 internal object NativePlayerBridge {
+    /** AIO: los archivos de la interfaz del reproductor (resources/player-ui). */
+    internal val PlayerUiFiles = listOf(
+        "reproductor.html", "reproductor.css", "base.js", "hud.js", "paneles.js", "ajustes.js", "inferior.js",
+        "menu-rapido.js", "ventanita.js", "entrada.js",
+    )
     private val windowsNativeRuntimeDependencyNames = listOf(
         "vcruntime140.dll",
         "vcruntime140_1.dll",
@@ -100,6 +105,15 @@ internal object NativePlayerBridge {
     external fun audioTracksJson(handle: Long): String
     external fun subtitleTracksJson(handle: Long): String
     external fun stringProperty(handle: Long, name: String): String
+
+    /** AIO: pone una propiedad de mpv (audio-delay, af, video-crop, secondary-sid…). */
+    external fun setStringProperty(handle: Long, name: String, value: String)
+
+    /** AIO: un comando de mpv en su propio hilo; al terminar llega el evento «mpvReply» o «mpvReplyError» con [replyId]. */
+    external fun commandAsync(handle: Long, args: Array<String>, replyId: Int)
+
+    /** AIO: un mensaje corto para la página (window.aioMensaje), sin volver a mandar todos los controles. */
+    external fun postToPage(handle: Long, json: String)
     external fun selectAudioTrack(handle: Long, trackId: Int)
     external fun setAudioLanguages(handle: Long, languages: String)
     external fun selectSubtitleTrack(handle: Long, trackId: Int)
@@ -321,60 +335,16 @@ internal object NativePlayerBridge {
 
     private fun exportControlsPageAssets(): ControlsPageAssets {
         val files = linkedMapOf(
-            "controls.html" to readResourceBytes("/player-ui/controls.html"),
-            "controls.css" to readTextResource("/player-ui/controls.css")
-                .replace("/* __NUVIO_PLAYER_FONT_FACES__ */", nativePlayerFontFaces())
-                .toByteArray(Charsets.UTF_8),
-            "controls.js" to readResourceBytes("/player-ui/controls.js"),
-            "party.css" to readResourceBytes("/player-ui/party.css"),
-            "party.js" to readResourceBytes("/player-ui/party.js"),
-            "loading-indicator.js" to readResourceBytes("/player-ui/loading-indicator.js"),
-            // AIO: el diseño de CineReproductor y el menú rápido, encima de la interfaz de Nuvio
-            "aio.css" to readResourceBytes("/player-ui/aio.css"),
-            "aio.js" to readResourceBytes("/player-ui/aio.js"),
-            "fonts/jetbrains_sans_regular.ttf" to readResourceBytes(
-                "/composeResources/nuvio.composeapp.generated.resources/font/jetbrains_sans_regular.ttf",
-            ),
-            "fonts/jetbrains_sans_semibold.ttf" to readResourceBytes(
-                "/composeResources/nuvio.composeapp.generated.resources/font/jetbrains_sans_semibold.ttf",
-            ),
-            "fonts/jetbrains_sans_bold.ttf" to readResourceBytes(
-                "/composeResources/nuvio.composeapp.generated.resources/font/jetbrains_sans_bold.ttf",
-            ),
+            // AIO: el reproductor de Cine (la interfaz es toda de AIO; PlayerUiFiles dice qué archivos son)
+            *PlayerUiFiles.map { it to readResourceBytes("/player-ui/$it") }.toTypedArray(),
+            // la letra de AIO (del módulo aio)
+            *listOf("Regular", "Medium", "SemiBold", "Bold").map { "letras/Inter-$it.ttf" to readResourceBytes("/aio/fuentes/Inter-$it.ttf") }.toTypedArray(),
         )
         val root = DesktopCache.installVersionedFiles("player-ui", files).toFile()
         return ControlsPageAssets(
-            url = root.resolve("controls.html").toURI().toASCIIString(),
+            url = root.resolve("reproductor.html").toURI().toASCIIString(),
         )
     }
-
-    private fun nativePlayerFontFaces(): String =
-        """
-            @font-face {
-              font-family: "Nuvio JetBrains Sans";
-              src: url("fonts/jetbrains_sans_regular.ttf") format("truetype");
-              font-weight: 400;
-              font-style: normal;
-              font-display: block;
-            }
-            @font-face {
-              font-family: "Nuvio JetBrains Sans";
-              src: url("fonts/jetbrains_sans_semibold.ttf") format("truetype");
-              font-weight: 600;
-              font-style: normal;
-              font-display: block;
-            }
-            @font-face {
-              font-family: "Nuvio JetBrains Sans";
-              src: url("fonts/jetbrains_sans_bold.ttf") format("truetype");
-              font-weight: 700 900;
-              font-style: normal;
-              font-display: block;
-            }
-        """.trimIndent()
-
-    private fun readTextResource(resource: String): String =
-        readResourceBytes(resource).toString(Charsets.UTF_8)
 
     private fun readResourceBytes(resource: String): ByteArray =
         resourceBytesOrNull(resource) ?: error("Missing native player resource: $resource")

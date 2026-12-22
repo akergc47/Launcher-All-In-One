@@ -8,57 +8,67 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
+import kotlinx.serialization.json.put
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Lo que AIO le dice a la página del reproductor sobre lo que se mantiene (el círculo sobre el video) y la imagen en imagen. */
+/** Lo que AIO y la página del reproductor se dicen: el círculo de «mantener», lo que viaja con los controles y los eventos. */
 class ReproductorAioMantenerTest {
-    private fun JSONObject(t: String): JsonObject = Json.parseToJsonElement(t).jsonObject
-    private fun JsonObject.has(k: String) = containsKey(k)
-    private fun JsonObject.getBoolean(k: String) = getValue(k).jsonPrimitive.boolean
-    private fun JsonObject.getLong(k: String) = getValue(k).jsonPrimitive.long
-    private fun JsonObject.getInt(k: String) = getValue(k).jsonPrimitive.int
-    private fun JsonObject.getString(k: String) = getValue(k).jsonPrimitive.content
-    private fun JsonObject.getJSONObject(k: String) = getValue(k).jsonObject
+    private fun leer(t: String): JsonObject = Json.parseToJsonElement(t).jsonObject
+    private fun JsonObject.texto(k: String) = getValue(k).jsonPrimitive.content
 
     @AfterTest fun limpiar() {
-        ReproductorAio.mantener = null
         ReproductorAio.imagenEnImagenPosible = false
+        ReproductorAio.menuAbierto = false
+        ReproductorAio.opcionesVentanita = false
+        ReproductorAio.alEvento = { _, _, _ -> }
+        ReproductorAio.extra = {}
     }
 
-    @Test fun sinNadaQueMantenerNoHayCirculoNiPistaDeImagenEnImagen() {
-        val j = JSONObject(ReproductorAio.json())
-        assertFalse(j.has("hold"))
-        assertFalse(j.getBoolean("pip"), "sin imagen en imagen en este equipo la página no la promete")
+    @Test fun sinNadaQueMantenerElMensajeQuitaElCirculoYNoSePrometeLaImagenEnImagen() {
+        assertEquals(setOf("t"), ReproductorAio.mensajeMantener(null).keys)
+        assertFalse(leer(ReproductorAio.json()).getValue("pip").jsonPrimitive.boolean, "sin imagen en imagen en este equipo la página no la promete")
     }
 
     @Test fun mantenerBSeMandaConSuIdSuEtiquetaYLoQueYaLlevaba() {
         ReproductorAio.imagenEnImagenPosible = true
-        val desde = System.currentTimeMillis() - 300
-        ReproductorAio.mantener = Mantenido("B", "Salir de la película", desde, 800)
-        val j = JSONObject(ReproductorAio.json())
-        assertTrue(j.getBoolean("pip"))
-        val h = j.getJSONObject("hold")
-        assertEquals(desde, h.getLong("id"), "el id es cuándo empezó: la página arranca el círculo una vez por id")
-        assertEquals("Salir de la película", h.getString("label"))
-        assertEquals(800, h.getInt("ms"))
-        assertTrue(h.getInt("elapsed") in 300..800, "lo que ya llevaba: ${h.getInt("elapsed")}")
-        ReproductorAio.mantener = null
-        assertFalse(JSONObject(ReproductorAio.json()).has("hold"), "soltar quita el círculo")
+        assertTrue(leer(ReproductorAio.json()).getValue("pip").jsonPrimitive.boolean)
+        val m = ReproductorAio.mensajeMantener(Mantenido("B", "Salir de la película", 1_000, 800), ahora = 1_300)
+        assertEquals("mantener", m.texto("t"))
+        assertEquals(1_000L, m.getValue("id").jsonPrimitive.long, "el id es cuándo empezó: la página arranca el círculo una vez por id")
+        assertEquals("Salir de la película", m.texto("etiqueta"))
+        assertEquals(800, m.getValue("ms").jsonPrimitive.int)
+        assertEquals(300, m.getValue("lleva").jsonPrimitive.int, "lo que ya llevaba")
+        assertEquals(800, ReproductorAio.mensajeMantener(Mantenido("B", "x", 1_000, 800), ahora = 9_000).getValue("lleva").jsonPrimitive.int, "nunca más de lo que dura")
     }
 
     @Test fun lasComillasDeLaEtiquetaNoRompenElJson() {
-        ReproductorAio.mantener = Mantenido("X", "Salir de \"la\" película", 1_000, 800)
-        assertEquals("Salir de \"la\" película", JSONObject(ReproductorAio.json()).getJSONObject("hold").getString("label"))
+        val m = ReproductorAio.mensajeMantener(Mantenido("X", "Salir de \"la\" película", 1_000, 800))
+        assertEquals("Salir de \"la\" película", leer(m.toString()).texto("etiqueta"))
     }
 
     @Test fun elJsonDeAioSeAgregaAlDeNuvioSinRomperlo() {
-        val junto = ReproductorAio.agregarA("{\"title\":\"x\"}", ReproductorAio.json())
-        val j = JSONObject(junto)
-        assertEquals("x", j.getString("title"))
-        assertTrue(j.getJSONObject("aio").getBoolean("on"))
+        ReproductorAio.extra = { put("aspecto", 2) }
+        val j = leer(ReproductorAio.agregarA("{\"title\":\"x\"}", ReproductorAio.json()))
+        assertEquals("x", j.texto("title"))
+        val aio = j.getValue("aio").jsonObject
+        assertTrue(aio.texto("acento").matches(Regex("#[0-9A-F]{6}")))
+        assertEquals(2, aio.getValue("aspecto").jsonPrimitive.int, "lo que pone el reproductor abierto")
+        assertEquals(setOf("aio"), leer(ReproductorAio.agregarA("{}", "{}")).keys)
+    }
+
+    @Test fun losEventosDeLaPaginaLleganConSuTextoYLosDeNuvioNo() {
+        val vistos = mutableListOf<Triple<String, String, Double>>()
+        ReproductorAio.alEvento = { t, x, v -> vistos += Triple(t, x, v) }
+        assertTrue(ReproductorAio.evento("aioEstiloNombre|mio-1|Mi | estilo", 0.0))
+        assertTrue(ReproductorAio.evento("aioRetardo", -250.0))
+        assertTrue(ReproductorAio.evento("mpvReply", 7.0), "las respuestas de mpv son de AIO")
+        assertFalse(ReproductorAio.evento("seekTo", 1.0), "lo de Nuvio sigue su camino")
+        assertEquals(listOf(Triple("aioEstiloNombre", "mio-1|Mi | estilo", 0.0), Triple("aioRetardo", "", -250.0), Triple("mpvReply", "", 7.0)), vistos)
+        ReproductorAio.evento("aioMenu", 1.0); ReproductorAio.evento("aioOpcionesVentanita", 1.0)
+        assertTrue(ReproductorAio.menuAbierto && ReproductorAio.opcionesVentanita)
     }
 }

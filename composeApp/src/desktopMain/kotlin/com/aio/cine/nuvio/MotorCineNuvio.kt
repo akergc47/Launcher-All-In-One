@@ -608,9 +608,9 @@ class MotorCineNuvio : MotorCine {
 
     override fun indicarMantener(m: com.aio.entrada.Mantenido?) {
         ReproductorAio.mantener = m
-        ReproductorAio.refrescar()
     }
-    override val menuRapidoAbierto: Boolean get() = ReproductorAio.menuAbierto
+    override fun botonReproductor(e: com.aio.entrada.EventoEntrada) = ReproductorAio.boton(e.boton.name, e.tipo.name.lowercase())
+    override val opcionesVentanita: Boolean get() = ReproductorAio.opcionesVentanita
 
     // reglas de reproducción: tu música pausa Cine cuando está en imagen en imagen
     override val enImagenEnImagen: Boolean

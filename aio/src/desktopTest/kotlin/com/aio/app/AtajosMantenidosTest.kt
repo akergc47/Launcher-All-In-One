@@ -182,10 +182,25 @@ class AtajosMantenidosTest {
     @Test fun elMenuRapidoSigueAbriendoseSobreLaPelicula() = probar {
         verPelicula()
         toque(Boton.MenuRapido)
-        assertTrue(motorCine.menuRapidoAbierto, "Vista + Menú abre el menú rápido del reproductor")
+        assertTrue(motorCine.menuAbierto, "Vista + Menú abre el menú rápido del reproductor")
         toque(Boton.B)
-        assertFalse(motorCine.menuRapidoAbierto, "un toque de B lo cierra")
+        assertFalse(motorCine.menuAbierto, "un toque de B lo cierra")
         assertTrue(cine.arriba is PantallaCine.Reproductor)
+    }
+
+    @Test fun losBotonesLeLleganALaInterfazDelReproductorAlPulsarRepetirYSoltar() = probar {
+        verPelicula()
+        motorCine.botones.clear()
+        for (b in listOf(Boton.A, Boton.X, Boton.Y, Boton.LB, Boton.RB, Boton.LT, Boton.RT, Boton.Vista, Boton.Arriba, Boton.Abajo)) toque(b)
+        assertEquals(
+            listOf("A", "X", "Y", "LB", "RB", "LT", "RT", "Vista", "Arriba", "Abajo").flatMap { listOf("$it:Pulsar", "$it:Soltar") }, motorCine.botones,
+        )
+        motorCine.botones.clear()
+        d.enviar(EventoEntrada(Boton.Derecha, TipoEvento.Pulsar, Aparato.Control)); d.enviar(EventoEntrada(Boton.Derecha, TipoEvento.Repetir, Aparato.Control)); soltar(Boton.Derecha)
+        assertEquals(listOf("Derecha:Pulsar", "Derecha:Repetir", "Derecha:Soltar"), motorCine.botones, "mantener → recorre la película")
+        motorCine.botones.clear()
+        for (b in listOf(Boton.B, Boton.Guia, Boton.Menu, Boton.L3, Boton.R3)) toque(b)
+        assertTrue(motorCine.botones.isEmpty(), "B, L3 y R3 los lleva el mantener; Guía y Menú no hacen nada: ${motorCine.botones}")
     }
 
     @Test fun escYRetrocesoMantenidosSalenYUnToqueNo() = probar {
@@ -240,6 +255,26 @@ class AtajosMantenidosTest {
         pulsar(Boton.R3); esperar(200); soltar(Boton.R3)
         assertFalse(cine.enImagenEnImagen)
         assertTrue(cine.arriba is PantallaCine.Reproductor)
+    }
+
+    @Test fun unToqueDeR3ConLaVentanitaPuestaAbreSusOpcionesYLosBotonesSonDeElla() = probar {
+        verPelicula()
+        mantener(Boton.R3)
+        estado.seccion = Seccion.Inicio
+        render()
+        toque(Boton.R3)
+        assertTrue(motorCine.opcionesVentanita, "un toque de R3 abre las opciones")
+        assertTrue(cine.enImagenEnImagen, "y no la quita")
+        motorCine.botones.clear()
+        toque(Boton.RB); toque(Boton.Derecha); toque(Boton.A)
+        assertEquals(Seccion.Inicio, estado.seccion, "RB no cambia de sección con las opciones abiertas")
+        assertEquals(listOf("RB:Pulsar", "RB:Soltar", "Derecha:Pulsar", "Derecha:Soltar", "A:Pulsar", "A:Soltar"), motorCine.botones)
+        toque(Boton.B)
+        assertFalse(motorCine.opcionesVentanita, "B las cierra")
+        motorCine.botones.clear()
+        toque(Boton.Derecha)
+        assertTrue(motorCine.botones.isEmpty(), "cerradas, los botones vuelven a ser de AIO")
+        assertTrue(cine.enImagenEnImagen)
     }
 
     @Test fun abrirOtraPeliculaConLaImagenEnImagenPuestaLaReemplaza() = probar {

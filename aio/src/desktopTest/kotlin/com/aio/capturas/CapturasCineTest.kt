@@ -77,6 +77,13 @@ class CapturasCineTest {
     @Test fun calendarioDiaAbierto() = capturar("CineCalendarioDia", 4200, { it.pestana = PestanaCine.Calendario; it.calendario.dia = java.time.LocalDate.parse("2026-12-25") }) { foco.recordar(FilasCalendario.Mes, 24) }
     @Test fun calendarioLista() = capturar("CineCalendarioLista", preparar = { it.pestana = PestanaCine.Calendario }) { boton(com.aio.entrada.Boton.A); boton(com.aio.entrada.Boton.Abajo); boton(com.aio.entrada.Boton.Abajo) }
     @Test fun fuentes() = capturar("CineFuentes", preparar = { it.abrir(PantallaCine.Fuentes(1)) })
+    @Test fun fuentesNuevas() = capturar("CineFuentesNuevas", preparar = { it.abrir(PantallaCine.Fuentes(1)) }) {
+        boton(com.aio.entrada.Boton.Abajo)
+        val f = motor.fuentes
+        motor.fuentes = f.copy(fuentes = (0..26).map { com.aio.cine.FuenteCine(it, "MediaFusion", "Nueva $it", clave = "n$it") } + f.fuentes.map { it.copy(id = it.id + 27, clave = it.clave) })
+    }
+    @Test fun fuentesBuscando() = capturar("CineFuentesBuscando", preparar = { it.abrir(PantallaCine.Fuentes(1)) }, motor = { it.fuentes = it.fuentes.copy(fuentes = emptyList(), grupos = it.fuentes.grupos.map { g -> g.copy(cantidad = 0, cargando = true) }, carga = com.aio.cine.EstadoCarga.Cargando) })
+    @Test fun fuentesPreparando() = capturar("CineFuentesPreparando", preparar = { it.abrir(PantallaCine.Fuentes(1)) }, motor = { it.fuentes = it.fuentes.copy(preparando = true, mensajePreparando = "Preparando el enlace…") })
     @Test fun menu() = capturar("CineMenu") { foco.enfocar(FilaSeguir, 0); boton(com.aio.entrada.Boton.X) }
     @Test fun colecciones() = capturar("CineColecciones", preparar = { it.abrir(PantallaCine.Colecciones); it.importarColecciones = MuestraCine.jsonColecciones })
     @Test fun descargas() = capturar("CineDescargas", preparar = { it.abrir(PantallaCine.Descargas) })

@@ -50,6 +50,7 @@ typedef enum mpv_event_id {
     MPV_EVENT_NONE = 0,
     MPV_EVENT_SHUTDOWN = 1,
     MPV_EVENT_LOG_MESSAGE = 2,
+    MPV_EVENT_COMMAND_REPLY = 5,
     MPV_EVENT_END_FILE = 7,
     MPV_EVENT_VIDEO_RECONFIG = 17,
 } mpv_event_id;
@@ -543,6 +544,7 @@ struct MpvApi {
     using mpv_set_property_string_fn = int (*)(mpv_handle *, const char *, const char *);
     using mpv_get_property_fn = int (*)(mpv_handle *, const char *, mpv_format, void *);
     using mpv_command_fn = int (*)(mpv_handle *, const char **);
+    using mpv_command_async_fn = int (*)(mpv_handle *, uint64_t, const char **);
     using mpv_error_string_fn = const char *(*)(int);
     using mpv_free_fn = void (*)(void *);
     using mpv_wait_event_fn = mpv_event *(*)(mpv_handle *, double);
@@ -562,6 +564,7 @@ struct MpvApi {
     mpv_set_property_string_fn setPropertyString = nullptr;
     mpv_get_property_fn getProperty = nullptr;
     mpv_command_fn command = nullptr;
+    mpv_command_async_fn commandAsync = nullptr;
     mpv_error_string_fn errorString = nullptr;
     mpv_free_fn freeValue = nullptr;
     mpv_wait_event_fn waitEvent = nullptr;
@@ -622,6 +625,7 @@ struct MpvApi {
         setPropertyString = loadSymbol<mpv_set_property_string_fn>("mpv_set_property_string");
         getProperty = loadSymbol<mpv_get_property_fn>("mpv_get_property");
         command = loadSymbol<mpv_command_fn>("mpv_command");
+        commandAsync = loadSymbol<mpv_command_async_fn>("mpv_command_async");
         errorString = loadSymbol<mpv_error_string_fn>("mpv_error_string");
         freeValue = loadSymbol<mpv_free_fn>("mpv_free");
         waitEvent = loadSymbol<mpv_wait_event_fn>("mpv_wait_event");
@@ -1047,6 +1051,33 @@ public:
         });
     }
 
+    // AIO: a small message for the page, delivered in order and without resending every control.
+    // Dropped while the page is not ready: what must persist travels with updateControls.
+    void postToPage(const std::string &json) {
+        if (json.empty()) return;
+        postUiTask([self = shared_from_this(), json]() {
+            if (self->shuttingDown.load() || !self->webView || !self->controlsWebReady.load()) return;
+            std::wstring script = L"window.aioMensaje&&window.aioMensaje(JSON.parse(" + javaScriptStringLiteral(json) + L"))";
+            self->webView->ExecuteScript(script.c_str(), nullptr);
+        });
+    }
+
+    void setMpvStringProperty(const std::string &name, const std::string &value) {
+        setStringProperty(name.c_str(), value);
+    }
+
+    // AIO: runs on mpv's own thread; its result comes back as "mpvReply" or "mpvReplyError" with replyId.
+    void commandAsync(const std::vector<std::string> &args, int replyId) {
+        if (args.empty()) return;
+        std::lock_guard<std::mutex> lock(mpvMutex);
+        if (!mpv) return;
+        std::vector<const char *> cargs;
+        cargs.reserve(args.size() + 1);
+        for (const std::string &arg : args) cargs.push_back(arg.c_str());
+        cargs.push_back(nullptr);
+        mpvApi().commandAsync(mpv, (uint64_t)replyId, cargs.data());
+    }
+
     void requestFocus() {
         postUiTask([self = shared_from_this()]() {
             self->focusNativeControls();
@@ -1198,8 +1229,9 @@ public:
         switch (mode) {
             case 1:
             case 2:
+                // AIO: "zoom" is the middle point between fitting the frame and filling the screen
                 setStringProperty("keepaspect", "yes");
-                setStringProperty("panscan", "1.0");
+                setStringProperty("panscan", mode == 1 ? "1.0" : "0.5");
                 setStringProperty("video-unscaled", "no");
                 break;
             case 3:
@@ -2168,6 +2200,10 @@ private:
             if (event->event_id == MPV_EVENT_SHUTDOWN) {
                 return;
             }
+            if (event->event_id == MPV_EVENT_COMMAND_REPLY && event->reply_userdata != 0) {
+                sendPlayerEvent(event->error >= 0 ? "mpvReply" : "mpvReplyError", (double)event->reply_userdata);
+                continue;
+            }
             if (event->event_id == MPV_EVENT_LOG_MESSAGE) {
                 const auto *message = static_cast<const mpv_event_log_message *>(event->data);
                 if (message) {
@@ -3061,6 +3097,25 @@ extern "C" JNIEXPORT jstring JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_audioTracksJson(JNIEnv *env, jobject, jlong handle) {
     auto player = playerFromHandle(handle);
     return newJavaStringUtf8(env, player ? player->audioTracksJson() : "[]");
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setStringProperty(JNIEnv *env, jobject, jlong handle, jstring name, jstring value) {
+    auto player = playerFromHandle(handle);
+    if (player) player->setMpvStringProperty(jstringToUtf8(env, name), jstringToUtf8(env, value));
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_commandAsync(JNIEnv *env, jobject, jlong handle, jobjectArray args, jint replyId) {
+    auto player = playerFromHandle(handle);
+    if (player) player->commandAsync(jstringArrayToVector(env, args), (int)replyId);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_postToPage(JNIEnv *env, jobject, jlong handle, jstring json) {
+    auto player = playerFromHandle(handle);
+    std::string text = jstringToUtf8(env, json);
+    if (player) player->postToPage(text);
 }
 
 extern "C" JNIEXPORT jstring JNICALL

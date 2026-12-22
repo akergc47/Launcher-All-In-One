@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es-MX">
+<!--
+  El reproductor de Cine de AIO: esta página transparente va encima del video (mpv). Se ve y se maneja como el
+  reproductor de NuvioTVOS (GPL-3.0; escrito de nuevo aquí). Qué hace cada archivo:
+  base.js        el puente con AIO, el estado, los íconos, el vidrio, el enfoque y los avisos
+  hud.js         carga, guía para padres, barra de avance, botones redondos, saltar segmento y siguiente episodio
+  paneles.js     menús flotantes (Subtítulos, Audio, Velocidad), Fuentes y Episodios
+  ajustes.js     Ajustes a pantalla completa (···) y las ventanas de diálogo
+  inferior.js    el panel de abajo: Capítulos, Sincronizar e Info
+  menu-rapido.js el menú rápido de AIO (Vista + Menú, Alt + Q)
+  ventanita.js   la imagen en imagen
+  entrada.js     el control, el teclado y el mouse
+-->
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reproductor</title>
+  <link rel="stylesheet" href="reproductor.css">
+</head>
+<body>
+  <div class="reproductor" id="playerRoot" tabindex="-1">
+    <div class="velo-abajo" id="veloAbajo"></div>
+    <section class="carga" id="carga" aria-label="Preparando la película"></section>
+    <div class="espera" id="espera" aria-label="Cargando"></div>
+    <section class="padres" id="padres" aria-label="Guía para padres"></section>
+    <section class="en-pausa" id="enPausa"></section>
+    <div class="hora" id="hora"></div>
+    <section class="controles" id="controles" aria-label="Controles"></section>
+    <button class="saltar" id="saltar" type="button" tabindex="-1"></button>
+    <button class="siguiente" id="siguiente" type="button" tabindex="-1"></button>
+    <section class="inferior" id="inferior" aria-label="Capítulos e información"></section>
+    <section class="lateral" id="lateral"></section>
+    <section class="flotante" id="flotante"></section>
+    <section class="ajustes" id="ajustes" aria-label="Ajustes del reproductor"></section>
+    <section class="menu-rapido" id="menuRapido" aria-label="Menú rápido"></section>
+    <section class="datos" id="datos"></section>
+    <section class="fallo" id="fallo"></section>
+    <section class="dialogo" id="dialogo"></section>
+    <div class="insignia" id="insignia"></div>
+    <div class="volumen" id="volumen"></div>
+    <div class="aviso" id="aviso" aria-live="polite"></div>
+    <section class="ventanita" id="ventanita"></section>
+    <div class="mantener" id="mantener"></div>
+  </div>
+  <script src="base.js"></script>
+  <script src="hud.js"></script>
+  <script src="paneles.js"></script>
+  <script src="ajustes.js"></script>
+  <script src="inferior.js"></script>
+  <script src="menu-rapido.js"></script>
+  <script src="ventanita.js"></script>
+  <script src="entrada.js"></script>
+</body>
+</html>

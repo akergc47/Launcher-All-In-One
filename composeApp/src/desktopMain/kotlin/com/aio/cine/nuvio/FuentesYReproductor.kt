@@ -27,6 +27,7 @@ import com.nuvio.app.PlayerDestination
 import com.nuvio.app.StreamDestination
 import com.nuvio.app.disposeRouteResources
 import com.nuvio.app.navigationSavedStateConfiguration
+import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.downloads.DownloadSubtitles
 import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.p2p.P2pSettingsRepository
@@ -215,9 +216,9 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
         val guardado = if (l.startFromBeginning) null else progreso.progressForVideo(f.videoId, l.parentMetaId, l.seasonNumber, l.episodeNumber)
         val reanudar = resolveStreamResumeState(guardado, l.resumePositionMs, l.resumeProgressFraction, l.startFromBeginning)
         val streams = ui.allStreams
-        val ajustesFuentes by remember { PlayerSettingsRepository.ensureLoaded(); PlayerSettingsRepository.uiState }.collectAsState()
         // Configuración › Cine › Streams
         val etiquetado by remember { StreamBadgeSettingsRepository.ensureLoaded(); StreamBadgeSettingsRepository.uiState }.collectAsState()
+        val meta = MetaDetailsRepository.uiState.value.meta?.takeIf { it.id == (l.parentMetaId ?: f.videoId) }
         val vista = VistaFuentesCine(
             titulo = l.title,
             episodio = if (l.seasonNumber != null && l.episodeNumber != null) listOfNotNull("T${l.seasonNumber} E${l.episodeNumber}", l.episodeTitle).joinToString(" · ") else null,
@@ -233,16 +234,20 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
             },
             grupos = ui.groups.map { g -> GrupoFuentesCine(g.addonId, g.addonName, g.streams.size, g.isLoading, g.error) },
             filtro = ui.selectedFilter,
-            fuentes = streams.mapIndexed { i, s -> s.aFuente(i).let { f -> if (etiquetado.showFileSizeBadges) f else f.copy(tamano = null) } },
+            fuentes = remember(streams, etiquetado) {
+                val veces = HashMap<String, Int>()
+                streams.mapIndexed { i, s ->
+                    val clave = listOf(s.addonId, s.streamLabel, s.infoHash ?: s.nzbUrl ?: s.playableDirectUrl ?: s.externalOpenUrl ?: s.description, s.fileIdx).joinToString("|")
+                    val n = veces.merge(clave, 1, Int::plus)
+                    val fu = s.aFuente(i).copy(clave = "$clave#$n")
+                    if (etiquetado.showFileSizeBadges) fu else fu.copy(tamano = null)
+                }
+            },
             preparando = f.preparando,
             mensajePreparando = f.mensajePreparando,
             mensaje = ui.emptyStateReason?.let { motivoFuentes(it) },
-            duracion = com.nuvio.app.features.details.MetaDetailsRepository.uiState.value.meta
-                ?.takeIf { it.id == (l.parentMetaId ?: f.videoId) }
-                ?.let { m -> m.videos.firstOrNull { it.id == f.videoId }?.runtime?.let { min -> tiempoTexto(min * 60_000L) } ?: m.runtime },
-            reproduccionAutomatica = ajustesFuentes.streamAutoPlayMode != com.nuvio.app.features.streams.StreamAutoPlayMode.MANUAL,
-            reutilizarEnlace = ajustesFuentes.streamReuseLastLinkEnabled,
-            buscandoEn = resumenBusqueda(ui.groups),
+            anio = meta?.releaseInfo?.take(4)?.takeIf { a -> a.length == 4 && a.all(Char::isDigit) },
+            duracion = meta?.let { m -> m.videos.firstOrNull { it.id == f.videoId }?.runtime?.let { min -> tiempoTexto(min * 60_000L) } ?: m.runtime },
             pendientes = ui.groups.count { it.isLoading },
         )
         val acciones = AccionesFuentesCine(
@@ -276,6 +281,7 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
         val ajustes by remember { PlayerSettingsRepository.ensureLoaded(); PlayerSettingsRepository.uiState }.collectAsState()
         val alcance = rememberCoroutineScope()
         val s = motor.servicios
+        val mejoras = remember(clave) { MejorasReproductor(alcance, s.preferenciasReproductor, s.aviso) { com.nuvio.app.rutaLibmpvAio() } }
         DisposableEffect(clave) {
             ReproductorAio.poster = posters[clave]
             ReproductorAio.imagenEnImagenPosible = motor.admiteImagenEnImagen
@@ -284,15 +290,27 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
             ReproductorAio.losslessPosible = LosslessScaling.compatible
             ReproductorAio.losslessEnMenu = s.losslessEnMenu()
             ReproductorAio.losslessFactor = s.losslessFactor()
-            ReproductorAio.alEvento = { tipo, valor -> alcance.launch { evento(tipo, valor, nav) } }
+            ReproductorAio.extra = { mejoras.escribir(this) }
+            ReproductorAio.alCrearse = { mejoras.alCrearse() }
+            ReproductorAio.alQuitarSubtitulos = { mejoras.revisarSecundario() }
+            ReproductorAio.alEvento = { tipo, texto, valor -> if (!mejoras.evento(tipo, texto, valor)) alcance.launch { evento(tipo, valor, nav) } }
+            s.preferenciasReproductor.alCambiar = { mejoras.alCambiarPreferencias() }
+            // el motor de video pudo crearse antes que esto
+            if (ReproductorAio.conectado) mejoras.alCrearse()
             actualizarLossless()
             s.alEmpezarReproduccion()
             onDispose {
                 lossless.alSalir(s.atajoLossless())
                 actualizarLossless()
                 ReproductorAio.menuAbierto = false
+                ReproductorAio.opcionesVentanita = false
                 ReproductorAio.mantener = null
-                ReproductorAio.alEvento = { _, _ -> }
+                ReproductorAio.alEvento = { _, _, _ -> }
+                ReproductorAio.alCrearse = {}
+                ReproductorAio.alQuitarSubtitulos = {}
+                ReproductorAio.extra = {}
+                s.preferenciasReproductor.alCambiar = {}
+                mejoras.cerrar()
                 s.alTerminarReproduccion()
             }
         }
@@ -318,6 +336,9 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
             ReproductorAio.saltarIntro = AutoSkipSegmentType.INTRO in ajustes.autoSkipSegmentTypes
             ReproductorAio.refrescar()
         }
+        // se cambió el estilo de los subtítulos (desde Ajustes): el estilo guardado en uso cambia con él; y la imagen
+        LaunchedEffect(ajustes.subtitleStyle, ajustes.assSubtitleStyle) { mejoras.alCambiarEstilo() }
+        LaunchedEffect(ajustes.resizeMode, ajustes.showPlayerLoadingStatus) { ReproductorAio.refrescar() }
         val externalPlayerLauncher = com.nuvio.app.features.player.rememberExternalPlayerLauncher { }
         EntornoNuvio {
             PlayerDestination(
@@ -346,6 +367,9 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
     private suspend fun evento(tipo: String, valor: Double, nav: NavegacionCine) {
         val s = motor.servicios
         when (tipo) {
+            // la ventanita: a pantalla completa, cerrar la película o cambiarla de esquina (0 a 3)
+            "aioVentanitaVolver" -> motor.alternarImagenEnImagen()
+            "aioVentanitaEsquina" -> com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture.moverAEsquina(valor.toInt())
             "aioMenu" -> {
                 if (valor != 0.0) {
                     lossless.alAbrirMenu(s.atajoLossless())
@@ -385,38 +409,14 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
         }
     }
 
-    /** Un botón del control mientras se ve el reproductor. */
     fun orden(o: OrdenReproductor): Boolean {
-        if (o == OrdenReproductor.MenuRapido) {
-            ReproductorAio.darFoco()
-            ReproductorAio.ordenar(if (ReproductorAio.menuAbierto) "cerrar" else "abrir")
-            return true
+        when (o) {
+            OrdenReproductor.Salir -> return PlayerControllerBridge.dispatch(PlayerCommand.Back)
+            OrdenReproductor.MenuRapido -> { ReproductorAio.darFoco(); ReproductorAio.ordenar("menu") }
+            OrdenReproductor.CerrarPanel -> ReproductorAio.ordenar("atras")
+            OrdenReproductor.OpcionesVentanita -> ReproductorAio.ordenar("opciones")
         }
-        val menu = when (o) {
-            OrdenReproductor.MenuArriba -> "arriba"
-            OrdenReproductor.MenuAbajo -> "abajo"
-            OrdenReproductor.MenuIzquierda -> "izquierda"
-            OrdenReproductor.MenuDerecha -> "derecha"
-            OrdenReproductor.MenuElegir -> "elegir"
-            OrdenReproductor.MenuCerrar -> "cerrar"
-            OrdenReproductor.CerrarPanel -> "panel"
-            else -> null
-        }
-        if (menu != null) { ReproductorAio.ordenar(menu); return true }
-        val c = when (o) {
-            OrdenReproductor.Pausa -> PlayerCommand.TogglePlayback
-            OrdenReproductor.Retroceder -> PlayerCommand.SeekBack
-            OrdenReproductor.Adelantar -> PlayerCommand.SeekForward
-            OrdenReproductor.SubirVolumen -> PlayerCommand.VolumeUp
-            OrdenReproductor.BajarVolumen -> PlayerCommand.VolumeDown
-            OrdenReproductor.Audio -> PlayerCommand.Audio
-            OrdenReproductor.Subtitulos -> PlayerCommand.Subtitles
-            OrdenReproductor.Episodios -> PlayerCommand.Episodes
-            OrdenReproductor.Fuentes -> PlayerCommand.Sources
-            OrdenReproductor.Salir -> PlayerCommand.Back
-            else -> return false
-        }
-        return PlayerControllerBridge.dispatch(c)
+        return ReproductorAio.conectado
     }
 }
 
@@ -471,13 +471,6 @@ private fun calidadDe(t: String): String? = when {
     Regex("""(?i)\b720p\b""").containsMatchIn(t) -> "720p"
     Regex("""(?i)\b(480p|sd)\b""").containsMatchIn(t) -> "480p"
     else -> null
-}
-
-/** «4 complementos · 1 repositorio de plugins · 1 servidor» (en qué se están buscando las fuentes). */
-private fun resumenBusqueda(grupos: List<com.nuvio.app.features.streams.AddonStreamGroup>): String? {
-    if (grupos.isEmpty()) return null
-    val n = grupos.size
-    return "$n fuente${if (n == 1) "" else "s"} consultada${if (n == 1) "" else "s"}"
 }
 
 private fun motivoFuentes(m: com.nuvio.app.features.streams.StreamsEmptyStateReason): String = when (m) {

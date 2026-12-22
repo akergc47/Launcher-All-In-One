@@ -7,6 +7,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import com.aio.cine.reproductor.AspectoVideo
+import com.aio.cine.reproductor.BotonReproductor
+import com.aio.cine.reproductor.DatosReproductor
+import com.aio.sistema.FrecuenciaPantalla
 import com.aio.cine.ClavesCine
 import com.aio.cine.FilaBoton
 import com.aio.cine.FilaCineAjuste
@@ -242,14 +246,26 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
     @Composable
     private fun jugador() = remember { PlayerSettingsRepository.ensureLoaded(); PlayerSettingsRepository.uiState }.collectAsState().value
 
+    /** Lo que el reproductor recuerda y Nuvio no tiene (los mismos ajustes que ··· en el reproductor). */
+    private fun preferencias() = servicios().preferenciasReproductor
+
     @Composable
     private fun reproductor(): List<GrupoCineAjustes> {
         val a = jugador()
+        val p = preferencias()
+        val d = p.datos
         return listOf(
             grupo(
+                "Recorrer la película",
+                uno("paso", "Cuánto salta", "Cada toque de ← o →; LT y RT saltan cuatro veces más", DatosReproductor.Pasos, d.paso, ::segundos) { n -> p.cambiar { it.copy(paso = n) } },
+                si("acelera", "Recorrer cada vez más rápido", "Al mantener ← o →", d.mantenerAcelera) { on -> p.cambiar { it.copy(mantenerAcelera = on) } },
+                si("miniaturas", "Vista previa al recorrer", "La miniatura sobre la barra y las de los capítulos. No sale con P2P ni Usenet", d.vistaPrevia) { on -> p.cambiar { it.copy(vistaPrevia = on) } },
+            ),
+            grupo(
                 "Mantener para acelerar",
-                si("acelerar", "Mantener pulsado para acelerar", "En el reproductor, mientras mantienes pulsado, el video va más rápido", a.holdToSpeedEnabled, cambiar = PlayerSettingsRepository::setHoldToSpeedEnabled),
+                si("acelerar", "Mantener pulsado para acelerar", "A en el control, Espacio o el botón del mouse: mientras lo mantienes, el video va más rápido", a.holdToSpeedEnabled, cambiar = PlayerSettingsRepository::setHoldToSpeedEnabled),
                 uno("acelerar:v", "Velocidad al mantener", "", listOf(1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f), a.holdToSpeedValue, { "×${decimal(it)}" }, a.holdToSpeedEnabled, PlayerSettingsRepository::setHoldToSpeedValue),
+                si("mouse", "Gestos del mouse", "Un clic pausa y la rueda cambia el volumen", d.gestosMouse) { on -> p.cambiar { it.copy(gestosMouse = on) } },
             ),
             grupo(
                 "Reproductor",
@@ -374,6 +390,8 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
     @Composable
     private fun interfaz(): List<GrupoCineAjustes> {
         val a = jugador()
+        val p = preferencias()
+        val d = p.datos
         return listOf(
             grupo(
                 "Mientras carga",
@@ -384,7 +402,25 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
                 "Durante el video",
                 si("pausa", "Información al pausar", "Título y sinopsis sobre el video en pausa", a.pauseOverlayEnabled, cambiar = PlayerSettingsRepository::setPauseOverlayEnabled),
                 si("padres", "Guía parental", "Avisos de contenido al empezar", a.showParentalGuide, cambiar = PlayerSettingsRepository::setShowParentalGuide),
-                si("titulo", "Título del capítulo", "Sobre la barra de progreso", a.chapterTitleEnabled, cambiar = PlayerSettingsRepository::setChapterTitleEnabled),
+                si("titulo", "Nombre del capítulo", "Junto al tiempo, debajo de la barra", a.chapterTitleEnabled, cambiar = PlayerSettingsRepository::setChapterTitleEnabled),
+                si("segmentos", "Intro y créditos de color en la barra", "Cuando se sabe dónde están", d.segmentosEnBarra) { on -> p.cambiar { it.copy(segmentosEnBarra = on) } },
+                si("fin", "A qué hora termina", "«Termina a las 11:39 pm», arriba a la derecha", d.horaFin) { on -> p.cambiar { it.copy(horaFin = on) } },
+                si("hora", "La hora, al pausar", "Arriba a la derecha", d.horaActual) { on -> p.cambiar { it.copy(horaActual = on) } },
+                si("datos", "Datos técnicos encima del video", "Códec, bitrate, descarga y decodificador", d.datosEncima) { on -> p.cambiar { it.copy(datosEncima = on) } },
+            ),
+            GrupoCineAjustes(
+                "Botones del reproductor",
+                d.botones.mapIndexed { i, b ->
+                    FilaElemento(
+                        "boton:${b.id}", b.nombre,
+                        when (b) { BotonReproductor.Episodios -> "Solo en series"; BotonReproductor.ImagenEnImagen -> "También con R3 mantenido"; BotonReproductor.Subtitulos -> "También con Y"; BotonReproductor.Audio -> "También con X"; else -> "" },
+                        b !in d.botonesOcultos,
+                        cambiar = { on -> p.cambiar { it.copy(botonesOcultos = if (on) it.botonesOcultos - b else it.botonesOcultos + b) } },
+                        subir = if (i > 0) ({ p.cambiar { it.moverBoton(b, -1) } }) else null,
+                        bajar = if (i < d.botones.lastIndex) ({ p.cambiar { it.moverBoton(b, 1) } }) else null,
+                    )
+                },
+                "En este orden, de izquierda a derecha. ··· (Ajustes) siempre va al final.",
             ),
         )
     }
@@ -392,6 +428,8 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
     @Composable
     private fun audio(): List<GrupoCineAjustes> {
         val a = jugador()
+        val p = preferencias()
+        val d = p.datos
         val primarios = listOf(AudioLanguageOption.DEFAULT, AudioLanguageOption.DEVICE, AudioLanguageOption.ORIGINAL) + idiomas
         fun nombre(c: String?) = when (c) {
             null -> "Ninguno"
@@ -406,8 +444,18 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
                 uno("audio1", "Preferido", "", primarios, a.preferredAudioLanguage, ::nombre, elegir = PlayerSettingsRepository::setPreferredAudioLanguage),
                 uno("audio2", "Segunda opción", "Si no está el preferido", listOf(null, AudioLanguageOption.ORIGINAL) + idiomas, a.secondaryPreferredAudioLanguage, ::nombre,
                     elegir = PlayerSettingsRepository::setSecondaryPreferredAudioLanguage),
-                si("retardo", "Recordar el retardo por dispositivo", "Cada salida de audio guarda su ajuste", a.rememberAudioDelayPerDevice, cambiar = PlayerSettingsRepository::setRememberAudioDelayPerDevice),
-                nota = "El volumen extra y la mezcla central se ajustan en el panel de audio del reproductor.",
+            ),
+            grupo(
+                "Sonido",
+                si("suave", "Reducir los sonidos fuertes", "Baja las explosiones y sube lo que casi no se oye", d.suave) { on -> p.cambiar { it.copy(suave = on) } },
+                uno("dialogo", "Realzar el diálogo", "Sube las voces y baja los graves", listOf(0, 1, 2), d.dialogo, { listOf("Apagado", "Realzar", "Realzar más")[it] }) { n -> p.cambiar { it.copy(dialogo = n) } },
+                uno("ganancia", "Amplificación", "Para lo que se oye muy bajo aun con el volumen al máximo", (0..DatosReproductor.GananciaMaxima).toList(), d.ganancia, { "$it dB" }) { n -> p.cambiar { it.copy(ganancia = n) } },
+                nota = "Se oyen desde la siguiente película, o al momento si los cambias en ··· › Audio del reproductor.",
+            ),
+            grupo(
+                "Retardo de audio",
+                si("retardo", "Recordar el retardo entre películas", "El que pones en ··· › Audio del reproductor", d.recordarAudio) { on -> p.cambiar { it.copy(recordarAudio = on) } },
+                si("retardo:cada", "Uno distinto para cada salida de audio", "Por ejemplo, audífonos Bluetooth y altavoces", d.porDispositivo, d.recordarAudio) { on -> p.cambiar { it.copy(porDispositivo = on) } },
             ),
         )
     }
@@ -472,6 +520,11 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
                     SubtitleFonts.remove(e.appearance.fontId)
                     apariencia(e.appearance.copy(fontId = "default"))
                 } else null,
+                preferencias().let { p ->
+                    uno("guardado", "Estilo guardado", "Los que guardas con nombre en ··· › Subtítulos del reproductor", p.datos.estilos, p.estiloDe(e.comoEstilo()), { it?.nombre ?: "Personalizado" }) { x ->
+                        if (x != null) { p.elegirEstilo(x.id); estilo(e.conEstilo(x)) }
+                    }
+                },
                 uno("tam", "Tamaño", "", (subtitleFontSizeRangeSp step 2).toList(), e.fontSizeSp, { "$it" }) { estilo(e.copy(fontSizeSp = it)) },
                 si("negrita", "Negrita", "", e.bold) { estilo(e.copy(bold = it)) },
                 color("color", "Color del texto", e.textColor) { estilo(e.copy(textColor = it.copy(alpha = e.textColor.alpha))) },
@@ -538,7 +591,17 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
     @Composable
     private fun video(): List<GrupoCineAjustes> {
         val a = jugador()
+        val p = preferencias()
+        val d = p.datos
         return listOf(
+            grupo(
+                "Pantalla",
+                uno("aspecto", "Relación de aspecto", "Cómo llena el video la pantalla", AspectoVideo.entries, aspecto(a.resizeMode, d.recorteAutomatico), {
+                    when (it) { AspectoVideo.Ajustar -> "Ajustar (original)"; AspectoVideo.RecorteAutomatico -> "Recorte automático"; AspectoVideo.Recortar -> "Recortar"; AspectoVideo.ZoomLigero -> "Zoom ligero"; AspectoVideo.Estirar -> "Estirar" }
+                }) { n -> p.cambiar { it.copy(recorteAutomatico = n == AspectoVideo.RecorteAutomatico) }; PlayerSettingsRepository.setResizeMode(n.deNuvio()) },
+                si("frecuencia", "Igualar la frecuencia del monitor", "Mientras ves la película, el monitor cambia a una frecuencia múltiplo de sus cuadros (24 fps → 48, 72, 120 o 144 Hz) y después regresa. La pantalla parpadea al cambiar", d.igualarFrecuencia) { on -> p.cambiar { it.copy(igualarFrecuencia = on) } }
+                    .takeIf { FrecuenciaPantalla.disponible },
+            ),
             grupo(
                 "Decodificación",
                 uno("decoder", "Decodificador", "Qué se usa para decodificar el video", listOf(0, 1, 2), a.decoderPriority, {

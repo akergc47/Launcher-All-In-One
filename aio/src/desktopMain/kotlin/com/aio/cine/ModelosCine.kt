@@ -421,6 +421,8 @@ data class FuenteCine(
     val semillas: String? = null,
     /** Etiquetas en verde (en caché del Debrid, HTTP directo, tu servidor, Usenet). */
     val destacadas: List<String> = emptyList(),
+    /** Cuál es, aunque cambie de lugar al llegar otras (única en la lista). */
+    val clave: String = "$id",
 )
 
 /** La pantalla de fuentes de un título o episodio. */
@@ -443,11 +445,8 @@ data class VistaFuentesCine(
     val mensaje: String? = null,
     /** «1 h 0 min». */
     val duracion: String? = null,
-    /** Reproducir la mejor fuente (automática) y reutilizar el último enlace (se cambian en Configuración › Cine). */
-    val reproduccionAutomatica: Boolean? = null,
-    val reutilizarEnlace: Boolean? = null,
-    /** En qué se busca: «4 complementos · 1 repositorio de plugins · 1 servidor». */
-    val buscandoEn: String? = null,
+    /** El año de la película («2026»). */
+    val anio: String? = null,
     /** Cuántos complementos faltan de responder. */
     val pendientes: Int = grupos.count { it.cargando },
     /** Hay un reproductor externo (Y). Nuvio no lo tiene en Windows. */

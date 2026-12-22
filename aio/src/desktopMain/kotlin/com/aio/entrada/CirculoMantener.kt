@@ -33,7 +33,7 @@ import com.aio.ui.texto
 
 /**
  * Medidas del círculo de «mantener para activar»: el mismo para L3, R3, B en el reproductor, M, P, Esc y Mantener
- * Vista. La interfaz HTML del reproductor de Cine (player-ui/aio.css, `.aio-mantener`) lo dibuja con estas mismas
+ * Vista. La interfaz HTML del reproductor de Cine (player-ui/reproductor.css, `.mantener`) lo dibuja con estas mismas
  * medidas encima del video (la ventana nativa del video tapa lo que dibuja Compose).
  */
 object MedidasCirculo {

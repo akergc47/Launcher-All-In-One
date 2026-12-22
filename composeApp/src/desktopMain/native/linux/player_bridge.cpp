@@ -1700,6 +1700,10 @@ void runEventLoop(Player *player) {
                     uint64_t seq = (issued & ~0xffffffffull) | (event->reply_userdata & 0xffffffffu);
                     if (seq > issued) seq -= 0x100000000ull;
                     markOverlayDone(player, seq);
+                } else if (event->reply_userdata != 0) {
+                    // AIO: a command sent with commandAsync finished
+                    sendPlayerEvent(env, player, event->error >= 0 ? "mpvReply" : "mpvReplyError",
+                                    (double)event->reply_userdata);
                 }
                 break;
             case MPV_EVENT_LOG_MESSAGE: {
@@ -2178,8 +2182,9 @@ JNIEXPORT void JNICALL NP(setResizeMode)(JNIEnv *, jobject, jlong handle, jint m
                 mpv_set_property_string(p->mpv, "panscan", "0.0");
                 mpv_set_property_string(p->mpv, "video-unscaled", "no"); break;
         case 1:
-        case 2: mpv_set_property_string(p->mpv, "keepaspect", "yes");
-                mpv_set_property_string(p->mpv, "panscan", "1.0");
+        case 2: // AIO: "zoom" is the middle point between fitting the frame and filling the screen
+                mpv_set_property_string(p->mpv, "keepaspect", "yes");
+                mpv_set_property_string(p->mpv, "panscan", mode == 1 ? "1.0" : "0.5");
                 mpv_set_property_string(p->mpv, "video-unscaled", "no"); break;
         default: mpv_set_property_string(p->mpv, "keepaspect", "yes");
                  mpv_set_property_string(p->mpv, "panscan", "0.0");
@@ -2326,6 +2331,44 @@ JNIEXPORT void JNICALL NP(updateControls)(JNIEnv *env, jobject, jlong handle, js
     auto *u = new ControlsUpdate{p, jstringToUtf8(env, controlsJson)};
     g_main_context_invoke(nullptr, applyControlsOnGtk, u);
 }
+// AIO: a small message for the page (window.aioMensaje), in order and without resending every control.
+JNIEXPORT void JNICALL NP(postToPage)(JNIEnv *env, jobject, jlong handle, jstring json) {
+    Player *p = asPlayer(handle);
+    if (!p) return;
+    auto *u = new ControlsUpdate{p, jstringToUtf8(env, json)};
+    g_main_context_invoke(nullptr, [](gpointer data) -> gboolean {
+        std::unique_ptr<ControlsUpdate> update(static_cast<ControlsUpdate *>(data));
+        if (!playerAlive(update->player) || !update->player->webview) return G_SOURCE_REMOVE;
+        wakeSnapshots(update->player);
+        std::string script = "window.aioMensaje&&window.aioMensaje(JSON.parse(" + jsLiteral(update->json) + "));";
+        webkit_web_view_evaluate_javascript(update->player->webview, script.c_str(), -1, nullptr, nullptr, nullptr, nullptr, nullptr);
+        return G_SOURCE_REMOVE;
+    }, u);
+}
+
+JNIEXPORT void JNICALL NP(setStringProperty)(JNIEnv *env, jobject, jlong handle, jstring name, jstring value) {
+    Player *p = asPlayer(handle);
+    if (!p) return;
+    mpv_set_property_string(p->mpv, jstringToUtf8(env, name).c_str(), jstringToUtf8(env, value).c_str());
+}
+
+// AIO: the result comes back as the event "mpvReply" or "mpvReplyError" with replyId.
+JNIEXPORT void JNICALL NP(commandAsync)(JNIEnv *env, jobject, jlong handle, jobjectArray args, jint replyId) {
+    Player *p = asPlayer(handle);
+    if (!p || !args) return;
+    std::vector<std::string> values;
+    jsize count = env->GetArrayLength(args);
+    for (jsize i = 0; i < count; i++) {
+        auto item = (jstring)env->GetObjectArrayElement(args, i);
+        values.push_back(jstringToUtf8(env, item));
+        env->DeleteLocalRef(item);
+    }
+    std::vector<const char *> cargs;
+    for (const std::string &v : values) cargs.push_back(v.c_str());
+    cargs.push_back(nullptr);
+    mpv_command_async(p->mpv, (uint64_t)replyId, cargs.data());
+}
+
 // Re-grant the overlay X input focus (initial grab happens at webview
 // creation; Kotlin calls this on fullscreen changes and window refocus).
 // focusOverlay ignores it unless X focus is already inside Nuvio.

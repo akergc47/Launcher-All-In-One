@@ -234,7 +234,7 @@ internal fun Modifier.anilloPildora(a: Float, grosor: Dp = MedidasCine.Contorno)
 @Composable
 internal fun ChipVidrio(
     t: String, enfocado: Boolean, modifier: Modifier = Modifier, elegido: Boolean = false, llenaConFoco: Boolean = false,
-    flecha: Boolean = false, icono: ImageVector? = null, alto: Dp = 60.tv, puntos: Int = 24, relleno: Dp = 28.tv, puntoDeColor: Color? = null,
+    flecha: Boolean = false, icono: ImageVector? = null, alto: Dp = 60.tv, puntos: Int = 24, relleno: Dp = 28.tv,
 ) {
     val a by animateFloatAsState(if (enfocado) 1f else 0f, MovimientoCine.foco(), label = "chip")
     val lleno = elegido || (llenaConFoco && enfocado)
@@ -247,7 +247,6 @@ internal fun ChipVidrio(
             .padding(horizontal = relleno),
         horizontalArrangement = Arrangement.spacedBy(10.tv), verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (puntoDeColor != null) Box(Modifier.size(11.tv).clip(CircleShape).background(puntoDeColor))
         if (icono != null) AioIcono(icono, tinta, (puntos * 0.95f).roundToInt().tv)
         Texto(t, letra(puntos, FontWeight.SemiBold, tinta), sinCorte = true)
         if (flecha) AioIcono(conGrosor(IconosCine.Desplegar, 3f), tinta, 18.tv)

@@ -169,11 +169,17 @@ interface MotorCine {
     @Composable
     fun Reproductor(clave: Long, navegacion: NavegacionCine)
 
-    /** Un botón del control o del teclado mientras se ve el reproductor; true si lo usó. */
+    /** Algo que se le pide al reproductor que no es un botón suelto; true si lo hizo. */
     fun ordenReproductor(orden: OrdenReproductor): Boolean
 
-    /** ¿Está abierto el menú rápido del reproductor? (entonces la cruceta y A/B lo recorren). */
-    val menuRapidoAbierto: Boolean
+    /**
+     * Un botón del control (o su tecla en el teclado) mientras se ve el reproductor, también al repetirse y al soltarse. La
+     * interfaz del reproductor decide qué hace según lo que tenga abierto (controles, panel, Ajustes, menú rápido…).
+     */
+    fun botonReproductor(e: com.aio.entrada.EventoEntrada)
+
+    /** Las opciones de la ventanita (un toque de R3 con la imagen en imagen puesta) están abiertas: los botones son de ella. */
+    val opcionesVentanita: Boolean get() = false
 
     /** ¿El reproductor está en imagen en imagen? (reglas de reproducción: tu música pausa Cine). */
     val enImagenEnImagen: Boolean get() = false
@@ -243,18 +249,18 @@ class AccionesFuentesCine(
     val alVolver: () -> Unit = {},
 )
 
-/** Botones del reproductor (los de las pistas de la ilustración) y del menú rápido. */
+/** Lo que se le pide al reproductor además de sus botones ([MotorCine.botonReproductor]). */
 enum class OrdenReproductor {
-    Pausa, Retroceder, Adelantar, SubirVolumen, BajarVolumen, Audio, Subtitulos, Episodios, Fuentes, Salir,
     /** Vista + Menú o Alt + Q: abre o cierra el menú rápido. */
     MenuRapido,
-    MenuArriba, MenuAbajo, MenuIzquierda, MenuDerecha, MenuElegir,
-    MenuCerrar,
     /**
-     * Un toque de B: cierra el menú rápido o el panel abierto (subtítulos, audio, episodios, fuentes, velocidad). Nunca
-     * saca de la película: eso es [Salir], que solo se pide manteniendo B.
+     * Un toque de B: regresa un paso dentro del reproductor (cierra el menú rápido, el panel o Ajustes, o esconde los
+     * controles). Nunca saca de la película: eso es [Salir], que solo se pide manteniendo B.
      */
     CerrarPanel,
+    Salir,
+    /** Un toque de R3 con la imagen en imagen puesta: abre o cierra las opciones de la ventanita. */
+    OpcionesVentanita,
 }
 
 /** Lo que AIO pone a disposición de Cine. */
@@ -275,6 +281,8 @@ class ServiciosCine(
     /** «Aviso de estreno en el Inicio»: la serie que se estrena, arriba a la derecha del Inicio de AIO (se guarda en AIO). */
     val avisoEstreno: () -> Boolean = { true },
     val ponerAvisoEstreno: (Boolean) -> Unit = {},
+    /** Lo que recuerda el reproductor y Nuvio no tiene (Configuración › Cine y los Ajustes del reproductor). */
+    val preferenciasReproductor: com.aio.cine.reproductor.PreferenciasReproductor = com.aio.cine.reproductor.PreferenciasReproductor(),
     /** Un aviso abajo al centro (lo que falló, p. ej. «Lossless Scaling no está instalado»). */
     val aviso: (String) -> Unit = {},
     /** Abre una página (configurar un complemento) en el navegador del sistema. */

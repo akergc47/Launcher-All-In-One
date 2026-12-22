@@ -167,6 +167,8 @@ fun AppAio(
             if (estado.persistir) m?.cerrar()
         }
     }
+    // lo que recuerda el reproductor de Cine y Nuvio no tiene (cine-reproductor.json)
+    val preferenciasReproductor = remember { com.aio.cine.reproductor.PreferenciasReproductor(if (estado.persistir) com.aio.datos.Rutas.archivo("cine-reproductor.json") else null) }
     // Cine: lo que AIO le da (atajo de Lossless Scaling, color, Configuración › Cine, avisos)
     DisposableEffect(cine, estadoCine) {
         cine?.conectar(
@@ -184,6 +186,7 @@ fun AppAio(
                 ponerVistaPrevia = { estado.generales.cineVistaPrevia = it; estado.guardar() },
                 avisoEstreno = { estado.generales.cineAvisoEstreno },
                 ponerAvisoEstreno = { estado.generales.cineAvisoEstreno = it; estado.guardar() },
+                preferenciasReproductor = preferenciasReproductor,
                 aviso = { estadoCine.aviso = it },
                 abrirEnlace = abrirEnlace,
                 alEmpezarReproduccion = { reglas.alEmpezarCine() },

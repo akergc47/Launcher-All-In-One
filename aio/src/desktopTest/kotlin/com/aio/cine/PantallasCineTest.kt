@@ -401,6 +401,33 @@ class PantallasCineTest {
         assertTrue("elegir:1" in motor.pedidos)
     }
 
+    @Test fun lasFuentesNuevasDeArribaEsperanAQueSubas() = conCine(preparar = { it.abrir(PantallaCine.Fuentes(1)) }) {
+        boton(Boton.Abajo)
+        assertEquals("$FilaFuentes:1", donde)
+        val antes = motor.fuentes.fuentes
+        val nuevas = (0..2).map { com.aio.cine.FuenteCine(it, "MediaFusion", "Nueva $it", clave = "n$it") } + antes.map { it.copy(id = it.id + 3, clave = it.clave) }
+        motor.fuentes = motor.fuentes.copy(fuentes = nuevas)
+        cuadros(3)
+        assertEquals("$FilaFuentes:1", donde, "la lista no se mueve bajo el enfoque")
+        boton(Boton.A)
+        assertTrue("elegir:4" in motor.pedidos, "A reproduce la que se ve (ya cambió de lugar): ${motor.pedidos}")
+        boton(Boton.B); while (estado.arriba is PantallaCine.Reproductor) estado.volver()
+        cuadros(3)
+        boton(Boton.Arriba, Boton.Arriba)
+        assertEquals(FilaGrupos, foco.fila)
+        boton(Boton.Abajo, Boton.A)
+        assertEquals("elegir:0", motor.pedidos.last { it.startsWith("elegir:") }, "al subir entran las nuevas: ${motor.pedidos}")
+    }
+
+    @Test fun elCirculoVuelveABuscarLasFuentes() = conCine(preparar = { it.abrir(PantallaCine.Fuentes(1)) }) {
+        boton(Boton.Arriba)
+        assertEquals("$FilaGrupos:1", donde, "se entra a la píldora elegida")
+        boton(Boton.Izquierda, Boton.A)
+        assertTrue("recargar" in motor.pedidos, "${motor.pedidos}")
+        boton(Boton.Derecha, Boton.Derecha, Boton.A)
+        assertTrue("filtrar:torrentio" in motor.pedidos, "${motor.pedidos}")
+    }
+
     @Test fun complementosXMueveConLaCrucetaYLaSueltaOLaCancela() = conCine(preparar = { it.abrir(PantallaCine.Complementos) }) {
         repeat(12) { if (estado.moviendo == null) { boton(Boton.Abajo); boton(Boton.X) } }
         val m = assertNotNull(estado.moviendo, "se llega a un complemento con la cruceta")

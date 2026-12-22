@@ -47,6 +47,8 @@ import kotlinx.coroutines.delay
  * - L3 / M: abre y cierra el mini reproductor de Música en toda la app. Sin nada cargado en Música, avisa (Sistema).
  * - R3 / P: en el reproductor de Cine lo pasa a imagen en imagen; con la imagen en imagen puesta, desde cualquier lugar
  *   de AIO vuelve al reproductor. Lo hace [MotorCine.alternarImagenEnImagen], el único punto de la imagen en imagen.
+ *   Un toque (sin mantener) con la ventanita puesta abre sus opciones: pantalla completa, cerrar y cambiarla de esquina;
+ *   mientras están abiertas, la cruceta, A y B son de ella.
  */
 
 /** ¿Se está viendo una película a pantalla completa? (sin nada encima ni en imagen en imagen). */
@@ -104,10 +106,19 @@ internal fun AtajosMantenidos(
                 Boton.R3, TiemposMantener.Atajo,
                 etiqueta = { if (estadoCine.enImagenEnImagen) "Volver a la película" else "Imagen en imagen" },
                 alActivar = { cine?.alternarImagenEnImagen() },
+                alToque = { if (estadoCine.enImagenEnImagen) cine?.ordenReproductor(com.aio.cine.OrdenReproductor.OpcionesVentanita) },
                 habilitada = { cine?.admiteImagenEnImagen == true && libre() && (estadoCine.enImagenEnImagen || viendoPelicula(estado, estadoCine)) },
             ),
         )
         onDispose { quitar() }
+    }
+
+    // con las opciones de la ventanita abiertas, los botones son de ella (B las cierra); lo demás no se mueve
+    androidx.compose.runtime.CompositionLocalProvider(com.aio.entrada.LocalDespachador provides despachador) {
+        com.aio.entrada.ManejarEntrada(activo = estadoCine.enImagenEnImagen && cine?.opcionesVentanita == true, encima = true) { e ->
+            if (e.boton == Boton.B) { if (e.tipo == com.aio.entrada.TipoEvento.Pulsar) cine?.ordenReproductor(com.aio.cine.OrdenReproductor.CerrarPanel) } else cine?.botonReproductor(e)
+            true
+        }
     }
 
     // la imagen en imagen terminó (R3, P o su ventana): se vuelve a ver el reproductor
@@ -150,7 +161,7 @@ internal fun PildoraImagenEnImagen(alVolver: () -> Unit, modifier: Modifier = Mo
                 separacion = 10.dp,
             ) {
                 Kbd("R3")
-                Texto("Mantenerlo (o la tecla P) o un clic aquí: volver a la película, que sigue en la esquina", texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
+                Texto("Mantenerlo (o la tecla P): volver a la película · Un toque: opciones de la ventanita", texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
             }
         }
     }

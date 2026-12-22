@@ -1,0 +1,564 @@
+package com.aio.cine.nuvio
+
+import com.aio.cine.reproductor.AspectoVideo
+import com.aio.cine.reproductor.DatosReproductor
+import com.aio.cine.reproductor.EstiloSubtitulos
+import com.aio.cine.reproductor.FiltrosSonido
+import com.aio.cine.reproductor.LugarSecundario
+import com.aio.cine.reproductor.PreferenciasReproductor
+import com.aio.cine.reproductor.RecorteAutomatico
+import com.aio.sistema.FrecuenciaPantalla
+import com.aio.video.CuadrosVideo
+import com.nuvio.app.features.debrid.DirectDebridPlayableResult
+import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
+import com.nuvio.app.features.player.PlayerResizeMode
+import com.nuvio.app.features.player.PlayerSettingsRepository
+import com.nuvio.app.features.player.PlayerStreamsRepository
+import com.nuvio.app.features.player.SubtitleStyleState
+import com.nuvio.app.features.player.subtitleOutlineWidthRange
+import com.nuvio.app.features.player.toStorageHexString
+import com.nuvio.app.features.streams.StreamItem
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArrayBuilder
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.addJsonArray
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+import java.io.File
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicInteger
+import javax.imageio.ImageIO
+
+/** La relación de aspecto de AIO a partir de la de Nuvio (el recorte automático es solo de AIO). */
+internal fun aspecto(deNuvio: PlayerResizeMode, recorteAutomatico: Boolean): AspectoVideo = if (recorteAutomatico) AspectoVideo.RecorteAutomatico else when (deNuvio) {
+    PlayerResizeMode.Fit -> AspectoVideo.Ajustar
+    PlayerResizeMode.Fill -> AspectoVideo.Recortar
+    PlayerResizeMode.Zoom -> AspectoVideo.ZoomLigero
+    PlayerResizeMode.Stretch -> AspectoVideo.Estirar
+}
+
+internal fun AspectoVideo.deNuvio(): PlayerResizeMode = when (this) {
+    AspectoVideo.Ajustar, AspectoVideo.RecorteAutomatico -> PlayerResizeMode.Fit
+    AspectoVideo.Recortar -> PlayerResizeMode.Fill
+    AspectoVideo.ZoomLigero -> PlayerResizeMode.Zoom
+    AspectoVideo.Estirar -> PlayerResizeMode.Stretch
+}
+
+/**
+ * Lo que el reproductor de Cine tiene además de lo de Nuvio, hecho sobre mpv: el retardo y la amplificación del sonido,
+ * reducir los sonidos fuertes, realzar el diálogo, el audio de otra fuente, la salida de audio, el subtítulo secundario,
+ * los estilos de subtítulos con nombre, el recorte automático, las miniaturas de la barra y de los capítulos, los datos
+ * técnicos y la frecuencia del monitor. Uno por reproductor abierto; todo menos hablar con mpv corre en el hilo de la
+ * interfaz ([alcance]).
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal class MejorasReproductor(
+    private val alcance: CoroutineScope,
+    private val preferencias: PreferenciasReproductor,
+    private val aviso: (String) -> Unit,
+    rutaLibreria: () -> String?,
+) {
+    /** mpv puede tardar en contestar: nunca en el hilo de la interfaz, y en orden. */
+    private val mpv: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
+    private val carpeta = File(System.getProperty("java.io.tmpdir"), "aio-reproductor-${ProcessHandle.current().pid()}-${System.nanoTime().toString(36)}")
+    private val cuadros = CuadrosVideo(rutaLibreria, File(carpeta, "cuadros"))
+    private val control get() = ReproductorAio.control
+    private val d get() = preferencias.datos
+
+    // ───── Lo de esta película ─────
+    private var retardo = 0
+    private var salida = "auto"
+    private var salidas: List<Pair<String, String>> = emptyList()
+    private var audioExterno: AudioExterno? = null
+    private var secundario: Secundario? = null
+    private var recortando = false
+    /** Esta fuente da miniaturas (la página pone su recuadro solo si es cierto). */
+    private var miniaturas = false
+    private var fuenteVista: String? = null
+    private val respuesta = AtomicInteger(1)
+    private val esperando = HashMap<Int, (Boolean) -> Unit>()
+    private var trabajoInfo: Job? = null
+    private var trabajoSubtitulos: Job? = null
+    private val descargas = ArrayDeque<Double>()
+
+    private class AudioExterno(val nombre: String, val estado: String)
+    private class Secundario(val interno: Int?, val url: String?, val idioma: String, val titulo: String)
+
+    private fun enMpv(f: (com.nuvio.app.features.player.desktop.NativePlayerController) -> Unit) {
+        val c = control ?: return
+        alcance.launch { withContext(mpv) { f(c) } }
+    }
+
+    private fun comando(vararg partes: String, alTerminar: (Boolean) -> Unit) {
+        val c = control ?: return alTerminar(false)
+        val id = respuesta.getAndIncrement()
+        esperando[id] = alTerminar
+        alcance.launch { withContext(mpv) { c.comandoAio(id, *partes) } }
+    }
+
+    // ───── Empezar y terminar ─────
+
+    /** Hay un motor de video nuevo (al abrir y al cambiar de fuente): se le pone todo otra vez. */
+    fun alCrearse() {
+        val fuente = control?.fuenteAio
+        val nueva = fuente?.first != fuenteVista
+        fuenteVista = fuente?.first
+        esperando.clear()
+        descargas.clear()
+        if (nueva) audioExterno = null
+        // las fuentes locales de P2P y Usenet se descargan según lo que se ve: pedirles otra parte las frenaría
+        miniaturas = fuente != null && !fuente.first.contains(Regex("""^https?://(127\.0\.0\.1|localhost|\[::1])""", RegexOption.IGNORE_CASE))
+        if (miniaturas && fuente != null) cuadros.poner(fuente.first, fuente.second)
+        retardo = d.retardoDe(salida)
+        filtros = null
+        enMpv { c ->
+            c.ponerAio("screenshot-jpeg-quality", "70")
+            c.ponerAio("screenshot-high-bit-depth", "no")
+            if (salida != "auto") c.ponerAio("audio-device", salida)
+        }
+        aplicarSonido()
+        aplicarRetardo()
+        alcance.launch {
+            // la película ya abrió: las salidas de audio, el recorte, el monitor y el subtítulo secundario
+            var intentos = 0
+            while (isActive && !ReproductorAio.hayImagen() && intentos++ < 240) delay(500)
+            leerSalidas()
+            if (d.recorteAutomatico) recortar()
+            secundario?.let { ponerSecundario(it) }
+            if (d.igualarFrecuencia) igualarFrecuencia()
+        }
+    }
+
+    /** Algo de lo guardado cambió, también desde Configuración › Cine (con la película en la ventanita). */
+    fun alCambiarPreferencias() = aplicarSonido()
+
+    fun cerrar() {
+        trabajoInfo?.cancel()
+        cuadros.cerrar()
+        esperando.clear()
+        // el monitor vuelve a su frecuencia; el cambio tarda un instante: no en el hilo de la interfaz
+        Thread({ FrecuenciaPantalla.restaurar(); Thread.sleep(1500); carpeta.deleteRecursively() }, "aio-reproductor-cerrar").apply { isDaemon = true }.start()
+        alcance.coroutineContext[Job]?.cancelChildren()
+    }
+
+    private suspend fun igualarFrecuencia() {
+        val c = control ?: return
+        val hz = withContext(mpv) {
+            val fps = c.propiedadAio("container-fps").toDoubleOrNull() ?: return@withContext null
+            c.ventanaAio()?.let { FrecuenciaPantalla.igualar(com.sun.jna.Pointer(it), fps) }
+        }
+        if (hz != null) avisar("Monitor a $hz Hz")
+    }
+
+    // ───── Lo que la página pide ─────
+
+    /** true si era de aquí. */
+    fun evento(tipo: String, texto: String, valor: Double): Boolean {
+        val n = valor.toInt()
+        val si = valor >= 0.5
+        when (tipo) {
+            "mpvReply", "mpvReplyError" -> esperando.remove(n)?.invoke(tipo == "mpvReply")
+            "aioSonido" -> when (n) { 1 -> com.aio.ui.SonidosNavegacion.elegirSuave(); 2 -> com.aio.ui.SonidosNavegacion.atrasSuave(); else -> com.aio.ui.SonidosNavegacion.mover() }
+            "aioControles" -> subirSubtitulos(n)
+            "aioFondo" -> capturarFondo()
+            "aioVista" -> if (d.vistaPrevia) cuadros.pedir("vista", valor.toLong(), 0) { f -> llego("vista", valor.toLong(), f) }
+            "aioVistaFin" -> cuadros.olvidar("vista")
+            "aioCapitulos" -> if (d.vistaPrevia) control?.controlesAio?.chapters.orEmpty().forEachIndexed { i, cap ->
+                // un poco después de que empieza: el primer cuadro suele ser negro
+                cuadros.pedir("capitulo-$i", cap.startMs + 4_000, 2 + kotlin.math.abs(i - n)) { f -> llego("capitulo", i.toLong(), f) }
+            }
+            "aioAspecto" -> ponerAspecto(AspectoVideo.de(n))
+            "aioRetardo" -> { retardo = n.coerceIn(-DatosReproductor.RetardoMaximo, DatosReproductor.RetardoMaximo); preferencias.cambiar { it.conRetardo(retardo, salida) }; aplicarRetardo(); ReproductorAio.refrescar() }
+            "aioGanancia" -> preferencias.cambiar { it.copy(ganancia = n.coerceIn(0, DatosReproductor.GananciaMaxima)) }
+            "aioSuave" -> preferencias.cambiar { it.copy(suave = si) }
+            "aioDialogo" -> preferencias.cambiar { it.copy(dialogo = n.coerceIn(0, 2)) }
+            "aioRecordarAudio" -> preferencias.cambiar { it.copy(recordarAudio = si).conRetardo(retardo, salida) }
+            "aioPorDispositivo" -> preferencias.cambiar { it.copy(porDispositivo = si, recordarAudio = it.recordarAudio || si).conRetardo(retardo, salida) }
+            "aioSalida" -> salidas.getOrNull(n)?.let { elegirSalida(it.first) }
+            "aioPaso" -> preferencias.cambiar { it.copy(paso = n.takeIf { p -> p in DatosReproductor.Pasos } ?: it.paso) }
+            "aioOpcion" -> cambiarOpcion(texto, si)
+            "aioEstilo" -> d.estilos.firstOrNull { it.id == texto }?.let(::usarEstilo)
+            "aioEstiloSiguiente" -> preferencias.siguienteEstilo(estiloActual())?.let(::usarEstilo)
+            "aioEstiloGuardar" -> avisar("Estilo guardado: ${preferencias.guardarEstilo(estiloActual(), texto).nombre}")
+            "aioEstiloNombre" -> { preferencias.renombrarEstilo(texto.substringBefore('|'), texto.substringAfter('|')); avisar("Estilo renombrado") }
+            "aioEstiloBorrar" -> { val e = d.estilos.firstOrNull { it.id == texto }; preferencias.borrarEstilo(texto); e?.let { avisar("Estilo eliminado: ${it.nombre}") } }
+            "aioSecundario" -> elegirSecundario(texto, n)
+            "aioSecundarioLugar" -> { preferencias.cambiar { it.copy(lugarSecundario = LugarSecundario.entries.getOrElse(n) { LugarSecundario.Arriba }) }; aplicarLugarSecundario() }
+            "aioAudioFuente" -> usarAudioDe(n)
+            "aioAudioFuenteQuitar" -> quitarAudioExterno()
+            "aioInfo" -> verInfo(si)
+            "aioGrosor" -> ponerEstilo(estilo.let { it.copy(outlineWidth = (it.outlineWidth + n).coerceIn(subtitleOutlineWidthRange)) })
+            else -> return false
+        }
+        return true
+    }
+
+    private fun cambiarOpcion(cual: String, si: Boolean) {
+        when (cual) {
+            "horaFin" -> preferencias.cambiar { it.copy(horaFin = si) }
+            "horaActual" -> preferencias.cambiar { it.copy(horaActual = si) }
+            "vistaPrevia" -> preferencias.cambiar { it.copy(vistaPrevia = si) }
+            "segmentos" -> preferencias.cambiar { it.copy(segmentosEnBarra = si) }
+            "datosEncima" -> preferencias.cambiar { it.copy(datosEncima = si) }
+            "mantenerAcelera" -> preferencias.cambiar { it.copy(mantenerAcelera = si) }
+            "gestosMouse" -> preferencias.cambiar { it.copy(gestosMouse = si) }
+            "estadoCarga" -> PlayerSettingsRepository.setShowPlayerLoadingStatus(si)
+            "acelerar" -> PlayerSettingsRepository.setHoldToSpeedEnabled(si)
+        }
+        ReproductorAio.refrescar()
+    }
+
+    private fun avisar(t: String) = ReproductorAio.mensaje(buildJsonObject { put("t", "aviso"); put("texto", t) })
+
+    // ───── Imágenes ─────
+
+    private fun llego(que: String, id: Long, f: File?) {
+        if (f == null && que == "vista") return
+        alcance.launch { ReproductorAio.mensaje(buildJsonObject { put("t", que); put("id", id); put("src", f?.toURI()?.toASCIIString().orEmpty()) }) }
+    }
+
+    private var numeroFondo = 0
+
+    /** El cuadro que se está viendo, para el vidrio de los paneles (la página no puede desenfocar el video de atrás). */
+    private fun capturarFondo() {
+        carpeta.mkdirs()
+        val f = File(carpeta, "fondo-${numeroFondo++}.jpg")
+        comando("screenshot-to-file", f.absolutePath, "window") { bien ->
+            ReproductorAio.mensaje(buildJsonObject { put("t", "fondo"); put("src", if (bien) f.toURI().toASCIIString() else "") })
+            // los anteriores ya no se usan
+            File(carpeta, "fondo-${numeroFondo - 4}.jpg").delete()
+        }
+    }
+
+    // ───── Imagen ─────
+
+    private fun ponerAspecto(a: AspectoVideo) {
+        preferencias.cambiar { it.copy(recorteAutomatico = a == AspectoVideo.RecorteAutomatico) }
+        enMpv { it.ponerAio("video-crop", "") }
+        PlayerSettingsRepository.setResizeMode(a.deNuvio())
+        if (a == AspectoVideo.RecorteAutomatico) recortar()
+        ReproductorAio.refrescar()
+    }
+
+    /** Busca las franjas negras del video en seis momentos y las recorta (`video-crop` de mpv). */
+    private fun recortar() {
+        if (recortando) return
+        if (!miniaturas) { avisar("El recorte automático no está disponible con esta fuente (P2P o Usenet)"); return }
+        recortando = true
+        alcance.launch {
+            val c = control
+            val (ancho, alto, ms) = withContext(mpv) {
+                Triple(c?.propiedadAio("video-params/w")?.toIntOrNull() ?: 0, c?.propiedadAio("video-params/h")?.toIntOrNull() ?: 0, ((c?.propiedadAio("duration")?.toDoubleOrNull() ?: 0.0) * 1000).toLong())
+            }
+            val momentos = listOf(0.12, 0.27, 0.41, 0.55, 0.68, 0.81)
+            val llegados = kotlinx.coroutines.channels.Channel<File?>(momentos.size)
+            momentos.forEachIndexed { i, p -> cuadros.pedir("recorte-$i", (ms * p).toLong(), 1) { llegados.trySend(it) } }
+            val fotos = momentos.mapNotNull { kotlinx.coroutines.withTimeoutOrNull(12_000) { llegados.receive() } }
+            val r = withContext(Dispatchers.IO) { RecorteAutomatico.calcular(fotos.mapNotNull { runCatching { ImageIO.read(it) }.getOrNull() }, ancho, alto) }
+            recortando = false
+            if (control !== c || !d.recorteAutomatico) return@launch
+            when {
+                fotos.size < 2 -> avisar("No se pudieron buscar las franjas negras en esta fuente")
+                r == null -> avisar("Este video no tiene franjas negras dibujadas")
+                else -> withContext(mpv) { c?.ponerAio("video-crop", r.mpv) }
+            }
+        }
+    }
+
+    // ───── Sonido ─────
+
+    private var filtros: String? = null
+
+    private fun aplicarSonido() {
+        val af = FiltrosSonido.cadena(d.suave, d.dialogo, d.ganancia)
+        ReproductorAio.refrescar()
+        if (af == filtros) return
+        filtros = af
+        enMpv { it.ponerAio("af", af) }
+    }
+
+    private fun aplicarRetardo() = String.format(Locale.ROOT, "%.3f", retardo / 1000.0).let { v -> enMpv { it.ponerAio("audio-delay", v) } }
+
+    private suspend fun leerSalidas() {
+        val c = control ?: return
+        val (lista, actual) = withContext(mpv) { c.propiedadAio("audio-device-list") to c.propiedadAio("audio-device") }
+        salidas = runCatching {
+            Json.parseToJsonElement(lista).jsonArray.map { x -> x.jsonObject.let { it.getValue("name").jsonPrimitive.content to it.getValue("description").jsonPrimitive.content } }
+        }.getOrDefault(emptyList())
+            // en Windows, wasapi es la buena; las demás (openal, sdl) repiten los mismos aparatos
+            .filter { (n, _) -> n == "auto" || n.substringBefore('/') == (salidaPrincipal(lista) ?: n.substringBefore('/')) }
+            .map { (n, t) -> n to if (n == "auto") "Predeterminada del sistema" else t.substringBefore(" (wasapi)") }
+        salida = actual.ifEmpty { "auto" }
+        ReproductorAio.refrescar()
+    }
+
+    private fun salidaPrincipal(lista: String): String? = listOf("wasapi", "pipewire", "pulse", "alsa", "coreaudio").firstOrNull { "\"$it/" in lista }
+
+    private fun elegirSalida(id: String) {
+        salida = id
+        retardo = d.retardoDe(id).takeIf { d.recordarAudio && d.porDispositivo } ?: retardo
+        enMpv { it.ponerAio("audio-device", id) }
+        aplicarRetardo()
+        ReproductorAio.refrescar()
+    }
+
+    /** Suma las pistas de audio de otra fuente (la que está en [i] de la lista de fuentes) a la película que se ve. */
+    private fun usarAudioDe(i: Int) {
+        val s = PlayerStreamsRepository.sourceState.value.groups.flatMap { it.streams }.getOrNull(i) ?: return
+        val nombre = s.streamLabel.lineSequence().firstOrNull { it.isNotBlank() }?.trim() ?: s.addonName
+        audioExterno = AudioExterno(nombre, "buscando")
+        ReproductorAio.refrescar()
+        alcance.launch {
+            val listo = resolver(s)
+            val url = listo?.playableDirectUrl
+            if (url == null || s.isTorrentStream && listo === s) {
+                audioExterno = null
+                avisar("El audio de esa fuente no se puede usar aquí")
+                ReproductorAio.refrescar()
+                return@launch
+            }
+            quitarPistasExternas()
+            comando("audio-add", url, "select", "AIO") { bien ->
+                audioExterno = if (bien) AudioExterno(nombre, "activo") else null
+                avisar(if (bien) "Audio de $nombre. Si no va a tiempo, muévelo con Retardo de audio." else "No se pudo abrir el audio de esa fuente")
+                ReproductorAio.refrescar()
+            }
+        }
+    }
+
+    private suspend fun resolver(s: StreamItem): StreamItem? {
+        if (!DirectDebridPlaybackResolver.shouldResolveToPlayableStream(s)) return s
+        val ep = control?.controlesAio?.episodeItems?.firstOrNull { it.isCurrent }
+        return (runCatching { DirectDebridPlaybackResolver.resolveToPlayableStream(s, ep?.season, ep?.episode) }.getOrNull() as? DirectDebridPlayableResult.Success)?.stream
+    }
+
+    private suspend fun quitarPistasExternas() = withContext(mpv) {
+        val c = control ?: return@withContext
+        val total = c.propiedadAio("track-list/count").toIntOrNull() ?: 0
+        (total - 1 downTo 0).filter { c.propiedadAio("track-list/$it/type") == "audio" && c.propiedadAio("track-list/$it/external") == "yes" }
+            .forEach { c.comandoAio(0, "audio-remove", c.propiedadAio("track-list/$it/id")) }
+    }
+
+    private fun quitarAudioExterno() {
+        audioExterno = null
+        alcance.launch { quitarPistasExternas(); withContext(mpv) { control?.ponerAio("aid", "auto") } }
+        ReproductorAio.refrescar()
+    }
+
+    // ───── Subtítulos ─────
+
+    /** Nuvio guarda aparte el estilo de los subtítulos ASS: se cambia el que se está viendo. */
+    private val estiloDeAss get() = control?.controlesAio?.showCustomSubtitleStyleToggle == true
+    private val estilo: SubtitleStyleState get() = PlayerSettingsRepository.uiState.value.let { if (estiloDeAss) it.assSubtitleStyle else it.subtitleStyle }
+    private fun ponerEstilo(e: SubtitleStyleState) = if (estiloDeAss) PlayerSettingsRepository.setAssSubtitleStyle(e) else PlayerSettingsRepository.setSubtitleStyle(e)
+
+    private fun estiloActual(): EstiloSubtitulos = estilo.comoEstilo()
+
+    private fun usarEstilo(e: EstiloSubtitulos) {
+        preferencias.elegirEstilo(e.id)
+        ponerEstilo(estilo.conEstilo(e))
+        avisar("Estilo: ${e.nombre}")
+        ReproductorAio.refrescar()
+    }
+
+    /** El estilo de los subtítulos cambió desde el panel: el estilo guardado en uso cambia con él. */
+    fun alCambiarEstilo() {
+        preferencias.actualizarElegido(estiloActual())
+        ReproductorAio.refrescar()
+        // Nuvio pone la altura del estilo: si los controles están a la vista, los subtítulos siguen arriba de ellos
+        if (nivelSubtitulos > 0) alcance.launch { delay(200); withContext(mpv) { control?.ponerAio("sub-pos", alturaSubtitulos(nivelSubtitulos).toString()) } }
+    }
+
+    /**
+     * Con los controles a la vista los subtítulos suben para no quedar debajo ([nivel] 1) y con el panel de abajo suben más (2).
+     * El video y la letra no se tocan: solo `sub-pos`.
+     */
+    private var nivelSubtitulos = 0
+    private fun subirSubtitulos(nivel: Int) {
+        val desde = alturaSubtitulos(nivelSubtitulos)
+        nivelSubtitulos = nivel
+        val hasta = alturaSubtitulos(nivel)
+        trabajoSubtitulos?.cancel()
+        if (desde == hasta) return
+        trabajoSubtitulos = alcance.launch {
+            val pasos = 6
+            for (i in 1..pasos) {
+                val t = i / pasos.toDouble()
+                val y = desde + (hasta - desde) * (1 - (1 - t) * (1 - t))
+                withContext(mpv) { control?.ponerAio("sub-pos", Math.round(y).toString()) }
+                delay(24)
+            }
+        }
+    }
+
+    private fun alturaSubtitulos(nivel: Int): Int {
+        val base = (100 - estilo.bottomOffset / 2).coerceIn(0, 150)
+        return when (nivel) { 0 -> base; 1 -> minOf(base, 80); else -> minOf(base, 60) }
+    }
+
+    private fun elegirSecundario(que: String, i: Int) {
+        val nuevo = when (que) {
+            "interno" -> control?.getSubtitleTracks()?.firstOrNull { it.index == i }?.let { Secundario(it.id.toIntOrNull(), null, it.language.orEmpty(), it.label) }
+            "externo" -> control?.controlesAio?.subtitleOptionItems?.firstOrNull { it.kind == "addon" && it.index == i }?.let { Secundario(null, it.url, it.languageKey, it.title) }
+            else -> null
+        }
+        secundario = nuevo
+        if (nuevo == null) enMpv { it.ponerAio("secondary-sid", "no") } else ponerSecundario(nuevo)
+        ReproductorAio.refrescar()
+    }
+
+    private fun ponerSecundario(s: Secundario) {
+        aplicarLugarSecundario()
+        if (s.interno != null) { enMpv { it.ponerAio("secondary-sid", s.interno.toString()) }; return }
+        val url = s.url ?: return
+        comando("sub-add", url, "auto", TituloSecundario) { bien ->
+            if (!bien) { secundario = null; avisar("No se pudo abrir el subtítulo secundario"); ReproductorAio.refrescar() } else enMpv { c -> idSecundario(c)?.let { c.ponerAio("secondary-sid", it) } }
+        }
+    }
+
+    private fun idSecundario(c: com.nuvio.app.features.player.desktop.NativePlayerController): String? {
+        val total = c.propiedadAio("track-list/count").toIntOrNull() ?: return null
+        return (total - 1 downTo 0).firstOrNull { c.propiedadAio("track-list/$it/type") == "sub" && c.propiedadAio("track-list/$it/title") == TituloSecundario }?.let { c.propiedadAio("track-list/$it/id") }
+    }
+
+    /** Nuvio quita todos los subtítulos externos al cambiar el principal: el secundario se vuelve a poner. */
+    fun revisarSecundario() {
+        val s = secundario ?: return
+        if (s.url == null) return
+        alcance.launch {
+            delay(900)
+            val c = control ?: return@launch
+            if (secundario === s && withContext(mpv) { idSecundario(c) } == null) ponerSecundario(s)
+        }
+    }
+
+    private fun aplicarLugarSecundario() {
+        val pos = if (d.lugarSecundario == LugarSecundario.Arriba) 0 else (alturaSubtitulos(0) - 12).coerceAtLeast(0)
+        enMpv { it.ponerAio("secondary-sub-pos", pos.toString()) }
+        ReproductorAio.refrescar()
+    }
+
+    // ───── Datos técnicos ─────
+
+    /** Mientras se ve «Info» (o los datos encima del video) la página recibe los datos cada segundo. */
+    private fun verInfo(si: Boolean) {
+        trabajoInfo?.cancel()
+        if (!si) return
+        trabajoInfo = alcance.launch {
+            while (isActive) {
+                val c = control
+                if (c != null) ReproductorAio.mensaje(withContext(mpv) { info(c) })
+                delay(1000)
+            }
+        }
+    }
+
+    private fun info(c: com.nuvio.app.features.player.desktop.NativePlayerController) = buildJsonObject {
+        fun p(n: String) = c.propiedadAio(n).trim()
+        fun mbps(n: String) = p(n).toDoubleOrNull()?.takeIf { it > 0 }?.let { if (it >= 1_000_000) String.format(Locale.ROOT, "%.1f Mbps", it / 1e6) else "${Math.round(it / 1000)} kbps" }
+        val bajada = (p("cache-speed").toDoubleOrNull() ?: 0.0) * 8 / 1e6
+        descargas.addLast(bajada)
+        while (descargas.size > 60) descargas.removeFirst()
+        val hw = p("hwdec-current").takeIf { it.isNotEmpty() && it != "no" }
+        put("t", "info")
+        putJsonArray("motor") {
+            fila("Motor", "mpv")
+            fila("Versión", p("mpv-version").removePrefix("mpv ").substringBefore("-g").take(18))
+            fila("Descarga", if (bajada > 0.05) String.format(Locale.ROOT, "%.1f Mbps", bajada) else "—")
+            fila("En memoria", p("demuxer-cache-duration").toDoubleOrNull()?.let { "${Math.round(it)} s" })
+        }
+        putJsonArray("descarga") { descargas.forEach { add(JsonPrimitive(Math.round(it * 10) / 10.0)) } }
+        putJsonArray("video") {
+            fila("Códec", nombreCodec(p("video-format").ifEmpty { p("current-tracks/video/codec") }))
+            fila("Resolución", p("video-params/w").takeIf { it.isNotEmpty() }?.let { "$it × ${p("video-params/h")}" })
+            fila("Cuadros por segundo", (p("container-fps").toDoubleOrNull() ?: p("estimated-vf-fps").toDoubleOrNull())?.let { String.format(Locale.ROOT, "%.3f fps", it) })
+            fila("Rango dinámico", p("current-tracks/video/dolby-vision-profile").takeIf { it.isNotEmpty() }?.let { "Dolby Vision" } ?: when (p("video-params/gamma")) { "pq" -> "HDR10"; "hlg" -> "HLG"; "" -> null; else -> "SDR" })
+            fila("Perfil Dolby Vision", p("current-tracks/video/dolby-vision-profile"))
+            fila("Bitrate", mbps("video-bitrate"))
+            fila("Contenedor", p("file-format").substringBefore(',').uppercase())
+            fila("Decodificador", hw?.let { "Tarjeta de video ($it)" } ?: "Procesador")
+        }
+        putJsonArray("audio") {
+            fila("Códec", nombreCodec(p("audio-codec-name")))
+            fila("Canales", canales(p("audio-params/hr-channels").ifEmpty { p("current-tracks/audio/demux-channels") }))
+            fila("Salida", canales(p("audio-out-params/hr-channels")))
+            fila("Idioma", p("current-tracks/audio/lang").takeIf { it.isNotEmpty() }?.let { Locale.of(it).getDisplayLanguage(Locale.of("es", "MX")).replaceFirstChar(Char::uppercase) })
+            fila("Bitrate", mbps("audio-bitrate"))
+            fila("Muestreo", p("audio-params/samplerate").toDoubleOrNull()?.let { String.format(Locale.ROOT, "%.1f kHz", it / 1000) })
+            fila("Diferencia con el video", p("avsync").toDoubleOrNull()?.let { "${Math.round(it * 1000)} ms" })
+            fila("Procesado", FiltrosSonido.cadena(d.suave, d.dialogo, d.ganancia).takeIf { it.isNotEmpty() }?.let { "Filtros de AIO" } ?: "Directo")
+        }
+    }
+
+    private fun JsonArrayBuilder.fila(nombre: String, valor: String?) { if (!valor.isNullOrBlank()) addJsonArray { add(JsonPrimitive(nombre)); add(JsonPrimitive(valor)) } }
+
+    private fun nombreCodec(c: String) = when (c.lowercase()) {
+        "hevc" -> "HEVC (H.265)"; "h264" -> "AVC (H.264)"; "av1" -> "AV1"; "vp9" -> "VP9"; "eac3" -> "E-AC-3"; "ac3" -> "AC-3"; "truehd" -> "TrueHD"; "dts" -> "DTS"
+        else -> c.uppercase()
+    }
+
+    private fun canales(c: String) = when (c) { "" -> null; "stereo" -> "Estéreo"; "mono" -> "Mono"; else -> "Envolvente $c" }
+
+    // ───── Lo que lee la página ─────
+
+    /** Los ajustes y el estado de aquí, dentro de `aio`. */
+    fun escribir(j: JsonObjectBuilder) = with(j) {
+        putJsonObject("ajustes") {
+            put("paso", d.paso); put("horaFin", d.horaFin); put("horaActual", d.horaActual); put("vistaPrevia", d.vistaPrevia); put("segmentos", d.segmentosEnBarra)
+            put("datosEncima", d.datosEncima); put("mantenerAcelera", d.mantenerAcelera); put("gestosMouse", d.gestosMouse)
+            put("recordarAudio", d.recordarAudio); put("porDispositivo", d.porDispositivo)
+            put("estadoCarga", PlayerSettingsRepository.uiState.value.showPlayerLoadingStatus)
+            putJsonArray("botones") { d.visibles.forEach { add(JsonPrimitive(it.id)) } }
+        }
+        put("miniaturas", miniaturas)
+        put("aspecto", aspecto(PlayerSettingsRepository.uiState.value.resizeMode, d.recorteAutomatico).indice)
+        put("retardo", retardo); put("ganancia", d.ganancia); put("suave", d.suave); put("dialogo", d.dialogo)
+        putJsonArray("salidas") { salidas.forEach { add(JsonPrimitive(it.second)) } }
+        put("salida", salidas.indexOfFirst { it.first == salida })
+        putJsonArray("estilos") { d.estilos.forEach { e -> addJsonObject { put("id", e.id); put("nombre", e.nombre) } } }
+        put("estilo", preferencias.estiloDe(estiloActual())?.id.orEmpty())
+        put("nombreSugerido", preferencias.nombreSugerido())
+        put("grosor", estilo.outlineWidth)
+        secundario?.let { s -> putJsonObject("secundario") { put("interno", s.interno != null); put("idioma", s.idioma); put("titulo", s.titulo); put("url", s.url.orEmpty()) } }
+        put("lugarSecundario", d.lugarSecundario.ordinal)
+        audioExterno?.let { a -> putJsonObject("audioFuente") { put("nombre", a.nombre); put("estado", a.estado) } }
+        putJsonArray("segmentos") {
+            control?.controlesAio?.skipSegments.orEmpty().forEach { s -> addJsonObject { put("desde", s.startMs); put("hasta", s.endMs); put("tipo", s.type) } }
+        }
+    }
+
+    private companion object { const val TituloSecundario = "aio-secundario" }
+}
+
+/** El estilo de los subtítulos de Nuvio, como los que AIO guarda con nombre. */
+internal fun SubtitleStyleState.comoEstilo() = EstiloSubtitulos(
+    "", "", textColor.toStorageHexString(), backgroundColor.toStorageHexString(), outlineColor.toStorageHexString(), outlineEnabled, outlineWidth,
+    bold, fontSizeSp, bottomOffset, appearance.fontId, appearance.shadowEnabled, appearance.shadowOpacity, appearance.shadowSize,
+)
+
+/** El de Nuvio con el estilo [e] (lo que no es del estilo, como los idiomas, se queda). */
+internal fun SubtitleStyleState.conEstilo(e: EstiloSubtitulos): SubtitleStyleState {
+    fun color(hex: String) = hex.removePrefix("#").toLongOrNull(16)?.let { androidx.compose.ui.graphics.Color(if (hex.length <= 7) it or 0xFF000000L else it) }
+    return copy(
+        textColor = color(e.texto) ?: textColor, backgroundColor = color(e.fondo) ?: backgroundColor, outlineColor = color(e.contorno) ?: outlineColor,
+        outlineEnabled = e.conContorno, outlineWidth = e.grosor, bold = e.negrita, fontSizeSp = e.tamano, bottomOffset = e.altura,
+        appearance = appearance.copy(fontId = e.letra, shadowEnabled = e.sombra, shadowOpacity = e.sombraOpacidad, shadowSize = e.sombraTamano),
+    )
+}

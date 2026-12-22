@@ -294,8 +294,8 @@ private fun abrirEnNavegador(url: String) {
     runCatching { if (Desktop.isDesktopSupported()) Desktop.getDesktop().browse(java.net.URI(url)) }
 }
 
-/** AIO › Música: la libmpv que trae Cine (libmpv-2.dll en Windows); null si no se encuentra. */
-private fun rutaLibmpvAio(): String? = runCatching {
+/** AIO: la libmpv que trae Cine (libmpv-2.dll en Windows); null si no se encuentra. */
+internal fun rutaLibmpvAio(): String? = runCatching {
     com.nuvio.app.features.player.desktop.NativePlayerBridge.ensureLoaded()
     val dir = com.nuvio.app.features.player.desktop.NativePlayerBridge.nativeLibraryDirectory
     when (com.nuvio.app.features.player.desktop.DesktopHostOs.current) {

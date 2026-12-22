@@ -249,7 +249,6 @@ internal class PlayerScreenRuntime(
     var submitIntroStatusMessage by mutableStateOf<String?>(null)
     var playerControlsPendingP2pSwitch by mutableStateOf<PendingPlayerP2pSwitch?>(null)
     var playerControlsCloseModalsToken by mutableStateOf(0L)
-    var playerControlsSubmitIntroSuccessToken by mutableStateOf(0L)
     var playerNotificationMessage by mutableStateOf("")
     var playerNotificationToken by mutableStateOf(0L)
     var episodeStreamsPanelState by mutableStateOf(EpisodeStreamsPanelState())
@@ -305,9 +304,7 @@ internal class PlayerScreenRuntime(
     var partyPanelToken by mutableStateOf(0L)
     var partyMessage by mutableStateOf("")
     var partyMessageToken by mutableStateOf(0L)
-    var copyPartyInvite: () -> Unit = {}
     var showPartyChat by mutableStateOf(false)
-    var partyChatVisible by mutableStateOf(false)
     val isPanelOpen: Boolean
         get() = showAudioModal || showSubtitleModal || showVideoSettingsModal || showStreamInfo ||
             showPartyPanel || showSourcesPanel || showEpisodesPanel || showSubmitIntroModal
@@ -344,9 +341,6 @@ internal class PlayerScreenRuntime(
     var autoFetchedAddonSubtitlesForKey by mutableStateOf<String?>(null)
     var trackPreferenceRestoreApplied by mutableStateOf(false)
     var subtitleDelayMs by mutableStateOf(0)
-    var subtitleFontImportToken by mutableStateOf(0)
-    var subtitleFontsRevision by mutableStateOf(0)
-    var subtitleFontImportFailed by mutableStateOf(false)
     var audioDelayMs by mutableStateOf(0)
     var audioOutputKey: String? = null
     var audioAmplificationDb by mutableStateOf(0)

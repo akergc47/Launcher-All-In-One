@@ -302,13 +302,13 @@ internal fun AvisoCine(texto: String, alCerrar: () -> Unit) {
 }
 
 /**
- * El reproductor a pantalla completa. Con el control: A pausa, ←→ y LT/RT 10 s, ↑↓ volumen, X audio, Y subtítulos,
- * RB episodios, Vista fuentes, R3 mantenido imagen en imagen y Vista + Menú (Alt + Q) el menú rápido; con el menú abierto
- * la cruceta, A y B lo recorren. Todo botón se queda aquí: LB no hace nada, y Guía y Menú no abren el menú lateral
- * mientras se ve algo (un botón apretado por accidente no saca de la película).
+ * El reproductor a pantalla completa. Qué hace cada botón lo decide la interfaz del reproductor (player-ui/entrada.js):
+ * A pausa o elige, ←→ saltan, ↑ la fila de botones, ↓ Capítulos e Info, X audio, Y subtítulos, LT/RT salto largo, Vista
+ * pausa y LB/RB las pestañas de Ajustes. Aquí solo se le pasan. Todo botón se queda en la película: Guía y Menú no abren
+ * el menú lateral mientras se ve algo, y ninguno cambia de pestaña ni de sección.
  *
  * Salir: solo manteniendo B (o Esc, o Retroceso) casi un segundo, con un círculo que se llena encima del video. Un toque
- * de B solo cierra el menú rápido o el panel que esté abierto (al soltarlo); si se mantiene, no cierra nada.
+ * de B regresa un paso dentro del reproductor (al soltarlo); si se mantiene, no hace nada más.
  */
 @Composable
 private fun ReproductorCine(motor: MotorCine, estado: EstadoCine, p: PantallaCine.Reproductor, alojar: Boolean) {
@@ -328,31 +328,12 @@ private fun ReproductorCine(motor: MotorCine, estado: EstadoCine, p: PantallaCin
     LaunchedEffect(manteniendo, motor) { motor.indicarMantener(manteniendo) }
     DisposableEffect(motor) { onDispose { motor.indicarMantener(null) } }
     ManejarEntrada { e ->
-        if (!e.baja) return@ManejarEntrada true
-        val pulsar = e.tipo == TipoEvento.Pulsar
-        val orden: OrdenReproductor? = if (motor.menuRapidoAbierto) when (e.boton) {
-            Boton.Arriba -> OrdenReproductor.MenuArriba
-            Boton.Abajo -> OrdenReproductor.MenuAbajo
-            Boton.Izquierda -> OrdenReproductor.MenuIzquierda
-            Boton.Derecha -> OrdenReproductor.MenuDerecha
-            Boton.A -> if (pulsar) OrdenReproductor.MenuElegir else null
-            Boton.MenuRapido -> if (pulsar) OrdenReproductor.MenuCerrar else null
-            else -> null
-        } else when (e.boton) {
-            Boton.A -> if (pulsar) OrdenReproductor.Pausa else null
-            Boton.Izquierda, Boton.LT -> OrdenReproductor.Retroceder
-            Boton.Derecha, Boton.RT -> OrdenReproductor.Adelantar
-            Boton.Arriba -> OrdenReproductor.SubirVolumen
-            Boton.Abajo -> OrdenReproductor.BajarVolumen
-            Boton.X -> if (pulsar) OrdenReproductor.Audio else null
-            Boton.Y -> if (pulsar) OrdenReproductor.Subtitulos else null
-            Boton.RB -> if (pulsar) OrdenReproductor.Episodios else null
-            Boton.Vista -> if (pulsar) OrdenReproductor.Fuentes else null
-            Boton.MenuRapido -> if (pulsar) OrdenReproductor.MenuRapido else null
-            // B no está aquí: su toque (cerrar paneles) y su mantener (salir) los lleva MantenedorBotones
-            else -> null
+        when (e.boton) {
+            Boton.MenuRapido -> if (e.tipo == TipoEvento.Pulsar) motor.ordenReproductor(OrdenReproductor.MenuRapido)
+            // B (tocar y mantener), L3 y R3 los lleva MantenedorBotones; Guía y Menú no hacen nada sobre la película
+            Boton.B, Boton.L3, Boton.R3, Boton.Guia, Boton.Menu -> Unit
+            else -> motor.botonReproductor(e)
         }
-        if (orden != null) motor.ordenReproductor(orden)
         true
     }
     Box(Modifier.fillMaxSize().background(Color.Black)) {

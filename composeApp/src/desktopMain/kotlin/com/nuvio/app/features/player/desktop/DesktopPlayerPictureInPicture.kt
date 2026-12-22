@@ -79,6 +79,29 @@ internal object DesktopPlayerPictureInPicture {
         restoreOnEdt()
     }
 
+    /**
+     * AIO: lleva la ventanita a una esquina de su monitor (0 arriba a la izquierda, 1 arriba a la derecha, 2 abajo a la
+     * izquierda, 3 abajo a la derecha), deslizándola un cuarto de segundo.
+     */
+    fun moverAEsquina(esquina: Int) = onEdt {
+        val w = pipWindow ?: return@onEdt
+        val pantalla = w.graphicsConfiguration.bounds
+        val m = ToolkitInsets.get(w.graphicsConfiguration)
+        val hastaX = if (esquina % 2 == 0) pantalla.x + m.left + 24 else pantalla.x + pantalla.width - m.right - w.width - 24
+        val hastaY = if (esquina < 2) pantalla.y + m.top + 24 else pantalla.y + pantalla.height - m.bottom - w.height - 24
+        val (desdeX, desdeY) = w.x to w.y
+        val inicio = System.nanoTime()
+        movimiento?.stop()
+        movimiento = javax.swing.Timer(8) { e ->
+            val t = ((System.nanoTime() - inicio) / 250e6).coerceAtMost(1.0)
+            val k = 1 - (1 - t) * (1 - t) * (1 - t)
+            if (pipWindow === w) w.setLocation((desdeX + (hastaX - desdeX) * k).toInt(), (desdeY + (hastaY - desdeY) * k).toInt())
+            if (t >= 1.0 || pipWindow !== w) (e.source as javax.swing.Timer).stop()
+        }.apply { start() }
+    }
+
+    private var movimiento: javax.swing.Timer? = null
+
     fun release() = onEdt {
         transition = true
         val window = pipWindow

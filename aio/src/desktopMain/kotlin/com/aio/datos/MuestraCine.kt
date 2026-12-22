@@ -255,17 +255,14 @@ object MuestraCine {
         externoDisponible = true, logo = null,
         grupos = listOf(GrupoFuentesCine("torrentio", "Torrentio", 12), GrupoFuentesCine("comet", "Comet", 5), GrupoFuentesCine("plugins", "Plugins", 4), GrupoFuentesCine("jellyfin", "Jellyfin", 1), GrupoFuentesCine("usenet", "Usenet", 2)),
         fuentes = listOf(
-            FuenteCine(0, "Torrentio", "Torrentio 4K", null, listOf("4K", "DV", "HDR10", "Atmos"), grupo = "torrentio", archivo = "The.Last.of.Us.S01E03.2160p.WEB-DL.DV.HDR.DDP5.1.Atmos", tamano = "18,4 GB", semillas = "412 semillas", destacadas = listOf("RD+ en caché")),
-            FuenteCine(1, "Torrentio", "Torrentio 1080p", null, listOf("1080p", "HEVC"), grupo = "torrentio", archivo = "The.Last.of.Us.S01E03.1080p.WEB-DL.x265.10bit", tamano = "2,1 GB", semillas = "1 280 semillas", destacadas = listOf("RD+ en caché")),
+            FuenteCine(0, "Torrentio", "[RD+] Torrentio\n4K DV | HDR", "The.Last.of.Us.S01E03.2160p.WEB-DL.DV.HDR.DDP5.1.Atmos\n👤 412 💾 18.4 GB ⚙️ TorrentGalaxy\n🌐 Latino / Inglés / Francés", listOf("4K", "DV", "HDR10", "Atmos"), grupo = "torrentio", archivo = "The.Last.of.Us.S01E03.2160p.WEB-DL.DV.HDR.DDP5.1.Atmos", tamano = "18,4 GB", semillas = "412 semillas", destacadas = listOf("RD+ en caché")),
+            FuenteCine(1, "Torrentio", "[RD+] Torrentio\n1080p", "The.Last.of.Us.S01E03.1080p.WEB-DL.x265.10bit\n👤 1280 💾 2.1 GB ⚙️ RARBG", listOf("1080p", "HEVC"), grupo = "torrentio", archivo = "The.Last.of.Us.S01E03.1080p.WEB-DL.x265.10bit", tamano = "2,1 GB", semillas = "1 280 semillas", destacadas = listOf("RD+ en caché")),
             FuenteCine(2, "Comet", "Comet 4K", null, listOf("4K", "HDR10", "REMUX"), grupo = "comet", archivo = "The Last of Us S01E03 2160p REMUX", tamano = "41,8 GB", semillas = "96 semillas"),
             FuenteCine(3, "Plugin · Repositorio A", "Fuente directa · 1080p", null, listOf("1080p"), conEnlace = true, grupo = "plugins", archivo = "Fuente directa · 1080p", destacadas = listOf("HTTP")),
             FuenteCine(4, "Jellyfin · Casa", "Servidor local · 1080p · H.264", null, listOf("1080p", "Local"), grupo = "jellyfin", archivo = "Servidor local · 1080p · H.264", tamano = "3,0 GB", destacadas = listOf("Tu servidor")),
             FuenteCine(5, "Usenet", "The.Last.of.Us.S01E03.720p.WEB", null, listOf("720p"), grupo = "usenet", archivo = "The.Last.of.Us.S01E03.720p.WEB", tamano = "1,2 GB", destacadas = listOf("Usenet")),
         ),
         duracion = "1 h 0 min",
-        reproduccionAutomatica = false,
-        reutilizarEnlace = true,
-        buscandoEn = "4 complementos · 1 repositorio de plugins · 1 servidor",
         pendientes = 2,
     )
 }
@@ -415,14 +412,18 @@ class MotorCineMuestra(
 
     override fun reproducirDescarga(id: String): Long? { pedidos += "verDescarga:$id"; return siguiente++ }
 
+    /** Lo que responden los complementos (las pruebas lo cambian, como cuando llegan más). */
+    var fuentes by mutableStateOf(MuestraCine.fuentes)
+
     @Composable
     override fun Fuentes(clave: Long, navegacion: NavegacionCine, contenido: @Composable (VistaFuentesCine, AccionesFuentesCine) -> Unit) {
         if (clave in pendientes) {
             androidx.compose.runtime.LaunchedEffect(clave) { pendientes -= clave; navegacion.reemplazarPorReproductor(siguiente++) }
         }
-        contenido(MuestraCine.fuentes.copy(fondo = vestir.titulo(MuestraCine.tlou).fondo), AccionesFuentesCine(
+        contenido(fuentes.copy(fondo = vestir.titulo(MuestraCine.tlou).fondo), AccionesFuentesCine(
             alElegir = { f -> pedidos += "elegir:${f.id}"; navegacion.abrirReproductor(siguiente++) },
             alFiltrar = { pedidos += "filtrar:$it" },
+            alRecargar = { pedidos += "recargar" },
             alVolver = { navegacion.volver() },
         ))
     }
@@ -441,7 +442,7 @@ class MotorCineMuestra(
     override fun Reproductor(clave: Long, navegacion: NavegacionCine) {
         androidx.compose.runtime.SideEffect { navegacionReproductor = navegacion }
         androidx.compose.runtime.DisposableEffect(clave) {
-            onDispose { navegacionReproductor = null; enPip = false }
+            onDispose { navegacionReproductor = null; enPip = false; opciones = false }
         }
         Box(Modifier.fillMaxSize())
     }
@@ -462,14 +463,18 @@ class MotorCineMuestra(
         pedidos += "orden:$orden"
         when (orden) {
             OrdenReproductor.MenuRapido -> menuAbierto = !menuAbierto
-            OrdenReproductor.MenuCerrar, OrdenReproductor.CerrarPanel -> menuAbierto = false
+            OrdenReproductor.CerrarPanel -> { menuAbierto = false; opciones = false }
             OrdenReproductor.Salir -> return false
-            else -> {}
+            OrdenReproductor.OpcionesVentanita -> opciones = !opciones
         }
         return true
     }
 
-    override val menuRapidoAbierto: Boolean get() = menuAbierto
+    private var opciones by mutableStateOf(false)
+    override val opcionesVentanita: Boolean get() = opciones
+    /** Los botones que le llegaron al reproductor («A:Pulsar»). */
+    val botones = mutableListOf<String>()
+    override fun botonReproductor(e: com.aio.entrada.EventoEntrada) { botones += "${e.boton}:${e.tipo}" }
     var servicios: ServiciosCine? = null
     override fun conectar(servicios: ServiciosCine) { this.servicios = servicios }
     override fun soltar(pantalla: PantallaCine) { pedidos += "soltar:$pantalla" }

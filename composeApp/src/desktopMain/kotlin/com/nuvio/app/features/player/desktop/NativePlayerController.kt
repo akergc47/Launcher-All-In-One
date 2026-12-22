@@ -2,10 +2,8 @@ package com.nuvio.app.features.player.desktop
 
 import androidx.compose.ui.graphics.Color
 import co.touchlab.kermit.Logger
-import com.nuvio.app.features.player.PlayerControlAddonSubtitleItem
 import com.nuvio.app.features.player.PlayerControlEpisodeItem
 import com.nuvio.app.features.player.PlayerControlFilterItem
-import com.nuvio.app.features.player.PlayerControlPartyState
 import com.nuvio.app.features.player.PlayerControlSeasonItem
 import com.nuvio.app.features.player.PlayerControlSourceItem
 import com.nuvio.app.features.player.PlayerControlSubtitleCueItem
@@ -29,7 +27,6 @@ import com.nuvio.app.features.player.findPreferredAudioTrackIndex
 import com.nuvio.app.features.player.SUBTITLE_DELAY_MIN_MS
 import com.nuvio.app.features.player.SubtitleColorSwatches
 import com.nuvio.app.features.player.SubtitleFontResolver
-import com.nuvio.app.features.player.SubtitleOutlineColorSwatches
 import com.nuvio.app.features.player.SubtitleStyleState
 import com.nuvio.app.features.player.SubtitleTrack
 import com.nuvio.app.features.player.inferForcedSubtitleTrack
@@ -176,20 +173,8 @@ internal class NativePlayerController(
         nvidiaRtxHdrEnabled: Boolean = false,
         onError: (String?) -> Unit,
     ) {
-        // AIO: la interfaz HTML recibe lo de AIO (menú rápido, 60 FPS con Lossless Scaling) y le manda sus eventos
-        com.aio.cine.nuvio.ReproductorAio.conectar(
-            dueno = this,
-            reenviar = {
-                SwingUtilities.invokeLater {
-                    if (!releaseRequested) {
-                        lastSentControlsStructureKey = null
-                        updateControls(controlsState)
-                    }
-                }
-            },
-            fps = { handle.takeIf { it != 0L }?.let { h -> runCatching { NativePlayerBridge.stringProperty(h, "container-fps") }.getOrNull()?.toDoubleOrNull() } },
-            enfocar = { requestKeyboardFocus() },
-        )
+        // AIO: la interfaz del reproductor es de AIO; ReproductorAio es su puente
+        com.aio.cine.nuvio.ReproductorAio.conectar(this)
         val requestedHeaders = DesktopPlaybackUserAgent.withDefaultUserAgent(sourceHeaders)
         val fallbackFromHostCache = DesktopPlaybackUserAgent.usesFallbackForHost(sourceUrl, requestedHeaders)
         val sentHeaders = if (fallbackFromHostCache) {
@@ -464,6 +449,7 @@ internal class NativePlayerController(
                             setNowPlayingMetadata(currentNowPlayingTitle, currentNowPlayingSubtitle, currentArtworkUrl)
                         }
                         applyPendingSubtitleSettings()
+                        com.aio.cine.nuvio.ReproductorAio.alCrear(this)
                     }
                 }.onFailure { error ->
                     log.w(error) { "attach failed source=${pending.sourceUrl.toPlaybackLogKey()}" }
@@ -550,11 +536,9 @@ internal class NativePlayerController(
         )
         currentVolumeLevel = stateWithVolume.volumeLevel ?: currentVolumeLevel
         controlsState = stateWithVolume
-        val isFullscreen = isDesktopAppFullscreen(SwingUtilities.getWindowAncestor(host))
         val aio = com.aio.cine.nuvio.ReproductorAio.json()
         val structureKey = NativeControlsStructureKey(
             state = stateWithVolume.nativeControlsStructureKey(),
-            isFullscreen = isFullscreen,
             isInPip = DesktopPlayerPictureInPicture.isEnabled,
             aio = aio,
         )
@@ -563,21 +547,48 @@ internal class NativePlayerController(
         log.d {
             "updateControls handle=$current title=${stateWithVolume.title.take(40)} " +
                 "pos=${stateWithVolume.positionMs} duration=${stateWithVolume.durationMs} " +
-                "speed=${stateWithVolume.playbackSpeedLabel} audioLabel=${stateWithVolume.audioLabel} " +
-                "subsLabel=${stateWithVolume.subtitlesLabel} fullscreen=$isFullscreen"
+                "speed=${stateWithVolume.playbackSpeedLabel}"
         }
         NativePlayerBridge.updateControls(
             current,
-            com.aio.cine.nuvio.ReproductorAio.agregarA(stateWithVolume.toControlsJson(isFullscreen, ::refreshControlsForImage), aio),
+            com.aio.cine.nuvio.ReproductorAio.agregarA(stateWithVolume.toControlsJson(), aio),
         )
     }
 
-    private fun refreshControlsForImage() {
+    // ───── AIO: lo que ReproductorAio le pide a este reproductor ─────
+
+    /** Los controles que se mandaron la última vez. */
+    internal val controlesAio: PlayerControlsState get() = controlsState
+
+    /** Lo que se está viendo: la dirección y sus cabeceras («Nombre: valor»). */
+    internal val fuenteAio: Pair<String, List<String>>? get() = pendingSource?.let { it.sourceUrl to it.headerLines }
+
+    /** Vuelve a mandar los controles (algo de AIO cambió). */
+    internal fun reenviarAio() {
         SwingUtilities.invokeLater {
             if (releaseRequested) return@invokeLater
             lastSentControlsStructureKey = null
             updateControls(controlsState)
         }
+    }
+
+    internal fun mensajeAio(json: String) = conAio { NativePlayerBridge.postToPage(it, json) }
+
+    /** Una propiedad de mpv; vacío si no hay reproductor o no la tiene. */
+    internal fun propiedadAio(nombre: String): String = readState("") { NativePlayerBridge.stringProperty(it, nombre) }
+
+    internal fun ponerAio(nombre: String, valor: String) = conAio { NativePlayerBridge.setStringProperty(it, nombre, valor) }
+
+    internal fun comandoAio(respuesta: Int, vararg partes: String) = conAio { NativePlayerBridge.commandAsync(it, arrayOf(*partes), respuesta) }
+
+    /** El identificador de la ventana de AIO (para saber en qué monitor está). */
+    internal fun ventanaAio(): Long? = SwingUtilities.getWindowAncestor(host)?.let { v -> runCatching { AwtNativeViewResolver.resolveNativeViewPointer(v) }.getOrNull() }
+
+    /** Con [stateReadLock]: el reproductor no se destruye mientras se usa. */
+    private fun conAio(usar: (Long) -> Unit) = synchronized(stateReadLock) {
+        val actual = handle
+        if (actual != 0L) runCatching { usar(actual) }.onFailure { log.w(it) { "AIO player call failed" } }
+        Unit
     }
 
     fun onDesktopFullscreenChanged() {
@@ -671,7 +682,7 @@ internal class NativePlayerController(
     }
 
     private fun handlePlayerEvent(type: String, value: Double) {
-        // AIO: los eventos «aio…» son del menú rápido de AIO
+        // AIO: los eventos «aio…» y las respuestas de mpv a AIO no son de Nuvio
         if (com.aio.cine.nuvio.ReproductorAio.evento(type, value)) return
         if (type.shouldLogNativeControlEvent()) {
             log.d { "event received handle=$handle type=$type value=$value" }
@@ -704,7 +715,6 @@ internal class NativePlayerController(
             }
             "dragWindow" -> NativePlayerBridge.beginWindowDrag(handle)
             "volumeChange" -> setFallbackVolume(value.toFloat())
-            "volumeChangeTemporary" -> setTemporaryVolume(value.toFloat())
             "setPlaybackSpeed" -> {
                 if (onEvent(type, value)) return
                 setPlaybackSpeed(value.toFloat())
@@ -791,18 +801,6 @@ internal class NativePlayerController(
             rememberedVolumeLevel = nextLevel
             currentVolumeLevel = nextLevel
             DesktopPlayerVolumeStorage.saveVolumeLevel(nextLevel)
-            NativePlayerBridge.setVolume(current, nextLevel)
-            controlsState = controlsState.copy(volumeLevel = nextLevel)
-            updateControls(controlsState)
-        }
-    }
-
-    @Synchronized
-    private fun setTemporaryVolume(level: Float) {
-        val current = handle
-        if (current != 0L) {
-            val nextLevel = level.coerceDesktopPlayerVolumeLevel()
-            currentVolumeLevel = nextLevel
             NativePlayerBridge.setVolume(current, nextLevel)
             controlsState = controlsState.copy(volumeLevel = nextLevel)
             updateControls(controlsState)
@@ -1253,11 +1251,13 @@ internal class NativePlayerController(
             NativePlayerBridge.clearExternalSubtitles(current)
             NativePlayerBridge.addSubtitleUrl(current, url)
         }
+        com.aio.cine.nuvio.ReproductorAio.alQuitarSubtitulos()
     }
 
     override fun clearExternalSubtitle() {
         log.d { "clearExternalSubtitle handle=$handle" }
         handle.takeIf { it != 0L }?.let(NativePlayerBridge::clearExternalSubtitles)
+        com.aio.cine.nuvio.ReproductorAio.alQuitarSubtitulos()
     }
 
     override fun clearExternalSubtitleAndSelect(trackIndex: Int) {
@@ -1274,6 +1274,7 @@ internal class NativePlayerController(
         log.d { "clearExternalSubtitleAndSelect trackIndex=$trackIndex trackId=$trackId handle=$current" }
         NativePlayerBridge.clearExternalSubtitlesAndSelect(current, trackId)
         applyPendingSubtitleSettings()
+        com.aio.cine.nuvio.ReproductorAio.alQuitarSubtitulos()
     }
 
     override fun setSubtitleVisible(visible: Boolean) {
@@ -1497,446 +1498,99 @@ private fun String.toPlayerControlsAction(): PlayerControlsAction? =
         "audio" -> PlayerControlsAction.Audio
         "sources" -> PlayerControlsAction.Sources
         "episodes" -> PlayerControlsAction.Episodes
-        "external" -> PlayerControlsAction.OpenExternalPlayer
-        "submitIntro" -> PlayerControlsAction.SubmitIntro
-        "videoSettings" -> PlayerControlsAction.VideoSettings
         else -> null
     }
 
 private data class NativeControlsStructureKey(
     val state: PlayerControlsState,
-    val isFullscreen: Boolean,
     val isInPip: Boolean,
     /** AIO: lo de AIO que va con los controles (cambia → se vuelven a mandar). */
     val aio: String = "",
 )
 
-private fun PlayerControlsState.toControlsJson(isFullscreen: Boolean, onImageReady: () -> Unit): String =
+/** Lo que lee la interfaz del reproductor (resources/player-ui, en `estado`). */
+private fun PlayerControlsState.toControlsJson(): String =
     buildString {
         append('{')
-        appendJsonField("title", title)
-        append(',')
-        appendJsonField("episodeText", episodeText)
-        append(',')
-        appendJsonField("streamTitle", streamTitle)
-        append(',')
-        appendJsonField("providerName", providerName)
-        append(',')
-        appendJsonField("pauseOverlayEnabled", pauseOverlayEnabled)
-        append(',')
-        appendJsonField("pauseOverlayWatchingLabel", pauseOverlayWatchingLabel)
-        append(',')
-        appendJsonField("pauseOverlayLogo", pauseOverlayLogo.orEmpty())
-        append(',')
-        appendJsonField("pauseOverlayEpisodeInfo", pauseOverlayEpisodeInfo)
-        append(',')
-        appendJsonField("pauseOverlayEpisodeTitle", pauseOverlayEpisodeTitle)
-        append(',')
-        appendJsonField("pauseOverlayDescription", pauseOverlayDescription)
-        append(',')
-        appendJsonField("resizeModeLabel", resizeModeLabel)
-        append(',')
-        appendJsonField("playbackSpeedLabel", playbackSpeedLabel)
-        append(',')
-        appendJsonField("holdToSpeedEnabled", holdToSpeedEnabled)
-        append(',')
-        appendJsonField("holdToSpeedValue", holdToSpeedValue)
-        append(',')
-        appendJsonField("isFullscreen", isFullscreen)
-        append(',')
-        appendJsonField("volumeLevel", volumeLevel)
-        append(',')
-        appendJsonField("subtitlesLabel", subtitlesLabel)
-        append(',')
-        appendJsonField("audioLabel", audioLabel)
-        append(',')
-        appendJsonField("sourcesLabel", sourcesLabel)
-        append(',')
-        appendJsonField("episodesLabel", episodesLabel)
-        append(',')
-        appendJsonField("externalPlayerLabel", externalPlayerLabel)
-        append(',')
-        appendJsonField("playLabel", playLabel)
-        append(',')
-        appendJsonField("pauseLabel", pauseLabel)
-        append(',')
-        appendJsonField("closeLabel", closeLabel)
-        append(',')
-        appendJsonField("mutedLabel", mutedLabel)
-        append(',')
-        appendJsonField("muteLabel", muteLabel)
-        append(',')
-        appendJsonField("unmuteLabel", unmuteLabel)
-        append(',')
-        appendJsonField("showRemainingTimeLabel", showRemainingTimeLabel)
-        append(',')
-        appendJsonField("showElapsedTimeLabel", showElapsedTimeLabel)
-        append(',')
-        appendJsonField("volumeLevelLabelFormat", volumeLevelLabelFormat)
-        append(',')
-        appendJsonField("submitIntroLabel", submitIntroLabel)
-        append(',')
-        appendJsonField("videoSettingsLabel", videoSettingsLabel)
-        append(',')
-        appendJsonField("playbackErrorTitle", playbackErrorTitle)
-        append(',')
-        appendJsonField("playbackErrorMessage", playbackErrorMessage)
-        append(',')
-        appendJsonField("playbackErrorActionLabel", playbackErrorActionLabel)
-        append(',')
-        appendJsonField("sourcesPanelTitle", sourcesPanelTitle)
-        append(',')
-        appendJsonField("episodesPanelTitle", episodesPanelTitle)
-        append(',')
-        appendJsonField("streamsPanelTitle", streamsPanelTitle)
-        append(',')
-        appendJsonField("allFilterLabel", allFilterLabel)
-        append(',')
-        appendJsonField("reloadLabel", reloadLabel)
-        append(',')
-        appendJsonField("backLabel", backLabel)
-        append(',')
-        appendJsonField("panelCloseLabel", panelCloseLabel)
-        append(',')
-        appendJsonField("cancelLabel", cancelLabel)
-        append(',')
-        appendJsonField("playingLabel", playingLabel)
-        append(',')
-        appendJsonField("noStreamsLabel", noStreamsLabel)
-        append(',')
-        appendJsonField("noEpisodesLabel", noEpisodesLabel)
-        append(',')
-        appendJsonField("submitIntroPanelTitle", submitIntroPanelTitle)
-        append(',')
-        appendJsonField("submitIntroSegmentTypeLabel", submitIntroSegmentTypeLabel)
-        append(',')
-        appendJsonField("submitIntroSegmentIntroLabel", submitIntroSegmentIntroLabel)
-        append(',')
-        appendJsonField("submitIntroSegmentRecapLabel", submitIntroSegmentRecapLabel)
-        append(',')
-        appendJsonField("submitIntroSegmentOutroLabel", submitIntroSegmentOutroLabel)
-        append(',')
-        appendJsonField("submitIntroStartTimeLabel", submitIntroStartTimeLabel)
-        append(',')
-        appendJsonField("submitIntroEndTimeLabel", submitIntroEndTimeLabel)
-        append(',')
-        appendJsonField("submitIntroCaptureLabel", submitIntroCaptureLabel)
-        append(',')
-        appendJsonField("submitIntroSubmitLabel", submitIntroSubmitLabel)
-        append(',')
-        appendJsonField("p2pConsentTitle", p2pConsentTitle)
-        append(',')
-        appendJsonField("p2pConsentBody", p2pConsentBody)
-        append(',')
-        appendJsonField("p2pConsentEnableLabel", p2pConsentEnableLabel)
-        append(',')
-        appendJsonField("p2pConsentCancelLabel", p2pConsentCancelLabel)
-        append(',')
-        appendJsonField("speedPanelTitle", speedPanelTitle)
-        append(',')
-        appendJsonField("audioTracksPanelTitle", audioTracksPanelTitle)
-        append(',')
-        appendJsonField("noAudioTracksLabel", noAudioTracksLabel)
-        append(',')
-        appendJsonField("subtitlesPanelTitle", subtitlesPanelTitle)
-        append(',')
-        appendJsonField("subtitleLanguagesLabel", subtitleLanguagesLabel)
-        append(',')
-        appendJsonField("subtitleBuiltInTabLabel", subtitleBuiltInTabLabel)
-        append(',')
-        appendJsonField("subtitleAddonsTabLabel", subtitleAddonsTabLabel)
-        append(',')
-        appendJsonField("subtitleStyleTabLabel", subtitleStyleTabLabel)
-        append(',')
-        appendJsonField("customSubtitleStyleLabel", customSubtitleStyleLabel)
-        append(',')
-        appendJsonField("forcedLabel", forcedLabel)
-        append(',')
-        appendJsonField("noneLabel", noneLabel)
-        append(',')
-        appendJsonField("noSubtitlesLabel", noSubtitlesLabel)
-        append(',')
-        appendJsonField("subtitleDelayLabel", subtitleDelayLabel)
-        append(',')
-        appendJsonField("resetLabel", resetLabel)
-        append(',')
-        appendJsonField("autoSyncLabel", autoSyncLabel)
-        append(',')
-        appendJsonField("reloadSmallLabel", reloadSmallLabel)
-        append(',')
-        appendJsonField("captureLineLabel", captureLineLabel)
-        append(',')
-        appendJsonField("selectAddonSubtitleFirstLabel", selectAddonSubtitleFirstLabel)
-        append(',')
-        appendJsonField("loadingSubtitleLinesLabel", loadingSubtitleLinesLabel)
-        append(',')
-        appendJsonField("fontSizeLabel", fontSizeLabel)
-        append(',')
-        appendJsonField("outlineLabel", outlineLabel)
-        append(',')
-        appendJsonField("boldLabel", boldLabel)
-        append(',')
-        appendJsonField("bottomOffsetLabel", bottomOffsetLabel)
-        append(',')
-        appendJsonField("colorLabel", colorLabel)
-        append(',')
-        appendJsonField("textOpacityLabel", textOpacityLabel)
-        append(',')
-        appendJsonField("outlineColorLabel", outlineColorLabel)
-        append(',')
-        appendJsonField("fontLabel", fontLabel)
-        append(',')
-        appendJsonField("backgroundColorLabel", backgroundColorLabel)
-        append(',')
-        appendJsonField("backgroundOpacityLabel", backgroundOpacityLabel)
-        append(',')
-        appendJsonField("fontImportLabel", fontImportLabel)
-        append(',')
-        appendJsonField("fontImportHint", fontImportHint)
-        append(',')
-        appendJsonField("fontImportError", fontImportError)
-        append(',')
-        appendJsonField("doneLabel", doneLabel)
-        append(',')
-        appendJsonField("fontRemoveLabel", fontRemoveLabel)
-        append(',')
-        appendJsonField("subtitleFontImportFailed", subtitleFontImportFailed)
-        append(',')
-        appendJsonField("shadowLabel", shadowLabel)
-        append(',')
-        appendJsonField("shadowOpacityLabel", shadowOpacityLabel)
-        append(',')
-        appendJsonField("shadowSizeLabel", shadowSizeLabel)
-        append(',')
+        appendJsonField("title", title); append(',')
+        appendJsonField("episodeText", episodeText); append(',')
+        appendJsonField("streamTitle", streamTitle); append(',')
+        appendJsonField("providerName", providerName); append(',')
+        appendJsonField("pauseOverlayEnabled", pauseOverlayEnabled); append(',')
+        appendJsonField("pauseOverlayEpisodeInfo", pauseOverlayEpisodeInfo); append(',')
+        appendJsonField("pauseOverlayEpisodeTitle", pauseOverlayEpisodeTitle); append(',')
+        appendJsonField("pauseOverlayDescription", pauseOverlayDescription); append(',')
+        appendJsonField("holdToSpeedEnabled", holdToSpeedEnabled); append(',')
+        appendJsonField("holdToSpeedValue", holdToSpeedValue); append(',')
+        appendJsonField("volumeLevel", volumeLevel); append(',')
+        appendJsonField("playbackSpeedLabel", playbackSpeedLabel); append(',')
+        appendJsonField("playbackErrorMessage", playbackErrorMessage); append(',')
+        appendJsonField("isPlaying", isPlaying); append(',')
+        appendJsonField("isLoading", isLoading); append(',')
+        appendJsonField("durationMs", durationMs); append(',')
+        appendJsonField("positionMs", positionMs); append(',')
+        appendJsonField("bufferedPositionMs", bufferedPositionMs); append(',')
+        appendJsonField("showParentalGuide", showParentalGuide); append(',')
+        appendJsonField("showOpeningOverlay", showOpeningOverlay); append(',')
+        appendJsonField("openingTitle", openingTitle); append(',')
+        appendJsonField("openingProgress", openingProgress); append(',')
+        appendJsonField("skipPromptVisible", skipPromptVisible); append(',')
+        appendJsonField("skipPromptLabel", skipPromptLabel); append(',')
+        appendJsonField("skipPromptStartMs", skipPromptStartMs); append(',')
+        appendJsonField("skipPromptEndMs", skipPromptEndMs); append(',')
+        appendJsonField("skipPromptDismissed", skipPromptDismissed); append(',')
+        appendJsonField("nextEpisodeVisible", nextEpisodeVisible); append(',')
+        appendJsonField("nextEpisodeHeaderLabel", nextEpisodeHeaderLabel); append(',')
+        appendJsonField("nextEpisodeTitle", nextEpisodeTitle); append(',')
+        appendJsonField("nextEpisodeThumbnail", nextEpisodeThumbnail); append(',')
+        appendJsonField("nextEpisodeThumbnailBlurred", nextEpisodeThumbnailBlurred); append(',')
+        appendJsonField("nextEpisodeStatus", nextEpisodeStatus); append(',')
+        appendJsonField("nextEpisodePlayable", nextEpisodePlayable); append(',')
+        appendJsonField("nextEpisodeExitLabel", nextEpisodeExitLabel); append(',')
+        appendJsonField("chapterTitleEnabled", chapterTitleEnabled); append(',')
+        appendJsonField("showSources", showSources); append(',')
+        appendJsonField("showEpisodes", showEpisodes); append(',')
+        appendJsonField("sourceIsLoading", sourceIsLoading); append(',')
+        appendJsonField("episodeStreamsVisible", episodeStreamsVisible); append(',')
+        appendJsonField("episodeStreamsIsLoading", episodeStreamsIsLoading); append(',')
+        appendJsonField("selectedEpisodeLabel", selectedEpisodeLabel); append(',')
+        appendJsonField("blurUnwatchedEpisodes", blurUnwatchedEpisodes); append(',')
+        appendJsonField("showP2pConsent", showP2pConsent); append(',')
+        appendJsonField("p2pConsentBody", p2pConsentBody); append(',')
+        appendJsonField("selectedSubtitleLanguageKey", selectedSubtitleLanguageKey); append(',')
+        appendJsonField("selectedSubtitleOptionId", selectedSubtitleOptionId); append(',')
+        appendJsonField("isLoadingAddonSubtitles", isLoadingAddonSubtitles); append(',')
+        appendJsonField("showCustomSubtitleStyleToggle", showCustomSubtitleStyleToggle); append(',')
+        appendJsonField("customSubtitleStylingEnabled", customSubtitleStylingEnabled); append(',')
+        appendJsonField("subtitleDelayMs", subtitleDelayMs); append(',')
+        appendJsonField("hasSelectedAddonSubtitle", hasSelectedAddonSubtitle); append(',')
+        appendJsonField("subtitleAutoSyncCapturedPositionMs", subtitleAutoSyncCapturedPositionMs); append(',')
+        appendJsonField("subtitleAutoSyncIsLoading", subtitleAutoSyncIsLoading); append(',')
+        appendJsonField("subtitleAutoSyncErrorMessage", subtitleAutoSyncErrorMessage); append(',')
+        appendJsonField("subtitleSyncState", subtitleSyncState); append(',')
+        appendJsonField("subtitleStyle", subtitleStyle); append(',')
+        appendJsonField("closeModalsToken", closeModalsToken); append(',')
+        appendJsonField("notificationMessage", notificationMessage); append(',')
+        appendJsonField("notificationToken", notificationToken); append(',')
+        appendJsonField("pauseOverlayLogo", pauseOverlayLogo.orEmpty()); append(',')
+        appendJsonField("openingArtwork", openingArtwork.orEmpty()); append(',')
+        appendJsonField("openingLogo", openingLogo.orEmpty()); append(',')
+        appendJsonField("openingMessage", openingMessage.orEmpty()); append(',')
+        appendJsonField("isInPip", DesktopPlayerPictureInPicture.isEnabled); append(',')
+        appendJsonArrayField("parentalWarnings", parentalWarnings) { appendParentalWarningJson(it) }; append(',')
+        appendJsonArrayField("sourceFilters", sourceFilters) { appendFilterItemJson(it) }; append(',')
+        appendJsonArrayField("sourceItems", sourceItems) { appendSourceItemJson(it) }; append(',')
+        appendJsonArrayField("episodeItems", episodeItems) { appendEpisodeItemJson(it) }; append(',')
+        appendJsonArrayField("episodeSeasons", episodeSeasons) { appendSeasonItemJson(it) }; append(',')
+        appendJsonArrayField("episodeStreamFilters", episodeStreamFilters) { appendFilterItemJson(it) }; append(',')
+        appendJsonArrayField("episodeStreamItems", episodeStreamItems) { appendSourceItemJson(it) }; append(',')
+        appendJsonArrayField("subtitleLanguageItems", subtitleLanguageItems) { appendSubtitleLanguageItemJson(it) }; append(',')
+        appendJsonArrayField("subtitleOptionItems", subtitleOptionItems) { appendSubtitleOptionItemJson(it) }; append(',')
+        appendJsonArrayField("subtitleAutoSyncCues", subtitleAutoSyncCues) { appendSubtitleCueItemJson(it) }; append(',')
+        appendJsonArrayField("subtitleColorSwatches", SubtitleColorSwatches.map { it.toStorageHexString() }) { append(it.toJsonString()) }; append(',')
         appendJsonArrayField("subtitleFonts", subtitleFonts) {
             append("{\"id\":").append(it.id.toJsonString())
             append(",\"label\":").append(it.label.toJsonString())
-            append('}')
-        }
-        append(',')
-        appendJsonField("noSubtitleLinesFoundLabel", noSubtitleLinesFoundLabel)
-        append(',')
-        appendJsonField("resetDefaultsLabel", resetDefaultsLabel)
-        append(',')
-        appendJsonField("onLabel", onLabel)
-        append(',')
-        appendJsonField("offLabel", offLabel)
-        append(',')
-        appendJsonField("themeAccentColor", themeAccentColor)
-        append(',')
-        appendJsonArrayField("themeAccentGradientColors", themeAccentGradientColors) { append(it.toJsonString()) }
-        append(',')
-        appendJsonField("themeAccentStrongColor", themeAccentStrongColor)
-        append(',')
-        appendJsonField("themeOnAccentColor", themeOnAccentColor)
-        append(',')
-        appendJsonField("themeFocusColor", themeFocusColor)
-        append(',')
-        appendJsonField("themeSelectedSurfaceColor", themeSelectedSurfaceColor)
-        append(',')
-        appendJsonField("themeSelectedSurfaceHoverColor", themeSelectedSurfaceHoverColor)
-        append(',')
-        appendJsonField("themeSelectedRingColor", themeSelectedRingColor)
-        append(',')
-        appendJsonField("themeTimelineFillColor", themeTimelineFillColor)
-        append(',')
-        appendJsonField("themeTimelineTrackColor", themeTimelineTrackColor)
-        append(',')
-        appendJsonField("themeBufferingColor", themeBufferingColor)
-        append(',')
-        appendJsonField("themeBufferingTrackColor", themeBufferingTrackColor)
-        append(',')
-        appendJsonField("themeControlForegroundColor", themeControlForegroundColor)
-        append(',')
-        appendJsonField("themeSurfaceElevatedColor", themeSurfaceElevatedColor)
-        append(',')
-        appendJsonField("themeSurfaceCardColor", themeSurfaceCardColor)
-        append(',')
-        appendJsonField("themeSurfacePopoverColor", themeSurfacePopoverColor)
-        append(',')
-        appendJsonField("themeTextPrimaryColor", themeTextPrimaryColor)
-        append(',')
-        appendJsonField("themeTextSecondaryColor", themeTextSecondaryColor)
-        append(',')
-        appendJsonField("themeTextMutedColor", themeTextMutedColor)
-        append(',')
-        appendJsonField("themeBorderDefaultColor", themeBorderDefaultColor)
-        append(',')
-        appendJsonField("themeDangerColor", themeDangerColor)
-        append(',')
-        appendJsonField("isPlaying", isPlaying)
-        append(',')
-        appendJsonField("isLoading", isLoading)
-        append(',')
-        appendJsonField(
-            "pipLabel",
-            if (DesktopHostOs.current == DesktopHostOs.WINDOWS ||
-                DesktopHostOs.current == DesktopHostOs.MACOS
-            ) {
-                pipLabel
-            } else {
-                ""
-            },
-        )
-        append(',')
-        appendJsonField("lockLabel", lockLabel)
-        append(',')
-        appendJsonField("unlockLabel", unlockLabel)
-        append(',')
-        appendJsonField("isInPip", DesktopPlayerPictureInPicture.isEnabled)
-        append(',')
-        appendJsonField("controlsVisible", controlsVisible)
-        append(',')
-        appendJsonArrayField("parentalWarnings", parentalWarnings) { appendParentalWarningJson(it) }
-        append(',')
-        appendJsonField("showParentalGuide", showParentalGuide)
-        append(',')
-        appendJsonField("showOpeningOverlay", showOpeningOverlay)
-        append(',')
-        appendJsonField("openingArtwork", openingArtwork.orEmpty())
-        append(',')
-        appendJsonField("openingLogo", openingLogo.orEmpty())
-        append(',')
-        appendJsonField("openingTitle", openingTitle)
-        append(',')
-        appendJsonField("openingMessage", openingMessage.orEmpty())
-        append(',')
-        appendJsonField("openingProgress", openingProgress)
-        append(',')
-        appendJsonField("skipPromptVisible", skipPromptVisible)
-        append(',')
-        appendJsonField("skipPromptLabel", skipPromptLabel)
-        append(',')
-        appendJsonField("skipPromptStartMs", skipPromptStartMs)
-        append(',')
-        appendJsonField("skipPromptEndMs", skipPromptEndMs)
-        append(',')
-        appendJsonField("skipPromptDismissed", skipPromptDismissed)
-        append(',')
-        appendJsonField("nextEpisodeVisible", nextEpisodeVisible)
-        append(',')
-        appendJsonField("nextEpisodeHeaderLabel", nextEpisodeHeaderLabel)
-        append(',')
-        appendJsonField("nextEpisodeTitle", nextEpisodeTitle)
-        append(',')
-        appendJsonField("nextEpisodeThumbnail", nextEpisodeThumbnail)
-        append(',')
-        appendJsonField("nextEpisodeThumbnailBlurred", nextEpisodeThumbnailBlurred)
-        append(',')
-        appendJsonField("nextEpisodeStatus", nextEpisodeStatus)
-        append(',')
-        appendJsonField("nextEpisodeActionLabel", nextEpisodeActionLabel)
-        append(',')
-        appendJsonField("nextEpisodePlayable", nextEpisodePlayable)
-        append(',')
-        appendJsonField("nextEpisodeExitLabel", nextEpisodeExitLabel)
-        append(',')
-        appendJsonField("showSubmitIntro", showSubmitIntro)
-        append(',')
-        appendJsonField("showVideoSettings", showVideoSettings)
-        append(',')
-        appendJsonField("showSources", showSources)
-        append(',')
-        appendJsonField("showEpisodes", showEpisodes)
-        append(',')
-        appendJsonField("showExternalPlayer", showExternalPlayer)
-        append(',')
-        appendJsonField("durationMs", durationMs)
-        append(',')
-        appendJsonField("positionMs", positionMs)
-        append(',')
-        appendJsonField("bufferedPositionMs", bufferedPositionMs)
-        append(',')
-        appendJsonField("sourceIsLoading", sourceIsLoading)
-        append(',')
-        appendJsonArrayField("sourceFilters", sourceFilters) { appendFilterItemJson(it) }
-        append(',')
-        appendJsonArrayField("sourceItems", sourceItems) { appendSourceItemJson(it) }
-        append(',')
-        appendJsonArrayField("episodeItems", episodeItems) { appendEpisodeItemJson(it) }
-        append(',')
-        appendJsonArrayField("episodeSeasons", episodeSeasons) { appendSeasonItemJson(it) }
-        append(',')
-        appendJsonField("episodeStreamsVisible", episodeStreamsVisible)
-        append(',')
-        appendJsonField("episodeStreamsIsLoading", episodeStreamsIsLoading)
-        append(',')
-        appendJsonField("selectedEpisodeLabel", selectedEpisodeLabel)
-        append(',')
-        appendJsonArrayField("episodeStreamFilters", episodeStreamFilters) { appendFilterItemJson(it) }
-        append(',')
-        appendJsonArrayField("episodeStreamItems", episodeStreamItems) { appendSourceItemJson(it) }
-        append(',')
-        appendJsonField("blurUnwatchedEpisodes", blurUnwatchedEpisodes)
-        append(',')
-        appendJsonField("submitIntroSegmentType", submitIntroSegmentType)
-        append(',')
-        appendJsonField("submitIntroContentKey", submitIntroContentKey)
-        append(',')
-        appendJsonField("submitIntroStartTime", submitIntroStartTime)
-        append(',')
-        appendJsonField("submitIntroEndTime", submitIntroEndTime)
-        append(',')
-        appendJsonField("isSubmitIntroSubmitting", isSubmitIntroSubmitting)
-        append(',')
-        appendJsonField("submitIntroStatusMessage", submitIntroStatusMessage)
-        append(',')
-        appendJsonField("showP2pConsent", showP2pConsent)
-        append(',')
-        appendJsonField("subtitleActiveTab", subtitleActiveTab)
-        append(',')
-        appendJsonArrayField("subtitleLanguageItems", subtitleLanguageItems) { appendSubtitleLanguageItemJson(it) }
-        append(',')
-        appendJsonArrayField("subtitleOptionItems", subtitleOptionItems) { appendSubtitleOptionItemJson(it) }
-        append(',')
-        appendJsonField("selectedSubtitleLanguageKey", selectedSubtitleLanguageKey)
-        append(',')
-        appendJsonField("selectedSubtitleOptionId", selectedSubtitleOptionId)
-        append(',')
-        appendJsonArrayField("addonSubtitleItems", addonSubtitleItems) { appendAddonSubtitleItemJson(it) }
-        append(',')
-        appendJsonField("isLoadingAddonSubtitles", isLoadingAddonSubtitles)
-        append(',')
-        appendJsonField("selectedAddonSubtitleId", selectedAddonSubtitleId)
-        append(',')
-        appendJsonField("useCustomSubtitles", useCustomSubtitles)
-        append(',')
-        appendJsonField("showCustomSubtitleStyleToggle", showCustomSubtitleStyleToggle)
-        append(',')
-        appendJsonField("customSubtitleStylingEnabled", customSubtitleStylingEnabled)
-        append(',')
-        appendJsonField("subtitleDelayMs", subtitleDelayMs)
-        append(',')
-        appendJsonField("hasSelectedAddonSubtitle", hasSelectedAddonSubtitle)
-        append(',')
-        appendJsonField("subtitleAutoSyncCapturedPositionMs", subtitleAutoSyncCapturedPositionMs)
-        append(',')
-        appendJsonArrayField("subtitleAutoSyncCues", subtitleAutoSyncCues) { appendSubtitleCueItemJson(it) }
-        append(',')
-        appendJsonField("subtitleAutoSyncIsLoading", subtitleAutoSyncIsLoading)
-        append(',')
-        appendJsonField("subtitleAutoSyncErrorMessage", subtitleAutoSyncErrorMessage)
-        append(',')
-        appendJsonField("subtitleStyle", subtitleStyle)
-        append(',')
-        appendJsonArrayField("subtitleColorSwatches", SubtitleColorSwatches.map { it.toStorageHexString() }) { append(it.toJsonString()) }
-        append(',')
-        appendJsonArrayField("subtitleOutlineColorSwatches", SubtitleOutlineColorSwatches.map { it.toStorageHexString() }) { append(it.toJsonString()) }
-        append(',')
-        appendJsonField("closeModalsToken", closeModalsToken)
-        append(',')
-        appendJsonField("submitIntroSuccessToken", submitIntroSuccessToken)
-        append(',')
-        appendJsonField("notificationMessage", notificationMessage)
-        append(',')
-        appendJsonField("notificationToken", notificationToken)
-        append(',')
-        appendJsonArrayField("badges", badges) {
-            append("{\"name\":").append(it.name.toJsonString())
-            append(",\"imageUrl\":").append(it.imageURL.toJsonString())
-            append(",\"tagColor\":").append(it.tagColor.toJsonString())
-            append(",\"tagStyle\":").append(it.tagStyle.toJsonString())
-            append(",\"borderColor\":").append(it.borderColor.toJsonString())
             append('}')
         }
         append(',')
@@ -1945,49 +1599,8 @@ private fun PlayerControlsState.toControlsJson(isFullscreen: Boolean, onImageRea
             append(",\"title\":").append(it.title.toJsonString())
             append('}')
         }
-        append(',')
-        appendJsonField("chapterTitleEnabled", chapterTitleEnabled)
-        append(',')
-        appendJsonField("chaptersLabel", chaptersLabel)
-        append(',')
-        appendJsonField("chaptersPanelTitle", chaptersPanelTitle)
-        append(',')
-        appendJsonField("chapterRemainingTemplate", chapterRemainingTemplate)
-        append(',')
-        appendJsonField("autoSyncedLabel", autoSyncedLabel)
-        append(',')
-        appendJsonField("subtitleSyncState", subtitleSyncState)
-        append(',')
-        appendJsonField("subtitleSyncStateLabel", subtitleSyncStateLabel)
-        append(',')
-        appendJsonField("subtitleSyncStatusTitle", subtitleSyncStatusTitle)
-        append(',')
-        appendJsonField("streamInfoLabel", streamInfoLabel)
-        append(',')
-        appendJsonArrayField("streamInfoSections", streamInfoSections) { section ->
-            append("{\"title\":").append(section.title.toJsonString())
-            append(",\"logo\":").append((section.logo ?: "").toJsonString())
-            append(",\"name\":").append((section.name ?: "").toJsonString())
-            append(",\"subtitle\":").append((section.subtitle ?: "").toJsonString())
-            append(",\"description\":").append((section.description ?: "").toJsonString())
-            append(",\"items\":[")
-            section.items.forEachIndexed { index, item ->
-                if (index > 0) append(',')
-                append("{\"label\":").append(item.label.toJsonString())
-                append(",\"value\":").append(item.value.toJsonString())
-                append('}')
-            }
-            append("]}")
-        }
-        append(",\"party\":")
-        append(partyJson.encodeToString(PlayerControlPartyState.serializer(), party.withWebviewImages(onImageReady)))
         append('}')
     }
-
-private val partyJson = Json { encodeDefaults = true }
-
-private fun PlayerControlPartyState.withWebviewImages(onImageReady: () -> Unit): PlayerControlPartyState =
-    copy(profile = profile.copy(imageUrl = if (active) "" else WebviewImages.resolve(profile.imageUrl, onImageReady)))
 
 private fun PlayerControlsState.nativeControlsStructureKey(): PlayerControlsState =
     copy(
@@ -2018,7 +1631,7 @@ private fun StringBuilder.appendJsonField(name: String, value: Float?) {
     } else if (name == "holdToSpeedValue") {
         append(value.coerceIn(1f, 4f))
     } else {
-        append(value.coerceIn(0f, 1f))
+        append(value.coerceIn(0f, 2f))
     }
 }
 
@@ -2134,24 +1747,6 @@ private fun StringBuilder.appendEpisodeItemJson(item: PlayerControlEpisodeItem) 
     append('}')
 }
 
-private fun StringBuilder.appendAddonSubtitleItemJson(item: PlayerControlAddonSubtitleItem) {
-    append('{')
-    appendJsonField("index", item.index)
-    append(',')
-    appendJsonField("id", item.id)
-    append(',')
-    appendJsonField("display", item.display)
-    append(',')
-    appendJsonField("language", item.language)
-    append(',')
-    appendJsonField("languageLabel", item.languageLabel)
-    append(',')
-    appendJsonField("addonName", item.addonName)
-    append(',')
-    appendJsonField("isSelected", item.isSelected)
-    append('}')
-}
-
 private fun StringBuilder.appendSubtitleLanguageItemJson(item: PlayerControlSubtitleLanguageItem) {
     append('{')
     appendJsonField("key", item.key)
@@ -2185,6 +1780,8 @@ private fun StringBuilder.appendSubtitleOptionItemJson(item: PlayerControlSubtit
     appendJsonField("isSelected", item.isSelected)
     append(',')
     appendJsonField("isAutoSynced", item.isAutoSynced)
+    append(',')
+    appendJsonField("url", item.url)
     append('}')
 }
 

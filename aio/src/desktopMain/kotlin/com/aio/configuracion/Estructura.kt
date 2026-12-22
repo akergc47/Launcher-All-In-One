@@ -192,6 +192,11 @@ val CatalogoAjustes: List<AjusteBuscable> = buildList {
 private fun palabrasDe(p: PaginaCine): String = when (p) {
     PaginaCine.VistaPrevia -> "poster póster abrir grande fondo detenerse enfocar"
     PaginaCine.Notificaciones -> "aviso estreno estrenos serie inicio carrusel"
+    PaginaCine.Reproductor -> "saltar adelantar atrasar segundos paso seek mantener acelerar miniatura vista previa mouse clic rueda"
+    PaginaCine.Interfaz -> "botones del reproductor orden esconder hora termina a las capítulo intro créditos barra guía para padres datos técnicos bitrate"
+    PaginaCine.Audio -> "retardo retraso sincronizar amplificación amplificar volumen decibeles sonidos fuertes modo noche diálogo voces salida audífonos bluetooth"
+    PaginaCine.Video -> "aspecto recortar zoom estirar franjas negras recorte automático frecuencia monitor hz hercios igualar fotogramas fps"
+    PaginaCine.Subtitulos -> "estilo tamaño color fondo contorno tipografía letra idioma"
     PaginaCine.AcercaDe -> "licencia gpl gpl-3.0 software libre"
     else -> ""
 }

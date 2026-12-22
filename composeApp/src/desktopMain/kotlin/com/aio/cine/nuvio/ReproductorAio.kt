@@ -3,29 +3,44 @@ package com.aio.cine.nuvio
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.nuvio.app.features.player.desktop.NativePlayerController
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 
 /**
- * Puente entre AIO y la interfaz HTML del reproductor (resources/player-ui, con aio.css y aio.js encima de la de
- * Nuvio). NativePlayerController lo usa en dos sentidos:
- * - Al mandar los controles a la página les agrega `"aio": {…}` ([json]): el color principal, el menú rápido, 60 FPS
- *   con Lossless Scaling, la batería y la última orden del control ([ordenar], con número para que se haga una vez).
- * - Los eventos de la página que empiezan con «aio» ([evento]) no son de Nuvio: los recibe el motor de Cine.
+ * Puente entre AIO y la interfaz del reproductor (resources/player-ui: la página que va encima del video). La página
+ * decide qué hace cada botón y qué se ve; AIO le da los datos y hace lo que ella pide. En tres sentidos:
+ * - [json]: lo de AIO que viaja con los controles de Nuvio, en `"aio": {…}` (ajustes, menú rápido, estilos…).
+ * - [mensaje]: avisos cortos y al momento (un botón del control, una miniatura lista, lo que se está manteniendo).
+ * - [evento]: lo que manda la página con un nombre que empieza con «aio», y las respuestas de mpv a AIO.
  *
  * Todo corre en el hilo de la interfaz (el de AWT), como NativePlayerController.
  */
 internal object ReproductorAio {
-    private var dueno: Any? = null
-    private var reenviar: () -> Unit = {}
-    private var fps: () -> Double? = { null }
-    private var enfocar: () -> Unit = {}
+    var control: NativePlayerController? = null
+        private set
 
-    /** Lo que hace cada evento «aio…» de la página (lo pone el motor de Cine). */
-    var alEvento: (tipo: String, valor: Double) -> Unit = { _, _ -> }
+    /** Lo que hace cada evento de la página: «aioX» o «aioX|texto» (lo pone el reproductor abierto). */
+    var alEvento: (tipo: String, texto: String, valor: Double) -> Unit = { _, _, _ -> }
 
-    /** El menú rápido está abierto (lo dice la página; con él, la cruceta y A/B del control lo recorren). */
+    /** El motor de video ya existe (también cada vez que se cambia de fuente): hay que ponerle lo de AIO otra vez. */
+    var alCrearse: () -> Unit = {}
+
+    /** Nuvio cambió el subtítulo principal y con eso quitó todos los externos (también el secundario de AIO). */
+    var alQuitarSubtitulos: () -> Unit = {}
+
+    /** Lo que lleva el reproductor abierto en `aio` además de lo de aquí. */
+    var extra: JsonObjectBuilder.() -> Unit = {}
+
+    /** El menú rápido está abierto (lo dice la página: Lossless Scaling se pausa mientras tanto). */
     var menuAbierto by mutableStateOf(false)
 
-    /** Datos de lo que se ve (para «Viendo ahora · Cine»). */
+    /** Las opciones de la ventanita (imagen en imagen) están abiertas: los botones del control son de ella. */
+    var opcionesVentanita by mutableStateOf(false)
+
     var poster: String? = null
     var acento: Int = 0xFF7C5CFF.toInt()
     var bateria: Int? = null
@@ -41,77 +56,65 @@ internal object ReproductorAio {
 
     /** Lo que mantiene el usuario (B para salir, R3 para la imagen en imagen): la página dibuja el círculo encima del video. */
     var mantener: com.aio.entrada.Mantenido? = null
+        set(v) { field = v; mensaje(mensajeMantener(v)) }
 
-    /** La imagen en imagen se puede (Windows y macOS): la página muestra su pista solo si es cierto. */
+    /** La imagen en imagen se puede (Windows y macOS): la página pone su botón y su pista solo si es cierto. */
     var imagenEnImagenPosible = false
 
-    private var secuencia = 0
-    private var orden = ""
+    fun conectar(c: NativePlayerController) { control = c }
 
-    fun conectar(dueno: Any, reenviar: () -> Unit, fps: () -> Double?, enfocar: () -> Unit) {
-        this.dueno = dueno
-        this.reenviar = reenviar
-        this.fps = fps
-        this.enfocar = enfocar
-    }
+    fun alCrear(c: NativePlayerController) { if (control === c) alCrearse() }
 
-    fun desconectar(dueno: Any) {
-        if (this.dueno !== dueno) return
-        this.dueno = null
-        reenviar = {}
-        fps = { null }
-        enfocar = {}
+    fun desconectar(c: NativePlayerController) {
+        if (control !== c) return
+        control = null
         menuAbierto = false
+        opcionesVentanita = false
     }
+
+    private fun fps(): Double = control?.propiedadAio("container-fps")?.toDoubleOrNull() ?: 0.0
 
     /** El video ya se está viendo (mpv reporta sus fotogramas). */
-    fun hayImagen(): Boolean = (fps() ?: 0.0) > 0.0
+    fun hayImagen(): Boolean = fps() > 0.0
 
     /** ¿Hay un reproductor conectado? */
-    val conectado: Boolean get() = dueno != null
+    val conectado: Boolean get() = control != null
 
     /** Vuelve a mandar los controles (algo de AIO cambió). */
-    fun refrescar() = reenviar()
+    fun refrescar() { control?.reenviarAio() }
 
     /** Le da el teclado a la página del reproductor. */
-    fun darFoco() = enfocar()
+    fun darFoco() { control?.requestKeyboardFocus() }
 
-    /** Una orden del control para la página: «abrir», «cerrar», «arriba», «abajo», «izquierda», «derecha», «elegir». */
-    fun ordenar(o: String) {
-        secuencia++
-        orden = o
-        reenviar()
+    /** Manda [m] a la página al momento (si aún no carga, se pierde: lo que debe quedar va en [json]). */
+    fun mensaje(m: JsonObject) { control?.mensajeAio(m.toString()) }
+
+    /** Un botón del control: «Arriba», «A», «LB»…; [fase]: pulsar, repetir o soltar. */
+    fun boton(nombre: String, fase: String) = mensaje(buildJsonObject { put("t", "boton"); put("b", nombre); put("f", fase) })
+
+    /** Una orden: «menu» (abre o cierra el menú rápido), «atras» (un toque de B) u «opciones» (las de la ventanita). */
+    fun ordenar(o: String) = mensaje(buildJsonObject { put("t", "orden"); put("o", o) })
+
+    /** El círculo de «mantener»: [Mantenido.desdeMs] es su id (la página arranca el círculo una vez por id). */
+    fun mensajeMantener(m: com.aio.entrada.Mantenido?, ahora: Long = System.currentTimeMillis()): JsonObject = buildJsonObject {
+        put("t", "mantener")
+        if (m != null) { put("id", m.desdeMs); put("etiqueta", m.etiqueta); put("ms", m.duracionMs); put("lleva", (ahora - m.desdeMs).coerceIn(0L, m.duracionMs)) }
     }
 
     /** Lo de AIO para la página (objeto JSON). */
-    fun json(): String = buildString {
-        append('{')
-        append("\"on\":true")
-        append(",\"accent\":\"").append(String.format("#%06X", acento and 0xFFFFFF)).append('"')
-        append(",\"menu\":").append(menuAbierto)
-        append(",\"seq\":").append(secuencia)
-        append(",\"cmd\":\"").append(orden).append('"')
-        poster?.let { append(",\"poster\":\"").append(escapar(it)).append('"') }
-        bateria?.let { append(",\"battery\":").append(it) }
-        brillo?.let { append(",\"brightness\":").append(it) }
-        append(",\"skipIntro\":").append(saltarIntro)
-        append(",\"pip\":").append(imagenEnImagenPosible)
-        mantener?.let { m ->
-            // id: cuándo empezó (la página arranca el círculo una vez por id); elapsed: lo que ya llevaba al mandarse
-            val llevaba = (System.currentTimeMillis() - m.desdeMs).coerceIn(0L, m.duracionMs)
-            append(",\"hold\":{\"id\":").append(m.desdeMs).append(",\"label\":\"").append(escapar(m.etiqueta))
-            append("\",\"ms\":").append(m.duracionMs).append(",\"elapsed\":").append(llevaba).append('}')
+    fun json(): String = buildJsonObject {
+        put("acento", String.format("#%06X", acento and 0xFFFFFF))
+        poster?.let { put("poster", it) }
+        bateria?.let { put("bateria", it) }
+        brillo?.let { put("brillo", it) }
+        put("saltarIntro", saltarIntro)
+        put("pip", imagenEnImagenPosible)
+        putJsonObject("ls") {
+            put("disponible", losslessPosible); put("activo", losslessActivo); put("enMenu", losslessEnMenu)
+            put("factor", losslessFactor); put("pausa", losslessEnPausa); put("fps", fps().takeIf { it.isFinite() } ?: 0.0)
         }
-        append(",\"ls\":{")
-        append("\"available\":").append(losslessPosible)
-        append(",\"active\":").append(losslessActivo)
-        append(",\"show\":").append(losslessEnMenu)
-        append(",\"factor\":").append(losslessFactor)
-        append(",\"paused\":").append(losslessEnPausa)
-        fps()?.takeIf { it > 0.0 && it.isFinite() }?.let { append(",\"fps\":").append(String.format(java.util.Locale.ROOT, "%.3f", it)) }
-        append('}')
-        append('}')
-    }
+        extra()
+    }.toString()
 
     /** [controles] (el JSON de Nuvio) con `"aio": [aio]` al final. */
     fun agregarA(controles: String, aio: String): String {
@@ -120,24 +123,15 @@ internal object ReproductorAio {
         return t.dropLast(1) + (if (t.length > 2) "," else "") + "\"aio\":" + aio + "}"
     }
 
-    /** Un evento de la página; true si era de AIO. */
+    /** Un evento de la página o de mpv; true si era de AIO. */
     fun evento(tipo: String, valor: Double): Boolean {
-        if (!tipo.startsWith("aio")) return false
-        if (tipo == "aioMenu") menuAbierto = valor != 0.0
-        alEvento(tipo, valor)
-        return true
-    }
-
-    private fun escapar(s: String): String = buildString {
-        s.forEach { c ->
-            when (c) {
-                '"' -> append("\\\"")
-                '\\' -> append("\\\\")
-                '\n' -> append("\\n")
-                '\r' -> append("\\r")
-                '\t' -> append("\\t")
-                else -> if (c < ' ') append(String.format("\\u%04x", c.code)) else append(c)
-            }
+        if (!tipo.startsWith("aio") && !tipo.startsWith("mpvReply")) return false
+        val nombre = tipo.substringBefore('|')
+        when (nombre) {
+            "aioMenu" -> menuAbierto = valor != 0.0
+            "aioOpcionesVentanita" -> opcionesVentanita = valor != 0.0
         }
+        alEvento(nombre, tipo.substringAfter('|', ""), valor)
+        return true
     }
 }
