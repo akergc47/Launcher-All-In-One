@@ -20,8 +20,11 @@ import com.aio.ui.Kbd
 import com.aio.ui.Texto
 import com.aio.ui.texto
 
-/** Una pista de abajo: el botón del control y lo que hace. */
-data class Pista(val boton: String, val accion: String)
+/**
+ * Una indicación de abajo: el botón (con el nombre de Xbox: «A», «LB · RB», «↑ ↓», «Mantener L3») y lo que hace.
+ * [destacada]: en negritas, lo propio de lo que está enfocado.
+ */
+data class Pista(val boton: String, val accion: String, val destacada: Boolean = false)
 
 /** Pistas del Inicio con el enfoque en el carrusel, en la fila de botones del juego y en la serie por estrenarse. */
 val PistasInicio = listOf(
@@ -37,8 +40,15 @@ val PistasInicioAviso = listOf(
 val PistasInicioAcciones = listOf(
     Pista("A", "Elegir"), Pista("↑", "Volver a los juegos"), Pista("↓", "Biblioteca"), Pista("Y", "Filtros"),
 )
+val PistasBiblioteca = listOf(
+    Pista("A", "Ver juego"), Pista("X", "Jugar"), Pista("Y", "Filtros"), Pista("LB · RB", "Orden"), Pista("LT · RT", "Pestañas"),
+)
+val PistasEstadisticas = listOf(Pista("A", "Elegir"), Pista("LT · RT", "Pestañas"))
 
-/** Fila de pistas: 12 px, #C9D0DD, 18 entre pistas, 6 entre botón y texto, relleno 10×32, pasa a otra línea si no cabe. */
+/**
+ * Las pistas de siempre, solo para las pantallas de Cine (su diseño no cambia); lo demás usa [BarraBotones].
+ * Fila de pistas: 12 px, #C9D0DD, 18 entre pistas, 6 entre botón y texto, relleno 10×32, pasa a otra línea si no cabe.
+ */
 @Composable
 fun FilaPistas(
     pistas: List<Pista>,

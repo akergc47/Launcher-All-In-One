@@ -1132,10 +1132,14 @@ class MotorMusicaReal(
         )
     }
 
-    @Composable override fun vistaLiberar(tipo: TipoLiberar): List<ElementoLiberable> {
+    /** La última lista de [vistaLiberar] y con qué se armó: leer cuánto ocupa cada archivo cuesta. */
+    private var liberables: Pair<List<Any>, List<ElementoLiberable>>? = null
+
+    override fun vistaLiberar(tipo: TipoLiberar): List<ElementoLiberable> {
         val d = datos
-        val ver = versionDisco
-        return remember(d, ver, tipo) {
+        val con = listOf(d, versionDisco, tipo)
+        liberables?.let { if (it.first == con) return it.second }
+        return run {
             val bajadas = d.canciones.values.filter { it.archivo != null }
             fun bytes(g: CancionGuardada) = g.archivo?.let { File(it).length() } ?: g.bytes
             when (tipo) {
@@ -1155,7 +1159,7 @@ class MotorMusicaReal(
                 }
                 TipoLiberar.Todo -> listOf(ElementoLiberable("todo", "Todo", "Canciones, portadas, letras y caché", bajadas.sumOf(::bytes), bajadas.size))
             }.sortedByDescending { it.bytes }
-        }
+        }.also { liberables = con to it }
     }
 
     override fun liberar(tipo: TipoLiberar, ids: Collection<String>) {

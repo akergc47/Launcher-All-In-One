@@ -54,6 +54,7 @@ import com.aio.ui.absolutoCss
 import com.aio.ui.fondoMovilCss
 import com.aio.ui.pesoCss
 import com.aio.ui.tarjeta
+import com.aio.ui.degradadoLinealCss
 import com.aio.ui.texto
 import com.aio.entrada.accion
 
@@ -74,100 +75,54 @@ data class AjustesApariencia(
 
 private val NombresNivel = listOf("Baja", "Media", "Alta")
 
-/**
- * La página «Efecto de vidrio» (diseno/ilustraciones/AjustesApariencia.dc.html): los cuatro efectos, la
- * intensidad y el tinte, una vista previa con dos capas flotantes sobre un fondo que se mueve y a qué capas se
- * aplica. (El «Ahorro» de la ilustración se quitó: nada lo usaba.)
- */
-@Composable
-fun PaginaApariencia(ajustes: AjustesApariencia, alCambiar: (AjustesApariencia) -> Unit = {}) {
-    val acento = LocalAioTema.current.acento
-    EtiquetaGrupo("Capas flotantes")
-    RejillaCss(4, separacion = 10.dp, estirar = true) {
-        for (e in EfectoCapas.entries) {
-            val elegido = e == ajustes.efecto
-            val forma = RoundedCornerShape(14.dp)
-            ColumnaCss(
-                Modifier.accion("efecto:$e", 14.dp) { alCambiar(ajustes.copy(efecto = e)) }
-                    .clip(forma).background(if (elegido) AioColores.Boton else AioColores.Tarjeta)
-                    .border(2.dp, if (elegido) acento else AioColores.BordeTarjeta, forma).padding(2.dp).padding(12.dp),
-                separacion = 6.dp,
-            ) {
-                Texto(e.nombre, texto(14.sp, FontWeight.ExtraBold))
-                Texto(e.descripcion, texto(12.sp, color = AioColores.Apagado))
-            }
-        }
-    }
-    FilaCss(separacion = 18.dp, envolver = true) {
-        GrupoChipsAjuste("Intensidad", NombresNivel, ajustes.nivel.ordinal) { alCambiar(ajustes.copy(nivel = NivelVidrio.entries[it])) }
-        GrupoChipsAjuste("Tinte", TinteCapas.entries.map { it.nombre }, ajustes.tinte.ordinal) { alCambiar(ajustes.copy(tinte = TinteCapas.entries[it])) }
-    }
-    VistaCapas(ajustes)
-    ColumnaCss(separacion = 8.dp) {
-        EtiquetaGrupo("Se aplica a")
-        FilaCss(separacion = 8.dp, envolver = true) {
-            for (c in CapaConEfecto.entries) {
-                val activa = c in ajustes.aplicaA
-                FilaCss(
-                    Modifier.accion("aplica:$c", 12.dp) {
-                        alCambiar(ajustes.copy(aplicaA = if (activa) ajustes.aplicaA - c else ajustes.aplicaA + c))
-                    }.clip(RoundedCornerShape(12.dp)).background(AioColores.Tarjeta).padding(vertical = 8.dp, horizontal = 12.dp),
-                    separacion = 8.dp,
-                ) {
-                    Interruptor(activa)
-                    Texto(c.nombre, texto(12.sp), sinCorte = true)
-                }
-            }
-        }
-    }
+/** Efecto de vidrio: qué efecto llevan las capas flotantes, su intensidad, su tinte y a cuáles se les pone. */
+fun apartadoEfecto(ajustes: AjustesApariencia, alCambiar: (AjustesApariencia) -> Unit = {}): ContenidoPagina {
+    val conVidrio = ajustes.efecto != EfectoCapas.Solido
+    return ContenidoPagina(
+        listOf(
+            grupo(
+                "Efecto de vidrio",
+                uno("efecto", "Efecto de vidrio", "Cómo se ven las capas que flotan sobre lo demás, como los avisos.", EfectoCapas.entries, ajustes.efecto, { it.nombre }, detalle = { it.descripcion }) { alCambiar(ajustes.copy(efecto = it)) },
+                uno("intensidad", "Intensidad del efecto", "Cuánto se desenfoca y se aclara lo de atrás.", NivelVidrio.entries, ajustes.nivel, { NombresNivel[it.ordinal] }, conVidrio) { alCambiar(ajustes.copy(nivel = it)) },
+                uno("tinte", "Tinte del efecto", "El color que toma el vidrio.", TinteCapas.entries, ajustes.tinte, { it.nombre }, conVidrio) { alCambiar(ajustes.copy(tinte = it)) },
+                *CapaConEfecto.entries.map { c ->
+                    si("aplica:${c.name}", "Efecto en ${c.nombre.lowercase()}", "Apagado, esa capa va en color sólido.", c in ajustes.aplicaA) { on -> alCambiar(ajustes.copy(aplicaA = if (on) ajustes.aplicaA + c else ajustes.aplicaA - c)) }
+                }.toTypedArray(),
+            ),
+        ),
+        vistas = mapOf(
+            "efecto" to { i -> VistaCapas(i?.let { ajustes.copy(efecto = EfectoCapas.entries[it]) } ?: ajustes) },
+            "intensidad" to { i -> VistaCapas(i?.let { ajustes.copy(nivel = NivelVidrio.entries[it]) } ?: ajustes) },
+            "tinte" to { i -> VistaCapas(i?.let { ajustes.copy(tinte = TinteCapas.entries[it]) } ?: ajustes) },
+            "aplica:Notificaciones" to { _ -> VistaCapas(ajustes) },
+        ),
+    )
 }
 
-/** Grupo con su título en mayúsculas y chips (elegido en blanco con letra 800). */
-@Composable
-private fun GrupoChipsAjuste(nombre: String, opciones: List<String>, elegida: Int, alElegir: (Int) -> Unit) {
-    ColumnaCss(separacion = 8.dp) {
-        EtiquetaGrupo(nombre)
-        FilaCss(separacion = 6.dp, envolver = true) {
-            opciones.forEachIndexed { i, o ->
-                val activa = i == elegida
-                Boton(
-                    Modifier.accion("chip:$nombre:$i", 999.dp) { alElegir(i) },
-                    fondo = if (activa) Color(0xFFF2F4F8) else AioColores.Boton,
-                    forma = RoundedCornerShape(999.dp),
-                    relleno = PaddingValues(vertical = 7.dp, horizontal = 13.dp),
-                    clase = "chip",
-                ) {
-                    Texto(o, texto(13.sp, if (activa) FontWeight.ExtraBold else FontWeight.Medium, if (activa) Color(0xFF0B0D12) else AioColores.TextoSecundario), sinCorte = true)
-                }
-            }
-        }
-    }
-}
-
-/** El fondo de la vista previa: degradado de 125° que se mueve (como «.anim-cov») y cinco portadas. */
+/** El fondo de la vista previa: degradado de 125° y cinco portadas. */
 @Composable
 private fun FondoVistaCapas(modifier: Modifier) {
     CajaCss(
-        modifier.fondoMovilCss(
+        modifier.background(degradadoLinealCss(
             125f,
             0f to Color(0xFFE5484D), 0.25f to Color(0xFFF5A524), 0.55f to Color(0xFF2F7BFF), 0.8f to Color(0xFF7C5CFF), 1f to Color(0xFF3FCF8E),
-        ),
+        )),
     ) {
-        FilaCss(Modifier.absolutoCss(izquierda = 24.dp, arriba = 24.dp), separacion = 12.dp) {
+        FilaCss(Modifier.absolutoCss(izquierda = 18.dp, arriba = 10.dp), separacion = 10.dp) {
             for (c in listOf(Color(0xFF7A2E2E), Color(0xFF2E4A7A), Color(0xFF3D2E7A), Color(0xFF2E6B5A), Color(0xFF7A5A2E))) {
-                Box(Modifier.size(92.dp, 130.dp).clip(RoundedCornerShape(12.dp)).background(c))
+                Box(Modifier.size(58.dp, 82.dp).clip(RoundedCornerShape(12.dp)).background(c))
             }
         }
     }
 }
 
-/** La vista previa de 430 de alto (radio 22) con un aviso y el mini reproductor. */
+/** La vista previa: un aviso sobre un fondo de colores (quieto y chico: solo se ve en la ayuda). */
 @Composable
 private fun VistaCapas(a: AjustesApariencia) {
     val densidad = LocalDensity.current
     var posicion by remember { mutableStateOf(DpOffset.Zero) }
     var tamano by remember { mutableStateOf(DpSize.Zero) }
-    val forma = RoundedCornerShape(22.dp)
+    val forma = RoundedCornerShape(20.n)
     // lo que las capas desenfocan detrás de sí: el mismo fondo, en coordenadas de la ventana
     val fondo = remember(posicion, tamano) {
         FondoCompartido(DpSize(posicion.x + tamano.width, posicion.y + tamano.height)) {
@@ -178,7 +133,7 @@ private fun VistaCapas(a: AjustesApariencia) {
     }
     CompositionLocalProvider(LocalFondoCompartido provides fondo) {
         CajaCss(
-            Modifier.fillMaxWidth().height(430.dp).onGloballyPositioned { c ->
+            Modifier.fillMaxSize().onGloballyPositioned { c ->
                 with(densidad) {
                     c.positionInRoot().let { posicion = DpOffset(it.x.toDp(), it.y.toDp()) }
                     tamano = DpSize(c.size.width.toDp(), c.size.height.toDp())
@@ -186,34 +141,12 @@ private fun VistaCapas(a: AjustesApariencia) {
             }.clip(forma),
         ) {
             FondoVistaCapas(Modifier.absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp))
-            // aviso de control conectado (arriba a la derecha)
-            CapaFlotante(Modifier.absolutoCss(derecha = 22.dp, arriba = 22.dp, ancho = 340.dp), a.efecto, a.nivel, a.tinte) {
+            CapaFlotante(Modifier.absolutoCss(izquierda = 24.dp, derecha = 24.dp, arriba = 44.dp), a.efecto, a.nivel, a.tinte) {
                 FilaCss(Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 14.dp), separacion = 12.dp) {
                     AioIcono(AioIconos.Juegos, AioColores.Texto, 24.dp)
                     ColumnaCss {
                         Texto("DualSense conectado", texto(14.sp, FontWeight.ExtraBold), sinCorte = true)
                         Texto("USB-C · batería 70 %", texto(12.sp, color = AioColores.Texto.copy(alpha = 0.85f)), sinCorte = true)
-                    }
-                }
-            }
-            // mini reproductor (abajo a la derecha)
-            CapaFlotante(Modifier.absolutoCss(derecha = 22.dp, abajo = 22.dp, ancho = 340.dp), a.efecto, a.nivel, a.tinte) {
-                ColumnaCss(Modifier.fillMaxWidth().padding(14.dp), separacion = 10.dp) {
-                    FilaCss(separacion = 12.dp) {
-                        Box(Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF2E4A7A)))
-                        ColumnaCss(Modifier.pesoCss()) {
-                            Texto("Luces de neón", texto(14.sp, FontWeight.ExtraBold), sinCorte = true)
-                            Texto("Los Satélites", texto(12.sp, color = AioColores.Texto.copy(alpha = 0.85f)), sinCorte = true)
-                        }
-                        AioIcono(AioIconos.Cerrar, AioColores.Texto, 16.dp)
-                    }
-                    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.25f))) {
-                        Box(Modifier.fillMaxWidth(0.43f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White))
-                    }
-                    FilaCss(Modifier.fillMaxWidth(), separacion = 18.dp, justificar = Justificar.Centro) {
-                        AioIcono(AioIconos.Anterior, AioColores.Texto, 18.dp)
-                        AioIcono(AioIconos.Pausa, AioColores.Texto, 20.dp)
-                        AioIcono(AioIconos.Siguiente, AioColores.Texto, 18.dp)
                     }
                 }
             }

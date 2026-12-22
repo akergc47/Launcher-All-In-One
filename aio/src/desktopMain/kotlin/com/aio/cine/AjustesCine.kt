@@ -3,7 +3,7 @@ package com.aio.cine
 import androidx.compose.ui.graphics.vector.ImageVector
 
 /*
- * Configuración › Cine: las páginas (en el orden del menú de AjustesCine.dc.html) y las filas que las forman.
+ * Las filas de Configuración (todas las secciones usan las mismas) y las páginas de Configuración › Cine: las páginas (en el orden del menú de AjustesCine.dc.html) y las filas que las forman.
  * El motor de Cine arma las filas leyendo sus repositorios; cada acción escribe en ellos. La interfaz
  * (configuracion/PaginasCine.kt) solo las dibuja.
  */
@@ -77,6 +77,8 @@ data class FilaOpciones(
     val elegida: Int,
     override val activa: Boolean = true,
     override val icono: ImageVector? = null,
+    /** Lo que distingue a cada opción (vacía: no hace falta explicarlas). */
+    val detalles: List<String> = emptyList(),
     val elegir: (Int) -> Unit,
 ) : FilaCineAjuste()
 
@@ -151,8 +153,80 @@ data class FilaElemento(
     val renombrar: ((String) -> Unit)? = null,
 ) : FilaCineAjuste()
 
+// ───────────── Las que solo usa el resto de Configuración (y sus paneles)
+
+/** Cómo se lee el valor de una fila: normal, bien (verde), mal (rojo) o de aviso (ámbar). */
+enum class TonoFila { Normal, Bien, Mal, Aviso }
+
+/** Un número entre [minimo] y [maximo] con su barra; ← → lo cambian de [paso] en [paso]. */
+data class FilaBarra(
+    override val clave: String,
+    override val titulo: String,
+    override val explicacion: String,
+    val valor: Int,
+    val minimo: Int = 0,
+    val maximo: Int = 100,
+    val paso: Int = 10,
+    override val activa: Boolean = true,
+    override val icono: ImageVector? = null,
+    val cambiar: (Int) -> Unit,
+) : FilaCineAjuste()
+
+/**
+ * Algo con más pasos (una clave, una fuente, liberar espacio): A abre un panel con las filas de [contenido] y, arriba de
+ * ellas, [cuerpo]. [valor]: lo que se lee a la derecha.
+ */
+data class FilaPanel(
+    override val clave: String,
+    override val titulo: String,
+    override val explicacion: String,
+    val valor: String = "",
+    val tono: TonoFila = TonoFila.Normal,
+    override val activa: Boolean = true,
+    override val icono: ImageVector? = null,
+    val cuerpo: (@androidx.compose.runtime.Composable () -> Unit)? = null,
+    val contenido: () -> List<GrupoCineAjustes>,
+) : FilaCineAjuste()
+
+/** Una opción que se marca (las de una lista). [unica]: se elige una sola (redonda en lugar de cuadrada). */
+data class FilaMarca(
+    override val clave: String,
+    override val titulo: String,
+    override val explicacion: String,
+    val marcada: Boolean,
+    val unica: Boolean = false,
+    val valor: String = "",
+    override val activa: Boolean = true,
+    override val icono: ImageVector? = null,
+    val alternar: () -> Unit,
+) : FilaCineAjuste()
+
+/** Una caja para escribir dentro de un panel (con el control abre el teclado en pantalla). */
+data class FilaCampo(
+    override val clave: String,
+    override val titulo: String,
+    val valor: String,
+    val ejemplo: String = "",
+    val secreto: Boolean = false,
+    override val explicacion: String = "",
+    override val icono: ImageVector? = null,
+    val escribir: (String) -> Unit,
+) : FilaCineAjuste()
+
+/** Un botón del control ([botones], como los escribe una pista) y lo que hace; con [hacer] se puede cambiar. */
+data class FilaMando(
+    override val clave: String,
+    override val titulo: String,
+    override val explicacion: String,
+    val botones: String,
+    val accion: String = "",
+    override val activa: Boolean = true,
+    override val icono: ImageVector? = null,
+    val hacer: (() -> Unit)? = null,
+) : FilaCineAjuste()
+
 /** Un grupo (título en mayúsculas, sus filas y una nota debajo). */
 data class GrupoCineAjustes(val titulo: String, val filas: List<FilaCineAjuste>, val nota: String? = null)
 
-/** Las claves de Configuración › Cuentas y claves que Cine usa (vacío: no hay). */
+/** Las claves de Configuración › Cuentas que Cine usa (vacío: no hay). */
 data class ClavesCine(val tmdb: String = "", val mdblist: String = "", val torbox: String = "", val realDebrid: String = "")

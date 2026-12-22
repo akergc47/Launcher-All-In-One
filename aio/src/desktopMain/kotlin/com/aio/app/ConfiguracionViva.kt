@@ -4,14 +4,17 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -24,13 +27,13 @@ import androidx.compose.ui.input.key.nativeKeyCode
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
+import com.aio.cine.PaginaCine
+import com.aio.configuracion.ContenidoPagina
 import com.aio.configuracion.GrupoAjustes
-import com.aio.configuracion.MarcoConfiguracion
 import com.aio.configuracion.NavegacionAjustes
 import com.aio.configuracion.PaginaAjustes
-import com.aio.configuracion.buscarAjustes
+import com.aio.configuracion.seccionDeAjustes
 import com.aio.entrada.Boton
-import com.aio.entrada.LocalMapaEnfoque
 import com.aio.entrada.ManejarEntrada
 import com.aio.entrada.TipoEvento
 import com.aio.shell.Seccion
@@ -39,15 +42,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /*
- * Configuración con lo de verdad: el marco (barra de grupos, lista de páginas, página, camino, buscador y pistas) con
- * [NavegacionAjustes], y cada página con sus datos y acciones reales. Aparte de AppAio para no alargar su composición.
+ * Configuración con lo de verdad: la lista de [NavegacionAjustes] y, aquí, quién le pone las filas. Cada apartado se arma en
+ * su propio pedacito de composición ([Publicar]): cuando algo cambia, solo se vuelve a armar el suyo. Los que no hacen falta
+ * para lo primero que se ve llegan en los cuadros siguientes, y lo que cuesta calcular espera a que se llegue ahí.
  */
 
-/** Los grupos que se ven: Música y Cine solo si están en esta compilación. */
+/** Las secciones que se ven: Música y Cine solo si están en esta compilación. */
 internal fun gruposVisibles(hayMusica: Boolean, hayCine: Boolean): List<GrupoAjustes> =
     GrupoAjustes.entries.filter { (it != GrupoAjustes.Musica || hayMusica) && (it != GrupoAjustes.Cine || hayCine) }
 
-/** Configuración entera: el enfoque por niveles (B regresa un nivel; en la barra de grupos, cierra), el buscador y la página. */
+/** Configuración entera. */
 @Composable
 internal fun PantallaConfiguracion(
     estado: EstadoAio,
@@ -61,122 +65,117 @@ internal fun PantallaConfiguracion(
 ) {
     val nav = estado.ajustes
     val grupos = gruposVisibles(musica != null, cine != null)
-    val resultados = remember(nav.consulta, grupos) { buscarAjustes(nav.consulta, grupos) }
+    androidx.compose.runtime.remember(nav, grupos) { nav.grupos = grupos; nav.olvidarVistos(); true }
+    nav.alIrFuera = { estado.seccion = Seccion.Cine; estado.encima = Encima.Nada; estadoCine.abrir(com.aio.cine.PantallaCine.Complementos) }
     val focoRaiz = LocalFocoRaiz.current
-    ManejarEntrada { e -> nav.manejar(e, grupos, resultados) { estado.encima = Encima.Nada } }
-    // el resaltado del ajuste al que llevó el buscador se apaga solo
-    LaunchedEffect(nav.mapa.resaltado) { if (nav.mapa.resaltado != null) { kotlinx.coroutines.delay(2500); nav.mapa.resaltado = null } }
-    // si se mueve el enfoque a otro control, deja de resaltarse el de antes
-    LaunchedEffect(nav.mapa.enfocado) { if (nav.mapa.enfocado != nav.mapa.resaltado) nav.mapa.resaltado = null }
-    CompositionLocalProvider(LocalMapaEnfoque provides nav.mapa) {
-        val busqueda: @Composable () -> Unit = {
-            com.aio.configuracion.PanelBusqueda(nav, resultados) { runCatching { focoRaiz?.requestFocus() } }
-        }
-        if (nav.grupo == GrupoAjustes.Cine && cine != null) AjustesCineVivo(estado, motores, cine, estadoCine) { pagina, encima ->
-            MarcoConfiguracion(nav, grupos, busqueda = busqueda, encima = encima, pagina = pagina)
-        }
-        else MarcoConfiguracion(nav, grupos, busqueda = busqueda) {
-            PaginaViva(nav.pagina, estado, abrirEnlace, motores, cine, musica, rutaLibmpv, probarVideo)
-        }
+    ManejarEntrada { e -> nav.manejar(e) { estado.encima = Encima.Nada } }
+    // el resaltado del ajuste al que se llegó por nombre se apaga solo
+    LaunchedEffect(nav.resaltado) { if (nav.resaltado != null) { kotlinx.coroutines.delay(2500); nav.resaltado = null } }
+    // los paneles no se quedan abiertos para la próxima vez
+    androidx.compose.runtime.DisposableEffect(nav) { onDispose { nav.paneles.clear() } }
+    Box {
+        Apartados(nav, estado, abrirEnlace, motores, cine, estadoCine, musica, rutaLibmpv, probarVideo)
+        com.aio.configuracion.PantallaAjustes(nav) { runCatching { focoRaiz?.requestFocus() } }
+        if (cine != null) estadoCine.aviso?.let { com.aio.cine.AvisoCine(it) { estadoCine.aviso = null } }
     }
 }
 
-/** La página [p] con lo de verdad. */
+/** Arma un apartado y se lo pasa a la lista. */
 @Composable
-private fun PaginaViva(
-    p: PaginaAjustes,
-    estado: EstadoAio,
-    abrirEnlace: (String) -> Unit,
-    motores: MotoresJuegos,
-    cine: com.aio.cine.MotorCine?,
-    musica: com.aio.musica.MotorMusica?,
-    rutaLibmpv: () -> String?,
-    probarVideo: (java.io.File) -> Unit,
+private fun Publicar(nav: NavegacionAjustes, pagina: Any, contenido: @Composable () -> ContenidoPagina) {
+    val c = contenido()
+    SideEffect { nav.publicar(pagina, c) }
+}
+
+@Composable
+private fun Apartados(
+    nav: NavegacionAjustes, estado: EstadoAio, abrirEnlace: (String) -> Unit, motores: MotoresJuegos, cine: com.aio.cine.MotorCine?,
+    estadoCine: com.aio.cine.EstadoCine, musica: com.aio.musica.MotorMusica?, rutaLibmpv: () -> String?, probarVideo: (java.io.File) -> Unit,
 ) {
-    when (p.grupo) {
-        GrupoAjustes.PantallaSonido -> PaginaPantallaSonido(p, estado, motores, rutaLibmpv, probarVideo)
-        GrupoAjustes.Controles -> PaginaControlesAtajos(p, estado, cine)
-        GrupoAjustes.Juegos -> PaginaJuegosViva(p, estado, motores)
-        GrupoAjustes.Musica -> if (musica != null) com.aio.musica.PaginaAjustesMusica(musica, p.musica)
-        GrupoAjustes.Cine -> {}
-        GrupoAjustes.Cuentas -> CompositionLocalProvider(com.aio.configuracion.LocalUsosDeClaves provides usosDeClaves(cine)) {
-            com.aio.configuracion.PaginaClavesViva(abrirEnlace, estado.ajustes.claveAbierta ?: com.aio.configuracion.ServicioClave.SteamGridDB) {
-                cine?.ponerClaves(clavesDeCine())
+    // primero la sección que se pidió; las demás, dos apartados por cuadro
+    val primera = remember { nav.grupo }
+    var cuantos by remember { mutableIntStateOf(0) }
+    val orden = remember(cine, musica) { (PaginaAjustes.entries.filter { it.grupo != GrupoAjustes.Musica } + (if (cine != null) PaginaCine.entries else emptyList<Any>())).sortedBy { it.seccionDeAjustes != primera } }
+    val juntos = remember(orden) { if (primera == GrupoAjustes.Cine) 0 else orden.count { it.seccionDeAjustes == primera } }
+    LaunchedEffect(orden) { while (juntos + cuantos < orden.size) { withFrameNanos { }; cuantos += 2 } }
+    val pedido = remember { nav.claveEnfocada.pagina }
+    orden.forEachIndexed { i, p ->
+        if (i < juntos + cuantos || p == pedido) key(p) {
+            Publicar(nav, p) {
+                when (p) {
+                    is PaginaCine -> if (p == PaginaCine.SesentaFps) sesentaFpsVivo(estado, motores, cine!!, estadoCine) else ContenidoPagina(cine!!.ajustes(p))
+                    else -> apartadoVivo(p as PaginaAjustes, estado, abrirEnlace, motores, cine, musica, rutaLibmpv, probarVideo)
+                }
             }
         }
-        GrupoAjustes.SistemaDatos -> when (p) {
-            PaginaAjustes.InicioWindows -> PaginaInicioConWindowsViva()
-            PaginaAjustes.Carpetas -> PaginaCarpetasViva(estado, motores, musica)
-            else -> PaginaRespaldoViva(estado)
+    }
+    if (musica != null) PublicarMusica(nav, musica)
+}
+
+/** Música da todos sus apartados juntos (salen de la misma lectura del motor). */
+@Composable
+private fun PublicarMusica(nav: NavegacionAjustes, musica: com.aio.musica.MotorMusica) {
+    val todos = com.aio.musica.apartadosMusica(musica)
+    SideEffect { todos.forEach { (p, c) -> nav.publicar(p, c) } }
+}
+
+/** El apartado [p] con lo de verdad. */
+@Composable
+private fun apartadoVivo(
+    p: PaginaAjustes, estado: EstadoAio, abrirEnlace: (String) -> Unit, motores: MotoresJuegos, cine: com.aio.cine.MotorCine?,
+    musica: com.aio.musica.MotorMusica?, rutaLibmpv: () -> String?, probarVideo: (java.io.File) -> Unit,
+): ContenidoPagina {
+    val preferencias = motores.preferencias
+    return when (p) {
+        PaginaAjustes.Aspecto -> aspectoVivo(estado)
+        PaginaAjustes.Sonidos -> com.aio.configuracion.apartadoSonidos(preferencias, motores.carpetaSonidos.toString()) {
+            runCatching { java.awt.Desktop.getDesktop().open(motores.carpetaSonidos.toFile()) }
         }
+        PaginaAjustes.Notificaciones -> com.aio.configuracion.apartadoNotificaciones(estado.avisos) { estado.guardar() }
+        PaginaAjustes.Efecto -> com.aio.configuracion.apartadoEfecto(estado.apariencia) { estado.apariencia = it; estado.guardar() }
+        PaginaAjustes.VideoInicio -> videoInicioVivo(estado, estado.ajustes.visto(p), rutaLibmpv, probarVideo)
+        PaginaAjustes.Control -> controlVivo(estado, cine?.admiteImagenEnImagen == true)
+        PaginaAjustes.Teclado -> tecladoVivo(estado)
+        PaginaAjustes.Puntero -> punteroVivo(estado)
+        PaginaAjustes.Biblioteca -> com.aio.configuracion.apartadoBiblioteca(
+            preferencias, com.aio.juegos.AnimacionesInicio.first { it.n == preferencias.animacionInicio }.nombre,
+        ) { estado.encima = Encima.AnimacionInicio }
+        PaginaAjustes.Tiendas -> tiendasVivas(motores)
+        PaginaAjustes.Fuentes -> fuentesVivas(estado, motores)
+        PaginaAjustes.AlJugar -> alJugarVivo(estado, motores)
+        PaginaAjustes.Horas -> com.aio.configuracion.apartadoHoras(preferencias)
+        PaginaAjustes.Claves -> com.aio.configuracion.clavesVivas(usosDeClaves(cine), abrirEnlace) { cine?.ponerClaves(clavesDeCine()) }
+        PaginaAjustes.InicioWindows -> inicioConWindowsVivo()
+        PaginaAjustes.Carpetas -> carpetasVivas(estado, motores, musica)
+        PaginaAjustes.Respaldo -> respaldoVivo(estado)
+        PaginaAjustes.MusicaAspecto, PaginaAjustes.MusicaReproduccion, PaginaAjustes.MusicaDescargas, PaginaAjustes.MusicaLetras,
+        PaginaAjustes.MusicaPc, PaginaAjustes.MusicaCuenta, PaginaAjustes.MusicaMini,
+        -> ContenidoPagina(emptyList()) // los pone PublicarMusica
     }
 }
 
 @Composable
-private fun PaginaPantallaSonido(p: PaginaAjustes, estado: EstadoAio, motores: MotoresJuegos, rutaLibmpv: () -> String?, probarVideo: (java.io.File) -> Unit) {
-    when (p) {
-        PaginaAjustes.Aspecto -> PaginaAspectoViva(estado)
-        PaginaAjustes.Sonidos -> com.aio.configuracion.PaginaSonidosMovimiento(
-            motores.preferencias,
-            carpetaSonidos = motores.carpetaSonidos.toString(),
-            acciones = com.aio.configuracion.AccionesAjustesJuegos(
-                alAbrirSonidos = { runCatching { java.awt.Desktop.getDesktop().open(motores.carpetaSonidos.toFile()) } },
-            ),
-        )
-        PaginaAjustes.Notificaciones -> PaginaNotificacionesViva(estado)
-        PaginaAjustes.Efecto -> com.aio.configuracion.PaginaApariencia(estado.apariencia) { estado.apariencia = it; estado.guardar() }
-        else -> PaginaVideoInicioViva(estado, rutaLibmpv, probarVideo)
-    }
-}
-
-@Composable
-private fun PaginaControlesAtajos(p: PaginaAjustes, estado: EstadoAio, cine: com.aio.cine.MotorCine?) {
-    when (p) {
-        PaginaAjustes.Control -> PaginaControlesViva(estado, cine?.admiteImagenEnImagen == true)
-        PaginaAjustes.Teclado -> PaginaTecladoViva(estado)
-        else -> PaginaPunteroViva(estado)
-    }
-}
-
-@Composable
-private fun PaginaJuegosViva(p: PaginaAjustes, estado: EstadoAio, motores: MotoresJuegos) {
-    when (p) {
-        PaginaAjustes.Biblioteca -> com.aio.configuracion.PaginaBibliotecaPortadas(
-            motores.preferencias,
-            animacionInicio = com.aio.juegos.AnimacionesInicio.first { it.n == motores.preferencias.animacionInicio }.nombre,
-            acciones = com.aio.configuracion.AccionesAjustesJuegos(alAnimacionInicio = { estado.encima = Encima.AnimacionInicio }),
-        )
-        PaginaAjustes.Tiendas -> PaginaTiendasViva(motores)
-        PaginaAjustes.Fuentes -> PaginaFuentesViva(estado, motores)
-        PaginaAjustes.AlJugar -> PaginaMientrasJuegasViva(estado, motores)
-        else -> com.aio.configuracion.PaginaHorasCalificaciones(motores.preferencias)
-    }
-}
-
-@Composable
-private fun PaginaTiendasViva(motores: MotoresJuegos) {
+private fun tiendasVivas(motores: MotoresJuegos): ContenidoPagina {
     val b = motores.biblioteca
     val tiendas = remember(b.juegos, b.tiendasEncontradas) { infoTiendas(b) }
-    com.aio.configuracion.PaginaTiendas(
-        motores.preferencias, tiendas, b.estadoBusqueda ?: if (b.buscando) "Buscando…" else null,
-        com.aio.configuracion.AccionesMasJuegos(alBuscarAhora = { if (motores.enLinea) b.buscarEnTiendas() }),
-    )
+    return com.aio.configuracion.apartadoTiendas(motores.preferencias, tiendas, b.estadoBusqueda ?: if (b.buscando) "Buscando…" else null) { if (motores.enLinea) b.buscarEnTiendas() }
 }
 
 /** Mientras juegas; «Atajo de Lossless Scaling» espera la combinación nueva (Esc o B cancelan). */
 @Composable
-private fun PaginaMientrasJuegasViva(estado: EstadoAio, motores: MotoresJuegos) {
+private fun alJugarVivo(estado: EstadoAio, motores: MotoresJuegos): ContenidoPagina {
     val p = motores.preferencias
     val g = estado.generales
     val (capturando, capturar) = capturaDeAtajo(motores)
+    val visto = estado.ajustes.visto(PaginaAjustes.AlJugar)
     // lo que dice la detección (se vuelve a leer al cambiar la ruta); buscar en carpetas es lento: fuera del hilo de la pantalla
     var deteccion by remember { mutableStateOf("Buscando Lossless Scaling…") }
-    LaunchedEffect(p.rutaLossless) {
-        deteccion = withContext(Dispatchers.IO) { com.aio.reproduccion.LosslessScaling.resumenDeteccion(p.rutaLossless.ifBlank { null }) }
+    LaunchedEffect(p.rutaLossless, visto) {
+        if (visto) deteccion = withContext(Dispatchers.IO) { com.aio.reproduccion.LosslessScaling.resumenDeteccion(p.rutaLossless.ifBlank { null }) }
     }
-    com.aio.configuracion.PaginaMientrasJuegas(
+    return com.aio.configuracion.apartadoAlJugar(
         p, textoAtajo(p.atajoLossless), capturando, g.prioridadBajaEnJuego,
-        com.aio.configuracion.AccionesMasJuegos(
+        com.aio.configuracion.AccionesAlJugar(
             alCambiarAtajo = capturar,
             alBuscarLossless = { elegirLossless(p.rutaLossless)?.let { p.rutaLossless = it } },
             alQuitarRutaLossless = { p.rutaLossless = "" },
@@ -186,46 +185,25 @@ private fun PaginaMientrasJuegasViva(estado: EstadoAio, motores: MotoresJuegos) 
     )
 }
 
-/** Configuración › Cine con lo vivo: los ajustes del motor, el atajo, el video de prueba y Lossless Scaling, dentro del [marco]. */
+/** Cine › 60 FPS: el atajo, el video de prueba y Lossless Scaling. */
 @Composable
-private fun AjustesCineVivo(
-    estado: EstadoAio,
-    motores: MotoresJuegos,
-    cine: com.aio.cine.MotorCine,
-    estadoCine: com.aio.cine.EstadoCine,
-    marco: @Composable (pagina: @Composable () -> Unit, encima: @Composable () -> Unit) -> Unit,
-) {
-    val nav = estado.ajustes
-    val pagina = nav.paginaCine
-    val grupos = androidx.compose.runtime.key(pagina) { cine.ajustes(pagina) }
+private fun sesentaFpsVivo(estado: EstadoAio, motores: MotoresJuegos, cine: com.aio.cine.MotorCine, estadoCine: com.aio.cine.EstadoCine): ContenidoPagina {
     val alcance = rememberCoroutineScope()
     val (capturando, capturar) = capturaDeAtajo(motores)
-    fun aCine() { estado.seccion = Seccion.Cine; estado.encima = Encima.Nada }
-    com.aio.configuracion.PantallaAjustesCine(
-        pagina, grupos, motores.preferencias, textoAtajo(motores.preferencias.atajoLossless), capturando,
-        com.aio.configuracion.AccionesAjustesCine(
-            alElegirPagina = { nav.elegirPaginaCine(it); nav.nivel = com.aio.configuracion.NivelAjustes.Paginas },
-            alAbrirComplementos = { aCine(); estadoCine.abrir(com.aio.cine.PantallaCine.Complementos) },
-            sesentaFps = com.aio.configuracion.AccionesSesentaFps(
-                alCambiarAtajo = capturar,
-                alProbar = {
-                    val clave = cine.videoDePrueba()
-                    if (clave == null) estadoCine.aviso = "No se pudo abrir el video de prueba."
-                    else { aCine(); estadoCine.abrir(com.aio.cine.PantallaCine.Reproductor(clave)) }
-                },
-                alAbrirLossless = {
-                    alcance.launch {
-                        estadoCine.aviso = com.aio.reproduccion.LosslessScaling.asegurarAbierto() ?: "Lossless Scaling está abierto."
-                    }
-                },
-            ),
+    return com.aio.configuracion.apartadoSesentaFps(
+        motores.preferencias, textoAtajo(motores.preferencias.atajoLossless), capturando,
+        com.aio.configuracion.AccionesSesentaFps(
+            alCambiarAtajo = capturar,
+            alProbar = {
+                val clave = cine.videoDePrueba()
+                if (clave == null) estadoCine.aviso = "No se pudo abrir el video de prueba."
+                else { estado.seccion = Seccion.Cine; estado.encima = Encima.Nada; estadoCine.abrir(com.aio.cine.PantallaCine.Reproductor(clave)) }
+            },
+            alAbrirLossless = {
+                alcance.launch { estadoCine.aviso = com.aio.reproduccion.LosslessScaling.asegurarAbierto() ?: "Lossless Scaling está abierto." }
+            },
         ),
-    ) { contenido, encima ->
-        marco(contenido) {
-            encima()
-            estadoCine.aviso?.let { com.aio.cine.AvisoCine(it) { estadoCine.aviso = null } }
-        }
-    }
+    )
 }
 
 /** Las tiendas en el orden del primer inicio, con lo que sabe la biblioteca (cuántos juegos, si se encontró). */
@@ -297,7 +275,7 @@ private fun usosDeClaves(cine: com.aio.cine.MotorCine?): Map<com.aio.configuraci
     if (cine?.traeClaveTmdb != true) put(com.aio.configuracion.ServicioClave.Tmdb, "Fichas completas y búsqueda de personas en Cine (AIO no trae una)")
 }
 
-/** Las claves de Cuentas y claves que usa Cine. */
+/** Las claves de Cuentas que usa Cine. */
 internal fun clavesDeCine(): com.aio.cine.ClavesCine {
     val c = runCatching { com.aio.configuracion.AlmacenClaves.cargar() }.getOrDefault(emptyMap())
     fun v(s: com.aio.configuracion.ServicioClave) = c[s]?.valor.orEmpty()
@@ -333,7 +311,8 @@ private fun elegirLossless(actual: String): String? = runCatching {
  * Respaldos y muda la música), abrir cada carpeta, el límite de la caché y liberar espacio.
  */
 @Composable
-private fun PaginaCarpetasViva(estado: EstadoAio, motores: MotoresJuegos, musica: com.aio.musica.MotorMusica?) {
+private fun carpetasVivas(estado: EstadoAio, motores: MotoresJuegos, musica: com.aio.musica.MotorMusica?): ContenidoPagina {
+    val visto = estado.ajustes.visto(PaginaAjustes.Carpetas)
     var version by remember { mutableStateOf(0) }
     var avisoPrincipal by remember { mutableStateOf<String?>(null) }
     var liberando by remember { mutableStateOf(false) }
@@ -344,22 +323,24 @@ private fun PaginaCarpetasViva(estado: EstadoAio, motores: MotoresJuegos, musica
         Triple("Juegos", "Tu biblioteca, portadas elegidas, sonidos y fuentes", raiz),
         Triple("Descargas de juegos", "Donde se guardan los juegos que bajas", java.nio.file.Paths.get(motores.descargas.carpetaJuegos)),
     )
-    val tamanos by produceState(List(rutas.size) { "…" }, version) {
+    // medir carpetas de juegos cuesta: no antes de llegar a este apartado
+    val tamanos by produceState(List(rutas.size) { "…" }, version, visto) {
+        if (!visto) return@produceState
         value = withContext(Dispatchers.IO) {
             rutas.map { (_, _, r) -> (if (java.nio.file.Files.isDirectory(r)) tamanoCarpeta(r) else 0L)?.let { megasOGigas(it) } ?: "—" }
         }
     }
     val limite = motores.ajustes.coverCacheMb
-    val cache by produceState("…", version) {
+    val cache by produceState("…", version, visto) {
+        if (!visto) return@produceState
         value = withContext(Dispatchers.IO) { "${megasOGigas(motores.tamanoImagenes())} de ${megasOGigas(limite * 1_048_576L)}" }
     }
-    com.aio.configuracion.PaginaCarpetas(
+    return com.aio.configuracion.apartadoCarpetas(
         rutas.mapIndexed { i, (t, e, r) -> com.aio.configuracion.CarpetaAio(t, e, r.toString(), tamanos[i]) },
         cache, limite, liberando,
         alAbrir = { i -> runCatching { java.nio.file.Files.createDirectories(rutas[i].third); java.awt.Desktop.getDesktop().open(rutas[i].third.toFile()) } },
-        alCambiarLimite = {
-            val l = com.aio.configuracion.LimitesCache
-            motores.ajustes.coverCacheMb = l[(l.indexOf(limite).coerceAtLeast(0) + 1) % l.size]
+        alCambiarLimite = { mb ->
+            motores.ajustes.coverCacheMb = mb
             version++
             alcance.launch(Dispatchers.IO) {
                 motores.recortarImagenes(motores.ajustes.coverCacheMb * 1_048_576L)

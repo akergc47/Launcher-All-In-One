@@ -12,7 +12,6 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.unit.Density
 import com.aio.configuracion.GrupoAjustes
-import com.aio.configuracion.NivelAjustes
 import com.aio.configuracion.PaginaAjustes
 import com.aio.juegos.EstadoJuegos
 import com.aio.juegos.PestanaJuegos
@@ -77,21 +76,19 @@ class AppAioTest {
             tecla(e, Key.Enter)
             assertEquals(Encima.Configuracion, estado.encima, "Configuración › Pantalla y sonido")
             assertEquals(GrupoAjustes.PantallaSonido, estado.ajustes.grupo)
+            repeat(20) { e.render(0) } // llegan los demás apartados
             tecla(e, Key.E)
-            assertEquals(GrupoAjustes.PantallaSonido, estado.ajustes.grupo, "RB no cambia de grupo de Configuración")
+            assertEquals(GrupoAjustes.Controles, estado.ajustes.grupo, "RB: sección siguiente")
             tecla(e, Key.PageDown)
-            assertEquals(GrupoAjustes.Controles, estado.ajustes.grupo, "RT: grupo siguiente")
-            tecla(e, Key.DirectionDown)
-            repeat(3) { tecla(e, Key.DirectionDown) }
-            assertEquals(PaginaAjustes.Puntero, estado.ajustes.pagina, "la cruceta recorre la lista de páginas")
-            tecla(e, Key.Enter)
-            assertEquals(NivelAjustes.Pagina, estado.ajustes.nivel, "A entra a la página")
-            tecla(e, Key.DirectionDown)
+            assertEquals(PaginaAjustes.Teclado, estado.ajustes.pagina, "RT: apartado siguiente")
+            repeat(2) { tecla(e, Key.DirectionDown) }
+            assertEquals(PaginaAjustes.Puntero, estado.ajustes.pagina, "la cruceta recorre toda la lista, de un apartado a otro")
             guardar(e, "App_Configuracion_enfoque")
-            tecla(e, Key.Escape)
-            assertEquals(NivelAjustes.Paginas, estado.ajustes.nivel, "B vuelve a la lista")
-            tecla(e, Key.Escape)
-            assertEquals(NivelAjustes.Grupos, estado.ajustes.nivel, "B vuelve a la barra de grupos")
+            val antes = estado.controles.punteroActivo
+            tecla(e, Key.Enter)
+            assertEquals(!antes, estado.controles.punteroActivo, "A cambia el interruptor")
+            tecla(e, if (antes) Key.DirectionRight else Key.DirectionLeft)
+            assertEquals(antes, estado.controles.punteroActivo, "← y → también")
             tecla(e, Key.Escape)
             assertEquals(Encima.Nada, estado.encima, "B cierra Configuración")
         } finally { e.close() }
@@ -165,10 +162,9 @@ class AppAioTest {
         val e = escena(estado, registro)
         try {
             e.render(0)
-            // Juegos › Mientras juegas con el enfoque en la lista: → entra a la página (primera fila) y tres abajo está el atajo
-            tecla(e, Key.DirectionRight)
-            repeat(2) { tecla(e, Key.DirectionDown) }
-            assertEquals("atajoLossless", estado.ajustes.mapa.enfocado)
+            // Mientras juegas: tres filas y luego el atajo
+            repeat(3) { tecla(e, Key.DirectionDown) }
+            assertEquals("atajoLossless", estado.ajustes.claveEnfocada.clave)
             guardar(e, "App_AtajoEnfocado")
             tecla(e, Key.Enter)
             guardar(e, "App_AtajoEsperando", registro)

@@ -14,11 +14,9 @@ import com.aio.configuracion.AccionesRespaldo
 import com.aio.configuracion.AccionesVideoInicio
 import com.aio.configuracion.DatosRespaldo
 import com.aio.configuracion.DatosVideoInicio
-import com.aio.configuracion.PaginaInicioConWindows
-import com.aio.configuracion.PaginaVideoInicio
+import com.aio.configuracion.ContenidoPagina
 import com.aio.datos.Respaldo
 import com.aio.datos.Rutas
-import com.aio.juegos.siguienteVolumen
 import com.aio.sistema.Hora
 import com.aio.sistema.InicioConWindows
 import com.aio.video.MiniaturasVideo
@@ -32,10 +30,10 @@ import java.time.LocalTime
 
 /** Pantalla y sonido › Color, fondo y hora. «Otro color» abre el selector de colores de Windows (como en el asistente). */
 @Composable
-internal fun PaginaAspectoViva(estado: EstadoAio) {
+internal fun aspectoVivo(estado: EstadoAio): ContenidoPagina {
     val g = estado.generales
-    com.aio.configuracion.PaginaAspecto(
-        g.negroPuro, g.textoGrande, g.formatoHora, Hora.texto(g.formatoHora, LocalTime.now()),
+    return com.aio.configuracion.apartadoAspecto(
+        estado.acento, g.negroPuro, g.textoGrande, g.formatoHora, Hora.texto(g.formatoHora, LocalTime.now()),
         com.aio.configuracion.AccionesAspecto(
             alElegirColor = { estado.acento = it; estado.guardar() },
             alElegirColorPropio = {
@@ -48,35 +46,33 @@ internal fun PaginaAspectoViva(estado: EstadoAio) {
             },
             alElegirFondo = { g.negroPuro = it; estado.guardar() },
             alCambiarTextoGrande = { g.textoGrande = it; estado.guardar() },
-            alCambiarFormatoHora = {
-                g.formatoHora = FormatoHora.entries[(g.formatoHora.ordinal + 1) % FormatoHora.entries.size]
-                estado.guardar()
-            },
+            alCambiarFormatoHora = { g.formatoHora = it; estado.guardar() },
         ),
     )
 }
 
-/** Sistema y datos › Inicio con Windows (clave Run del usuario). */
+/** Sistema › Inicio con Windows (clave Run del usuario). El registro se lee aparte: aquí ya se está dibujando la lista. */
 @Composable
-internal fun PaginaInicioConWindowsViva() {
+internal fun inicioConWindowsVivo(): ContenidoPagina {
     var version by remember { mutableIntStateOf(0) }
-    val estado = remember(version) { InicioConWindows.estado() }
-    PaginaInicioConWindows(estado, InicioConWindows.programa()) { encender ->
+    val estado by produceState<InicioConWindows.Estado?>(null, version) { value = withContext(Dispatchers.IO) { InicioConWindows.estado() } }
+    return com.aio.configuracion.apartadoInicioConWindows(estado, remember { InicioConWindows.programa() }) { encender ->
         InicioConWindows.poner(encender)
         version++
     }
 }
 
-/** Pantalla y sonido › Video de inicio. [probar] reproduce un video ahora. */
+/** Pantalla y sonido › Video de inicio. [probar] reproduce un video ahora; [visto]: ya se llegó a este apartado (hasta entonces no se sacan miniaturas). */
 @Composable
-internal fun PaginaVideoInicioViva(estado: EstadoAio, rutaLibmpv: () -> String?, probar: (File) -> Unit) {
+internal fun videoInicioVivo(estado: EstadoAio, visto: Boolean, rutaLibmpv: () -> String?, probar: (File) -> Unit): ContenidoPagina {
     val g = estado.generales
     val carpeta = VideosInicio.carpeta(g.carpetaPrincipal)
     var version by remember { mutableIntStateOf(0) }
     val archivos = remember(version, carpeta.path) { VideosInicio.listar(carpeta) }
     val miniaturas = remember { MiniaturasVideo(rutaLibmpv) }
     // primero la lista sin miniaturas; luego, una por una, las que ya estaban guardadas o se sacan ahora
-    val vistas by produceState(archivos.map { VistaVideo(it, 0, null) }, archivos) {
+    val vistas by produceState(archivos.map { VistaVideo(it, 0, null) }, archivos, visto) {
+        if (!visto) { value = archivos.map { VistaVideo(it, 0, null) }; return@produceState }
         value = archivos.map { miniaturas.guardada(it) ?: VistaVideo(it, 0, null) }
         for (a in archivos) {
             if (value.firstOrNull { it.archivo == a }?.duracionMs?.let { it > 0 } == true) continue
@@ -85,12 +81,12 @@ internal fun PaginaVideoInicioViva(estado: EstadoAio, rutaLibmpv: () -> String?,
         }
     }
     val elegido = g.videoElegido?.takeIf { n -> archivos.any { it.name == n } } ?: archivos.firstOrNull()?.name
-    PaginaVideoInicio(
+    return com.aio.configuracion.apartadoVideoInicio(
         DatosVideoInicio(g.videoActivo, g.videoAleatorio, g.videoVolumen, g.videoMensaje, carpeta.path, vistas, elegido),
         AccionesVideoInicio(
             alCambiarActivo = { g.videoActivo = it; estado.guardar() },
             alCambiarAleatorio = { g.videoAleatorio = it; estado.guardar() },
-            alCambiarVolumen = { g.videoVolumen = siguienteVolumen(g.videoVolumen); estado.guardar() },
+            alCambiarVolumen = { g.videoVolumen = it; estado.guardar() },
             alCambiarMensaje = { g.videoMensaje = it; estado.guardar() },
             alSubir = {
                 elegirArchivo("Elegir un video de inicio", VideosInicio.extensiones)?.let { VideosInicio.agregar(carpeta, it) }?.let {
@@ -103,15 +99,15 @@ internal fun PaginaVideoInicioViva(estado: EstadoAio, rutaLibmpv: () -> String?,
     )
 }
 
-/** Sistema y datos › Respaldo. */
+/** Sistema › Respaldo. */
 @Composable
-internal fun PaginaRespaldoViva(estado: EstadoAio) {
+internal fun respaldoVivo(estado: EstadoAio): ContenidoPagina {
     val g = estado.generales
     val alcance = rememberCoroutineScope()
     var aviso by remember { mutableStateOf<String?>(null) }
     var refrescar by remember { mutableIntStateOf(0) }
     val pendiente = remember(refrescar) { Respaldo.hayPendiente(Rutas.datos) }
-    com.aio.configuracion.PaginaRespaldo(
+    return com.aio.configuracion.apartadoRespaldo(
         DatosRespaldo(aviso, pendiente),
         AccionesRespaldo(
             alExportar = {

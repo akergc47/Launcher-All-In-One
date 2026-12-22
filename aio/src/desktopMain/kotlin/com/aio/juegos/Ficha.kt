@@ -1,5 +1,6 @@
 package com.aio.juegos
 
+import com.aio.shell.BarraBotones
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -47,7 +48,6 @@ import com.aio.entrada.ManejarMapa
 import com.aio.entrada.TipoEvento
 import com.aio.entrada.accion
 import com.aio.entrada.rememberMapaEnfoque
-import com.aio.shell.FilaPistas
 import com.aio.shell.Pista
 import com.aio.shell.Seccion
 import com.aio.ui.AioColores
@@ -234,9 +234,7 @@ internal fun PaginaFicha(d: FichaDatos, estado: EstadoFicha, acciones: AccionesF
                 d.duracion?.let { TarjetaDuracion(it, Modifier.flexCss(crecer = 1f, base = 300.dp)) }
             }
             Box(Modifier.pesoCss(1f))
-            FilaCss(Modifier.fillMaxWidth(), justificar = Justificar.Entre) {
-                FilaPistas(PistasFicha, llenar = false)
-            }
+            BarraBotones(PistasFicha)
         }
     }
 }
@@ -498,7 +496,7 @@ private fun TarjetaAmigos(d: FichaDatos, modifier: Modifier) {
             Texto(d.notaAmigos, texto(12.sp, color = AioColores.Apagado), sinCorte = true)
         }
         if (d.amigos.isEmpty()) {
-            Texto("Ninguno de tus amigos de Steam lo tiene, o falta tu clave de Steam en Configuración › Cuentas y claves.", texto(12.sp, color = AioColores.Apagado))
+            Texto("Ninguno de tus amigos de Steam lo tiene, o falta tu clave de Steam en Configuración › Cuentas.", texto(12.sp, color = AioColores.Apagado))
         } else {
             FilaCss(Modifier.fillMaxWidth(), separacion = 10.dp, envolver = true) {
                 d.amigos.forEach { a ->

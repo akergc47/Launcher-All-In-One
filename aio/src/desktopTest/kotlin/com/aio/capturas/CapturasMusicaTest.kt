@@ -11,7 +11,7 @@ import com.aio.entrada.Boton
 import com.aio.prueba.enHiloUi
 import com.aio.musica.DestinoMusica
 import com.aio.musica.EstiloMusica
-import com.aio.musica.PaginaAjustesMusica
+import com.aio.musica.apartadosMusica
 import com.aio.musica.PanelFiltrar
 import com.aio.musica.PruebaMusica
 import com.aio.musica.RefColeccion
@@ -70,9 +70,9 @@ class CapturasMusicaTest {
     private fun ajustes(nombre: String, pagina: PaginaAjustes, ajustar: (MotorMusicaMuestra) -> Unit = {}) = enHiloUi {
         val registro = RegistroMedidas()
         val motor = MotorMusicaMuestra().also(ajustar)
-        val escena = ImageComposeScene(1440, 930, Density(1f)) {
+        val escena = ImageComposeScene(1440, 810, Density(1f)) {
             CompositionLocalProvider(LocalRegistroMedidas provides registro) {
-                ConEstiloBase { MarcoEn(pagina) { PaginaAjustesMusica(motor, pagina.musica) } }
+                ConEstiloBase { val todos = apartadosMusica(motor); MarcoEn(listOf(pagina).plus(todos.keys - pagina).associateWith { todos.getValue(it) }) }
             }
         }
         try {

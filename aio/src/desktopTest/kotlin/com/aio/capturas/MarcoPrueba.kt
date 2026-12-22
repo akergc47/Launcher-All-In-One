@@ -1,20 +1,32 @@
 package com.aio.capturas
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
-import com.aio.cine.PaginaCine
-import com.aio.configuracion.GrupoAjustes
-import com.aio.configuracion.MarcoConfiguracion
+import com.aio.configuracion.ContenidoPagina
 import com.aio.configuracion.NavegacionAjustes
-import com.aio.configuracion.NivelAjustes
-import com.aio.configuracion.PaginaAjustes
+import com.aio.configuracion.PantallaAjustes
 
-/** Configuración abierta en [p] (con todos los grupos), como la ve quien entra desde el menú lateral. */
+/**
+ * Configuración con solo [paginas] (apartado → sus filas), abierta en la primera, con [ajuste] enfocado y, si [panel], su panel
+ * abierto: para ver un apartado con los datos que se quieran.
+ */
 @Composable
-internal fun MarcoEn(p: PaginaAjustes, nivel: NivelAjustes = NivelAjustes.Paginas, contenido: @Composable () -> Unit) =
-    MarcoConfiguracion(remember(p, nivel) { NavegacionAjustes().apply { abrir(p, nivel) } }, GrupoAjustes.entries, pagina = contenido)
-
-/** Configuración › Cine abierta en [p]: el marco que recibe PantallaAjustesCine. */
-internal fun marcoCine(p: PaginaCine): @Composable (@Composable () -> Unit, @Composable () -> Unit) -> Unit = { pagina, encima ->
-    MarcoConfiguracion(remember(p) { NavegacionAjustes().apply { abrirCine(p) } }, GrupoAjustes.entries, encima = encima, pagina = pagina)
+internal fun MarcoEn(paginas: Map<out Any, ContenidoPagina>, ajuste: String? = null, panel: Boolean = false) {
+    val nav = remember {
+        NavegacionAjustes().apply {
+            paginas.forEach { (p, c) -> publicar(p, c) }
+            when (val p = paginas.keys.first()) {
+                is com.aio.cine.PaginaCine -> abrirCine(p, ajuste)
+                else -> abrir(p as com.aio.configuracion.PaginaAjustes, ajuste = ajuste)
+            }
+            resaltado = null
+            if (panel) abrirPanel()
+        }
+    }
+    SideEffect { paginas.forEach { (p, c) -> nav.publicar(p, c) } }
+    PantallaAjustes(nav)
 }
+
+@Composable
+internal fun MarcoEn(pagina: Any, contenido: ContenidoPagina, ajuste: String? = null, panel: Boolean = false) = MarcoEn(mapOf(pagina to contenido), ajuste, panel)

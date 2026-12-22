@@ -337,7 +337,9 @@ fun AppAio(
                         com.aio.shell.AccesoMenu(
                             control.familiaDeBotones(), conTeclado = despachador.aparato == com.aio.entrada.Aparato.Teclado,
                             sinLeer = avisos.sinLeer > 0,
-                            modifier = Modifier.align(Alignment.BottomStart).padding(start = 32.dp, bottom = 10.dp),
+                            modifier = Modifier.align(Alignment.BottomStart),
+                            comoCine = estado.encima == Encima.Nada && estado.seccion == Seccion.Cine,
+                            alto = if (estado.encima == Encima.Configuracion) com.aio.shell.AltoBarraAjustes else com.aio.shell.AltoBarraBotones,
                             alAbrir = { estado.abrirMenuLateral() },
                         )
                     }
@@ -380,8 +382,7 @@ private fun androidx.compose.foundation.layout.BoxScope.MiniDeToda(
         return
     }
     if (!seAsomaElMini(estado, estadoMusica, estadoCine, juegos)) return
-    val boton = if (despachador.aparato == com.aio.entrada.Aparato.Teclado) "M" else com.aio.ui.GlifosBotones.etiqueta("L3", control.familiaDeBotones())
-    com.aio.musica.EtiquetaMini(musica, boton, Modifier.align(Alignment.TopEnd)) { estadoMusica.abrirMini(true) }
+    com.aio.musica.EtiquetaMini(musica, Modifier.align(Alignment.TopEnd)) { estadoMusica.abrirMini(true) }
 }
 
 /** ¿Va la etiqueta del mini reproductor? (si además hay una canción cargada). */

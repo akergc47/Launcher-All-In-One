@@ -46,7 +46,7 @@ internal class MotoresJuegos(raiz: Path, val enLinea: Boolean) {
         biblioteca.iniciar(buscarAlEmpezar = enLinea && preferencias.buscarAlIniciar, calificarAlEmpezar = enLinea, amigosEnLinea = enLinea)
         descubrir.iniciar(enLinea)
         descargas.iniciar()
-        // la caché de imágenes no pasa de su límite (Configuración › Sistema y datos › Carpetas y espacio)
+        // la caché de imágenes no pasa de su límite (Configuración › Sistema › Carpetas y espacio)
         kotlin.concurrent.thread(isDaemon = true, name = "cache-imagenes") { recortarImagenes(ajustes.coverCacheMb * 1_048_576L) }
     }
 

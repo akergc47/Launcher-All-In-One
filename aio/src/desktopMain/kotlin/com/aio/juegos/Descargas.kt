@@ -1,5 +1,6 @@
 package com.aio.juegos
 
+import com.aio.shell.BarraBotones
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,7 +26,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aio.entrada.LocalMapaEnfoque
 import com.aio.entrada.accion
-import com.aio.shell.FilaPistas
 import com.aio.shell.Pista
 import com.aio.ui.AioColores
 import com.aio.ui.AioIcono
@@ -185,7 +185,7 @@ fun DescargasJuegos(
             }
             TarjetaDescargando(enCurso, resumen, fuentes, acciones)
         }
-        FilaPistas(PistasDescargas)
+        BarraBotones(PistasDescargas)
     }
 }
 

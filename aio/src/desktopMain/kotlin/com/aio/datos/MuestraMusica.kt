@@ -270,7 +270,7 @@ class MotorMusicaMuestra(
         ajustesActuales, MuestraMusica.espacio, listOf(SalidaAudio("auto", "Predeterminada de Windows")), archivosPc = 812,
     )
 
-    @Composable override fun vistaLiberar(tipo: TipoLiberar) = MuestraMusica.album.map {
+    override fun vistaLiberar(tipo: TipoLiberar) = MuestraMusica.album.map {
         ElementoLiberable(it.id, it.titulo, it.artista, 3_400_000, 1)
     }
 

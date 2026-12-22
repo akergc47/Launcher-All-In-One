@@ -1,5 +1,8 @@
 package com.aio.shell
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.height
@@ -46,35 +49,51 @@ val AltoQuitado: Dp = 50.dp
 /** Ancho que deja libre una fila de pistas pegada a la izquierda para el acceso al menú (0: no hay acceso, como en las capturas). */
 val LocalReservaMenu = staticCompositionLocalOf { 0.dp }
 
-/** Ancho de la caja del acceso al menú (cabe «Opciones» de PlayStation y la palabra «Menú»). */
+/** Ancho de la caja del acceso al menú (cabe la tecla «Inicio» y la palabra «Menú»). */
 val AnchoAccesoMenu: Dp = 104.dp
 
-/** Lo que reserva una fila de pistas a la izquierda cuando está el acceso: 32 de margen, el acceso y 18 de separación. */
+/** Lo que reserva una fila de pistas de Cine a la izquierda cuando está el acceso: 32 de margen, el acceso y 18 de separación. */
 val ReservaAccesoMenu: Dp = 32.dp + AnchoAccesoMenu + 18.dp
 
 /**
  * El acceso discreto al menú lateral, abajo a la izquierda de todas las pantallas (como «☰ Menú» de Steam): el botón que
- * lo abre (≡ en Xbox, Opciones en PlayStation, + en Nintendo; Inicio con el teclado) y «Menú». Un clic también lo abre.
- * [sinLeer]: un punto rojo si hay avisos sin ver.
+ * lo abre (≡ en Xbox y PlayStation, + en Nintendo; Inicio con el teclado) y «Menú», dentro de la barra de botones (de
+ * [alto]). Un clic también lo abre. [sinLeer]: un punto rojo si hay avisos sin ver. [comoCine]: el de siempre, para las
+ * pantallas de Cine.
  */
 @Composable
-fun AccesoMenu(familia: FamiliaControl, conTeclado: Boolean, sinLeer: Boolean, modifier: Modifier = Modifier, alAbrir: () -> Unit = {}) {
+fun AccesoMenu(
+    familia: FamiliaControl, conTeclado: Boolean, sinLeer: Boolean, modifier: Modifier = Modifier,
+    comoCine: Boolean = false, alto: Dp = AltoBarraBotones, alAbrir: () -> Unit = {},
+) {
+    val punto: @Composable () -> Unit = { if (sinLeer) com.aio.avisos.PuntoSinLeer(Modifier.absolutoCss(arriba = (-3).dp, derecha = (-3).dp)) }
+    if (!comoCine) {
+        CajaCss(modifier.padding(start = if (alto > AltoBarraBotones) 48.dp else 32.dp).width(AnchoAccesoMenu).height(alto), alineacion = Alignment.CenterStart) {
+            FilaCss(Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = alAbrir), separacion = 7.5.dp) {
+                CajaCss {
+                    GlifoBoton("Menú", familia = familia, comoTecla = conTeclado)
+                    punto()
+                }
+                Texto("Menú", texto(14.25.sp, color = Color(0xFFD4DAE6)), sinCorte = true)
+            }
+        }
+        return
+    }
     val boton = when {
         conTeclado -> "Inicio"
         familia == FamiliaControl.Xbox -> "≡"
         else -> "Menú"
     }
-    CajaCss(modifier.width(AnchoAccesoMenu).height(22.dp)) {
+    CajaCss(modifier.padding(start = 32.dp, bottom = 10.dp).width(AnchoAccesoMenu).height(22.dp)) {
         FilaCss(
             Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = alAbrir),
             separacion = 6.dp,
         ) {
             CajaCss {
                 Kbd(boton)
-                if (sinLeer) com.aio.avisos.PuntoSinLeer(Modifier.absolutoCss(arriba = (-3).dp, derecha = (-3).dp))
+                punto()
             }
             Texto(GlifosBotones.texto("Menú", familia), texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
         }
     }
 }
-

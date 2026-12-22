@@ -36,9 +36,8 @@ import com.aio.asistente.PrimerInicioTiendas
 import com.aio.configuracion.DatosRespaldo
 import com.aio.configuracion.DatosVideoInicio
 import com.aio.configuracion.InfoTienda
-import com.aio.configuracion.MarcoConfiguracion
-import com.aio.configuracion.PaginaInicioConWindows
-import com.aio.configuracion.PaginaVideoInicio
+import com.aio.configuracion.apartadoInicioConWindows
+import com.aio.configuracion.apartadoVideoInicio
 import com.aio.configuracion.PaginaAjustes
 import com.aio.datos.Tienda
 import com.aio.prueba.enHiloUi
@@ -169,34 +168,33 @@ class CapturasAsistenteTest {
 
     @Test fun videoInicioMantener() = capturar("VideoInicio__mantener") { VideoDeMuestra(mensaje = true, progreso = 0.6f) }
 
-    @Test fun ajustesVideoInicio() = capturar("AjustesVideoInicio", 1440, 1000) {
-        MarcoEn(PaginaAjustes.VideoInicio) {
-            fun v(n: String, ms: Long) = VistaVideo(File("Videos/$n.mp4"), ms, null)
-            PaginaVideoInicio(
+    @Test fun ajustesVideoInicio() = capturar("AjustesVideoInicio", 1440, 810) {
+        fun v(n: String, ms: Long) = VistaVideo(File("Videos/$n.mp4"), ms, null)
+        MarcoEn(
+            PaginaAjustes.VideoInicio,
+            apartadoVideoInicio(
                 DatosVideoInicio(
                     activo = false, aleatorio = false, volumen = 60, mensaje = true, carpeta = "D:\\AIO\\Juegos\\Videos de inicio",
                     videos = listOf(v("Atardecer retro", 5000), v("Cubo morado", 6000), v("Neón en la lluvia", 7000)), elegido = "Cubo morado.mp4",
                 ),
-            )
-        }
+            ),
+        )
     }
 
-    // ── Páginas sin ilustración: se revisan a ojo
+    // ── Apartados que se revisan a ojo
     @Test fun aspecto() = capturar("App_Ajustes_Aspecto", 1440, 810) {
-        MarcoEn(PaginaAjustes.Aspecto) { com.aio.configuracion.PaginaAspecto(false, false, FormatoHora.Sistema, "7:24 p. m.") }
+        MarcoEn(PaginaAjustes.Aspecto, com.aio.configuracion.apartadoAspecto(com.aio.ui.AioColores.AcentoDeFabrica, false, false, FormatoHora.Sistema, "7:24 p. m."))
     }
 
     @Test fun inicioConWindows() = capturar("App_Ajustes_InicioConWindows", 1440, 810) {
-        MarcoEn(PaginaAjustes.InicioWindows) { PaginaInicioConWindows(InicioConWindows.Estado.Apagado, "C:\\Program Files\\AIO\\AIO.exe") }
+        MarcoEn(PaginaAjustes.InicioWindows, apartadoInicioConWindows(InicioConWindows.Estado.Apagado, "C:\\Program Files\\AIO\\AIO.exe"))
     }
 
     @Test fun inicioConWindowsNoDisponible() = capturar("App_Ajustes_InicioConWindows__noDisponible", 1440, 810) {
-        MarcoEn(PaginaAjustes.InicioWindows) { PaginaInicioConWindows(InicioConWindows.Estado.NoDisponible, null) }
+        MarcoEn(PaginaAjustes.InicioWindows, apartadoInicioConWindows(InicioConWindows.Estado.NoDisponible, null))
     }
 
     @Test fun respaldo() = capturar("App_Ajustes_Respaldo", 1440, 810) {
-        MarcoEn(PaginaAjustes.Respaldo) {
-            com.aio.configuracion.PaginaRespaldo(DatosRespaldo("Listo: AIO-respaldo-2026-12-15.zip · 142 archivos · 3.2 MB", false))
-        }
+        MarcoEn(PaginaAjustes.Respaldo, com.aio.configuracion.apartadoRespaldo(DatosRespaldo("Listo: AIO-respaldo-2026-12-15.zip · 142 archivos · 3.2 MB", false)))
     }
 }

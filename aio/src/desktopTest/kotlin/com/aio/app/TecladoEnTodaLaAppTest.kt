@@ -18,7 +18,6 @@ import com.aio.cine.PaginaCine
 import com.aio.cine.PantallaCine
 import com.aio.cine.PestanaCine
 import com.aio.configuracion.GrupoAjustes
-import com.aio.configuracion.NivelAjustes
 import com.aio.configuracion.PaginaAjustes
 import com.aio.datos.MotorCineMuestra
 import com.aio.datos.MotorMusicaMuestra
@@ -199,16 +198,13 @@ class TecladoEnTodaLaAppTest {
     }
 
     @Test fun configuracion() = probar(conJuegos = true) {
-        // la barra de grupos y la lista de cada grupo
+        // llegando a cada sección, a cada apartado y con el panel de lo que abre uno
         for (g in GrupoAjustes.entries) revisar("Configuración › ${g.nombre}") { estado.abrirConfiguracion(g) }
-        // dentro de cada página (Cine tiene sus propias)
-        for (p in PaginaAjustes.entries) revisar("Configuración › ${p.nombre}", conMovimiento = false) {
-            estado.abrirConfiguracion(p); cuadros()
-            tecla(Key.Enter)
-            // todo lo que se enfoca se recorre con flechas
-            if (estado.ajustes.nivel == NivelAjustes.Pagina && estado.ajustes.mapa.claves.size > 1) assertTrue(movimientos() > 0, "Configuración › ${p.nombre}: las flechas no mueven nada")
-        }
-        for (p in PaginaCine.entries) revisar("Configuración › Cine › ${p.nombre}", conMovimiento = false) { estado.abrirConfiguracionCine(p); cuadros(); tecla(Key.Enter); movimientos() }
+        for (p in PaginaAjustes.entries) revisar("Configuración › ${p.nombre}") { estado.abrirConfiguracion(p) }
+        for (p in PaginaCine.entries) revisar("Configuración › Cine › ${p.nombre}") { estado.abrirConfiguracionCine(p) }
+        revisar("Configuración, panel de una lista") { estado.abrirConfiguracion(PaginaAjustes.Aspecto, ajuste = "color"); cuadros(); tecla(Key.Enter); assertTrue(estado.ajustes.paneles.isNotEmpty()) }
+        revisar("Configuración, panel de una clave") { estado.abrirConfiguracion(PaginaAjustes.Claves, ajuste = "clave:TorBox"); estado.ajustes.abrirPanel() }
+        revisar("Configuración, escribiendo en un panel") { estado.abrirConfiguracion(PaginaAjustes.Claves, ajuste = "clave:TorBox"); estado.ajustes.abrirPanel(); cuadros(); tecla(Key.Enter); tecla(Key.Escape) }
         revisar("Configuración, buscador") { estado.abrirConfiguracion(PaginaAjustes.Aspecto); cuadros(); tecla(Key.F); estado.ajustes.consulta = "volumen" }
     }
 

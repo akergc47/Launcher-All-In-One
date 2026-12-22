@@ -1,40 +1,325 @@
 package com.aio.configuracion
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.aio.cine.FilaBarra
+import com.aio.cine.FilaBoton
+import com.aio.cine.FilaCampo
+import com.aio.cine.FilaCineAjuste
+import com.aio.cine.FilaDato
+import com.aio.cine.FilaElemento
+import com.aio.cine.FilaInterruptor
+import com.aio.cine.FilaIr
+import com.aio.cine.FilaMando
+import com.aio.cine.FilaMarca
+import com.aio.cine.FilaOpciones
+import com.aio.cine.FilaPanel
+import com.aio.cine.FilaTexto
+import com.aio.cine.FilaVarias
+import com.aio.cine.GrupoCineAjustes
 import com.aio.cine.PaginaCine
 import com.aio.entrada.Boton
 import com.aio.entrada.EventoEntrada
-import com.aio.entrada.MapaEnfoque
 import com.aio.entrada.TipoEvento
 import com.aio.ui.SonidosNavegacion
 
+/** Un ajuste por su nombre: el apartado donde vive ([PaginaAjustes] o [PaginaCine]) y su clave (null: el primero que tenga). */
+data class ClaveAjuste(val pagina: Any, val clave: String? = null)
+
+/** Una vista previa para el panel de ayuda; recibe la opción que se está mirando (null: la que está puesta). */
+typealias VistaAjuste = @Composable (opcion: Int?) -> Unit
+
+/** Lo que tiene un apartado: sus filas por grupos y las vistas previas ([vistas] por clave; [vista]: la de los demás). */
+class ContenidoPagina(
+    val grupos: List<GrupoCineAjustes>,
+    val vistas: Map<String, VistaAjuste> = emptyMap(),
+    val vista: VistaAjuste? = null,
+)
+
+/** Lo que se dibuja en la lista, de arriba abajo. */
+sealed interface ElementoLista {
+    val llave: Any
+    val pagina: Any
+
+    /** «PANTALLA Y SONIDO · NOTIFICACIONES». */
+    data class Titulo(override val pagina: Any, val seccion: GrupoAjustes, val nombre: String, val primera: Boolean) : ElementoLista { override val llave: Any get() = pagina to "titulo" }
+
+    /** El nombre de un grupo dentro del apartado. */
+    data class Grupo(override val pagina: Any, val nombre: String, val n: Int) : ElementoLista { override val llave: Any get() = pagina to n }
+
+    class Fila(val clave: ClaveAjuste, val fila: FilaCineAjuste, val nota: String?) : ElementoLista {
+        override val llave: Any get() = clave
+        override val pagina: Any get() = clave.pagina
+    }
+}
+
+/** Un panel abierto: la fila que lo abrió ([clave]) y qué tiene enfocado. [borrador]: lo escrito sin guardar. */
+class PanelAbierto(val clave: String) {
+    var foco by mutableStateOf<String?>(null)
+    var borrador by mutableStateOf<String?>(null)
+}
+
+/** La sección, el nombre y el orden de un apartado, sea de AIO o de Cine. */
+val Any.seccionDeAjustes: GrupoAjustes get() = (this as? PaginaAjustes)?.grupo ?: GrupoAjustes.Cine
+val Any.nombreDeApartado: String get() = (this as? PaginaAjustes)?.nombre ?: (this as? PaginaCine)?.nombre.orEmpty()
+
+/** Los apartados de una sección, en orden. */
+fun apartadosDe(g: GrupoAjustes): List<Any> = if (g == GrupoAjustes.Cine) PaginaCine.entries else PaginaAjustes.de(g)
+
 /**
- * Dónde está Configuración y cómo se mueve con el control y el teclado (sin dibujar nada, así se prueba sola):
+ * Configuración: una sola lista con todos los ajustes (sin dibujar nada, así se prueba sola). Cada apartado pone sus filas
+ * con [publicar] y aquí se sabe cuál está enfocada, qué paneles hay abiertos y qué hace cada botón:
  *
- * - Barra de grupos: ↑↓ cambian de grupo (se ve al momento), A o → entran a la lista, B cierra Configuración.
- * - Lista de páginas: ↑↓ cambian de página, A o → entran a la página, B o ← vuelven a la barra.
- * - Página: la cruceta recorre sus controles, A elige, B (o ← sin nada a la izquierda) vuelve a la lista.
- * - En todas: LT/RT grupo anterior/siguiente; Y abre el buscador. LB/RB no hacen nada (no cambian nada por accidente).
+ * - ↑ ↓ recorren la lista; ← → cambian el valor; A activa o abre; B cierra Configuración.
+ * - LB/RB saltan de sección; LT/RT, de apartado; Y abre el buscador.
+ * - Con un panel abierto, todo eso pasa dentro de él y B regresa un paso.
+ *
+ * Se abre por nombre ([abrir], [abrirCine]): la lista se desplaza hasta el ajuste y lo deja enfocado.
  */
 class NavegacionAjustes {
-    var grupo by mutableStateOf(GrupoAjustes.PantallaSonido)
-        private set
-    /** La página abierta (si el grupo no es Cine). */
-    var pagina by mutableStateOf(PaginaAjustes.Aspecto)
-        private set
-    /** La página abierta de Cine. */
-    var paginaCine by mutableStateOf(PaginaCine.SesentaFps)
-        private set
-    var nivel by mutableStateOf(NivelAjustes.Grupos)
+    /** Las secciones que se ven (sin Música o Cine si no están en esta compilación). */
+    var grupos by mutableStateOf(GrupoAjustes.entries.toList())
 
-    /** Los controles de la página (la cruceta los recorre en el nivel Página). */
-    val mapa = MapaEnfoque()
+    private val paginas = mutableStateMapOf<Any, ContenidoPagina>()
 
-    /** El servicio que sale abierto en «Claves de servicios» (al llegar desde «Conectar» o el buscador). */
-    var claveAbierta by mutableStateOf<ServicioClave?>(null)
+    /** Los apartados que ya se vieron desde que se abrió Configuración: lo que cuesta calcular (tamaños, miniaturas) espera a eso. */
+    private val vistos = mutableStateMapOf<Any, Boolean>()
+
+    private var foco by mutableStateOf(ClaveAjuste(PaginaAjustes.Aspecto))
+    private var ultimaPosicion = 0
+
+    /** El ajuste al que se llegó por nombre o con el buscador: se marca un momento. */
+    var resaltado by mutableStateOf<ClaveAjuste?>(null)
+
+    /** Sube con cada salto (abrir por nombre, sección, apartado): la lista pone el título del apartado arriba. */
+    var saltos by mutableIntStateOf(0)
+        private set
+
+    val paneles = mutableStateListOf<PanelAbierto>()
+
+    /** Se pidió escribir en la caja del panel. */
+    var pedirCampo by mutableIntStateOf(0)
+        private set
+
+    /** «Complementos» de Cine y lo demás que se abre fuera de Configuración (lo pone la pantalla). */
+    var alIrFuera: () -> Unit = {}
+
+    // ── La lista
+
+    fun publicar(pagina: Any, contenido: ContenidoPagina) { paginas[pagina] = contenido }
+    fun contenido(pagina: Any): ContenidoPagina? = paginas[pagina]
+    fun marcarVisto(pagina: Any) { if (vistos[pagina] != true) vistos[pagina] = true }
+    fun visto(pagina: Any): Boolean = vistos[pagina] == true
+    fun olvidarVistos() = vistos.clear()
+
+    val elementos: List<ElementoLista> by derivedStateOf {
+        buildList {
+            for (g in grupos) {
+                var primera = true
+                for (p in apartadosDe(g)) {
+                    val c = paginas[p] ?: continue
+                    val claves = HashSet<String>()
+                    // los índices de páginas de Cine ya no hacen falta: todo está a la vista
+                    val conFilas = c.grupos.map { gr -> gr to gr.filas.filter { !(it is FilaIr && it.pagina != null) && claves.add(it.clave) } }.filter { it.second.isNotEmpty() }
+                    if (conFilas.isEmpty()) continue
+                    add(ElementoLista.Titulo(p, g, p.nombreDeApartado, primera))
+                    primera = false
+                    conFilas.forEachIndexed { n, (gr, filas) ->
+                        if (conFilas.size > 1 && gr.titulo.isNotBlank() && normalizar(gr.titulo) != normalizar(p.nombreDeApartado)) add(ElementoLista.Grupo(p, gr.titulo, n))
+                        for (f in filas) add(ElementoLista.Fila(ClaveAjuste(p, f.clave), f, gr.nota))
+                    }
+                }
+            }
+        }
+    }
+
+    /** Solo los ajustes, sin los títulos. */
+    val filas: List<ElementoLista.Fila> by derivedStateOf { elementos.filterIsInstance<ElementoLista.Fila>() }
+
+    /** Dónde está el enfoque en [filas] (-1: su apartado aún no llega). */
+    val indice: Int by derivedStateOf {
+        val f = filas
+        val exacto = if (foco.clave != null) f.indexOfFirst { it.clave == foco } else -1
+        if (exacto >= 0) return@derivedStateOf exacto
+        val c = paginas[foco.pagina] ?: return@derivedStateOf -1
+        val suyas = f.indices.filter { f[it].pagina == foco.pagina }
+        when {
+            // el ajuste ya no está (se quitó una carpeta): el que quedó en su lugar
+            suyas.isNotEmpty() -> suyas[if (foco.clave == null) 0 else ultimaPosicion.coerceIn(0, suyas.lastIndex)]
+            // un apartado sin ajustes propios (los índices de Cine): el siguiente que tenga
+            c.grupos.isEmpty() || c.grupos.all { g -> g.filas.all { it is FilaIr && it.pagina != null } } -> {
+                val orden = grupos.flatMap(::apartadosDe)
+                val desde = orden.indexOf(foco.pagina)
+                f.indexOfFirst { orden.indexOf(it.pagina) > desde }
+            }
+            else -> -1
+        }
+    }
+
+    /** La fila enfocada de la lista. */
+    val enfocada: ElementoLista.Fila? get() = filas.getOrNull(indice)
+
+    /** El ajuste enfocado (el pedido, si su apartado aún no llega). */
+    val claveEnfocada: ClaveAjuste get() = enfocada?.clave ?: foco
+
+    val grupo: GrupoAjustes get() = claveEnfocada.pagina.seccionDeAjustes
+    /** El apartado enfocado (null si es de Cine). */
+    val pagina: PaginaAjustes? get() = claveEnfocada.pagina as? PaginaAjustes
+    /** El último apartado de Cine en el que estuvo el enfoque. */
+    val paginaCine: PaginaCine get() = (claveEnfocada.pagina as? PaginaCine) ?: ultimaCine
+    private var ultimaCine = PaginaCine.SesentaFps
+
+    fun enfocar(c: ClaveAjuste) {
+        foco = c
+        (c.pagina as? PaginaCine)?.let { ultimaCine = it }
+        val suyas = filas.filter { it.pagina == c.pagina }
+        ultimaPosicion = suyas.indexOfFirst { it.clave == c }.coerceAtLeast(0)
+        if (resaltado != null && resaltado != c) resaltado = null
+    }
+
+    private fun saltar(c: ClaveAjuste) { paneles.clear(); resaltado = null; enfocar(c); saltos++ }
+
+    /**
+     * Lleva a [p]; con [ajuste], a ese ajuste (y lo resalta un momento). [nivel] ya no cambia nada: antes decía si el enfoque
+     * iba al grupo, a la página o adentro, y ahora todo está en una lista.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    fun abrir(p: PaginaAjustes, nivel: NivelAjustes = NivelAjustes.Paginas, ajuste: String? = null) {
+        saltar(ClaveAjuste(p, ajuste))
+        if (ajuste != null) resaltado = foco
+    }
+
+    fun abrirCine(p: PaginaCine = PaginaCine.SesentaFps, ajuste: String? = null) {
+        saltar(ClaveAjuste(p, ajuste))
+        if (ajuste != null) resaltado = foco
+    }
+
+    /** Al principio de una sección (en Cine, el primer apartado). */
+    fun irASeccion(g: GrupoAjustes) = saltar(ClaveAjuste(apartadosDe(g).first()))
+
+    private fun moverSeccion(d: Int) {
+        val i = grupos.indexOf(grupo)
+        if (grupos.isEmpty()) return
+        irASeccion(grupos[(i + d + grupos.size) % grupos.size])
+        SonidosNavegacion.mover()
+    }
+
+    private fun moverApartado(d: Int) {
+        val orden = filas.map { it.pagina }.distinct()
+        if (orden.isEmpty()) return
+        val i = orden.indexOf(claveEnfocada.pagina)
+        // hacia atrás, primero al principio del apartado en el que está
+        val alInicio = d < 0 && i >= 0 && filas.first { it.pagina == orden[i] }.clave != claveEnfocada
+        saltar(ClaveAjuste(orden[if (alInicio) i else (i + d + orden.size) % orden.size]))
+        SonidosNavegacion.mover()
+    }
+
+    // ── Lo que hace una fila
+
+    /** ← → sobre [f]. [seguido]: se dejó presionado (al llegar al final no da la vuelta). true: cambió. */
+    fun cambiarValor(f: FilaCineAjuste, d: Int, seguido: Boolean = false): Boolean {
+        if (!f.activa) return false
+        when (f) {
+            is FilaInterruptor -> if (f.valor != d > 0) f.cambiar(d > 0) else return false
+            is FilaElemento -> if (f.encendido != d > 0) f.cambiar(d > 0) else return false
+            is FilaOpciones -> {
+                if (f.opciones.isEmpty()) return false
+                val sig = if (f.elegida < 0) 0 else f.elegida + d
+                if (seguido && sig !in f.opciones.indices) return false
+                val j = (sig + f.opciones.size) % f.opciones.size
+                if (j == f.elegida) return false
+                f.elegir(j)
+            }
+            is FilaBarra -> {
+                val v = (f.valor + d * f.paso).coerceIn(f.minimo, f.maximo)
+                if (v == f.valor) return false
+                f.cambiar(v)
+            }
+            else -> return false
+        }
+        return true
+    }
+
+    /** A (o un clic) sobre [f]. true: hizo algo. */
+    fun elegir(f: FilaCineAjuste): Boolean {
+        if (!f.activa) return false
+        when (f) {
+            is FilaInterruptor -> f.cambiar(!f.valor)
+            is FilaBarra -> f.cambiar(if (f.valor + f.paso > f.maximo) f.minimo else f.valor + f.paso)
+            is FilaBoton -> if (f.confirmar != null) abrirPanel(f.clave) else f.hacer()
+            is FilaMarca -> f.alternar()
+            is FilaMando -> f.hacer?.invoke() ?: return false
+            is FilaCampo -> pedirCampo++
+            is FilaIr -> if (f.pagina == null) alIrFuera() else abrirCine(f.pagina)
+            is FilaDato -> return false
+            is FilaOpciones, is FilaVarias, is FilaTexto, is FilaElemento, is FilaPanel -> abrirPanel(f.clave)
+        }
+        return true
+    }
+
+    // ── Paneles
+
+    /** Abre el panel de la fila [clave] (de la lista o del panel de arriba). Sin [clave], el del ajuste enfocado. */
+    fun abrirPanel(clave: String? = null) {
+        val c = clave ?: foco.clave ?: enfocada?.clave?.clave ?: return
+        paneles += PanelAbierto(c)
+    }
+
+    fun cerrarPanel() { if (paneles.isNotEmpty()) paneles.removeAt(paneles.lastIndex) }
+
+    /** La fila del panel número [n] (null: ya no existe) y sus filas. */
+    fun filaDePanel(n: Int): FilaCineAjuste? {
+        var f: FilaCineAjuste? = null
+        for (i in 0..n) {
+            val clave = paneles.getOrNull(i)?.clave ?: return null
+            f = if (i == 0) filas.firstOrNull { it.clave.pagina == claveEnfocada.pagina && it.clave.clave == clave }?.fila
+            else gruposDePanel(f ?: return null, i - 1).firstNotNullOfOrNull { g -> g.filas.firstOrNull { it.clave == clave } }
+        }
+        return f
+    }
+
+    private fun gruposDePanel(f: FilaCineAjuste, n: Int): List<GrupoCineAjustes> = contenidoDePanel(f, this, paneles[n])
+
+    /** Lo que muestra el panel de arriba. Vacío si no hay o si su fila ya no existe. */
+    fun gruposDelPanel(): List<GrupoCineAjustes> {
+        val n = paneles.lastIndex
+        return gruposDePanel(filaDePanel(n) ?: return emptyList(), n)
+    }
+
+    /** La fila enfocada del panel de arriba: la elegida de una lista o la primera, mientras no se mueva. */
+    fun focoDelPanel(grupos: List<GrupoCineAjustes> = gruposDelPanel()): FilaCineAjuste? {
+        val todas = grupos.flatMap { it.filas }
+        val k = paneles.lastOrNull()?.foco
+        return todas.firstOrNull { it.clave == k } ?: todas.firstOrNull { it is FilaMarca && it.unica && it.marcada } ?: todas.firstOrNull()
+    }
+
+    private fun manejarPanel(e: EventoEntrada): Boolean {
+        val panel = paneles.last()
+        val pulsar = e.tipo == TipoEvento.Pulsar
+        val grupos = gruposDelPanel()
+        val todas = grupos.flatMap { it.filas }
+        val f = focoDelPanel(grupos)
+        if (todas.isEmpty()) { if (pulsar && (e.boton == Boton.B || e.boton == Boton.A)) { cerrarPanel(); SonidosNavegacion.atras() }; return e.boton !in setOf(Boton.Menu, Boton.Guia) }
+        when (e.boton) {
+            Boton.Arriba, Boton.Abajo -> {
+                val i = todas.indexOf(f)
+                val j = (i + if (e.boton == Boton.Arriba) -1 else 1).coerceIn(0, todas.lastIndex)
+                if (j != i) { panel.foco = todas[j].clave; SonidosNavegacion.mover() }
+            }
+            Boton.Izquierda, Boton.Derecha -> if (f != null) { panel.foco = f.clave; if (cambiarValor(f, if (e.boton == Boton.Izquierda) -1 else 1, !pulsar)) SonidosNavegacion.mover() }
+            Boton.A -> if (pulsar && f != null) { panel.foco = f.clave; if (elegir(f)) SonidosNavegacion.elegir() }
+            Boton.B -> if (pulsar) { cerrarPanel(); SonidosNavegacion.atras() }
+            Boton.Menu, Boton.Guia -> return false
+            else -> {}
+        }
+        return true
+    }
 
     // ── Buscador
     var buscando by mutableStateOf(false)
@@ -46,80 +331,17 @@ class NavegacionAjustes {
     var pedirEscribir by mutableIntStateOf(0)
         private set
 
-    /** El nombre de la página abierta. */
-    val nombrePagina: String get() = if (grupo == GrupoAjustes.Cine) paginaCine.nombre else pagina.nombre
-
-    /** Abre [p] en [nivel]; con [ajuste], la página abre con ese control enfocado y resaltado un momento. */
-    fun abrir(p: PaginaAjustes, nivel: NivelAjustes = NivelAjustes.Paginas, ajuste: String? = null) {
-        grupo = p.grupo
-        pagina = p
-        cambiarPagina()
-        this.nivel = if (ajuste != null) NivelAjustes.Pagina else nivel
-        if (ajuste != null) { mapa.enfocado = ajuste; mapa.resaltado = ajuste }
-    }
-
-    fun abrirCine(p: PaginaCine = PaginaCine.SesentaFps, nivel: NivelAjustes = NivelAjustes.Paginas) {
-        grupo = GrupoAjustes.Cine
-        paginaCine = p
-        cambiarPagina()
-        this.nivel = nivel
-    }
-
-    /** Pasa a [g] con su primera página (en Cine, la que estaba). */
-    fun elegirGrupo(g: GrupoAjustes) {
-        if (g == grupo) return
-        grupo = g
-        if (g != GrupoAjustes.Cine) pagina = PaginaAjustes.de(g).first()
-        cambiarPagina()
-    }
-
-    fun elegirPagina(p: PaginaAjustes) { if (p != pagina || grupo != p.grupo) { grupo = p.grupo; pagina = p; cambiarPagina() } }
-    fun elegirPaginaCine(p: PaginaCine) { if (p != paginaCine || grupo != GrupoAjustes.Cine) { grupo = GrupoAjustes.Cine; paginaCine = p; cambiarPagina() } }
-
-    private fun cambiarPagina() {
-        mapa.enfocado = null
-        mapa.resaltado = null
-        if (pagina != PaginaAjustes.Claves) claveAbierta = null
-    }
-
-    /** Las páginas del grupo abierto, en orden. */
-    private fun clavesLista(): List<Any> =
-        if (grupo == GrupoAjustes.Cine) PaginaCine.entries else PaginaAjustes.de(grupo)
-
-    private fun moverLista(d: Int): Boolean {
-        val l = clavesLista()
-        val i = l.indexOf(if (grupo == GrupoAjustes.Cine) paginaCine else pagina)
-        val j = (i + d).coerceIn(0, l.lastIndex)
-        if (j == i) return false
-        when (val p = l[j]) {
-            is PaginaCine -> elegirPaginaCine(p)
-            is PaginaAjustes -> elegirPagina(p)
-        }
-        return true
-    }
-
-    private fun moverGrupo(d: Int, grupos: List<GrupoAjustes>, vuelta: Boolean): Boolean {
-        val i = grupos.indexOf(grupo).coerceAtLeast(0)
-        val j = if (vuelta) (i + d + grupos.size) % grupos.size else (i + d).coerceIn(0, grupos.lastIndex)
-        if (j == i) return false
-        elegirGrupo(grupos[j])
-        return true
-    }
-
-    /** Entra a la página: enfoca su primer control. false: la página no tiene nada que elegir. */
-    fun entrarAPagina(): Boolean {
-        if (mapa.enfocado == null && !mapa.enfocarPrimero()) return false
-        nivel = NivelAjustes.Pagina
-        return true
-    }
-
-    // ── Buscador
+    /** Lo que encuentra el buscador con lo escrito. */
+    val resultados: List<ResultadoBusqueda> by derivedStateOf { if (buscando) buscarAjustes(consulta, filas) else emptyList() }
 
     fun abrirBusqueda() {
+        paneles.clear()
         buscando = true
         resultado = -1
         pedirEscribir++
     }
+
+    fun escribir() { pedirEscribir++ }
 
     fun cerrarBusqueda() {
         buscando = false
@@ -127,85 +349,44 @@ class NavegacionAjustes {
         resultado = -1
     }
 
-    /** Lleva al resultado: su grupo, su página y, si es un ajuste, el enfoque en él (resaltado un momento). */
+    /** Lleva al resultado: la lista se desplaza hasta él y queda enfocado y resaltado un momento. */
     fun ir(r: ResultadoBusqueda) {
-        val aj = r.ajuste
         cerrarBusqueda()
-        val cine = aj.cine
-        val pag = aj.pagina
-        when {
-            cine != null -> abrirCine(cine)
-            pag != null -> {
-                abrir(pag, ajuste = aj.clave)
-                if (aj.servicio != null) claveAbierta = aj.servicio
-            }
-        }
+        saltar(r.clave)
+        if (r.clave.clave != null) resaltado = r.clave
     }
 
-    /**
-     * Un botón con Configuración abierta. [grupos]: los que se ven; [resultados]: los del buscador; [cerrar]: sale de
-     * Configuración. true: se usó.
-     */
-    fun manejar(e: EventoEntrada, grupos: List<GrupoAjustes>, resultados: List<ResultadoBusqueda>, cerrar: () -> Unit): Boolean {
+    /** Un botón con Configuración abierta. [cerrar]: sale de Configuración. true: se usó. */
+    fun manejar(e: EventoEntrada, cerrar: () -> Unit): Boolean {
         if (e.tipo == TipoEvento.Soltar) return false
-        val pulsar = e.tipo == TipoEvento.Pulsar
-        if (grupo !in grupos && grupos.isNotEmpty()) elegirGrupo(grupos.first())
-        if (buscando) return manejarBusqueda(e, resultados)
-        when (e.boton) {
-            Boton.LT, Boton.RT -> {
-                if (pulsar && moverGrupo(if (e.boton == Boton.LT) -1 else 1, grupos, vuelta = true)) {
-                    if (nivel == NivelAjustes.Pagina) nivel = NivelAjustes.Paginas
-                    SonidosNavegacion.mover()
-                }
-                return true
-            }
-            // LB/RB: nada (que un toque por accidente no cambie de grupo ni de página)
-            Boton.LB, Boton.RB -> return true
-            Boton.Y -> { if (pulsar) abrirBusqueda(); return true }
-            else -> {}
-        }
-        return when (nivel) {
-            NivelAjustes.Grupos -> when (e.boton) {
-                Boton.Arriba, Boton.Abajo -> { if (moverGrupo(if (e.boton == Boton.Arriba) -1 else 1, grupos, vuelta = false)) SonidosNavegacion.mover(); true }
-                Boton.A, Boton.Derecha -> { if (pulsar) { nivel = NivelAjustes.Paginas; SonidosNavegacion.elegir() }; true }
-                Boton.B -> { if (pulsar) { SonidosNavegacion.atras(); cerrar() }; true }
-                else -> false
-            }
-            NivelAjustes.Paginas -> when (e.boton) {
-                Boton.Arriba, Boton.Abajo -> { if (moverLista(if (e.boton == Boton.Arriba) -1 else 1)) SonidosNavegacion.mover(); true }
-                Boton.A, Boton.Derecha -> { if (pulsar && entrarAPagina()) SonidosNavegacion.elegir(); true }
-                Boton.B, Boton.Izquierda -> { if (pulsar) { nivel = NivelAjustes.Grupos; SonidosNavegacion.atras() }; true }
-                else -> false
-            }
-            NivelAjustes.Pagina -> when (e.boton) {
-                Boton.Arriba, Boton.Abajo, Boton.Izquierda, Boton.Derecha -> {
-                    if (mapa.enfocado == null) { if (mapa.enfocarPrimero()) SonidosNavegacion.mover() }
-                    else if (mapa.mover(e.boton)) SonidosNavegacion.mover()
-                    // ← sin nada a la izquierda: de vuelta a la lista de páginas
-                    else if (e.boton == Boton.Izquierda && pulsar) salirDePagina()
-                    true
-                }
-                Boton.A -> { if (pulsar && mapa.elegir()) SonidosNavegacion.elegir(); true }
-                Boton.B -> { if (pulsar) salirDePagina(); true }
-                else -> false
-            }
-        }
-    }
-
-    private fun salirDePagina() {
-        nivel = NivelAjustes.Paginas
-        mapa.enfocado = null
-        mapa.resaltado = null
-        SonidosNavegacion.atras()
-    }
-
-    private fun manejarBusqueda(e: EventoEntrada, resultados: List<ResultadoBusqueda>): Boolean {
+        if (buscando) return manejarBusqueda(e)
+        if (paneles.isNotEmpty()) return manejarPanel(e)
         val pulsar = e.tipo == TipoEvento.Pulsar
         when (e.boton) {
-            Boton.Abajo -> if (resultado < resultados.lastIndex) { resultado++; SonidosNavegacion.mover() }
+            Boton.Arriba, Boton.Abajo -> {
+                val i = indice
+                val j = (i + if (e.boton == Boton.Arriba) -1 else 1).coerceIn(0, filas.lastIndex.coerceAtLeast(0))
+                if (i >= 0 && j != i) { enfocar(filas[j].clave); SonidosNavegacion.mover() }
+            }
+            Boton.Izquierda, Boton.Derecha -> enfocada?.let { if (cambiarValor(it.fila, if (e.boton == Boton.Izquierda) -1 else 1, !pulsar)) SonidosNavegacion.mover() }
+            Boton.A -> if (pulsar) enfocada?.let { enfocar(it.clave); if (elegir(it.fila)) SonidosNavegacion.elegir() }
+            Boton.B -> if (pulsar) { SonidosNavegacion.atras(); cerrar() }
+            Boton.LB, Boton.RB -> if (pulsar) moverSeccion(if (e.boton == Boton.LB) -1 else 1)
+            Boton.LT, Boton.RT -> if (pulsar) moverApartado(if (e.boton == Boton.LT) -1 else 1)
+            Boton.Y -> if (pulsar) abrirBusqueda()
+            else -> return false
+        }
+        return true
+    }
+
+    private fun manejarBusqueda(e: EventoEntrada): Boolean {
+        val pulsar = e.tipo == TipoEvento.Pulsar
+        val lista = resultados
+        when (e.boton) {
+            Boton.Abajo -> if (resultado < lista.lastIndex) { resultado++; SonidosNavegacion.mover() }
             Boton.Arriba -> if (resultado >= 0) { resultado--; SonidosNavegacion.mover() }
             Boton.A -> if (pulsar) {
-                val r = resultados.getOrNull(resultado)
+                val r = lista.getOrNull(resultado)
                 if (r != null) { SonidosNavegacion.elegir(); ir(r) } else pedirEscribir++
             }
             Boton.B -> if (pulsar) { SonidosNavegacion.atras(); cerrarBusqueda() }

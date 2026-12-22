@@ -1,5 +1,6 @@
 package com.aio.juegos
 
+import com.aio.shell.BarraBotones
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -49,7 +50,6 @@ import androidx.compose.ui.unit.sp
 import com.aio.entrada.LocalMapaEnfoque
 import com.aio.entrada.MapaEnfoque
 import com.aio.entrada.accion
-import com.aio.shell.FilaPistas
 import com.aio.shell.Pista
 import com.aio.ui.AioColores
 import com.aio.ui.AioIcono
@@ -293,7 +293,7 @@ private fun PaginaDescarga(
                 }
             }
             Spacer(Modifier.pesoCss(1f))
-            FilaPistas(PistasDescarga, relleno = PaddingValues(start = 32.dp, end = 32.dp, top = 10.dp, bottom = 16.dp), justificar = Justificar.Centro)
+            BarraBotones(PistasDescarga)
         }
         // la misma barra de pestañas de Juegos (con «Descubrir» marcada) y, a la derecha, pasar al juego anterior o al siguiente
         if (conVidrio) BarraPestanasJuegos(

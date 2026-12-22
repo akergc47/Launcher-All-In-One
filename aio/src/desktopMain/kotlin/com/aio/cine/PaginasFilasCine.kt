@@ -63,7 +63,7 @@ internal fun PaginaSugerencias(c: ContextoCine, foco: EnfoqueFilas) {
             VistaPaginaCine(
                 EstadoCarga.Error, titulo = "Por estrenarse",
                 mensaje = when ((e as? FalloFuente)?.motivo) {
-                    MotivoFallo.ClaveRechazada -> "Las sugerencias salen de TMDB: agrega tu clave en Configuración › Cuentas y claves."
+                    MotivoFallo.ClaveRechazada -> "Las sugerencias salen de TMDB: agrega tu clave en Configuración › Cuentas."
                     MotivoFallo.SinConexion -> "No hay conexión a internet."
                     else -> "TMDB no respondió."
                 },

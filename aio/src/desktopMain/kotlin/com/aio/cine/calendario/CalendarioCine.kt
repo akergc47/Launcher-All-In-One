@@ -96,7 +96,7 @@ class SeguidosCine(private val archivo: File?) {
 enum class ProblemaCalendario(val texto: String) {
     SinConexion("No se pudo actualizar: no hay conexión a internet."),
     SinClave("Sin una clave de TMDB no hay fechas de películas (y de las series, solo las que tiene TVmaze)."),
-    ClaveRechazada("TMDB rechazó la clave. Revísala en Configuración › Cuentas y claves."),
+    ClaveRechazada("TMDB rechazó la clave. Revísala en Configuración › Cuentas."),
     Fallo("Algunas fechas no se pudieron actualizar."),
 }
 

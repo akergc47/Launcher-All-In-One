@@ -119,7 +119,7 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
 
     private class CodigoDebrid(val proveedor: String, val codigo: String, val url: String)
 
-    // ── Claves de General › Claves de servicios ──
+    // ── Claves de Configuración › Cuentas ──
     private var puestas = ClavesCine()
 
     /** Lo nuevo se pone; lo que se borró en AIO se borra en Nuvio solo si Nuvio aún tiene lo que puso AIO. */
@@ -706,7 +706,7 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
         return listOf(
             grupo(
                 "TMDB",
-                si("tmdb", "Enriquecer con TMDB", if (conClave) "Completa las fichas con datos de TMDB" else "Necesita tu clave de TMDB (General › Claves de servicios)",
+                si("tmdb", "Enriquecer con TMDB", if (conClave) "Completa las fichas con datos de TMDB" else "Necesita tu clave de TMDB (Configuración › Cuentas)",
                     t.enabled, conClave || t.enabled, TmdbSettingsRepository::setEnabled),
                 uno("tmdb:idioma", "Idioma de los datos", "", if (t.language in idiomasTmdb) idiomasTmdb else idiomasTmdb + t.language, t.language, ::idioma,
                     t.enabled, TmdbSettingsRepository::setLanguage),
@@ -759,7 +759,7 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
         return listOfNotNull(
             grupo(
                 "MDBList",
-                si("mdb", "Calificaciones de MDBList", if (m.hasCredentials) "En las fichas, junto a la de IMDb" else "Necesita tu clave (General › Claves de servicios)",
+                si("mdb", "Calificaciones de MDBList", if (m.hasCredentials) "En las fichas, junto a la de IMDb" else "Necesita tu clave (Configuración › Cuentas)",
                     m.enabled, m.hasCredentials || m.enabled, MdbListSettingsRepository::setEnabled),
             ),
             grupo(
@@ -822,7 +822,7 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
                         FilaBoton("d:${proveedor.id}:no", "Cancelar", "", "Cancelar") { debridTrabajo?.cancel(); debridCodigo = null },
                     )
                     else -> listOf(
-                        FilaBoton("d:${proveedor.id}", "Conectar ${proveedor.displayName}", "Con un código; o pega la clave en General › Claves de servicios", "Conectar") {
+                        FilaBoton("d:${proveedor.id}", "Conectar ${proveedor.displayName}", "Con un código; o pega la clave en Configuración › Cuentas", "Conectar") {
                             conectarDebrid(proveedor.id, proveedor.displayName)
                         },
                     )

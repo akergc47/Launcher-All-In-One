@@ -223,7 +223,6 @@ internal fun AsistenteVivo(
                             tecladoSolo = aj.tecladoAbrirSolo,
                             vibracion = aj.vibracion.titulo,
                             vibra = activo?.vibra != false,
-                            botonA = com.aio.ui.GlifosBotones.etiqueta("A", familia),
                         ),
                         acciones = AccionesControl(
                             alCambiarAtajo = capturarAtajo,

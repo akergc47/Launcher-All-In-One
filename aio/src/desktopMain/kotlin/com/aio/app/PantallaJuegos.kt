@@ -35,8 +35,10 @@ import com.aio.juegos.EstadoFicha
 import com.aio.juegos.FichaJuego
 import com.aio.juegos.fichaDe
 import com.aio.juegos.motor.Game
+import com.aio.shell.BarraBotones
 import com.aio.ui.CajaCss
 import com.aio.ui.absolutoCss
+import com.aio.ui.pesoCss
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.text.font.FontWeight
 import com.aio.juegos.BibliotecaJuegos
@@ -372,15 +374,18 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
                         visibles.isEmpty() -> "Ningún juego coincide con estos filtros."
                         else -> null
                     }
-                    BibliotecaJuegos(
-                        b, visibles, visibles.size, mod,
-                        acciones = AccionesBiblioteca(
-                            alAbrir = { estado.abrirFicha(it.id, visibles.map { j -> j.id }, OrigenFicha.Biblioteca) },
-                            alAgregarApp = { abrirAgregar(m, estado) },
-                        ),
-                        aviso = aviso,
-                        mapaMenu = mapaPanel,
-                    )
+                    com.aio.ui.ColumnaCss(mod) {
+                        BibliotecaJuegos(
+                            b, visibles, visibles.size, Modifier.pesoCss(1f),
+                            acciones = AccionesBiblioteca(
+                                alAbrir = { estado.abrirFicha(it.id, visibles.map { j -> j.id }, OrigenFicha.Biblioteca) },
+                                alAgregarApp = { abrirAgregar(m, estado) },
+                            ),
+                            aviso = aviso,
+                            mapaMenu = mapaPanel,
+                        )
+                        BarraBotones(com.aio.shell.PistasBiblioteca)
+                    }
                 }
                 PestanaJuegos.Descubrir -> {
                     val md = m.descubrir
@@ -429,7 +434,10 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
                     )
                 }
                 PestanaJuegos.Descargas -> PestanaDescargas(app, m, estado, mod)
-                PestanaJuegos.Estadisticas -> PestanaEstadisticas(m, estado.estadisticas, mod)
+                PestanaJuegos.Estadisticas -> com.aio.ui.ColumnaCss(mod) {
+                    PestanaEstadisticas(m, estado.estadisticas, Modifier.pesoCss(1f))
+                    BarraBotones(com.aio.shell.PistasEstadisticas)
+                }
                 PestanaJuegos.Agregar -> estado.agregar?.let { PestanaAgregar(app, m, estado, it, mod) }
                     ?: androidx.compose.runtime.SideEffect { estado.pestana = PestanaJuegos.Biblioteca }
             }

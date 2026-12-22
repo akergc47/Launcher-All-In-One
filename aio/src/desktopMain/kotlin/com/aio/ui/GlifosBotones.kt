@@ -9,7 +9,7 @@ import com.aio.entrada.FamiliaControl
  * de Nintendo (B A Y X por la posición, L, R, ZL, ZR, −, +, Inicio). Xbox queda igual: así las capturas de revisión no cambian.
  */
 object GlifosBotones {
-    /** El control que se está usando (AppAio lo pone según Configuración › Controles y atajos › Control y botones). */
+    /** El control que se está usando (AppAio lo pone según Configuración › Control › Control y botones). */
     val Local = staticCompositionLocalOf { FamiliaControl.Xbox }
 
     private val playStation = mapOf(

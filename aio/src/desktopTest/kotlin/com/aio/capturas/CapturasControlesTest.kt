@@ -16,10 +16,9 @@ import androidx.compose.ui.unit.sp
 import com.aio.asistente.DatosControl
 import com.aio.asistente.PrimerInicioControl
 import com.aio.configuracion.DatosControles
-import com.aio.configuracion.MarcoConfiguracion
-import com.aio.configuracion.PaginaControles
-import com.aio.configuracion.PaginaPunteroStick
-import com.aio.configuracion.PaginaTecladoPantalla
+import com.aio.configuracion.apartadoControl
+import com.aio.configuracion.apartadoPuntero
+import com.aio.configuracion.apartadoTeclado
 import com.aio.configuracion.PaginaAjustes
 import com.aio.entrada.AjustesControles
 import com.aio.entrada.Boton
@@ -80,24 +79,22 @@ class CapturasControlesTest {
     )
 
     @Test fun controles() = capturar("Controles", 1440, 900) {
-        MarcoEn(PaginaAjustes.Control) { PaginaControles(datos(dualSense, presionados = setOf(Boton.A))) }
+        MarcoEn(PaginaAjustes.Control, apartadoControl(datos(dualSense, presionados = setOf(Boton.A))))
     }
 
     @Test fun controlesOtrosControles() {
-        capturar("Controles__control1", 1440, 900) { MarcoEn(PaginaAjustes.Control) { PaginaControles(datos(xbox)) } }
-        capturar("Controles__control2", 1440, 900) { MarcoEn(PaginaAjustes.Control) { PaginaControles(datos(joyCon)) } }
-        capturar("Controles__control3", 1440, 900) { MarcoEn(PaginaAjustes.Control) { PaginaControles(datos(legion)) } }
+        capturar("Controles__control1", 1440, 900) { MarcoEn(PaginaAjustes.Control, apartadoControl(datos(xbox))) }
+        capturar("Controles__control2", 1440, 900) { MarcoEn(PaginaAjustes.Control, apartadoControl(datos(joyCon))) }
+        capturar("Controles__control3", 1440, 900) { MarcoEn(PaginaAjustes.Control, apartadoControl(datos(legion))) }
     }
 
     @Test fun controlesSinControl() = capturar("App_ControlesVacia", 1440, 900) {
-        MarcoEn(PaginaAjustes.Control) {
-            PaginaControles(DatosControles(emptyList(), null, FamiliaControl.Xbox, EstiloBotones.Automatico, NivelVibracion.Suave, ZonaMuertaNav.Media, emptyMap()))
-        }
+        MarcoEn(PaginaAjustes.Control, apartadoControl(DatosControles(emptyList(), null, FamiliaControl.Xbox, EstiloBotones.Automatico, NivelVibracion.Suave, ZonaMuertaNav.Media, emptyMap())))
     }
 
     @Test fun tecladoYPuntero() {
-        capturar("App_AjustesTeclado", 1440, 810) { MarcoEn(PaginaAjustes.Teclado) { PaginaTecladoPantalla(AjustesControles()) } }
-        capturar("App_AjustesPuntero", 1440, 810) { MarcoEn(PaginaAjustes.Puntero) { PaginaPunteroStick(AjustesControles()) } }
+        capturar("App_AjustesTeclado", 1440, 810) { MarcoEn(PaginaAjustes.Teclado, apartadoTeclado(AjustesControles())) }
+        capturar("App_AjustesPuntero", 1440, 810) { MarcoEn(PaginaAjustes.Puntero, apartadoPuntero(AjustesControles())) }
     }
 
     private class CampoMuestra(var t: String) : ObjetivoTexto {
@@ -140,7 +137,7 @@ class CapturasControlesTest {
             PrimerInicioControl(
                 DatosControl(
                     true, true, "Ctrl+Alt+S", false, nombre = "DualSense", detalle = "USB-C · 70 %",
-                    botonA = "✕",
+
                 ),
             )
         }
@@ -148,7 +145,7 @@ class CapturasControlesTest {
             PrimerInicioControl(
                 DatosControl(
                     true, false, "Ctrl+Alt+S", false, nombre = "DualSense", detalle = "USB · batería 70 %", familia = FamiliaControl.PlayStation,
-                    presionados = setOf(Boton.A), botonA = "✕",
+                    presionados = setOf(Boton.A),
                 ),
             )
         }
@@ -156,7 +153,7 @@ class CapturasControlesTest {
             PrimerInicioControl(
                 DatosControl(
                     true, false, "Ctrl+Alt+S", false, nombre = "Joy-Con (I) + (D)", familia = FamiliaControl.Nintendo,
-                    vibra = false, botonA = "B",
+                    vibra = false,
                 ),
             )
         }

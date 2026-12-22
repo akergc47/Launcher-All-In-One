@@ -1,5 +1,7 @@
 package com.aio.configuracion
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import com.aio.datos.Rutas
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -20,6 +22,10 @@ import java.util.Properties
 object AlmacenClaves {
     private val archivo get() = Rutas.archivo("claves.properties")
 
+    /** Sube con cada cambio guardado: Cuentas y las fuentes de descarga muestran las mismas claves a la vez. */
+    var version by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
+
     fun cargar(): Map<ServicioClave, Clave> {
         val p = Properties()
         runCatching { archivo.inputStream().use { p.load(it) } }
@@ -37,6 +43,7 @@ object AlmacenClaves {
             p.setProperty(s.name + ".estado", c.estado.name)
         }
         runCatching { archivo.outputStream().use { p.store(it, "Claves de servicios de AIO (solo en esta PC)") } }
+        version++
     }
 }
 

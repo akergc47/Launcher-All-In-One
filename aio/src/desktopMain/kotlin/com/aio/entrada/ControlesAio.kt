@@ -284,7 +284,7 @@ class ControlesAio(
         return true
     }
 
-    /** El golpecito de Configuración › Controles y atajos › Control y botones al moverte por AIO. */
+    /** El golpecito de Configuración › Control › Control y botones al moverte por AIO. */
     fun pulsoDeNavegar() {
         val n = ajustes.vibracion
         if (n != NivelVibracion.Apagada) pulso(n.fuerte, n.debil, n.milisegundos)

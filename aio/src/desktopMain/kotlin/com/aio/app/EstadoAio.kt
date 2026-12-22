@@ -46,7 +46,7 @@ class EstadoAio(val persistir: Boolean = true) {
     var centroAvisos by mutableStateOf(false)
     /** Configuración › Pantalla y sonido › Notificaciones. */
     val avisos = com.aio.avisos.AjustesAvisos()
-    /** Configuración › Controles y atajos. */
+    /** Configuración › Control. */
     val controles = com.aio.entrada.AjustesControles()
 
     /** Portada enfocada en el Inicio (con el control o el teclado). */

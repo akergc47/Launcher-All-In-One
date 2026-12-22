@@ -16,10 +16,9 @@ import com.aio.configuracion.AccionesControles
 import com.aio.configuracion.AccionesPuntero
 import com.aio.configuracion.AccionesTeclado
 import com.aio.configuracion.DatosControles
-import com.aio.configuracion.PaginaControles
-import com.aio.configuracion.PaginaPunteroStick
-import com.aio.configuracion.PaginaTecladoPantalla
-import com.aio.configuracion.siguiente
+import com.aio.configuracion.apartadoControl
+import com.aio.configuracion.apartadoPuntero
+import com.aio.configuracion.apartadoTeclado
 import com.aio.entrada.Aparato
 import com.aio.entrada.AjustesControles
 import com.aio.entrada.Boton
@@ -36,9 +35,9 @@ import com.aio.entrada.ZonaMuertaPuntero
 import com.aio.entrada.EstiloBotones
 import kotlinx.coroutines.delay
 
-/** Controles y atajos › Control y botones con los controles de verdad. */
+/** Control › Control y botones con los controles de verdad. */
 @Composable
-internal fun PaginaControlesViva(estado: EstadoAio, conImagenEnImagen: Boolean = false) {
+internal fun controlVivo(estado: EstadoAio, conImagenEnImagen: Boolean = false): com.aio.configuracion.ContenidoPagina {
     val controles = LocalControlesAio.current
     val despachador = LocalDespachador.current
     val aj = estado.controles
@@ -71,7 +70,7 @@ internal fun PaginaControlesViva(estado: EstadoAio, conImagenEnImagen: Boolean =
     }
     LaunchedEffect(probando, presionados) { if (probando) { delay(8000); probando = false } }
 
-    PaginaControles(
+    return apartadoControl(
         DatosControles(
             lista = controles?.lista.orEmpty(),
             activo = activo,
@@ -89,13 +88,13 @@ internal fun PaginaControlesViva(estado: EstadoAio, conImagenEnImagen: Boolean =
         ),
         AccionesControles(
             alElegirControl = { aj.controlElegido = it; estado.guardar() },
-            alCambiarEstilo = { aj.estiloBotones = siguiente(aj.estiloBotones, EstiloBotones.entries); estado.guardar() },
+            alCambiarEstilo = { aj.estiloBotones = it; estado.guardar() },
             alCambiarVibracion = {
-                aj.vibracion = siguiente(aj.vibracion, NivelVibracion.entries); estado.guardar()
+                aj.vibracion = it; estado.guardar()
                 // se nota al elegir: un golpecito con la fuerza nueva
                 controles?.pulsoDeNavegar()
             },
-            alCambiarZona = { aj.zonaMuertaNav = siguiente(aj.zonaMuertaNav, ZonaMuertaNav.entries); estado.guardar() },
+            alCambiarZona = { aj.zonaMuertaNav = it; estado.guardar() },
             alProbarVibracion = {
                 aviso = if (controles?.probarVibracion() == true) "Se mandó la vibración (medio segundo) a ${activo?.nombre}." else "No se pudo mandar la vibración a este control."
             },
@@ -106,30 +105,28 @@ internal fun PaginaControlesViva(estado: EstadoAio, conImagenEnImagen: Boolean =
     )
 }
 
-/** Controles y atajos › Teclado en pantalla. */
-@Composable
-internal fun PaginaTecladoViva(estado: EstadoAio) {
+/** Control › Teclado en pantalla. */
+internal fun tecladoVivo(estado: EstadoAio): com.aio.configuracion.ContenidoPagina {
     val aj = estado.controles
-    PaginaTecladoPantalla(
+    return apartadoTeclado(
         aj,
         AccionesTeclado(
             alCambiarAbrirSolo = { aj.tecladoAbrirSolo = it; estado.guardar() },
-            alCambiarPosicion = { aj.tecladoPosicion = siguiente(aj.tecladoPosicion, PosicionTeclado.entries); estado.guardar() },
+            alCambiarPosicion = { aj.tecladoPosicion = it; estado.guardar() },
         ),
     )
 }
 
-/** Controles y atajos › Puntero con la palanca. */
-@Composable
-internal fun PaginaPunteroViva(estado: EstadoAio) {
+/** Control › Puntero con la palanca. */
+internal fun punteroVivo(estado: EstadoAio): com.aio.configuracion.ContenidoPagina {
     val aj = estado.controles
-    PaginaPunteroStick(
+    return apartadoPuntero(
         aj,
         AccionesPuntero(
             alCambiarActivo = { aj.punteroActivo = it; estado.guardar() },
-            alCambiarVelocidad = { aj.punteroVelocidad = siguiente(aj.punteroVelocidad, VelocidadPuntero.entries); estado.guardar() },
-            alCambiarZona = { aj.punteroZona = siguiente(aj.punteroZona, ZonaMuertaPuntero.entries); estado.guardar() },
-            alCambiarDesplazamiento = { aj.punteroDesplazamiento = siguiente(aj.punteroDesplazamiento, VelocidadDesplazamiento.entries); estado.guardar() },
+            alCambiarVelocidad = { aj.punteroVelocidad = it; estado.guardar() },
+            alCambiarZona = { aj.punteroZona = it; estado.guardar() },
+            alCambiarDesplazamiento = { aj.punteroDesplazamiento = it; estado.guardar() },
         ),
     )
 }

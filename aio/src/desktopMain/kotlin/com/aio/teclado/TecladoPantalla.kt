@@ -1,5 +1,6 @@
 package com.aio.teclado
 
+import com.aio.shell.BarraBotones
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
@@ -35,7 +36,6 @@ import com.aio.entrada.ManejarMapa
 import com.aio.entrada.TipoEvento
 import com.aio.entrada.accion
 import com.aio.entrada.rememberMapaEnfoque
-import com.aio.shell.FilaPistas
 import com.aio.shell.Pista
 import com.aio.ui.AioColores
 import com.aio.ui.AioIcono
@@ -137,13 +137,13 @@ fun TecladoPantalla(
                     TeclaGrande("der", "→", 1f, FondoEspecial, 18.sp) { t.moverCursor(1) }
                     TeclaGrande("ocultar", "Ocultar", 1.6f, FondoEspecial, 14.sp) { t.cerrar(true) }
                 }
-                FilaPistas(
+                BarraBotones(
                     listOf(
                         Pista("X", "Borrar"), Pista("Y", "Espacio"), Pista("LT", "Mayúsculas"), Pista("RT", "Símbolos"),
                         Pista("LB · RB", "Mover cursor"), Pista("Vista", objetivo.etiquetaListo), Pista("B", "Cerrar"),
                     ),
-                    Modifier.padding(top = 2.dp), color = AioColores.TextoSecundario, relleno = androidx.compose.foundation.layout.PaddingValues(0.dp),
-                    justificar = Justificar.Centro, separacion = 16.dp,
+                    Modifier.width(964.dp), alto = 34.dp, relleno = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                    justificar = Justificar.Centro, separacion = 26.dp, llenar = false,
                 )
             }
         }

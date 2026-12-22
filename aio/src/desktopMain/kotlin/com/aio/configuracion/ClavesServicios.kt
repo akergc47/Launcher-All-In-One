@@ -1,63 +1,38 @@
 package com.aio.configuracion
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
-import com.aio.entrada.marcarCampoDeTexto
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.aio.cine.FilaCampo
+import com.aio.cine.FilaPanel
+import com.aio.cine.GrupoCineAjustes
+import com.aio.cine.TonoFila
 import com.aio.ui.AioColores
-import com.aio.ui.AioIcono
 import com.aio.ui.AioIconos
-import com.aio.ui.AioLetras
-import com.aio.ui.AlinearCss
-import com.aio.ui.Boton
-import com.aio.ui.CajaCss
-import com.aio.ui.ColumnaCss
-import com.aio.ui.FilaCss
-import com.aio.ui.Justificar
-import com.aio.ui.LocalAioTema
 import com.aio.ui.Texto
-import com.aio.ui.flexCss
-import com.aio.ui.medida
-import com.aio.ui.pesoCss
-import com.aio.ui.tarjeta
 import com.aio.ui.texto
-import com.aio.ui.titulo
-import com.aio.entrada.accion
+import kotlinx.coroutines.launch
 
 /** Grupos de la página, en orden. */
 enum class GrupoClaves(val nombre: String) { Juegos("Juegos"), Cine("Cine"), Descargas("Descargas · Juegos y Cine usan la misma") }
@@ -85,7 +60,7 @@ enum class ServicioClave(
         listOf(
             "Entra a steamgriddb.com e inicia sesión con tu cuenta de Steam. No hay que llenar nada más.",
             "Abre tu perfil › Preferences › API.",
-            "Toca «Generate API Key», cópiala y pégala arriba. AIO la prueba sola.",
+            "Toca «Generate API Key», cópiala y pégala abajo. AIO la prueba sola.",
         ),
     ),
     SteamWeb(
@@ -94,7 +69,7 @@ enum class ServicioClave(
         listOf(
             "Entra a steamcommunity.com/dev/apikey con tu cuenta de Steam.",
             "En «Domain name» escribe localhost, acepta los términos y toca «Register».",
-            "Copia la clave que aparece («Key») y pégala arriba. Tu cuenta debe tener algún juego.",
+            "Copia la clave que aparece («Key») y pégala abajo. Tu cuenta debe tener algún juego.",
         ),
     ),
     Igdb(
@@ -103,7 +78,7 @@ enum class ServicioClave(
         listOf(
             "Activa la verificación en dos pasos de tu cuenta de Twitch (Twitch lo pide para crear apps).",
             "En dev.twitch.tv/console/apps toca «Register Your Application»: cualquier nombre, en «OAuth Redirect URLs» pon http://localhost y en categoría «Application Integration».",
-            "Abre la app, copia el Client ID, toca «New Secret» y copia el Client Secret. Pega los dos arriba (Pegar los pide uno por uno).",
+            "Abre la app, copia el Client ID, toca «New Secret» y copia el Client Secret. Pega los dos abajo (Pegar los pide uno por uno).",
         ),
         dosCampos = true,
     ),
@@ -113,7 +88,7 @@ enum class ServicioClave(
         listOf(
             "Crea una cuenta gratis en rapidapi.com.",
             "Busca «OpenCritic API» y suscríbete al plan «Basic» (gratis).",
-            "En la pestaña «Endpoints» copia el valor de «X-RapidAPI-Key» y pégalo arriba.",
+            "En la pestaña «Endpoints» copia el valor de «X-RapidAPI-Key» y pégalo abajo.",
         ),
         opcional = true,
     ),
@@ -123,7 +98,7 @@ enum class ServicioClave(
         listOf(
             "Entra a mdblist.com (puedes iniciar sesión con tu cuenta de Trakt).",
             "Abre Preferences y baja a la sección «API Access».",
-            "Copia tu «API Key» y pégala arriba.",
+            "Copia tu «API Key» y pégala abajo.",
         ),
     ),
     Tmdb(
@@ -132,26 +107,26 @@ enum class ServicioClave(
         listOf(
             "Crea una cuenta gratis en themoviedb.org y confirma tu correo.",
             "En Settings › API toca «Create» y elige uso personal («Developer»); llena el formulario corto.",
-            "Copia la «API Key» y pégala arriba.",
+            "Copia la «API Key» y pégala abajo.",
         ),
         opcional = true,
     ),
     TorBox(
         GrupoClaves.Descargas, { AioIconos.Nube }, "TorBox", "Descargas en la nube y fuentes rápidas en Cine",
         "torbox.app/settings", "sección «API Key»",
-        listOf("Entra a torbox.app con tu cuenta.", "Abre Settings y busca la sección «API Key».", "Copia la clave y pégala arriba."),
+        listOf("Entra a torbox.app con tu cuenta.", "Abre Settings y busca la sección «API Key».", "Copia la clave y pégala abajo."),
         conectada = true,
     ),
     RealDebrid(
         GrupoClaves.Descargas, { AioIconos.Nube }, "Real-Debrid", "Fuentes en caché para Cine y descargas de juegos",
         "real-debrid.com/apitoken", "la clave aparece al entrar",
-        listOf("Inicia sesión en real-debrid.com.", "Abre real-debrid.com/apitoken: la clave aparece en la página.", "Cópiala y pégala arriba."),
+        listOf("Inicia sesión en real-debrid.com.", "Abre real-debrid.com/apitoken: la clave aparece en la página.", "Cópiala y pégala abajo."),
         conectada = true,
     ),
     AllDebrid(
         GrupoClaves.Descargas, { AioIconos.Nube }, "AllDebrid", "Fuentes en caché para Cine y descargas de juegos",
         "alldebrid.com/apikeys", "crea una clave nueva",
-        listOf("Inicia sesión en alldebrid.com.", "Abre alldebrid.com/apikeys y crea una clave nueva (ponle AIO de nombre).", "Cópiala y pégala arriba."),
+        listOf("Inicia sesión en alldebrid.com.", "Abre alldebrid.com/apikeys y crea una clave nueva (ponle AIO de nombre).", "Cópiala y pégala abajo."),
         conectada = true,
     ),
     ;
@@ -165,9 +140,6 @@ enum class ServicioClave(
         }
 }
 
-/** En la app real, para qué sirve cada clave cuando el texto de la ilustración no es cierto en esta compilación. */
-val LocalUsosDeClaves = androidx.compose.runtime.staticCompositionLocalOf<Map<ServicioClave, String>> { emptyMap() }
-
 /** Cómo va una clave. */
 enum class EstadoClave { SinClave, Probando, Funciona, NoFunciona }
 
@@ -175,235 +147,115 @@ enum class EstadoClave { SinClave, Probando, Funciona, NoFunciona }
 @Immutable
 data class Clave(val valor: String = "", val estado: EstadoClave = EstadoClave.SinClave)
 
-/** Lo que muestra la página: las claves y cuál está abierta (con su campo y sus pasos). */
-@Immutable
-data class EstadoClaves(
-    val claves: Map<ServicioClave, Clave> = emptyMap(),
-    val abierta: ServicioClave? = ServicioClave.SteamGridDB,
-    val mostrar: Boolean = false,
+/** Lo que hacen los botones de una clave. */
+class AccionesClaves(
+    val alEscribir: (ServicioClave, String) -> Unit = { _, _ -> },
+    val alPegar: (ServicioClave) -> Unit = {},
+    val alProbar: (ServicioClave) -> Unit = {},
+    val alProbarTodas: () -> Unit = {},
+    val alMostrar: () -> Unit = {},
+    val alAbrirPagina: (ServicioClave) -> Unit = {},
 )
 
-/** Monoespaciada del sistema (Consolas en Windows), como «ui-monospace, Consolas, monospace». */
-private val Mono = FontFamily.Monospace
+/** Lo que se lee a la derecha de una clave: Funciona/Conectada, Sin clave, Opcional, Probando… o No funciona. */
+internal fun estadoDeClave(s: ServicioClave, c: Clave): Pair<String, TonoFila> = when {
+    c.estado == EstadoClave.Funciona -> (if (s.conectada) "Conectada" else "Funciona") to TonoFila.Bien
+    c.estado == EstadoClave.Probando -> "Probando…" to TonoFila.Normal
+    c.estado == EstadoClave.NoFunciona -> "No funciona" to TonoFila.Mal
+    c.valor.isNotBlank() -> "Sin probar" to TonoFila.Aviso
+    s.opcional -> "Opcional" to TonoFila.Normal
+    else -> "Sin clave" to TonoFila.Normal
+}
 
 /**
- * «Claves de servicios» (diseno/ilustraciones/AjustesClaves.dc.html): cada clave con su estado, Pegar y cómo
- * conseguirla. La que está abierta muestra el campo, Probar y los pasos con «Abrir en el navegador».
+ * Cuentas: una fila por servicio con cómo va su clave; A abre su panel con los pasos para conseguirla, la caja (con mostrar y
+ * pegar), probarla y abrir su página. [usos]: para qué sirve cuando el texto de siempre no es cierto en esta compilación.
  */
-@Composable
-fun PaginaClaves(
-    estado: EstadoClaves,
-    alAbrir: (ServicioClave?) -> Unit = {},
-    alEscribir: (ServicioClave, String) -> Unit = { _, _ -> },
-    alPegar: (ServicioClave) -> Unit = {},
-    alProbar: (ServicioClave) -> Unit = {},
-    alProbarTodas: () -> Unit = {},
-    alMostrar: () -> Unit = {},
-    alAbrirPagina: (ServicioClave) -> Unit = {},
-) {
-    FilaCss(Modifier.fillMaxWidth(), separacion = 16.dp, alinear = AlinearCss.Fin, justificar = Justificar.Entre, envolver = true) {
-        ColumnaCss(separacion = 4.dp) {
-            Texto("Claves de servicios", titulo(22.sp, FontWeight.Normal), sinCorte = true)
-            Texto("Todas son gratis. Se guardan solo en esta PC, nunca se suben ni se comparten. Cada una se pega una vez.", texto(12.sp, color = AioColores.Apagado))
-        }
-        Boton(Modifier.accion("probarTodas", 12.dp, alElegir = alProbarTodas)) { Texto("Probar todas", texto(14.sp), sinCorte = true) }
-    }
-    for (g in GrupoClaves.entries) {
-        ColumnaCss(separacion = 8.dp) {
-            EtiquetaGrupo(g.nombre)
-            ColumnaCss(Modifier.tarjeta().padding(4.dp)) {
-                val servicios = ServicioClave.entries.filter { it.grupo == g }
-                servicios.forEachIndexed { i, s ->
-                    val ultima = i == servicios.lastIndex
-                    val clave = estado.claves[s] ?: Clave()
-                    if (estado.abierta == s) FilaClaveAbierta(s, clave, !ultima, estado.mostrar, alEscribir, alPegar, alProbar, alMostrar, alAbrirPagina) { alAbrir(s) }
-                    else FilaClave(s, clave, !ultima, { alAbrir(s) }, { alPegar(s) })
-                }
-            }
-        }
-    }
-    Texto(
-        "Trakt no usa clave: se conecta con un código en Configuración › Cine › Seguimiento. Con control, «Abrir en el navegador» abre la página con el teclado en pantalla listo.",
-        texto(12.sp, color = AioColores.Apagado), Modifier.padding(start = 4.dp),
-    )
-}
-
-/** Pastilla del estado: Funciona/Conectada (verde con palomita), Sin clave, Opcional (ámbar) o No funciona (roja). */
-@Composable
-private fun PastillaClave(s: ServicioClave, c: Clave) {
-    val (texto, fondo, color, palomita) = when {
-        c.estado == EstadoClave.Funciona -> listOf(if (s.conectada) "Conectada" else "Funciona", Color(63, 207, 142).copy(alpha = 0.16f), AioColores.Verde, true)
-        c.estado == EstadoClave.Probando -> listOf("Probando…", AioColores.Boton, AioColores.Apagado, false)
-        c.estado == EstadoClave.NoFunciona -> listOf("No funciona", Color(229, 72, 77).copy(alpha = 0.16f), AioColores.Rojo, false)
-        s.opcional -> listOf("Opcional", Color(245, 165, 36).copy(alpha = 0.14f), AioColores.Naranja, false)
-        else -> listOf("Sin clave", AioColores.Boton, AioColores.Apagado, false)
-    }
-    FilaCss(Modifier.clip(RoundedCornerShape(999.dp)).background(fondo as Color).padding(vertical = 4.dp, horizontal = 10.dp), separacion = 5.dp) {
-        if (palomita as Boolean) AioIcono(AioIconos.Palomita, color as Color, 14.dp)
-        Texto(texto as String, texto(12.sp, FontWeight.SemiBold, color as Color), sinCorte = true)
-    }
-}
-
-/** «url · pista»: la dirección en monoespaciada y la pista en Inter (11.5 px, #8A94A8). */
-private fun lineaPista(s: ServicioClave): AnnotatedString = buildAnnotatedString {
-    append(s.pagina)
-    if (s.pista.isNotEmpty()) withStyle(SpanStyle(fontFamily = AioLetras.Inter)) { append(" · " + s.pista) }
-}
-
-/** Fila cerrada: ícono, nombre, para qué sirve y dónde se consigue; estado, Pegar y la flecha para abrirla. */
-@Composable
-private fun FilaClave(s: ServicioClave, c: Clave, linea: Boolean, alAbrir: () -> Unit, alPegar: () -> Unit) {
-    FilaCss(Modifier.fillMaxWidth().let { if (linea) it.lineaAbajo() else it }.padding(vertical = 13.dp, horizontal = 16.dp), separacion = 14.dp) {
-        IconoFila(s.icono())
-        ColumnaCss(Modifier.pesoCss(), separacion = 2.dp) {
-            Texto(s.nombre, texto(14.sp, FontWeight.SemiBold))
-            Texto(LocalUsosDeClaves.current[s] ?: s.uso, texto(12.sp, color = AioColores.Apagado))
-            Texto(lineaPista(s), texto(11.5.sp, color = Color(0xFF8A94A8), familia = Mono))
-        }
-        PastillaClave(s, c)
-        Boton(
-            Modifier.accion("pegar:$s", 12.dp, alElegir = alPegar),
-            relleno = PaddingValues(vertical = 7.dp, horizontal = 12.dp),
-        ) {
-            AioIcono(AioIconos.Portapapeles, AioColores.Texto, 15.dp)
-            Texto("Pegar", texto(13.sp), sinCorte = true)
-        }
-        CajaCss(
-            Modifier.flexCss(encoger = 0f).size(32.dp).medida("caja", "ib").accion("abrir:$s", 12.dp, alElegir = alAbrir)
-                .clip(RoundedCornerShape(12.dp)),
-            alineacion = Alignment.Center,
-        ) { AioIcono(AioIconos.FlechaDerecha, AioColores.Apagado, 18.dp) }
-    }
-}
-
-/** La clave tapada: puntos y los últimos 4 caracteres (o todo, con el ojo). */
-private class ClaveTapada(private val mostrar: Boolean) : VisualTransformation {
-    override fun filter(text: AnnotatedString): TransformedText {
-        if (mostrar || text.isEmpty()) return TransformedText(text, OffsetMapping.Identity)
-        val visibles = minOf(4, text.length)
-        val t = "•".repeat(text.length - visibles) + text.text.takeLast(visibles)
-        return TransformedText(AnnotatedString(t), OffsetMapping.Identity)
-    }
-}
-
-/** Fila abierta: el campo de la clave con mostrar, Pegar y Probar, y «Cómo conseguirla» con sus pasos. */
-@Composable
-private fun FilaClaveAbierta(
-    s: ServicioClave,
-    c: Clave,
-    linea: Boolean,
-    mostrar: Boolean,
-    alEscribir: (ServicioClave, String) -> Unit,
-    alPegar: (ServicioClave) -> Unit,
-    alProbar: (ServicioClave) -> Unit,
-    alMostrar: () -> Unit,
-    alAbrirPagina: (ServicioClave) -> Unit,
-    alCerrar: () -> Unit,
-) {
-    val acento = LocalAioTema.current.acento
-    ColumnaCss(Modifier.fillMaxWidth().let { if (linea) it.lineaAbajo() else it }.padding(vertical = 14.dp, horizontal = 16.dp), separacion = 12.dp) {
-        FilaCss(Modifier.accion("cerrar:$s", 12.dp, alElegir = alCerrar), separacion = 14.dp) {
-            IconoFila(s.icono())
-            ColumnaCss(Modifier.pesoCss(), separacion = 2.dp) {
-                Texto(s.nombre, texto(14.sp, FontWeight.SemiBold))
-                Texto(LocalUsosDeClaves.current[s] ?: s.uso, texto(12.sp, color = AioColores.Apagado))
-            }
-            PastillaClave(s, c)
-        }
-        FilaCss(separacion = 8.dp) {
-            // flex:1; alto 42; radio 10; fondo negro al 30 %; borde #2A3142; relleno 0 12; monoespaciada con espaciado 1
-            val forma = RoundedCornerShape(10.dp)
-            FilaCss(Modifier.pesoCss().height(42.dp).clip(forma).background(Color.Black.copy(alpha = 0.3f)).border(1.dp, AioColores.Circulo, forma).padding(1.dp).padding(horizontal = 12.dp)) {
-                // lo que se ve es un Texto (en la línea base del navegador); el campo para escribir va encima, sin
-                // color, y solo pone el cursor
-                val estiloCampo = texto(14.sp, color = AioColores.TextoSecundario, espaciado = 1.sp, familia = Mono)
-                // el teclado en pantalla escribe aquí cuando el campo recibe el foco con el control
-                val teclado = com.aio.teclado.rememberCampoTeclado(c.valor, { alEscribir(s, it.trim()) }, oculto = !mostrar)
-                BasicTextField(
-                    value = teclado.valorCampo,
-                    onValueChange = teclado::alCambiarCampo,
-                    singleLine = true,
-                    textStyle = estiloCampo.copy(color = Color.Transparent),
-                    cursorBrush = SolidColor(AioColores.Texto),
-                    visualTransformation = ClaveTapada(mostrar),
-                    modifier = Modifier.fillMaxWidth().marcarCampoDeTexto().then(teclado.modificador),
-                    decorationBox = { campo ->
-                        CajaCss(alineacion = Alignment.CenterStart) {
-                            Texto(ClaveTapada(mostrar).filter(AnnotatedString(c.valor)).text.text, estiloCampo, sinCorte = true)
-                            campo()
-                        }
-                    },
+fun apartadoClaves(claves: Map<ServicioClave, Clave>, mostrar: Boolean, a: AccionesClaves = AccionesClaves(), usos: Map<ServicioClave, String> = emptyMap()) = ContenidoPagina(
+    GrupoClaves.entries.mapIndexed { n, g ->
+        val filas = ServicioClave.entries.filter { it.grupo == g }.map { s ->
+            val c = claves[s] ?: Clave()
+            val (texto, tono) = estadoDeClave(s, c)
+            FilaPanel(claveDe(s), "Clave de ${s.nombre}", usos[s] ?: s.uso, texto, tono, cuerpo = { PasosDeClave(s) }) {
+                listOf(
+                    grupo(
+                        "",
+                        FilaCampo("clave", s.nombre, c.valor, if (s.dosCampos) "Client ID:Client Secret" else "Pega o escribe tu clave", secreto = !mostrar) { a.alEscribir(s, it.trim()) },
+                        boton("pegar", "Pegar del portapapeles", if (s.dosCampos) "Primero el Client ID y luego el Client Secret; al completar los dos, AIO los prueba sola" else "AIO la prueba sola", "Pegar") { a.alPegar(s) },
+                        boton("probar", "Probar la clave", "", texto, c.valor.isNotBlank()) { a.alProbar(s) },
+                        si("mostrar", "Mostrar la clave completa", "", mostrar) { a.alMostrar() },
+                        boton("pagina", "Abrir su página en el navegador", listOf(s.pagina, s.pista).filter { it.isNotEmpty() }.joinToString(" · "), "Abrir") { a.alAbrirPagina(s) },
+                        boton("quitar", "Quitar la clave", "", "Quitar", c.valor.isNotBlank(), confirmar = "Se borra la clave de ${s.nombre} de esta PC.") { a.alEscribir(s, "") },
+                    ),
                 )
             }
-            CajaCss(
-                Modifier.flexCss(encoger = 0f).size(40.dp).medida("caja", "ib").accion("mostrar", 12.dp, alElegir = alMostrar)
-                    .clip(RoundedCornerShape(12.dp)).background(AioColores.Boton),
-                alineacion = Alignment.Center,
-            ) { AioIcono(AioIconos.i040, AioColores.TextoSecundario, 18.dp) }
-            Boton(Modifier.accion("pegarAbierta", 12.dp) { alPegar(s) }) {
-                AioIcono(AioIconos.Portapapeles, AioColores.Texto, 16.dp)
-                Texto("Pegar", texto(14.sp), sinCorte = true)
-            }
-            Boton(Modifier.accion("probar", 12.dp) { alProbar(s) }) { Texto("Probar", texto(14.sp), sinCorte = true) }
         }
-        ColumnaCss(Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF10131A)).padding(vertical = 14.dp, horizontal = 16.dp), separacion = 10.dp) {
-            Texto("Cómo conseguirla · gratis, 1 minuto", texto(12.sp, FontWeight.Bold))
-            s.pasos.forEachIndexed { i, p ->
-                FilaCss(separacion = 10.dp, alinear = AlinearCss.Inicio) {
-                    CajaCss(Modifier.flexCss(encoger = 0f).size(20.dp).clip(CircleShape).background(AioColores.Boton), alineacion = Alignment.Center) {
-                        Texto("${i + 1}", texto(11.sp, FontWeight.Bold), sinCorte = true)
-                    }
-                    Texto(p, texto(12.sp, color = AioColores.TextoSecundario), Modifier.pesoCss().padding(top = 1.dp))
-                }
-            }
-            FilaCss(Modifier.padding(top = 2.dp), separacion = 10.dp, envolver = true) {
-                Boton(Modifier.accion("pagina", 12.dp) { alAbrirPagina(s) }, fondo = acento) {
-                    AioIcono(AioIconos.Navegador, Color.White, 17.dp)
-                    Texto("Abrir en el navegador", texto(14.sp, FontWeight.Bold, Color.White), sinCorte = true)
-                }
-                Texto(s.pagina, texto(12.sp, color = Color(0xFF8A94A8), familia = Mono), sinCorte = true)
+        val todas = if (n == 0) listOf(boton("probarTodas", "Probar todas las claves", "Revisa con cada servicio si tus claves funcionan.", "Probar", claves.values.any { it.valor.isNotBlank() }, hacer = a.alProbarTodas)) else emptyList()
+        GrupoCineAjustes(
+            g.nombre, todas + filas,
+            "Todas son gratis. Se guardan solo en esta PC, nunca se suben ni se comparten. Trakt no usa clave: se conecta con un código en Cine › Seguimiento.",
+        )
+    },
+)
+
+/** «Cómo conseguirla · gratis, 1 minuto» con sus pasos numerados. */
+@Composable
+private fun PasosDeClave(s: ServicioClave) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.n)).background(AioColores.Fondo).padding(horizontal = 24.n, vertical = 18.n), verticalArrangement = Arrangement.spacedBy(10.n)) {
+        Texto("Cómo conseguirla · gratis, 1 minuto", texto(17.ns, FontWeight.Bold), sinCorte = true)
+        s.pasos.forEachIndexed { i, p ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.n)) {
+                Box(Modifier.size(28.n).clip(CircleShape).background(ColoresAjustes.Apagado), contentAlignment = Alignment.Center) { Texto("${i + 1}", texto(15.ns, FontWeight.Bold), sinCorte = true) }
+                Texto(p, texto(17.ns, color = ColoresAjustes.Ayuda), Modifier.weight(1f).padding(top = 3.n))
             }
         }
     }
 }
 
 /**
- * La página de claves con su estado: carga lo guardado, guarda cada cambio en esta PC y prueba la clave sola al
- * pegarla («AIO la prueba sola»). [abrirPagina] abre la dirección (en el navegador del sistema).
+ * Las claves de verdad: carga lo guardado, guarda cada cambio en esta PC y prueba la clave sola al pegarla. [abrirPagina] abre
+ * la dirección (en el navegador del sistema).
  */
 @Composable
-fun PaginaClavesViva(abrirPagina: (String) -> Unit, abierta: ServicioClave? = ServicioClave.SteamGridDB, alGuardar: () -> Unit = {}) {
-    var estado by remember(abierta) { mutableStateOf(EstadoClaves(AlmacenClaves.cargar(), abierta = abierta)) }
+fun clavesVivas(usos: Map<ServicioClave, String>, abrirPagina: (String) -> Unit, alGuardar: () -> Unit = {}): ContenidoPagina {
+    var claves by remember { mutableStateOf(AlmacenClaves.cargar()) }
+    var mostrar by remember { mutableStateOf(false) }
     val alcance = rememberCoroutineScope()
+    var vista by remember { mutableIntStateOf(AlmacenClaves.version) }
+    // las cambió otra parte («Desconectar» de las fuentes de descarga): se leen otra vez
+    LaunchedEffect(AlmacenClaves.version) { if (AlmacenClaves.version != vista) { claves = AlmacenClaves.cargar(); vista = AlmacenClaves.version } }
     fun cambiar(s: ServicioClave, c: Clave) {
-        estado = estado.copy(claves = estado.claves + (s to c))
-        AlmacenClaves.guardar(estado.claves)
+        claves = claves + (s to c)
+        AlmacenClaves.guardar(claves)
+        vista = AlmacenClaves.version
         alGuardar()
     }
     fun probar(s: ServicioClave) {
-        val c = estado.claves[s] ?: return
+        val c = claves[s] ?: return
         if (c.valor.isBlank()) return
         cambiar(s, c.copy(estado = EstadoClave.Probando))
         alcance.launch {
             val bien = probarClave(s, c.valor)
             // si la clave cambió mientras se probaba, la prueba ya no cuenta
-            if (estado.claves[s]?.valor == c.valor) cambiar(s, c.copy(estado = if (bien) EstadoClave.Funciona else EstadoClave.NoFunciona))
+            if (claves[s]?.valor == c.valor) cambiar(s, c.copy(estado = if (bien) EstadoClave.Funciona else EstadoClave.NoFunciona))
         }
     }
-    PaginaClaves(
-        estado,
-        alAbrir = { s -> estado = estado.copy(abierta = if (estado.abierta == s) null else s) },
-        alEscribir = { s, v -> cambiar(s, Clave(v)) },
-        alPegar = { s ->
-            textoDelPortapapeles()?.let { pegado ->
-                val v = pegarEn(s, estado.claves[s]?.valor ?: "", pegado)
-                cambiar(s, Clave(v))
-                if (!s.dosCampos || v.substringAfter(':', "").isNotEmpty()) probar(s)
-            }
-        },
-        alProbar = { probar(it) },
-        alProbarTodas = { estado.claves.keys.toList().forEach { probar(it) } },
-        alMostrar = { estado = estado.copy(mostrar = !estado.mostrar) },
-        alAbrirPagina = { abrirPagina(it.direccion) },
+    return apartadoClaves(
+        claves, mostrar,
+        AccionesClaves(
+            alEscribir = { s, v -> cambiar(s, Clave(v)) },
+            alPegar = { s ->
+                textoDelPortapapeles()?.let { pegado ->
+                    val v = pegarEn(s, claves[s]?.valor ?: "", pegado)
+                    cambiar(s, Clave(v))
+                    if (!s.dosCampos || v.substringAfter(':', "").isNotEmpty()) probar(s)
+                }
+            },
+            alProbar = { probar(it) },
+            alProbarTodas = { claves.keys.toList().forEach { probar(it) } },
+            alMostrar = { mostrar = !mostrar },
+            alAbrirPagina = { abrirPagina(it.direccion) },
+        ),
+        usos,
     )
 }

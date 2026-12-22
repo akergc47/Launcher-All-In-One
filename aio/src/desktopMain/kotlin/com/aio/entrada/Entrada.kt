@@ -100,14 +100,14 @@ class Despachador(reloj: () -> Long = System::currentTimeMillis) {
     var paraAio: () -> Boolean = { true }
 
     /**
-     * Botón físico → botón que AIO entiende (A, B, X e Y que el usuario cambió en Configuración › Controles y atajos › Control y botones).
+     * Botón físico → botón que AIO entiende (A, B, X e Y que el usuario cambió en Configuración › Control › Control y botones).
      * Solo cuenta para el control, no para el teclado.
      */
     var remapeo: () -> Map<Boton, Boton> = { emptyMap() }
 
     /**
      * Mientras no sea null recibe cada botón físico del control que se pulsa (antes de cambiarlo de lugar) y se lo come:
-     * es la espera de «Presiona el botón…» de Configuración › Controles y atajos › Control y botones.
+     * es la espera de «Presiona el botón…» de Configuración › Control › Control y botones.
      */
     var captura: ((Boton) -> Unit)? = null
 

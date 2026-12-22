@@ -257,10 +257,3 @@ internal fun AvisosDeAio(
         )
     }
 }
-
-/** Configuración › Pantalla y sonido › Notificaciones con lo de verdad (se guarda en aio.properties). */
-@Composable
-internal fun PaginaNotificacionesViva(estado: EstadoAio) {
-    val avisos = com.aio.avisos.LocalAvisos.current
-    com.aio.configuracion.PaginaNotificaciones(estado.avisos, alCambiar = { estado.guardar() })
-}

@@ -1,5 +1,6 @@
 package com.aio.juegos
 
+import com.aio.shell.BarraBotones
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -41,7 +42,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.aio.entrada.LocalMapaEnfoque
 import com.aio.entrada.accion
-import com.aio.shell.FilaPistas
 import com.aio.shell.Pista
 import com.aio.ui.AioColores
 import com.aio.ui.AioIcono
@@ -178,7 +178,7 @@ fun DescubrirJuegos(
                     }
                     if (tarjetas.isNotEmpty()) PieDescubrir(estado, tarjetas.size, todas.size, catalogo)
                 }
-                FilaPistas(PistasDescubrir)
+                BarraBotones(PistasDescubrir)
             }
             if (menu) MenuOrdenDescubrir(rejilla, ordenes, alElegirOrden, mapaPanel)
         }

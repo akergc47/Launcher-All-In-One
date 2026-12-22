@@ -1,5 +1,6 @@
 package com.aio.juegos
 
+import com.aio.shell.GlifoBoton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -28,7 +29,6 @@ import com.aio.entrada.accion
 import com.aio.ui.AioColores
 import com.aio.ui.Avatar
 import com.aio.ui.Boton
-import com.aio.ui.Kbd
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import com.aio.ui.pesoCss
@@ -117,11 +117,11 @@ fun PestanasJuegos(
     final: (@Composable () -> Unit)? = null,
 ) {
     FilaCss(modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, bottom = 10.dp), separacion = 8.dp, envolver = true) {
-        if (conGlifos) Kbd("LT")
+        if (conGlifos) GlifoBoton("LT")
         PestanaJuegos.visibles(conAgregar).forEach { p ->
             ChipJuegos(p.titulo, p == activa, Modifier.accion("pestana:${p.name}", 999.dp) { alElegir(p) })
         }
-        if (conGlifos) Kbd("RT")
+        if (conGlifos) GlifoBoton("RT")
         if (final != null) {
             Spacer(Modifier.pesoCss())
             final()
@@ -151,9 +151,9 @@ private fun BotonDeAlLado(clave: String, glifo: String, titulo: String, alElegir
         relleno = PaddingValues(vertical = 4.dp, horizontal = 10.dp),
         separacion = 8.dp,
     ) {
-        if (glifoPrimero) Kbd(glifo)
+        if (glifoPrimero) GlifoBoton(glifo)
         Texto(titulo, texto(13.sp, color = AioColores.TextoSecundario), sinCorte = true)
-        if (!glifoPrimero) Kbd(glifo)
+        if (!glifoPrimero) GlifoBoton(glifo)
     }
 }
 

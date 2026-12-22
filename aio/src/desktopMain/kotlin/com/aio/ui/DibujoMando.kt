@@ -27,7 +27,7 @@ import com.aio.entrada.Boton
 import com.aio.entrada.FamiliaControl
 
 /**
- * Los dibujos del control de Configuración › Controles y atajos › Control y botones (los SVG de 300×190 de Controles.dc.html): PlayStation
+ * Los dibujos del control de Configuración › Control › Control y botones (los SVG de 300×190 de Controles.dc.html): PlayStation
  * (DualSense), Xbox y Nintendo (los dos Joy-Con). Los botones de la cara llevan las letras o los símbolos de su marca y
  * se llenan de blanco cuando están en [presionados] (los botones de Xbox: A abajo, B derecha, X izquierda y Y arriba).
  */

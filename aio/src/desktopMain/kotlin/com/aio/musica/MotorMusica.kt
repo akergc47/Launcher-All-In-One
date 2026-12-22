@@ -35,8 +35,8 @@ interface MotorMusica {
     /** Configuración › Música (con el espacio usado y las salidas de audio). */
     @Composable fun vistaAjustes(): VistaAjustesMusica
 
-    /** «Elegir…» de Liberar espacio: lo que hay de [tipo], de lo que más ocupa a lo que menos. */
-    @Composable fun vistaLiberar(tipo: TipoLiberar): List<ElementoLiberable>
+    /** «Elegir…» de Liberar espacio: lo que hay de [tipo], de lo que más ocupa a lo que menos. Lee estado de Compose. */
+    fun vistaLiberar(tipo: TipoLiberar): List<ElementoLiberable>
 
     /** La importación en curso o la última (null si no hay). */
     @Composable fun vistaImportacion(): ImportacionMusica?

@@ -33,7 +33,6 @@ import com.aio.musica.MotorMusica
 import com.aio.shell.Seccion
 import com.aio.ui.AioColores
 import com.aio.ui.FilaCss
-import com.aio.ui.Kbd
 import com.aio.ui.Texto
 import com.aio.ui.Vidrio
 import com.aio.ui.texto
@@ -160,8 +159,8 @@ internal fun PildoraImagenEnImagen(alVolver: () -> Unit, modifier: Modifier = Mo
                 Modifier.clickable(remember { MutableInteractionSource() }, null) { alVolver() }.padding(vertical = 8.dp, horizontal = 14.dp),
                 separacion = 10.dp,
             ) {
-                Kbd("R3")
-                Texto("Mantenerlo (o la tecla P): volver a la película · Un toque: opciones de la ventanita", texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
+                com.aio.shell.BotonesDe("Mantener R3")
+                Texto("Volver a la película · Un toque: opciones de la ventanita", texto(13.sp, color = AioColores.TextoSecundario), sinCorte = true)
             }
         }
     }

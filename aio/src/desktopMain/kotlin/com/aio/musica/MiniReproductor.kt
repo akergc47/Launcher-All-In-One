@@ -73,10 +73,10 @@ const val EsperaMiniMs = 8_000L
 private val AltoEtiquetaMini = 20.dp
 
 /**
- * Lo que se asoma del mini reproductor guardado: si suena, la canción y con qué se abre. [boton]: «L3» o «M».
+ * Lo que se asoma del mini reproductor guardado: si suena, la canción y con qué se abre (L3, o la tecla M).
  */
 @Composable
-fun EtiquetaMini(motor: MotorMusica, boton: String, modifier: Modifier = Modifier, alAbrir: () -> Unit) {
+fun EtiquetaMini(motor: MotorMusica, modifier: Modifier = Modifier, alAbrir: () -> Unit) {
     val r = reproduccionQuieta(motor)
     val c = r.actual ?: return
     val p = paletaDe(motor.ajustes.estilo)
@@ -88,7 +88,7 @@ fun EtiquetaMini(motor: MotorMusica, boton: String, modifier: Modifier = Modifie
     ) {
         AioIcono(if (r.sonando) AioIconos.Musica else AioIconos.Pausa, if (r.sonando) p.acento else Color.White.copy(alpha = 0.6f), 11.dp)
         Texto("${c.titulo} · ${c.artista}", tm(11, FontWeight.SemiBold, Color.White.copy(alpha = 0.88f)), Modifier.weight(1f, fill = false), lineas = 1)
-        Texto(boton, tm(9, FontWeight.ExtraBold, Color.White.copy(alpha = 0.55f)), sinCorte = true)
+        com.aio.shell.GlifoBoton("L3", lado = 15.dp)
     }
 }
 

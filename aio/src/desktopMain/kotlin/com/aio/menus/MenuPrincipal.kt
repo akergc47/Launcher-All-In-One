@@ -1,5 +1,6 @@
 package com.aio.menus
 
+import com.aio.shell.BarraBotones
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -37,7 +38,6 @@ import androidx.compose.ui.unit.sp
 import com.aio.entrada.Boton
 import com.aio.entrada.ManejarEntrada
 import com.aio.entrada.TipoEvento
-import com.aio.shell.FilaPistas
 import com.aio.shell.Pista
 import com.aio.ui.AioColores
 import com.aio.ui.AioIcono
@@ -221,9 +221,11 @@ fun MenuPrincipal(
                     }
                 }
             }
-            FilaPistas(
+            BarraBotones(
                 listOf(Pista("A", "Elegir"), Pista("B", "Cerrar menú"), Pista("Menú", "Abrir / cerrar")),
-                Modifier.absolutoCss(izquierda = 340.dp, derecha = 0.dp, abajo = 0.dp).graphicsLayer { alpha = entrada.value },
+                Modifier.absolutoCss(izquierda = 340.dp, derecha = 0.dp, abajo = 0.dp).graphicsLayer { alpha = entrada.value }
+                    // tapa la barra de la pantalla de atrás: solo se leen los botones del menú
+                    .background(AioColores.Fondo),
                 reservarMenu = false,
             )
         }

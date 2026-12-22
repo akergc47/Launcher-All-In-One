@@ -1,5 +1,6 @@
 package com.aio.juegos
 
+import com.aio.shell.BarraBotones
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -40,7 +41,6 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aio.entrada.accion
-import com.aio.shell.FilaPistas
 import com.aio.shell.Pista
 import com.aio.ui.AioColores
 import com.aio.ui.AioIcono
@@ -213,9 +213,8 @@ fun AgregarJuegos(d: DatosAgregar, estado: EstadoAgregar, modifier: Modifier = M
             ColumnaProgramas(d, estado, acciones, acento)
             ColumnaImagenes(d, estado, acciones, acento)
         }
-        FilaPistas(
+        BarraBotones(
             listOf(Pista("A", "Elegir"), Pista("X", "Omitir"), Pista("Y", "Ver modo"), Pista("B", "Atrás")),
-            separacion = 10.dp,
         )
     }
 }

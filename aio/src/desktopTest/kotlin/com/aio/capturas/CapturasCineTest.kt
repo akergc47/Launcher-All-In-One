@@ -89,20 +89,25 @@ class CapturasCineTest {
     @Test fun descargas() = capturar("CineDescargas", preparar = { it.abrir(PantallaCine.Descargas) })
     @Test fun complementos() = capturar("CineComplementos", preparar = { it.abrir(PantallaCine.Complementos) })
 
-    /** Configuración › Cine como en AjustesCine.dc.html (1440×1480, «Probar con un video de muestra» enfocado). */
-    @Test fun ajustes() = capturarAjustes("AjustesCine", com.aio.cine.PaginaCine.SesentaFps, "ls:probar", 1480)
+    /** Cine dentro de Configuración: los 60 FPS y, debajo, las filas del motor. */
+    @Test fun ajustes() = capturarAjustes("AjustesCine", com.aio.cine.PaginaCine.SesentaFps, "ls:destino")
 
-    @Test fun ajustesDeSubtitulos() = capturarAjustes("AjustesCineSubtitulos", com.aio.cine.PaginaCine.Subtitulos, "aj:fuente", 900)
+    @Test fun ajustesPerfil() = capturarAjustes("AjustesCine__perfil", com.aio.cine.PaginaCine.SesentaFps, "ls:perfil", panel = true)
 
-    private fun capturarAjustes(nombre: String, pagina: com.aio.cine.PaginaCine, enfoque: Any, alto: Int) = enHiloUi {
+    @Test fun ajustesDeSubtitulos() = capturarAjustes("AjustesCineSubtitulos", com.aio.cine.PaginaCine.Subtitulos, "fuente")
+
+    private fun capturarAjustes(nombre: String, pagina: com.aio.cine.PaginaCine, ajuste: String, panel: Boolean = false) = enHiloUi {
         val registro = RegistroMedidas()
         val motor = MotorCineMuestra()
         val preferencias = com.aio.juegos.PreferenciasJuegos()
-        val mapa = com.aio.entrada.MapaEnfoque().apply { enfocado = enfoque }
-        val escena = ImageComposeScene(1440, alto, Density(1f)) {
-            CompositionLocalProvider(LocalRegistroMedidas provides registro, com.aio.entrada.LocalMapaEnfoque provides mapa) {
+        val escena = ImageComposeScene(1440, 810, Density(1f)) {
+            CompositionLocalProvider(LocalRegistroMedidas provides registro) {
                 ConEstiloBase {
-                    com.aio.configuracion.PantallaAjustesCine(pagina, motor.ajustes(pagina), preferencias, "Ctrl + Alt + S", capturando = false, marco = marcoCine(pagina))
+                    val paginas = (listOf(pagina) + com.aio.cine.PaginaCine.entries).distinct().associateWith {
+                        if (it == com.aio.cine.PaginaCine.SesentaFps) com.aio.configuracion.apartadoSesentaFps(preferencias, "Ctrl + Alt + S", capturando = false)
+                        else com.aio.configuracion.ContenidoPagina(motor.ajustes(it))
+                    }
+                    MarcoEn(paginas, ajuste, panel)
                 }
             }
         }

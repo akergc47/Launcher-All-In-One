@@ -1,5 +1,6 @@
 package com.aio.inicio
 
+import com.aio.shell.BarraBotones
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -205,19 +206,14 @@ fun InicioCarrusel(
                     juegos.getOrNull(enfocado), estado, acciones, corrimiento,
                     Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, arriba = 616.dp + dy),
                 )
-                FilaCss(
-                    Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, abajo = 0.dp).padding(horizontal = 32.dp, vertical = 10.dp),
-                    separacion = 18.dp,
-                    justificar = Justificar.Centro,
-                    envolver = true,
-                ) {
-                    val pistas = when (estado.zona) {
+                BarraBotones(
+                    when (estado.zona) {
                         ZonaCarrusel.Acciones -> PistasInicioAcciones
                         ZonaCarrusel.Aviso -> PistasInicioAviso
                         ZonaCarrusel.Juegos -> if (aviso != null) PistasInicioConAviso else PistasInicio
-                    }
-                    pistas.forEach { p -> PistaCarrusel(p) }
-                }
+                    },
+                    Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, abajo = 0.dp),
+                )
                 // el panel de filtros ocupa ese lugar
                 if (aviso != null && !estado.panelAbierto) {
                     TarjetaAvisoEstreno(aviso, estado.zona == ZonaCarrusel.Aviso, Modifier.absolutoCss(derecha = 24.dp, arriba = 24.dp + dy.coerceAtLeast(-quitado) + quitado), animacion = animar)
@@ -228,14 +224,6 @@ fun InicioCarrusel(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun PistaCarrusel(p: Pista) {
-    FilaCss(separacion = 6.dp) {
-        Kbd(p.boton)
-        Texto(GlifosBotones.texto(p.accion, GlifosBotones.Local.current), texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
     }
 }
 

@@ -124,7 +124,7 @@ fun PantallaVideoInicio(
                         )
                     }
                 }
-                Texto("A", texto(12.sp, FontWeight.ExtraBold), sinCorte = true)
+                com.aio.shell.GlifoBoton(if (com.aio.shell.conTeclas()) "↵" else "A", lado = 18.dp)
             }
             Texto("Mantén para saltar", texto(11.sp, FontWeight.Bold, espaciado = 0.3.sp), sinCorte = true)
         }

@@ -1,5 +1,6 @@
 package com.aio.musica
 
+import com.aio.shell.BarraBotones
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -60,7 +61,6 @@ import com.aio.entrada.accion
 import com.aio.juegos.ChipPlano
 import com.aio.juegos.GrupoPlano
 import com.aio.juegos.PanelPlano
-import com.aio.shell.FilaPistas
 import com.aio.shell.Pista
 import com.aio.ui.AioColores
 import com.aio.ui.AioIcono
@@ -581,32 +581,24 @@ internal fun elegirCarpeta(): String? = runCatching {
 
 // ───────────── Pistas ─────────────
 
-/** El mapa de botones de Música, en el orden en que se muestra abajo. Con el teclado dice las teclas. */
-internal fun pistasMusica(estado: EstadoMusica, teclado: Boolean, enReproduccion: Boolean): List<Pista> {
+/** El mapa de botones de Música, en el orden en que se muestra abajo (con el teclado, la barra pone las teclas). */
+internal fun pistasMusica(estado: EstadoMusica, enReproduccion: Boolean): List<Pista> {
     if (estado.ajustando != null) {
         val que = if (estado.ajustando!!.endsWith("volumen")) "Volumen" else "Adelantar / atrasar"
-        return if (teclado) listOf(Pista("← →", que), Pista("Enter", "Listo"), Pista("Esc", "Listo"))
-        else listOf(Pista("← →", que), Pista("A", "Listo"), Pista("B", "Listo"))
+        return listOf(Pista("← →", que, destacada = true), Pista("A", "Listo"), Pista("B", "Listo"))
     }
-    return if (teclado) buildList {
-        add(Pista("Enter", "Elegir")); add(Pista("Esc", if (enReproduccion) "Cerrar" else "Atrás"))
-        add(Pista("F", if (enReproduccion) "Letras" else "Buscar")); add(Pista("X", "Me gusta")); add(Pista("E", "Opciones"))
-        add(Pista("Q", if (enReproduccion) "Cola" else "Reproduciendo")); add(Pista("RePág · AvPág", "Canción")); add(Pista("Mantener M", "Mini reproductor"))
-    } else buildList {
-        add(Pista("A", "Elegir")); add(Pista("B", if (enReproduccion) "Cerrar" else "Atrás"))
-        add(Pista("Y", if (enReproduccion) "Letras" else "Buscar")); add(Pista("X", "Me gusta")); add(Pista("RB", "Opciones"))
-        add(Pista("LB", if (enReproduccion) "Cola" else "Reproduciendo")); add(Pista("LT · RT", "Canción")); add(Pista("Vista", "Pausa"))
-        add(Pista("Mantener L3", "Mini reproductor"))
-    }
+    return listOf(
+        Pista("A", "Elegir"), Pista("B", if (enReproduccion) "Cerrar" else "Atrás"),
+        Pista("Y", if (enReproduccion) "Letras" else "Buscar"), Pista("X", "Me gusta"), Pista("RB", "Opciones"),
+        Pista("LB", if (enReproduccion) "Cola" else "Reproduciendo"), Pista("LT · RT", "Canción"), Pista("Vista", "Pausa"),
+        Pista("Mantener L3", "Mini"),
+    )
 }
 
-/** La fila de pistas de Música. */
+/** La barra de botones de Música. */
 @Composable
-internal fun PistasMusica(estado: EstadoMusica, enReproduccion: Boolean, modifier: Modifier = Modifier) {
-    val teclado = LocalDespachador.current?.aparato == Aparato.Teclado
-    val p = LocalPaleta.current
-    FilaPistas(pistasMusica(estado, teclado, enReproduccion), modifier, color = p.secundario, relleno = PaddingValues(vertical = 8.dp, horizontal = 32.dp))
-}
+internal fun PistasMusica(estado: EstadoMusica, enReproduccion: Boolean, modifier: Modifier = Modifier) =
+    BarraBotones(pistasMusica(estado, enReproduccion), modifier)
 
 // ───────────── Piezas pequeñas ─────────────
 

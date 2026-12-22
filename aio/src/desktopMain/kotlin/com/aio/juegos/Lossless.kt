@@ -1,5 +1,6 @@
 package com.aio.juegos
 
+import com.aio.shell.BarraBotones
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,7 +23,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aio.configuracion.lineaAbajo
 import com.aio.entrada.accion
-import com.aio.shell.FilaPistas
 import com.aio.shell.Pista
 import com.aio.ui.AioColores
 import com.aio.ui.AlinearCss
@@ -150,7 +150,7 @@ fun LosslessJuego(
                     Boton(Modifier.accion("listoLossless", 12.dp, alElegir = alListo), fondo = acento) { Texto("Listo", texto(14.sp, FontWeight.Bold), sinCorte = true) }
                 }
             }
-            FilaPistas(listOf(Pista("A", "Elegir"), Pista("B", "Atrás")), relleno = PaddingValues(top = 4.dp))
+            BarraBotones(listOf(Pista("A", "Elegir"), Pista("B", "Atrás")), relleno = PaddingValues(0.dp))
         }
     }
 }

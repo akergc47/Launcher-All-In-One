@@ -34,7 +34,6 @@ import com.aio.ui.CajaCss
 import com.aio.ui.ColumnaCss
 import com.aio.ui.DibujoControl
 import com.aio.ui.FilaCss
-import com.aio.ui.Kbd
 import com.aio.ui.LocalAioTema
 import com.aio.ui.Texto
 import com.aio.ui.Vidrio
@@ -189,8 +188,6 @@ class DatosControl(
     val vibracion: String = "Suave",
     /** El control activo vibra con AIO (los Joy-Con no). */
     val vibra: Boolean = true,
-    /** El botón A del control activo («A», «✕», «B»). */
-    val botonA: String = "A",
 )
 
 class AccionesControl(
@@ -230,14 +227,12 @@ fun PrimerInicioControl(
                 ) {
                     val color = if (ok) AioColores.Verde else AioColores.Apagado
                     if (ok) AioIcono(AioIconos.Palomita, color, 18.dp)
-                    Texto(
-                        when {
-                            !datos.conectado -> "Conecta un control para probarlo"
-                            ok -> "Presiona ${datos.botonA} para probar · ¡funciona!"
-                            else -> "Presiona ${datos.botonA} para probar"
-                        },
-                        texto(14.sp, FontWeight.Bold, color), sinCorte = true,
-                    )
+                    if (!datos.conectado) Texto("Conecta un control para probarlo", texto(14.sp, FontWeight.Bold, color), sinCorte = true)
+                    else {
+                        Texto("Presiona", texto(14.sp, FontWeight.Bold, color), sinCorte = true)
+                        com.aio.shell.GlifoBoton("A", familia = datos.familia ?: com.aio.entrada.FamiliaControl.Xbox, comoTecla = false)
+                        Texto(if (ok) "para probar · ¡funciona!" else "para probar", texto(14.sp, FontWeight.Bold, color), sinCorte = true)
+                    }
                 }
             }
             ColumnaCss(Modifier.flexCss(crecer = 1f, base = 380.dp)) {
@@ -258,7 +253,7 @@ fun PrimerInicioControl(
                     FilaPlana(
                         "Atajo de Lossless Scaling", if (datos.capturandoAtajo) "Presiona la combinación · Esc cancela" else "El mismo que tienes en Lossless Scaling",
                         Modifier.accion("atajoLossless", 12.dp, alElegir = acciones.alCambiarAtajo),
-                    ) { Kbd(if (datos.capturandoAtajo) "Presiona…" else datos.atajoLossless) }
+                    ) { com.aio.shell.TeclaEscrita(if (datos.capturandoAtajo) "Presiona…" else datos.atajoLossless) }
                 }
             }
         }

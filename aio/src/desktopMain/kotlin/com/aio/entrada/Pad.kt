@@ -21,7 +21,7 @@ enum class FamiliaControl(val titulo: String) {
     Nintendo("Nintendo"),
 }
 
-/** Un control conectado, tal como lo muestra Configuración › Controles y atajos › Control y botones. */
+/** Un control conectado, tal como lo muestra Configuración › Control › Control y botones. */
 data class InfoControl(
     val id: String,
     val nombre: String,
