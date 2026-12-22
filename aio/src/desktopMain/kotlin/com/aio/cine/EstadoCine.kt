@@ -222,5 +222,8 @@ class EstadoCalendario {
     var dia by mutableStateOf<java.time.LocalDate?>(null)
 }
 
-/** Un complemento que se mueve con ↑↓: de dónde salió y dónde va (A lo suelta ahí, B lo regresa). */
-data class MovimientoComplemento(val url: String, val desde: Int, val hasta: Int)
+/**
+ * Un complemento que se mueve: de dónde salió y dónde va. [sostenido]: se levantó con A sostenido o con el mouse y al soltar se queda;
+ * si no (con X), A lo deja. B lo regresa.
+ */
+data class MovimientoComplemento(val url: String, val desde: Int, val hasta: Int, val sostenido: Boolean = false)

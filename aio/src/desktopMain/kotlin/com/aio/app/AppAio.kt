@@ -154,6 +154,13 @@ fun AppAio(
     }
     // lo que recuerda el reproductor de Cine y Nuvio no tiene (cine-reproductor.json)
     val preferenciasReproductor = remember { com.aio.cine.reproductor.PreferenciasReproductor(if (estado.persistir) com.aio.datos.Rutas.archivo("cine-reproductor.json") else null) }
+    // el tráiler del Inicio de Cine se calla si suena tu música, si hay una película en la ventanita o si AIO no está al frente
+    val volumenTrailer = remember(cine, musica, preferenciasReproductor) {
+        {
+            val d = preferenciasReproductor.datos
+            if (!d.sonidoTrailers || musica?.ahora?.sonando == true || cine?.enImagenEnImagen == true || !despachador.paraAio()) 0 else d.volumenTrailers
+        }
+    }
     // Cine: lo que AIO le da (atajo de Lossless Scaling, avisos)
     DisposableEffect(cine, estadoCine) {
         cine?.conectar(
@@ -284,6 +291,7 @@ fun AppAio(
             com.aio.ui.GlifosBotones.Local provides control.familiaDeBotones(),
             com.aio.cine.calendario.LocalHora24 provides com.aio.sistema.Hora.en24(formatoHora),
             com.aio.cine.LocalVistaPreviaCine provides estado.generales.cineVistaPrevia,
+            com.aio.cine.LocalVolumenTrailer provides volumenTrailer,
         ) {
             ConEstiloBase {
                 // atrás de todo: Guía, Menú (≡) solo o la tecla Inicio abren el menú lateral; B sin nada que regresar también.

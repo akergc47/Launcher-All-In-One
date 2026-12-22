@@ -112,7 +112,7 @@ import kotlinx.coroutines.launch
  * ellos. No entran cuenta, perfiles, membresía, Watch Party ni Simkl; tampoco lo que en Windows no hace nada
  * (reproductor externo, motor y búfer de Android, ajustes de iOS), que se explica donde toca.
  */
-internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
+internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine, private val servicios: () -> ServiciosCine) {
     private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     // ── Debrid con código ──
@@ -164,6 +164,7 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
         PaginaCine.Bufer -> bufer()
         PaginaCine.P2p -> p2p()
         PaginaCine.Complementos -> complementos()
+        PaginaCine.Catalogos -> CatalogosCineNuvio.grupos()
         PaginaCine.Plugins -> plugins()
         PaginaCine.Tmdb -> tmdb()
         PaginaCine.MdbList -> mdblist()
@@ -178,13 +179,7 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
         PaginaCine.SeguirViendo -> seguirViendo()
         PaginaCine.Poster -> poster()
         PaginaCine.Streams -> streams()
-        PaginaCine.VistaPrevia -> listOf(
-            grupo(
-                "Vista previa al enfocar",
-                si("vista:previa", "Vista previa al enfocar", "Al detenerte 3 s en un póster del Inicio, se abre a lo ancho con su tráiler", servicios().vistaPrevia(), cambiar = servicios().ponerVistaPrevia),
-                nota = "El tráiler dura unos segundos, sin sonido. Si el título no tiene, se queda su imagen.",
-            ),
-        )
+        PaginaCine.VistaPrevia -> EleccionNuvio.idiomaDe(jugador().preferredAudioLanguage).let { com.aio.cine.gruposDeVistaPrevia(servicios(), it?.let(::nombreIdioma)?.replaceFirstChar(Char::lowercase)) }
         PaginaCine.Notificaciones -> listOf(
             grupo(
                 "Avisos",
@@ -470,6 +465,7 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
                         cambiar = { on -> p.cambiar { it.copy(botonesOcultos = if (on) it.botonesOcultos - b else it.botonesOcultos + b) } },
                         subir = if (i > 0) ({ p.cambiar { it.moverBoton(b, -1) } }) else null,
                         bajar = if (i < d.botones.lastIndex) ({ p.cambiar { it.moverBoton(b, 1) } }) else null,
+                        bloque = "botones", alSoltar = { h -> p.cambiar { it.moverBoton(b, h - i) } },
                     )
                 },
                 "En este orden, de izquierda a derecha. ··· (Ajustes) siempre va al final.",
@@ -713,12 +709,10 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
     @Composable
     private fun complementos(): List<GrupoCineAjustes> {
         val recientes by remember { SearchHistoryRepository.ensureLoaded(); SearchHistoryRepository.enabled }.collectAsState()
-        val addons by AddonRepository.uiState.collectAsState()
+        val m = motor()
         return listOf(
-            grupo(
-                "Complementos",
-                FilaIr("ir:complementos", "Instalar, ordenar y configurar", "En Cine › Complementos · ${addons.addons.size} instalados", null),
-            ),
+            com.aio.cine.grupoDeComplementos(m.vistaComplementos().complementos, m),
+            grupo("Más", FilaIr("ir:complementos", "Instalar complementos y plugins", "En Cine › Complementos", null)),
             grupo("Búsqueda", si("recientes", "Guardar búsquedas recientes", "Se ven al abrir Buscar", recientes, cambiar = SearchHistoryRepository::setEnabled)),
         )
     }
@@ -1029,30 +1023,17 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
     @Composable
     private fun inicio(): List<GrupoCineAjustes> {
         val h by HomeCatalogSettingsRepository.uiState.collectAsState()
-        val catalogos = h.items.mapIndexed { i, c ->
-            FilaElemento(
-                "cat:${c.key}", c.displayTitle, c.addonName, c.enabled,
-                cambiar = { HomeCatalogSettingsRepository.setEnabled(c.key, it) },
-                subir = if (c.canReorder && i > 0) ({ HomeCatalogSettingsRepository.moveUp(c.key) }) else null,
-                bajar = if (c.canReorder && i < h.items.lastIndex) ({ HomeCatalogSettingsRepository.moveDown(c.key) }) else null,
-                renombrar = { HomeCatalogSettingsRepository.setCustomTitle(c.key, it) },
-            )
-        }
         return listOf(
             grupo(
                 "Portada e inicio",
                 si("portada", "Portada destacada", "El título grande de arriba, el del póster enfocado", h.heroEnabled, cambiar = HomeCatalogSettingsRepository::setHeroEnabled),
                 si("tipo", "Tipo en el nombre del catálogo", "«Popular · Películas»", h.showCatalogType, cambiar = HomeCatalogSettingsRepository::setShowCatalogType),
                 si("estrenados", "Ocultar lo no estrenado", "", h.hideUnreleasedContent, cambiar = HomeCatalogSettingsRepository::setHideUnreleasedContent),
-                si("orden", "Seguir el orden de los complementos", "", h.followAddonsOrder, cambiar = HomeCatalogSettingsRepository::setFollowAddonsOrder),
-            ),
-            GrupoCineAjustes(
-                "Catálogos",
-                if (catalogos.isEmpty()) listOf(FilaDato("nada", "Aún no hay catálogos", "Instala un complemento y abre Cine › Inicio.")) else catalogos,
+                si("orden", "Seguir el orden de los complementos", "Las filas salen en el orden de tus complementos. Al mover un catálogo a mano se apaga", h.followAddonsOrder, cambiar = HomeCatalogSettingsRepository::setFollowAddonsOrder),
             ),
             grupo(
                 "Restablecer",
-                FilaBoton("inicio:reset", "Volver al orden original", "Nombres, orden y visibilidad", "Restablecer", confirmar = "Se pierden tus cambios a los catálogos.") {
+                FilaBoton("inicio:reset", "Volver al orden original", "Los nombres, el orden y qué catálogos están activos", "Restablecer", confirmar = "Se pierden tus cambios a los catálogos.") {
                     HomeCatalogSettingsRepository.resetToDefaults()
                 },
             ),

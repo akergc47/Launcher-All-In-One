@@ -37,6 +37,12 @@ data class HomeCatalogSettingsItem(
     val isPinnedToTop: Boolean = false,
     val canReorder: Boolean = true,
     val addonKey: String? = null,
+    /** De qué es («movie», «series»…), la carpeta de su complemento y cómo se llama dentro de ella. */
+    val type: String = "",
+    val folder: String? = null,
+    val nameInFolder: String = defaultTitle,
+    /** Su complemento no lo pone en el Inicio por su cuenta. */
+    val optional: Boolean = false,
 ) {
     val displayTitle: String
         get() = customTitle.ifBlank { defaultTitle }
@@ -48,6 +54,8 @@ data class HomeCatalogSettingsUiState(
     val hideUnreleasedContent: Boolean = false,
     val followAddonsOrder: Boolean = false,
     val items: List<HomeCatalogSettingsItem> = emptyList(),
+    /** Las carpetas de colecciones que no se muestran (ver [collectionFolderKey]). */
+    val hiddenFolders: Set<String> = emptySet(),
 ) {
     val signature: String
         get() = buildString {
@@ -58,6 +66,8 @@ data class HomeCatalogSettingsUiState(
             append(hideUnreleasedContent)
             append('|')
             append(followAddonsOrder)
+            append('|')
+            append(hiddenFolders.hashCode())
             append('|')
             append(
                 items.joinToString(separator = "|") { item ->
@@ -97,7 +107,12 @@ private data class StoredHomeCatalogSettingsPayload(
     val hideUnreleasedContent: Boolean = false,
     val followAddonsOrder: Boolean = false,
     val items: List<StoredHomeCatalogPreference> = emptyList(),
+    val hiddenFolders: Set<String> = emptySet(),
 )
+
+/** La clave de una carpeta de una colección en [HomeCatalogSettingsUiState.hiddenFolders]. */
+fun collectionFolderKey(collectionId: String, folderId: String): String = "$collectionId/$folderId"
+
 
 object HomeCatalogSettingsRepository {
     const val HERO_SOURCE_SELECTION_LIMIT = 2
@@ -134,6 +149,7 @@ object HomeCatalogSettingsRepository {
     private var showCatalogType = true
     private var hideUnreleasedContent = false
     private var followAddonsOrder = false
+    private var hiddenFolders: Set<String> = emptySet()
 
     fun onProfileChanged() {
         hasLoaded = false
@@ -142,6 +158,7 @@ object HomeCatalogSettingsRepository {
         showCatalogType = true
         hideUnreleasedContent = false
         followAddonsOrder = false
+        hiddenFolders = emptySet()
         definitions = emptyList()
         collectionDefinitions = emptyList()
         snapshotRef.value = emptySnapshot
@@ -162,6 +179,7 @@ object HomeCatalogSettingsRepository {
         showCatalogType = true
         hideUnreleasedContent = false
         followAddonsOrder = false
+        hiddenFolders = emptySet()
         snapshotRef.value = emptySnapshot
         lastPersistedPayload = null
         _uiState.value = HomeCatalogSettingsUiState()
@@ -290,6 +308,53 @@ object HomeCatalogSettingsRepository {
         }
     }
 
+    /** Enciende o apaga varios de una vez (una carpeta, un complemento o todos). */
+    fun setEnabled(keys: Set<String>, enabled: Boolean) {
+        ensureLoaded()
+        val updated = preferences.toMutableMap()
+        keys.forEach { key ->
+            val current = updated[key] ?: defaultPreferenceForMissingKey(key) ?: return@forEach
+            updated[key] = current.copy(enabled = enabled)
+        }
+        savePreferences(updated)
+    }
+
+    /**
+     * Pone las filas en el orden de [keys] (las que falten conservan su lugar después). Ordenar a mano deja de seguir el orden de
+     * los complementos; las colecciones fijadas arriba siguen arriba.
+     */
+    fun setOrder(keys: List<String>) {
+        ensureLoaded()
+        val known = effectiveOrderedKeys()
+        val ordered = (keys.filter { it in known } + known).distinct()
+        if (ordered == known) return
+        val updated = preferences.toMutableMap()
+        ordered.forEachIndexed { index, key ->
+            val current = updated[key] ?: defaultPreferenceForMissingKey(key) ?: return@forEachIndexed
+            updated[key] = current.copy(order = index)
+        }
+        followAddonsOrder = false
+        preferences = updated
+        enforcePinnedCollectionsAtTop()
+        savePreferences(preferences, force = true)
+    }
+
+    /** Muestra o esconde una carpeta de una colección (ver [collectionFolderKey]). */
+    fun setFolderVisible(folderKey: String, visible: Boolean) {
+        ensureLoaded()
+        hiddenFolders = if (visible) hiddenFolders - folderKey else hiddenFolders + folderKey
+        savePreferences(preferences, force = true)
+    }
+
+    private fun savePreferences(updated: Map<String, StoredHomeCatalogPreference>, force: Boolean = false) {
+        if (!force && updated == preferences) return
+        preferences = updated
+        publish()
+        persist()
+        HomeRepository.applyCurrentSettings()
+        HomeCatalogSettingsSyncService.triggerPush()
+    }
+
     fun setCustomTitle(key: String, title: String) {
         updatePreference(key) { preference ->
             preference.copy(customTitle = title)
@@ -302,6 +367,7 @@ object HomeCatalogSettingsRepository {
         showCatalogType = true
         hideUnreleasedContent = false
         followAddonsOrder = false
+        hiddenFolders = emptySet()
         preferences = emptyMap()
         normalizePreferences()
         publish()
@@ -377,6 +443,7 @@ object HomeCatalogSettingsRepository {
             showCatalogType = parsedPayload.showCatalogType
             hideUnreleasedContent = parsedPayload.hideUnreleasedContent
             followAddonsOrder = parsedPayload.followAddonsOrder
+            hiddenFolders = parsedPayload.hiddenFolders
             preferences = parsedPayload.items.associateBy { it.key }
             publish()
             return
@@ -392,9 +459,9 @@ object HomeCatalogSettingsRepository {
 
     private fun normalizePreferences() {
         val current = preferences
-        data class UnifiedEntry(val key: String, val isCollection: Boolean)
-        val catalogEntries = definitions.map { UnifiedEntry(it.key, false) }
-        val collectionEntries = collectionDefinitions.map { UnifiedEntry(it.key, true) }
+        data class UnifiedEntry(val key: String, val isCollection: Boolean, val enabledByDefault: Boolean)
+        val catalogEntries = definitions.map { UnifiedEntry(it.key, false, it.enabledByDefault) }
+        val collectionEntries = collectionDefinitions.map { UnifiedEntry(it.key, true, true) }
         val allEntries = catalogEntries + collectionEntries
         val knownKeys = allEntries.mapTo(linkedSetOf(), UnifiedEntry::key)
         var nextOrder = (current.values.maxOfOrNull(StoredHomeCatalogPreference::order) ?: -1) + 1
@@ -421,7 +488,7 @@ object HomeCatalogSettingsRepository {
             val heroSourceEnabled = if (entry.isCollection) {
                 false
             } else {
-                (stored?.heroSourceEnabled ?: true) &&
+                (stored?.heroSourceEnabled ?: entry.enabledByDefault) &&
                     enabledHeroSourceCount < HERO_SOURCE_SELECTION_LIMIT
             }
             if (heroSourceEnabled) {
@@ -430,7 +497,7 @@ object HomeCatalogSettingsRepository {
             normalized[entry.key] = StoredHomeCatalogPreference(
                 key = entry.key,
                 customTitle = stored?.customTitle.orEmpty(),
-                enabled = stored?.enabled ?: true,
+                enabled = stored?.enabled ?: entry.enabledByDefault,
                 heroSourceEnabled = heroSourceEnabled,
                 order = stored?.order ?: nextOrder++,
             )
@@ -461,11 +528,15 @@ object HomeCatalogSettingsRepository {
                     defaultTitle = definition.defaultTitle,
                     addonName = definition.addonName,
                     customTitle = preference?.customTitle.orEmpty(),
-                    enabled = preference?.enabled ?: true,
-                    heroSourceEnabled = preference?.heroSourceEnabled ?: true,
+                    enabled = preference?.enabled ?: definition.enabledByDefault,
+                    heroSourceEnabled = preference?.heroSourceEnabled ?: definition.enabledByDefault,
                     order = effectiveOrder[definition.key] ?: preference?.order ?: 0,
                     canReorder = !followAddonsOrder,
                     addonKey = definition.addonKey(),
+                    type = definition.type,
+                    folder = definition.folder,
+                    nameInFolder = definition.nameInFolder,
+                    optional = !definition.enabledByDefault,
                 )
             }
 
@@ -494,6 +565,7 @@ object HomeCatalogSettingsRepository {
             hideUnreleasedContent = hideUnreleasedContent,
             followAddonsOrder = followAddonsOrder,
             items = items,
+            hiddenFolders = hiddenFolders,
         )
         if (_uiState.value != nextState) _uiState.value = nextState
     }
@@ -506,6 +578,7 @@ object HomeCatalogSettingsRepository {
                 hideUnreleasedContent = hideUnreleasedContent,
                 followAddonsOrder = followAddonsOrder,
                 items = preferences.values.sortedBy { it.order },
+                hiddenFolders = hiddenFolders,
             ),
         )
         if (payload == lastPersistedPayload) return
@@ -716,13 +789,15 @@ object HomeCatalogSettingsRepository {
 
     private fun defaultPreferenceForMissingKey(key: String): StoredHomeCatalogPreference? {
         val isCollection = collectionDefinitions.any { it.key == key }
-        val isCatalog = definitions.any { it.key == key }
+        val definition = definitions.firstOrNull { it.key == key }
+        val isCatalog = definition != null
+        val enabledByDefault = definition?.enabledByDefault ?: true
         if (!isCollection && !isCatalog) return null
 
         return StoredHomeCatalogPreference(
             key = key,
-            enabled = true,
-            heroSourceEnabled = isCatalog &&
+            enabled = enabledByDefault,
+            heroSourceEnabled = isCatalog && enabledByDefault &&
                 selectedHeroSourceCount(excludingKey = key) < HERO_SOURCE_SELECTION_LIMIT,
             order = _uiState.value.items.firstOrNull { it.key == key }?.order
                 ?: ((preferences.values.maxOfOrNull { it.order } ?: -1) + 1),
@@ -738,7 +813,7 @@ object HomeCatalogSettingsRepository {
 
     private fun HomeCatalogDefinition.addonIdForSync(): String {
         val suffix = ":$type:$catalogId"
-        return key.removeSuffix(suffix)
+        return key.substringBefore(GENRE_KEY_MARK).substringBeforeLast(suffix)
     }
 
     private fun SyncCatalogItem.preferenceKey(): String =

@@ -72,7 +72,7 @@ internal fun PantallaConfiguracion(
     // el resaltado del ajuste al que se llegó por nombre se apaga solo
     LaunchedEffect(nav.resaltado) { if (nav.resaltado != null) { kotlinx.coroutines.delay(2500); nav.resaltado = null } }
     // los paneles no se quedan abiertos para la próxima vez
-    androidx.compose.runtime.DisposableEffect(nav) { onDispose { nav.paneles.clear() } }
+    androidx.compose.runtime.DisposableEffect(nav) { onDispose { nav.paneles.clear(); nav.cancelarLlevado() } }
     Box {
         Apartados(nav, estado, abrirEnlace, motores, cine, estadoCine, musica, rutaLibmpv, probarVideo)
         com.aio.configuracion.PantallaAjustes(nav) { runCatching { focoRaiz?.requestFocus() } }

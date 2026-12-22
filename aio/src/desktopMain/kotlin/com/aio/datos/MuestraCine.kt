@@ -308,7 +308,8 @@ class MotorCineMuestra(
     var genero by mutableStateOf<String?>(null)
     @Composable override fun vistaColecciones() = MuestraCine.colecciones
     @Composable override fun vistaDescargas() = MuestraCine.descargas
-    @Composable override fun vistaComplementos() = MuestraCine.complementos
+    private var complementos by mutableStateOf(MuestraCine.complementos)
+    @Composable override fun vistaComplementos() = complementos
     @Composable override fun vistaFicha(tipo: String, id: String) = androidx.compose.runtime.remember(tipo, id) {
         val f = if (tipo == "movie") MuestraCine.fichaDune else MuestraCine.ficha
         VistaFichaCine(
@@ -324,7 +325,17 @@ class MotorCineMuestra(
     var negrita by mutableStateOf(false)
     var tipografia by mutableStateOf(0)
     var nombreCatalogo by mutableStateOf("Popular")
-    private val catalogos = androidx.compose.runtime.mutableStateListOf("Películas populares", "Series populares")
+    /** Cinemeta y un complemento de plataformas de streaming con sus carpetas (Configuración › Cine › Catálogos). */
+    private var catalogos by mutableStateOf(catalogosDeMuestra())
+    val estadoCatalogos = com.aio.cine.EstadoCatalogos()
+    private val accionesCatalogos = object : com.aio.cine.AccionesCatalogos {
+        override fun activar(claves: Set<String>, activo: Boolean) { pedidos += "catalogos:${claves.size}:$activo"; catalogos = catalogos.map { if (it.clave in claves) it.copy(activo = activo) else it } }
+        override fun ordenar(claves: List<String>) { pedidos += "ordenar"; catalogos = claves.map { c -> catalogos.first { it.clave == c } } }
+        override fun renombrar(clave: String, nombre: String) { catalogos = catalogos.map { if (it.clave == clave) it.copy(titulo = nombre, renombrado = true) else it } }
+        override fun verCarpeta(clave: String, carpeta: String, visible: Boolean) {
+            catalogos = catalogos.map { c -> if (c.clave == clave) c.copy(carpetas = c.carpetas.map { if (it.id == carpeta) it.copy(visible = visible) else it }) else c }
+        }
+    }
 
     @Composable
     override fun ajustes(pagina: com.aio.cine.PaginaCine): List<com.aio.cine.GrupoCineAjustes> = when (pagina) {
@@ -332,6 +343,7 @@ class MotorCineMuestra(
             fun cine(clave: String) = com.aio.asistente.filasDeCine(e, ::elegir).first { it.clave == "cine:$clave" }
             listOf(com.aio.cine.GrupoCineAjustes("Al pulsar Reproducir", listOf("fuente", "audio", "subs", "idiomaSubs").map(::cine)), com.aio.cine.GrupoCineAjustes("Tus idiomas", listOf(cine("todos"))))
         }
+        com.aio.cine.PaginaCine.VistaPrevia -> com.aio.cine.gruposDeVistaPrevia(servicios ?: com.aio.cine.ServiciosCine(), "español latino")
         com.aio.cine.PaginaCine.Subtitulos -> listOf(
             com.aio.cine.GrupoCineAjustes(
                 "Letra",
@@ -343,23 +355,16 @@ class MotorCineMuestra(
                 ),
             ),
         )
-        com.aio.cine.PaginaCine.Inicio -> listOf(
-            com.aio.cine.GrupoCineAjustes(
-                "Catálogos",
-                catalogos.mapIndexed { i, c ->
-                    com.aio.cine.FilaElemento(
-                        "cat:$c", c, "Cinemeta", true,
-                        cambiar = { pedidos += "catalogo:$c:$it" },
-                        subir = if (i > 0) ({ catalogos.add(i - 1, catalogos.removeAt(i)) }) else null,
-                        bajar = if (i < catalogos.lastIndex) ({ catalogos.add(i + 1, catalogos.removeAt(i)) }) else null,
-                    )
-                },
-            ),
+        com.aio.cine.PaginaCine.Complementos -> listOf(com.aio.cine.grupoDeComplementos(vistaComplementos().complementos, this))
+        com.aio.cine.PaginaCine.Catalogos -> com.aio.cine.gruposDeCatalogos(
+            catalogos, vistaComplementos().complementos.map { com.aio.cine.OrigenCatalogos(it.url, it.nombre, "Está desactivado. Actívalo en Configuración › Cine › Complementos".takeIf { _ -> !it.activo }, estado = "Desactivado") }, estadoCatalogos, accionesCatalogos,
         )
         else -> emptyList()
     }
 
-    val ordenCatalogos: List<String> get() = catalogos
+    val ordenCatalogos: List<String> get() = catalogos.map { it.clave }
+    fun urls(): List<String> = complementos.complementos.map { it.url }
+    val catalogosActivos: List<String> get() = catalogos.filter { it.activo }.map { it.clave }
 
     override var eleccion by mutableStateOf(com.aio.cine.reproductor.EleccionCine())
         private set
@@ -370,7 +375,7 @@ class MotorCineMuestra(
     /** El tráiler que da a las tarjetas del Inicio (las pruebas ponen uno). */
     var trailer: (TituloCine) -> String? = { null }
     var video: () -> com.aio.cine.VideoTarjeta? = { null }
-    override suspend fun trailerCorto(titulo: TituloCine): String? = trailer(titulo)
+    override suspend fun trailerCorto(titulo: TituloCine) = trailer(titulo)?.let { com.aio.cine.TrailerCorto(it) }
     override fun videoDeTarjeta() = video()
 
     override fun videoDePrueba(): Long { pedidos += "videoDePrueba"; return siguiente++ }
@@ -403,8 +408,8 @@ class MotorCineMuestra(
     override fun eliminarDescarga(id: String) { pedidos += "eliminar:$id" }
     override suspend fun instalarComplemento(url: String): String? { pedidos += "instalar:$url"; return null }
     override fun quitarComplemento(url: String) { pedidos += "quitar:$url" }
-    override fun activarComplemento(url: String, activo: Boolean) { pedidos += "activar:$url:$activo" }
-    override fun moverComplemento(desde: Int, hasta: Int) { pedidos += "mover:$desde:$hasta" }
+    override fun activarComplemento(url: String, activo: Boolean) { pedidos += "activar:$url:$activo"; complementos = complementos.copy(complementos = complementos.complementos.map { if (it.url == url) it.copy(activo = activo) else it }) }
+    override fun moverComplemento(desde: Int, hasta: Int) { pedidos += "mover:$desde:$hasta"; complementos = complementos.copy(complementos = complementos.complementos.toMutableList().apply { add(hasta, removeAt(desde)) }) }
     override fun actualizarComplemento(url: String) { pedidos += "actualizar:$url" }
     override fun paginaConfiguracion(url: String): String? = null
     override suspend fun instalarRepositorioPlugins(url: String): String? = null
@@ -511,4 +516,16 @@ object SinFuentesCalendario : FuentesCalendario {
     override suspend fun idTmdb(id: String, serie: Boolean): Int? = null
     override suspend fun idImdb(tmdb: Int, serie: Boolean): String? = null
     override suspend fun automaticos(): List<Seguido> = emptyList()
+}
+
+
+private fun catalogosDeMuestra(): List<com.aio.cine.CatalogoCine> {
+    val cinemeta = "https://v3-cinemeta.strem.io/manifest.json"
+    val plataformas = "https://plataformas.example/manifest.json"
+    fun de(origen: String, nombre: String, clave: String, titulo: String, tipo: String, activo: Boolean, carpeta: String? = null, dentro: String = titulo) =
+        com.aio.cine.CatalogoCine("$clave:$tipo", "$titulo - ${if (tipo == "movie") "Películas" else "Series"}", tipo, origen, nombre, carpeta, dentro, activo)
+    return listOf("movie", "series").map { de(cinemeta, "Cinemeta", "top", "Popular", it, true) } +
+        listOf("Netflix" to "nfx", "Disney+" to "dnp", "HBO Max" to "hbm", "Prime Video" to "amp").flatMap { (p, id) ->
+            listOf("Populares", "Estrenos").flatMap { n -> listOf("movie", "series").map { t -> de(plataformas, "Catálogos de streaming", "$id.$n", "$p · $n", t, p == "Netflix" && n == "Populares", p, n) } }
+        } + de(plataformas, "Catálogos de streaming", "tendencias", "Tendencias de la semana", "movie", false)
 }

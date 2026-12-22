@@ -312,7 +312,8 @@ internal object MetaDetailsParser {
     }
 
     private fun JsonObject.trailers(): List<MetaTrailer> =
-        array("trailers").mapNotNull { element ->
+        // Cinemeta y otros los repiten, a veces con uno de más, en `trailerStreams`
+        (array("trailers") + array("trailerStreams")).mapNotNull { element ->
             val trailer = element as? JsonObject ?: return@mapNotNull null
             val key = trailer.string("key")
                 ?: trailer.string("source")
@@ -326,7 +327,7 @@ internal object MetaDetailsParser {
             MetaTrailer(
                 id = trailer.string("id")?.takeIf(String::isNotBlank) ?: normalizedKey,
                 key = normalizedKey,
-                name = trailer.string("name")?.takeIf(String::isNotBlank) ?: runBlocking { getString(Res.string.generic_trailer) },
+                name = (trailer.string("name") ?: trailer.string("title"))?.takeIf(String::isNotBlank) ?: runBlocking { getString(Res.string.generic_trailer) },
                 site = trailer.string("site")?.takeIf(String::isNotBlank) ?: "YouTube",
                 size = trailer.int("size"),
                 type = trailer.string("type")?.takeIf(String::isNotBlank) ?: runBlocking { getString(Res.string.generic_trailer) },
@@ -335,7 +336,7 @@ internal object MetaDetailsParser {
                 seasonNumber = trailer.int("seasonNumber") ?: trailer.int("season_number"),
                 displayName = trailer.string("displayName")?.takeIf(String::isNotBlank),
             )
-        }
+        }.distinctBy { it.key }
 
     private fun JsonObject.embeddedStreams(): List<StreamItem> {
         val arr = this["streams"] as? JsonArray ?: return emptyList()

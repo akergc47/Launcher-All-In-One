@@ -71,7 +71,7 @@ internal object AddonManifestParser {
                 type = catalog.requiredString("type"),
                 id = catalog.requiredString("id"),
                 name = catalog.optionalString("name").orEmpty().ifBlank { catalog.requiredString("id") },
-                extra = catalog.array("extra").mapNotNull { extraElement ->
+                extra = catalog.array("extra").ifEmpty { catalog.legacyExtra() }.mapNotNull { extraElement ->
                     extraElement.jsonObject.optionalString("name")?.takeIf { it.isNotBlank() }?.let { name ->
                         AddonExtraProperty(
                             name = name,
@@ -83,6 +83,22 @@ internal object AddonManifestParser {
                 },
             )
         }
+
+    /** La forma vieja de `extra`, que aún usan algunos complementos: `extraSupported`, `extraRequired` y `genres`. */
+    private fun JsonObject.legacyExtra(): JsonArray {
+        val required = stringList("extraRequired")
+        return JsonArray(
+            (stringList("extraSupported") + required).distinct().map { name ->
+                JsonObject(
+                    buildMap {
+                        put("name", JsonPrimitive(name))
+                        put("isRequired", JsonPrimitive(name in required))
+                        if (name == "genre") put("options", array("genres"))
+                    },
+                )
+            },
+        )
+    }
 
     private fun JsonObject.behaviorHints(): AddonBehaviorHints {
         val hints = this["behaviorHints"]?.jsonObject ?: return AddonBehaviorHints()

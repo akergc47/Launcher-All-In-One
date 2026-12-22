@@ -24,8 +24,10 @@ class TrailerTarjetaTest {
     private inner class Falso(private val tardaMs: Long = 0) : VideoTarjeta {
         var corrioEn = 0L; var cerrado = false; var abierto: String? = null; var medida: Pair<Int, Int>? = null
         private var desde = 0L
-        override fun abrir(url: String, ancho: Int, alto: Int): Boolean {
-            abierto = url; medida = ancho to alto; desde = System.nanoTime()
+        val volumenes = java.util.Collections.synchronizedList(mutableListOf<Int>()); var conAudio = false
+        override fun volumen(v: Int) { volumenes += v }
+        override fun abrir(t: TrailerCorto, ancho: Int, alto: Int, conSonido: Boolean): Boolean {
+            abierto = t.video; conAudio = conSonido; medida = ancho to alto; desde = System.nanoTime()
             maximo.accumulateAndGet(abiertos.incrementAndGet(), ::maxOf)
             return true
         }
@@ -86,5 +88,30 @@ class TrailerTarjetaTest {
         var creado: VideoTarjeta? = null
         conCine(MotorCineMuestra().apply { trailer = { null }; video = { Falso().also { creado = it } } }) { aUnPoster(); esperar(1_500) }
         assertNull(creado)
+    }
+
+    @Test fun seOyeSubeYBajaConFundidoYCedeALaMusica() {
+        val videos = java.util.Collections.synchronizedList(mutableListOf<Falso>())
+        var nivel = 50
+        val motor = MotorCineMuestra().apply { trailer = { "v:${it.id}" }; video = { Falso().also(videos::add) } }
+        conCine(motor, volumenTrailer = { nivel }) {
+            aUnPoster(); esperar(4_600)
+            val a = videos.single()
+            assertTrue(a.conAudio)
+            assertEquals(50, a.volumenes.last(), "sube hasta el volumen elegido: ${a.volumenes}")
+            assertTrue(a.volumenes.size >= 5 && a.volumenes == a.volumenes.sorted(), "poco a poco")
+            // pones música: el tráiler se calla
+            nivel = 0; esperar(800)
+            assertEquals(0, a.volumenes.last())
+            nivel = 50; esperar(800)
+            boton(Boton.Derecha); esperar(600)
+            assertTrue(a.cerrado); assertEquals(0, a.volumenes.last(), "al irse, el sonido se apaga antes de cerrar")
+            val bajada = a.volumenes.takeLast(6)
+            assertEquals(bajada.sortedDescending(), bajada, "con un fundido")
+            // con música sonando ni se pide el audio
+            nivel = 0; boton(Boton.Derecha); esperar(5_400)
+            assertFalse(videos.last().conAudio); assertTrue(videos.last().volumenes.isEmpty())
+        }
+        assertEquals(1, maximo.get(), "nunca dos a la vez")
     }
 }

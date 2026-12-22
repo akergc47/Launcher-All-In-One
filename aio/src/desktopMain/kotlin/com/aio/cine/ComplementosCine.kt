@@ -37,6 +37,10 @@ import androidx.compose.ui.unit.sp
 import com.aio.entrada.Boton
 import com.aio.entrada.ManejarEntrada
 import com.aio.entrada.MapaEnfoque
+import com.aio.entrada.SostenerA
+import com.aio.ui.SonidosNavegacion
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.zIndex
 import com.aio.entrada.TipoEvento
 import com.aio.entrada.accion
 import com.aio.juegos.CampoTexto
@@ -60,7 +64,7 @@ import com.aio.ui.titulo
 import kotlinx.coroutines.launch
 
 /** Un complemento instalado en el mapa de enfoque. */
-internal data class EnComplemento(val i: Int)
+internal data class EnComplemento(val url: String)
 
 /** Las cajas de texto de Complementos (empiezan con «campo»: B las deja). */
 private const val CampoRepo = "campoRepo"
@@ -74,7 +78,7 @@ private sealed interface PanelComplementos {
 
 /**
  * Complementos de Cine (se llega desde Configuración › Cine › Complementos): cuentas arriba; a la izquierda añadir un complemento y los
- * instalados (el orden es la prioridad: X para moverlo con ↑↓); a la derecha los plugins, sus repositorios y otros
+ * instalados (el orden es la prioridad: se arrastran, o se levantan con A sostenido, X o Alt con ↑↓); a la derecha los plugins, sus repositorios y otros
  * JSON (etiquetas de streams, colecciones y tipografía de subtítulos).
  */
 @Composable
@@ -95,7 +99,7 @@ internal fun ComplementosCine(motor: MotorCine, estado: EstadoCine, mapa: MapaEn
         val c = l.removeAt(mov.desde.coerceIn(0, l.lastIndex))
         l.add(mov.hasta.coerceIn(0, l.size), c)
     }
-    val enfocado = (mapa.enfocado as? EnComplemento)?.i?.let { lista.getOrNull(it) }
+    val enfocado = (mapa.enfocado as? EnComplemento)?.url?.let { u -> lista.firstOrNull { it.url == u } }
     fun instalar(u: String) {
         val limpio = u.trim()
         if (limpio.isEmpty()) { estado.aviso = "Escribe o pega la dirección del manifest.json."; return }
@@ -106,22 +110,54 @@ internal fun ComplementosCine(motor: MotorCine, estado: EstadoCine, mapa: MapaEn
             if (error == null) url = ""
         }
     }
+    fun soltar(m: MovimientoComplemento) {
+        if (m.hasta != m.desde) motor.moverComplemento(m.desde, m.hasta)
+        estado.moviendo = null
+    }
+    fun levantar(u: String, sostenido: Boolean): MovimientoComplemento? {
+        val i = v.complementos.indexOfFirst { it.url == u }
+        if (i < 0 || v.complementos.size < 2) return null
+        mapa.enfocado = EnComplemento(u)
+        return MovimientoComplemento(u, i, i, sostenido).also { estado.moviendo = it }
+    }
+    fun llevar(m: MovimientoComplemento, i: Int): MovimientoComplemento {
+        val h = i.coerceIn(0, v.complementos.lastIndex)
+        if (h != m.hasta) SonidosNavegacion.mover()
+        mapa.enfocado = EnComplemento(m.url)
+        return m.copy(hasta = h).also { estado.moviendo = it }
+    }
+    val sostener = remember { SostenerA() }
+    fun levantarSiSigue() { val u = sostener.esperando as? String; if (u != null && sostener.cumplido()) { sostener.olvidar(); levantar(u, true)?.let { SonidosNavegacion.elegir() } } }
+    val levantarAhora by androidx.compose.runtime.rememberUpdatedState(::levantarSiSigue)
+    androidx.compose.runtime.LaunchedEffect(sostener.esperando) { if (sostener.esperando != null) while (true) { kotlinx.coroutines.delay(40); levantarAhora() } }
+    val arrastre = remember { ArrastreColumna() }
+    fun pasarSobre(u: Any) { estado.moviendo?.let { m -> val i = lista.indexOfFirst { it.url == u }; if (i >= 0) llevar(m, i) } }
     ManejarEntrada(panel == null) { e ->
-        if (!e.baja) return@ManejarEntrada false
         val pulsar = e.tipo == TipoEvento.Pulsar
+        val dir = when (e.boton) { Boton.Arriba -> -1; Boton.Abajo -> 1; else -> 0 }
+        if (e.boton == Boton.A && mov == null) {
+            // A sobre un complemento: un toque lo abre (al soltar); sostenida, lo levanta
+            when (e.tipo) {
+                TipoEvento.Pulsar -> { sostener.pulsar(enfocado?.url ?: return@ManejarEntrada false) }
+                TipoEvento.Repetir -> { if (sostener.esperando == null) return@ManejarEntrada false; levantarSiSigue() }
+                TipoEvento.Soltar -> { sostener.soltar() ?: return@ManejarEntrada false; if (mapa.elegir()) SonidosNavegacion.elegir() }
+            }
+            return@ManejarEntrada true
+        }
+        if (e.boton == Boton.A && mov?.sostenido == true) { if (e.tipo == TipoEvento.Soltar) { soltar(mov); SonidosNavegacion.elegir() }; return@ManejarEntrada true }
+        if (!e.baja) return@ManejarEntrada false
+        if (mov == null && dir != 0) {
+            val sostenida = sostener.esperando as? String
+            if (sostenida != null) { sostener.olvidar(); levantar(sostenida, true)?.let { llevar(it, it.hasta + dir) }; return@ManejarEntrada true }
+            if (e.alt && enfocado != null) { levantar(enfocado.url, true)?.let { soltar(llevar(it, it.hasta + dir)) }; return@ManejarEntrada true }
+        }
+        sostener.olvidar()
         if (mov != null) {
             // moviendo: ↑↓ lo cambian de lugar, A lo suelta, B lo regresa; lo demás no hace nada
             when (e.boton) {
-                Boton.Arriba, Boton.Abajo -> {
-                    val h = (mov.hasta + if (e.boton == Boton.Arriba) -1 else 1).coerceIn(0, v.complementos.lastIndex)
-                    estado.moviendo = mov.copy(hasta = h)
-                    mapa.enfocado = EnComplemento(h)
-                }
-                Boton.A -> if (pulsar) {
-                    if (mov.hasta != mov.desde) motor.moverComplemento(mov.desde, mov.hasta)
-                    estado.moviendo = null
-                }
-                Boton.B, Boton.X -> if (pulsar) { estado.moviendo = null; mapa.enfocado = EnComplemento(mov.desde) }
+                Boton.Arriba, Boton.Abajo -> llevar(mov, mov.hasta + dir)
+                Boton.A -> if (pulsar) soltar(mov)
+                Boton.B, Boton.X -> if (pulsar) { estado.moviendo = null }
                 else -> return@ManejarEntrada e.boton == Boton.Izquierda || e.boton == Boton.Derecha
             }
             return@ManejarEntrada true
@@ -146,7 +182,10 @@ internal fun ComplementosCine(motor: MotorCine, estado: EstadoCine, mapa: MapaEn
                 Cuenta(v.proveedores, "Proveedores")
             }
             FilaCss(Modifier.fillMaxWidth().pesoCss(1f).padding(horizontal = 32.dp), separacion = 20.dp, alinear = AlinearCss.Inicio) {
-                ColumnaCss(Modifier.pesoCss(1.15f).fillMaxSize().verticalScroll(rememberScrollState()), separacion = 10.dp) {
+                val scroll = rememberScrollState()
+                var vista by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+                RecorrerAlArrastrar(arrastre, scroll, { vista }, ::pasarSobre)
+                ColumnaCss(Modifier.pesoCss(1.15f).fillMaxSize().onGloballyPositioned { vista = it }.verticalScroll(scroll), separacion = 10.dp) {
                     SeccionTitulo("Añadir complemento")
                     FilaCss(Modifier.fillMaxWidth(), separacion = 8.dp) {
                         CampoUrl(url, "https://…/manifest.json", ClaveCampo, pedirUrl, Modifier.pesoCss(1f)) { url = it }
@@ -181,20 +220,27 @@ internal fun ComplementosCine(motor: MotorCine, estado: EstadoCine, mapa: MapaEn
                     )
                     FilaCss(Modifier.fillMaxWidth().padding(top = 6.dp), justificar = Justificar.Entre) {
                         SeccionTitulo("Complementos instalados")
-                        val n = (mapa.enfocado as? EnComplemento)?.i
+                        val n = enfocado?.let(lista::indexOf)
                         if (n != null) Texto(posicionDe(n + 1, lista.size, "de ${lista.size} · el orden define la prioridad"), texto(12.sp, FontWeight.Bold), sinCorte = true)
                         else Texto("${lista.size} · el orden define la prioridad", texto(12.sp, color = AioColores.Apagado), sinCorte = true)
                     }
-                    ColumnaCss(Modifier.fillMaxWidth().padding(4.dp), separacion = 8.dp) {
-                        lista.forEachIndexed { i, c ->
+                    ColumnaCss(
+                        Modifier.fillMaxWidth().padding(4.dp).columnaArrastrable(
+                            arrastre, alLevantar = { levantar(it as String, true) != null }, alPasarSobre = ::pasarSobre,
+                            alSoltar = { bien -> estado.moviendo?.let { m -> if (bien) { soltar(m); SonidosNavegacion.elegir() } else estado.moviendo = null } },
+                        ),
+                        separacion = 8.dp,
+                    ) {
+                        lista.forEach { c -> androidx.compose.runtime.key(c.url) {
                             FilaComplemento(
-                                c, i, mapa.enfocado == EnComplemento(i), mov?.url == c.url, acento,
+                                c, enfocado == c, mov?.url == c.url, acento,
                                 alElegir = { panel = PanelComplementos.Detalle(c.url) },
                                 alConfigurar = { panel = PanelComplementos.Detalle(c.url) },
                                 alActualizar = { motor.actualizarComplemento(c.url); estado.aviso = "Actualizando ${c.nombre}…" },
                                 alEliminar = { motor.quitarComplemento(c.url); estado.aviso = "Se quitó ${c.nombre}." },
+                                modifier = Modifier.filaArrastrable(arrastre, c.url),
                             )
-                        }
+                        } }
                         if (lista.isEmpty()) MensajeCine("No tienes complementos. Pega arriba la dirección de un manifest.json.")
                     }
                     Box(Modifier.height(80.dp))
@@ -268,11 +314,10 @@ internal fun ComplementosCine(motor: MotorCine, estado: EstadoCine, mapa: MapaEn
             mov != null -> {
                 val nombre = v.complementos.firstOrNull { it.url == mov.url }?.nombre ?: ""
                 listOf(
-                    Pista("↑↓", "Mover $nombre"), Pista("A", "Soltar aquí"), Pista("B", "Cancelar el movimiento"),
-                    Pista("X", "Fuera de este modo: mover"), Pista("Y", "Configurar"), Pista("View", "Activar o desactivar"),
+                    Pista("↑↓", "Mover $nombre"), Pista("A", if (mov.sostenido) "Suelta para dejarlo aquí" else "Dejarlo aquí"), Pista("B", "Regresarlo a su lugar"),
                 )
             }
-            else -> listOf(Pista("A", "Elegir"), Pista("X", "Mover"), Pista("Y", "Configurar"), Pista("View", "Activar o desactivar"), Pista("B", "Atrás"))
+            else -> listOf(Pista("A", "Elegir"), if (com.aio.shell.conTeclas()) Pista("Alt+↑↓", "Mover") else Pista("Mantener A", "Mover"), Pista("Y", "Configurar"), Pista("View", "Activar o desactivar"), Pista("B", "Atrás"))
         }
         CapasCine(pistas)
         when (val p = panel) {
@@ -317,7 +362,6 @@ private fun CampoUrl(valor: String, ayuda: String, clave: String, pedir: FocusRe
 @Composable
 private fun FilaComplemento(
     c: ComplementoCine,
-    i: Int,
     enfocado: Boolean,
     moviendo: Boolean,
     acento: Color,
@@ -325,11 +369,12 @@ private fun FilaComplemento(
     alConfigurar: () -> Unit,
     alActualizar: () -> Unit,
     alEliminar: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val forma = RoundedCornerShape(14.dp)
     FilaCss(
-        Modifier.fillMaxWidth().accion(EnComplemento(i), 14.dp, anillo = false, alElegir = alElegir).filaEnfocada(enfocado, 14.dp)
-            .clip(forma).background(if (enfocado) AioColores.Boton else AioColores.Tarjeta).border(1.dp, AioColores.BordeTarjeta, forma)
+        modifier.zIndex(if (moviendo) 1f else 0f).fillMaxWidth().accion(EnComplemento(c.url), 14.dp, anillo = false, alElegir = alElegir).filaEnfocada(enfocado, 14.dp)
+            .clip(forma).background(if (enfocado) AioColores.Boton else AioColores.Tarjeta).border(1.dp, if (moviendo) acento else AioColores.BordeTarjeta, forma)
             .padding(vertical = 11.dp, horizontal = 13.dp),
         separacion = 12.dp,
     ) {
@@ -350,7 +395,7 @@ private fun FilaComplemento(
                 if (c.catalogos > 0) EtiquetaCine("${c.catalogos} catálogo${if (c.catalogos == 1) "" else "s"}")
                 if (c.configurable) EtiquetaCine("Configurable")
                 c.recursos.filter { it != "Catálogos" && it != "Metadatos" }.forEach { EtiquetaCine(it) }
-                if (moviendo) EtiquetaCine("Moviendo ↑↓", acento, Color.White)
+                if (moviendo) EtiquetaCine("Moviendo", acento, Color.White)
             }
         }
         BotonChico(AioIconos.i035, "comp:configurar:${c.url}", 34.dp, 17.dp, alConfigurar)

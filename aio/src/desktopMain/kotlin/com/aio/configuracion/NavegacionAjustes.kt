@@ -26,6 +26,7 @@ import com.aio.cine.GrupoCineAjustes
 import com.aio.cine.PaginaCine
 import com.aio.entrada.Boton
 import com.aio.entrada.EventoEntrada
+import com.aio.entrada.SostenerA
 import com.aio.entrada.TipoEvento
 import com.aio.ui.SonidosNavegacion
 
@@ -78,6 +79,8 @@ fun apartadosDe(g: GrupoAjustes): List<Any> = if (g == GrupoAjustes.Cine) Pagina
  *
  * - ↑ ↓ recorren la lista; ← → cambian el valor; A activa o abre; B cierra Configuración.
  * - LB/RB saltan de sección; LT/RT, de apartado; Y abre el buscador.
+ * - A sostenido (o Alt con ↑ ↓) sobre una fila que se ordena la levanta: ↑ ↓ la llevan, soltar A la deja y B la regresa.
+ * - X abre las demás opciones de una fila que se enciende y se ordena.
  * - Con un panel abierto, todo eso pasa dentro de él y B regresa un paso.
  *
  * Se abre por nombre ([abrir], [abrirCine]): la lista se desplaza hasta el ajuste y lo deja enfocado.
@@ -112,13 +115,17 @@ class NavegacionAjustes {
 
     // ── La lista
 
-    fun publicar(pagina: Any, contenido: ContenidoPagina) { paginas[pagina] = contenido }
+    fun publicar(pagina: Any, contenido: ContenidoPagina) {
+        paginas[pagina] = contenido
+        acomodando?.let { m -> if (m.clave.pagina == pagina && hermanasDe(m.clave) == m.orden) acomodando = null }
+    }
     fun contenido(pagina: Any): ContenidoPagina? = paginas[pagina]
     fun marcarVisto(pagina: Any) { if (vistos[pagina] != true) vistos[pagina] = true }
     fun visto(pagina: Any): Boolean = vistos[pagina] == true
     fun olvidarVistos() = vistos.clear()
 
-    val elementos: List<ElementoLista> by derivedStateOf {
+    /** La lista como la dieron los apartados. */
+    private val publicados: List<ElementoLista> by derivedStateOf {
         buildList {
             for (g in grupos) {
                 var primera = true
@@ -137,6 +144,129 @@ class NavegacionAjustes {
                 }
             }
         }
+    }
+
+    /** Lo que se ve: con una fila levantada, ya en el lugar donde caería (y las carpetas de su bloque, cerradas). */
+    val elementos: List<ElementoLista> by derivedStateOf { (llevando ?: acomodando)?.let { acomodar(publicados, it) } ?: publicados }
+
+    // ── Mover filas
+
+    /** La fila levantada, de qué lugar salió y en cuál va, entre sus hermanas ([FilaElemento.bloque]). [mouse]: se arrastra. */
+    class Llevado(val clave: ClaveAjuste, val hermanas: List<ClaveAjuste>, val mouse: Boolean) {
+        val desde = hermanas.indexOf(clave)
+        var hasta by mutableIntStateOf(desde)
+        val orden: List<ClaveAjuste> get() = hermanas.toMutableList().apply { add(hasta.coerceIn(0, size - 1), removeAt(desde)) }
+    }
+
+    var llevando by mutableStateOf<Llevado?>(null)
+        private set
+
+    /** Lo que se acaba de soltar, mientras el apartado publica el orden nuevo (si no, la fila regresaría un instante). */
+    var acomodando by mutableStateOf<Llevado?>(null)
+
+    val sostenerA = SostenerA()
+
+    private fun hermanasDe(c: ClaveAjuste): List<ClaveAjuste> = publicados.filterIsInstance<ElementoLista.Fila>().let { l ->
+        val bloque = (l.firstOrNull { it.clave == c }?.fila as? FilaElemento)?.takeIf { it.movible }?.bloque ?: return emptyList()
+        l.filter { it.pagina == c.pagina && (it.fila as? FilaElemento)?.let { f -> f.movible && f.bloque == bloque } == true }.map { it.clave }
+    }
+
+    private fun acomodar(l: List<ElementoLista>, m: Llevado): List<ElementoLista>? {
+        val lugares = m.hermanas.toSet()
+        val porClave = l.filterIsInstance<ElementoLista.Fila>().associateBy { it.clave }
+        if (!lugares.all { it in porClave }) return null
+        val orden = m.orden.iterator()
+        var dentro = -1
+        return buildList {
+            for (e in l) {
+                val f = (e as? ElementoLista.Fila)?.fila as? FilaElemento
+                if (e is ElementoLista.Fila && e.clave in lugares) { dentro = f!!.nivel; add(porClave.getValue(orden.next())); continue }
+                // lo que hay dentro de las carpetas de este bloque se esconde: se mueven enteras
+                if (dentro >= 0 && f != null && f.nivel > dentro) continue
+                dentro = -1
+                add(e)
+            }
+        }
+    }
+
+    /** Levanta la fila [c]. false: no se puede mover. */
+    fun levantar(c: ClaveAjuste, mouse: Boolean = false): Boolean {
+        sostenerA.olvidar()
+        acomodando = null
+        val hermanas = hermanasDe(c)
+        if (hermanas.size < 2) return false
+        enfocar(c)
+        llevando = Llevado(c, hermanas, mouse)
+        return true
+    }
+
+    /** La fila levantada pasa al lugar [i] entre sus hermanas. true: cambió. */
+    fun llevarA(i: Int): Boolean {
+        val m = llevando ?: return false
+        val h = i.coerceIn(0, m.hermanas.lastIndex)
+        if (h == m.hasta) return false
+        m.hasta = h
+        return true
+    }
+
+    /** La deja donde está. */
+    fun soltarLlevado() {
+        val m = llevando ?: return
+        llevando = null
+        if (m.hasta == m.desde) return
+        acomodando = m
+        (publicados.firstOrNull { it.llave == m.clave } as? ElementoLista.Fila)?.let { (it.fila as? FilaElemento)?.alSoltar?.invoke(m.hasta) }
+    }
+
+    /** La regresa a su lugar. */
+    fun cancelarLlevado() { llevando = null; sostenerA.olvidar() }
+
+    /** ¿La fila enfocada se puede mover? */
+    private fun movible(): ClaveAjuste? = enfocada?.takeIf { (it.fila as? FilaElemento)?.movible == true }?.clave
+
+    /** A sostenido, ↑ ↓ con A sostenido o con Alt, y todo mientras hay una fila levantada. null: no es de esto. */
+    private fun manejarMover(e: EventoEntrada): Boolean? {
+        val dir = when (e.boton) { Boton.Arriba -> -1; Boton.Abajo -> 1; else -> 0 }
+        val m = llevando
+        if (m != null) {
+            when {
+                dir != 0 && e.baja -> if (llevarA(m.hasta + dir)) SonidosNavegacion.mover()
+                e.boton == Boton.A && e.tipo == TipoEvento.Soltar -> { soltarLlevado(); SonidosNavegacion.elegir() }
+                e.boton == Boton.B && e.tipo == TipoEvento.Pulsar -> { cancelarLlevado(); SonidosNavegacion.atras() }
+                e.boton == Boton.Menu || e.boton == Boton.Guia -> { cancelarLlevado(); return false }
+            }
+            return e.tipo != TipoEvento.Soltar || e.boton == Boton.A
+        }
+        if (e.boton == Boton.A) {
+            when (e.tipo) {
+                TipoEvento.Pulsar -> sostenerA.pulsar(movible() ?: return null)
+                TipoEvento.Repetir -> { if (sostenerA.esperando == null) return null; levantarSiSigue() }
+                TipoEvento.Soltar -> {
+                    val c = sostenerA.soltar() ?: return null
+                    filas.firstOrNull { it.clave == c }?.let { enfocar(it.clave); if (elegir(it.fila)) SonidosNavegacion.elegir() }
+                }
+            }
+            return true
+        }
+        if (!e.baja) return null
+        val sostenida = sostenerA.esperando as? ClaveAjuste
+        if (dir != 0 && sostenida != null) {
+            if (levantar(sostenida) && llevarA(llevando!!.hasta + dir)) SonidosNavegacion.mover()
+            return true
+        }
+        sostenerA.olvidar()
+        if (dir != 0 && e.alt) {
+            val c = movible() ?: return null
+            if (levantar(c)) { if (llevarA(llevando!!.hasta + dir)) SonidosNavegacion.mover(); soltarLlevado() }
+            return true
+        }
+        return null
+    }
+
+    /** Pasó el tiempo de sostener A (lo llama la pantalla). */
+    fun levantarSiSigue() {
+        val c = sostenerA.esperando as? ClaveAjuste ?: return
+        if (sostenerA.cumplido() && levantar(c)) SonidosNavegacion.elegir()
     }
 
     /** Solo los ajustes, sin los títulos. */
@@ -227,7 +357,9 @@ class NavegacionAjustes {
         if (!f.activa) return false
         when (f) {
             is FilaInterruptor -> if (f.valor != d > 0) f.cambiar(d > 0) else return false
-            is FilaElemento -> if (f.encendido != d > 0) f.cambiar(d > 0) else return false
+            is FilaElemento ->
+                if (f.abierta != null) { if (f.abierta != d > 0) f.abrir?.invoke(d > 0) else return false }
+                else if (f.encendido != d > 0) f.cambiar(d > 0) else return false
             is FilaOpciones -> {
                 if (f.opciones.isEmpty()) return false
                 val sig = if (f.elegida < 0) 0 else f.elegida + d
@@ -258,7 +390,8 @@ class NavegacionAjustes {
             is FilaCampo -> pedirCampo++
             is FilaIr -> if (f.pagina == null) alIrFuera() else abrirCine(f.pagina)
             is FilaDato -> return false
-            is FilaOpciones, is FilaVarias, is FilaTexto, is FilaElemento, is FilaPanel -> abrirPanel(f.clave)
+            is FilaElemento -> f.cambiar(!f.encendido)
+            is FilaOpciones, is FilaVarias, is FilaTexto, is FilaPanel -> abrirPanel(f.clave)
         }
         return true
     }
@@ -358,6 +491,7 @@ class NavegacionAjustes {
 
     /** Un botón con Configuración abierta. [cerrar]: sale de Configuración. true: se usó. */
     fun manejar(e: EventoEntrada, cerrar: () -> Unit): Boolean {
+        if (!buscando && paneles.isEmpty()) manejarMover(e)?.let { return it }
         if (e.tipo == TipoEvento.Soltar) return false
         if (buscando) return manejarBusqueda(e)
         if (paneles.isNotEmpty()) return manejarPanel(e)
@@ -374,6 +508,11 @@ class NavegacionAjustes {
             Boton.LB, Boton.RB -> if (pulsar) moverSeccion(if (e.boton == Boton.LB) -1 else 1)
             Boton.LT, Boton.RT -> if (pulsar) moverApartado(if (e.boton == Boton.LT) -1 else 1)
             Boton.Y -> if (pulsar) abrirBusqueda()
+            Boton.X -> {
+                val f = enfocada?.fila as? FilaElemento
+                if (f?.conOpciones != true) return false
+                if (pulsar) { abrirPanel(f.clave); SonidosNavegacion.elegir() }
+            }
             else -> return false
         }
         return true

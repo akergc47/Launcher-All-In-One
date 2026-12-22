@@ -46,7 +46,7 @@ enum class Aparato { Control, Teclado }
 
 enum class TipoEvento { Pulsar, Repetir, Soltar }
 
-data class EventoEntrada(val boton: Boton, val tipo: TipoEvento, val aparato: Aparato) {
+data class EventoEntrada(val boton: Boton, val tipo: TipoEvento, val aparato: Aparato, /** Con Alt presionado (solo teclado). */ val alt: Boolean = false) {
     /** Pulsar o repetir (mantener presionada una dirección). */
     val baja get() = tipo != TipoEvento.Soltar
 }
@@ -231,7 +231,7 @@ class Despachador(reloj: () -> Long = System::currentTimeMillis) {
         // mantener una tecla repite el KeyDown: se manda como Repetir
         val t = if (tipo == TipoEvento.Pulsar && boton in teclasAbajo) TipoEvento.Repetir else tipo
         if (tipo == TipoEvento.Pulsar) teclasAbajo.add(boton) else teclasAbajo.remove(boton)
-        return enviar(EventoEntrada(boton, t, Aparato.Teclado))
+        return enviar(EventoEntrada(boton, t, Aparato.Teclado, ev.isAltPressed))
     }
 
     private val teclasAbajo = mutableSetOf<Boton>()

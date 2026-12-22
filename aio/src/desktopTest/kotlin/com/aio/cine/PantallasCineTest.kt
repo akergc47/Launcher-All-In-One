@@ -440,6 +440,33 @@ class PantallasCineTest {
         assertTrue("filtrar:torrentio" in motor.pedidos, "${motor.pedidos}")
     }
 
+    @Test fun complementosASostenidaYElMouseLosMueven() = conCine(preparar = { it.abrir(PantallaCine.Complementos) }) {
+        fun evento(b: Boton, t: com.aio.entrada.TipoEvento) { d.enviar(com.aio.entrada.EventoEntrada(b, t, com.aio.entrada.Aparato.Control)); cuadros(2) }
+        repeat(12) { if (estado.moviendo == null) { boton(Boton.Abajo); boton(Boton.X) } }
+        boton(Boton.B)
+        val primero = motor.urls()[0]
+        evento(Boton.A, com.aio.entrada.TipoEvento.Pulsar); evento(Boton.Abajo, com.aio.entrada.TipoEvento.Pulsar)
+        assertEquals(true, estado.moviendo?.sostenido)
+        evento(Boton.A, com.aio.entrada.TipoEvento.Soltar)
+        assertNull(estado.moviendo)
+        assertEquals(primero, motor.urls()[1], "${motor.pedidos}")
+        // con el mouse: el segundo, hasta arriba
+        fun raton(t: androidx.compose.ui.input.pointer.PointerEventType, y: Float, abajo: Boolean) {
+            escena.sendPointerEvent(t, androidx.compose.ui.geometry.Offset(300f, y), buttons = androidx.compose.ui.input.pointer.PointerButtons(isPrimaryPressed = abajo), button = androidx.compose.ui.input.pointer.PointerButton.Primary)
+            cuadros(2)
+        }
+        // la fila que se ve en y=480: se lleva 70 más arriba, un lugar
+        val antes = motor.urls()
+        raton(androidx.compose.ui.input.pointer.PointerEventType.Press, 480f, true)
+        for (k in 1..14) raton(androidx.compose.ui.input.pointer.PointerEventType.Move, 480f - k * 5f, true)
+        guardar(java.io.File("build/aio-capturas/CineComplementosArrastrando.png"))
+        val m = assertNotNull(estado.moviendo)
+        assertEquals(m.desde - 1, m.hasta)
+        raton(androidx.compose.ui.input.pointer.PointerEventType.Release, 410f, false)
+        assertEquals(antes[m.desde], motor.urls()[m.desde - 1])
+        assertNull(estado.moviendo)
+    }
+
     @Test fun complementosXMueveConLaCrucetaYLaSueltaOLaCancela() = conCine(preparar = { it.abrir(PantallaCine.Complementos) }) {
         repeat(12) { if (estado.moviendo == null) { boton(Boton.Abajo); boton(Boton.X) } }
         val m = assertNotNull(estado.moviendo, "se llega a un complemento con la cruceta")

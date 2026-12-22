@@ -147,7 +147,9 @@ fun claveDe(s: ServicioClave) = "clave:${s.name}"
 /** Lo que el buscador reconoce además del nombre de cada página de Cine, para los ajustes que viven en ella. */
 private fun palabrasDe(p: PaginaCine): String = when (p) {
     PaginaCine.Fuentes -> "calidad 4k 1080p reproducir automática idioma latino mejor fuente"
-    PaginaCine.VistaPrevia -> "poster póster abrir grande fondo detenerse enfocar tráiler video"
+    PaginaCine.Complementos -> "addon addons instalar ordenar prioridad mover arrastrar manifest"
+    PaginaCine.Catalogos -> "netflix disney streaming plataformas carpetas filas inicio activar desactivar todos ordenar mover arrastrar colecciones"
+    PaginaCine.VistaPrevia -> "poster póster abrir grande fondo detenerse enfocar tráiler trailer video sonido volumen audio idioma"
     PaginaCine.Notificaciones -> "aviso estreno estrenos serie inicio carrusel"
     PaginaCine.Reproductor -> "saltar adelantar atrasar segundos paso seek mantener acelerar miniatura vista previa mouse clic rueda"
     PaginaCine.Interfaz -> "botones del reproductor orden esconder hora termina a las capítulo intro créditos barra guía para padres datos técnicos bitrate"

@@ -25,8 +25,10 @@ import com.aio.video.EstadoVideo
 import com.aio.video.VideoMpv
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -35,13 +37,22 @@ import kotlin.math.roundToInt
 /*
  * El tráiler corto dentro del póster que se abre a lo ancho en el Inicio de Cine. Mientras el póster sigue cerrado se busca y
  * se abre en pausa; empieza a correr justo cuando la tarjeta se abre. Si para entonces no está listo, se queda la imagen y
- * entra con un fundido cuando lo esté; si no hay o falla, la imagen y nada más. Sin sonido.
+ * entra con un fundido cuando lo esté; si no hay o falla, la imagen y nada más.
+ *
+ * Se oye (Configuración › Cine › Vista previa y tráileres), pero cede: si está sonando tu música, si hay una película en la
+ * ventanita o si AIO no está al frente, va sin sonido. Al perder el enfoque el sonido se apaga con un fundido corto y el
+ * siguiente no empieza hasta que terminó: nunca se oyen dos.
  */
 
-/** Un video chico sin sonido, sin controles. Se abre en pausa y todo se llama desde la interfaz, menos [cerrar]. */
+/** Lo que se reproduce en la tarjeta. [audio]: el sonido, si viene aparte. [subtitulos]: si no se encontró en tu idioma. */
+data class TrailerCorto(val video: String, val audio: String? = null, val subtitulos: String? = null)
+
+/** Un video chico, sin controles. Se abre en pausa y en silencio; todo se llama desde la interfaz, menos [cerrar]. */
 interface VideoTarjeta {
-    /** Empieza a abrir [url] en pausa, con cuadros de [ancho] × [alto]. Bloquea un instante: fuera de la interfaz. */
-    fun abrir(url: String, ancho: Int, alto: Int): Boolean
+    /** Empieza a abrir [t] en pausa, con cuadros de [ancho] × [alto]. [conSonido]: si no, ni se pide el audio. Bloquea un instante: fuera de la interfaz. */
+    fun abrir(t: TrailerCorto, ancho: Int, alto: Int, conSonido: Boolean): Boolean
+    /** De 0 a 100. */
+    fun volumen(v: Int)
     /** Ya tiene su primer cuadro. */
     val listo: Boolean
     /** Terminó o falló. */
@@ -54,17 +65,21 @@ interface VideoTarjeta {
 }
 
 /** El de verdad: libmpv dibujando dentro de Compose. */
-class VideoTarjetaMpv(rutaLibmpv: () -> String?, opciones: Map<String, String> = emptyMap()) : VideoTarjeta {
+class VideoTarjetaMpv(rutaLibmpv: () -> String?, opciones: Map<String, String> = emptyMap(), idiomas: List<String> = emptyList()) : VideoTarjeta {
     private val video = VideoMpv(
         rutaLibmpv,
-        // ligero: sin audio, sin precargar minutos y llenando la tarjeta aunque el tráiler no sea 16:9
+        // ligero: sin precargar minutos y llenando la tarjeta aunque el tráiler no sea 16:9
         mapOf(
-            "aid" to "no", "pause" to "yes", "panscan" to "1.0", "network-timeout" to "10", "cache-secs" to "8", "demuxer-max-bytes" to "12MiB",
+            "alang" to idiomas.joinToString(","), "sid" to "auto", "sub-auto" to "no", "sub-font-size" to "46", "pause" to "yes", "panscan" to "1.0", "network-timeout" to "10", "cache-secs" to "8", "demuxer-max-bytes" to "12MiB",
             "demuxer-max-back-bytes" to "1MiB", "vd-lavc-threads" to "2", "hls-bitrate" to "2500000",
         ) + opciones,
     )
 
-    override fun abrir(url: String, ancho: Int, alto: Int): Boolean { video.tamano(ancho, alto); return video.abrir(url, 0) }
+    override fun abrir(t: TrailerCorto, ancho: Int, alto: Int, conSonido: Boolean): Boolean {
+        video.tamano(ancho, alto)
+        return video.abrir(t.video, 0, audio = t.audio.takeIf { conSonido }, subtitulos = t.subtitulos)
+    }
+    override fun volumen(v: Int) = video.volumen(v)
     override val listo get() = video.hayImagen
     override val acabado get() = video.estado == EstadoVideo.Fallo || video.estado == EstadoVideo.Terminado
     override val posicionMs get() = video.posicionMs
@@ -96,9 +111,10 @@ private val uno = Mutex()
  * pantalla) se detiene y se cierra.
  */
 @Composable
-internal fun rememberTrailerTarjeta(motor: MotorCine, titulo: TituloCine?, abierta: Boolean): TrailerEnTarjeta {
+internal fun rememberTrailerTarjeta(motor: MotorCine, titulo: TituloCine?, abierta: Boolean, volumen: () -> Int = { 0 }): TrailerEnTarjeta {
     val t = remember { TrailerEnTarjeta() }
     val ya by rememberUpdatedState(abierta)
+    val nivel by rememberUpdatedState(volumen)
     val d = LocalDensity.current
     val ancho = with(d) { MedidasCine.AnchoFondo.roundToPx() }.coerceAtMost(1280)
     val alto = with(d) { MedidasCine.AltoPoster.roundToPx() }.let { h -> (h * (ancho / with(d) { MedidasCine.AnchoFondo.toPx() })).roundToInt() }
@@ -106,13 +122,15 @@ internal fun rememberTrailerTarjeta(motor: MotorCine, titulo: TituloCine?, abier
     LaunchedEffect(motor, clave) {
         if (titulo == null) return@LaunchedEffect
         delay(BuscarTrailerMs)
-        val url = try { withContext(Dispatchers.IO) { motor.trailerCorto(titulo) } } catch (e: CancellationException) { throw e } catch (_: Throwable) { null } ?: return@LaunchedEffect
+        val corto = try { withContext(Dispatchers.IO) { motor.trailerCorto(titulo) } } catch (e: CancellationException) { throw e } catch (_: Throwable) { null } ?: return@LaunchedEffect
         uno.lock()
         var v: VideoTarjeta? = null
+        var suena = 0
         try {
             v = motor.videoDeTarjeta() ?: return@LaunchedEffect
             val video = v
-            if (!withContext(Dispatchers.IO) { video.abrir(url, ancho, alto) }) return@LaunchedEffect
+            val conSonido = nivel() > 0
+            if (!withContext(Dispatchers.IO) { video.abrir(corto, ancho, alto, conSonido) }) return@LaunchedEffect
             // en pausa hasta que la tarjeta se abre
             snapshotFlow { ya }.first { it }
             video.correr()
@@ -121,20 +139,39 @@ internal fun rememberTrailerTarjeta(motor: MotorCine, titulo: TituloCine?, abier
             t.alfa.snapTo(0f)
             t.video = video
             t.clave = clave
-            t.alfa.animateTo(1f, tween(420, easing = MovimientoCine.EaseInOut))
-            while (!video.acabado && video.posicionMs < TrailerCortoMs) delay(100)
-            t.alfa.animateTo(0f, tween(420, easing = MovimientoCine.EaseInOut))
+            // la imagen entra con un fundido y el sonido también; si a la mitad pones música, baja hasta callarse
+            coroutineScope {
+                val sonido = launch {
+                    while (conSonido) {
+                        val quiere = if (video.acabado || video.posicionMs > TrailerCortoMs - FundidoSonidoMs) 0 else nivel()
+                        if (suena != quiere) { suena = if (suena < quiere) minOf(quiere, suena + PasoSonido) else maxOf(quiere, suena - PasoSonido); video.volumen(suena) }
+                        delay(40)
+                    }
+                }
+                t.alfa.animateTo(1f, tween(420, easing = MovimientoCine.EaseInOut))
+                while (!video.acabado && video.posicionMs < TrailerCortoMs) delay(100)
+                sonido.cancel()
+                t.alfa.animateTo(0f, tween(420, easing = MovimientoCine.EaseInOut))
+            }
         } finally {
             t.clave = null
             t.video = null
             val cerrar = v
+            val nivelFinal = suena
             // cerrar espera a los hilos de mpv
             if (cerrar == null) uno.unlock()
-            else kotlin.concurrent.thread(isDaemon = true, name = "cerrar-trailer-cine") { try { cerrar.cerrar() } finally { uno.unlock() } }
+            else kotlin.concurrent.thread(isDaemon = true, name = "cerrar-trailer-cine") { try { apagar(cerrar, nivelFinal); cerrar.cerrar() } finally { uno.unlock() } }
         }
     }
     return t
 }
+
+/** Cuánto cambia el volumen cada 40 ms, y cuánto antes del final empieza a bajar. */
+private const val PasoSonido = 5
+private const val FundidoSonidoMs = 600L
+
+/** El sonido se apaga en un cuarto de segundo (en el hilo que cierra). */
+private fun apagar(v: VideoTarjeta, desde: Int) { if (desde > 0) for (i in 5 downTo 0) { v.volumen(desde * i / 6); Thread.sleep(40) } }
 
 /** El video de la tarjeta de [clave], encima de su imagen. Cada cuadro solo vuelve a dibujar esta caja. */
 @Composable
@@ -149,5 +186,27 @@ internal fun CuadroTrailer(clave: String) {
                 filterQuality = FilterQuality.Medium,
             )
         },
+    )
+}
+
+/** Configuración › Cine › Vista previa y tráileres. [idioma]: el de audio preferido, como se lee («español latino»); null: cualquiera. */
+fun gruposDeVistaPrevia(s: ServiciosCine, idioma: String?): List<GrupoCineAjustes> {
+    val p = s.preferenciasReproductor
+    val vista = s.vistaPrevia()
+    val lengua = when (idioma) {
+        null -> "Van en su idioma original."
+        "español latino" -> "Se busca en español latino; si no hay, en español de España y, si tampoco, en su idioma original con subtítulos cuando los tiene."
+        else -> "Se busca en $idioma; si no hay, en su idioma original con subtítulos cuando los tiene."
+    }
+    return listOf(
+        GrupoCineAjustes(
+            "Vista previa y tráileres",
+            listOf(
+                FilaInterruptor("vista:previa", "Vista previa al enfocar", "Al detenerte 3 s en un póster del Inicio, se abre a lo ancho con su tráiler", vista, cambiar = s.ponerVistaPrevia),
+                FilaInterruptor("trailer:sonido", "Sonido de los tráileres", "Si está sonando tu música, el tráiler va sin sonido para no interrumpirla", p.datos.sonidoTrailers, vista) { on -> p.cambiar { it.copy(sonidoTrailers = on) } },
+                FilaBarra("trailer:volumen", "Volumen de los tráileres", "Aparte del volumen de las películas", p.datos.volumenTrailers, 5, 100, 5, vista && p.datos.sonidoTrailers) { v -> p.cambiar { it.copy(volumenTrailers = v) } },
+            ),
+            "$lengua El idioma es el de «Idioma de audio preferido». El tráiler dura hasta 40 segundos; si el título no tiene, se queda su imagen.",
+        ),
     )
 }

@@ -24,6 +24,7 @@ enum class PaginaCine(val nombre: String, val grupo: String? = null, val sub: Bo
     P2p("P2P", sub = true),
     Contenido("Contenido y descubrimiento"),
     Complementos("Complementos", sub = true),
+    Catalogos("Catálogos", sub = true),
     Plugins("Plugins", sub = true),
     Integraciones("Integraciones", grupo = "Servicios"),
     Tmdb("Enriquecimiento TMDB", sub = true),
@@ -37,7 +38,7 @@ enum class PaginaCine(val nombre: String, val grupo: String? = null, val sub: Bo
     SeguirViendo("Seguir viendo", sub = true),
     Poster("Personalización de póster", sub = true),
     Streams("Streams", sub = true),
-    VistaPrevia("Vista previa al enfocar", sub = true),
+    VistaPrevia("Vista previa y tráileres", sub = true),
     Notificaciones("Notificaciones", grupo = "Sistema"),
     Avanzado("Avanzado");
 
@@ -139,7 +140,13 @@ data class FilaIr(
     override val icono: ImageVector? = null,
 ) : FilaCineAjuste()
 
-/** Un elemento de una lista que se enciende, se ordena y se puede renombrar (catálogos, secciones de la ficha). */
+/**
+ * Un elemento de una lista que se enciende, se ordena y se puede renombrar (complementos, catálogos, botones del reproductor).
+ * A o un clic lo encienden o apagan; lo demás está en X (o «···»).
+ *
+ * Con [bloque] se puede levantar y mover entre los que tienen el mismo: [alSoltar] recibe su lugar nuevo entre ellos. Con [abierta]
+ * es una carpeta: las filas que le siguen con un [nivel] mayor son lo que tiene dentro, y se mueven con ella.
+ */
 data class FilaElemento(
     override val clave: String,
     override val titulo: String,
@@ -151,7 +158,21 @@ data class FilaElemento(
     val subir: (() -> Unit)? = null,
     val bajar: (() -> Unit)? = null,
     val renombrar: ((String) -> Unit)? = null,
-) : FilaCineAjuste()
+    /** Una carpeta con unos encendidos y otros no ([encendido]: todos lo están). */
+    val parcial: Boolean = false,
+    /** Lo que se lee antes del interruptor («3 de 8»). */
+    val valor: String = "",
+    val nivel: Int = 0,
+    val bloque: String? = null,
+    val alSoltar: ((Int) -> Unit)? = null,
+    val abierta: Boolean? = null,
+    val abrir: ((Boolean) -> Unit)? = null,
+    /** Más cosas para el panel de X (actualizar, quitar…). */
+    val extras: List<FilaCineAjuste> = emptyList(),
+) : FilaCineAjuste() {
+    val movible: Boolean get() = bloque != null && alSoltar != null && activa
+    val conOpciones: Boolean get() = subir != null || bajar != null || renombrar != null || extras.isNotEmpty()
+}
 
 // ───────────── Las que solo usa el resto de Configuración (y sus paneles)
 

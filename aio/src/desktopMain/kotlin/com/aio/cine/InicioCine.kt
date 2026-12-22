@@ -106,7 +106,7 @@ internal fun InicioCine(c: ContextoCine, foco: EnfoqueFilas) {
     val heroe = heroeAsentado(v, filas, foco)
     val (abiertaFila, abiertaEn) = posterAbierto(v, filas, foco, menu == null && LocalVistaPreviaCine.current)
     val enfocado = foco.fila?.takeIf { menu == null && LocalVistaPreviaCine.current }?.let { f -> elemento(f, foco.indice(f)) as? TituloCine }?.takeIf { !it.apaisado }
-    val trailer = rememberTrailerTarjeta(c.motor, enfocado, abiertaFila != null && abiertaFila == foco.fila && abiertaEn == foco.indice(abiertaFila))
+    val trailer = rememberTrailerTarjeta(c.motor, enfocado, abiertaFila != null && abiertaFila == foco.fila && abiertaEn == foco.indice(abiertaFila), LocalVolumenTrailer.current)
     androidx.compose.runtime.CompositionLocalProvider(LocalTrailerTarjeta provides trailer) { BoxWithConstraints(Modifier.fillMaxSize().ruedaCine { if (menu == null && foco.mover(it)) SonidosNavegacion.mover() }) {
         // en 16:10 sobra alto: la mitad para el encabezado y la mitad para que se vea más de la fila de abajo
         val altoHeroe = if (v.conEncabezado) 500.tv + ((maxHeight - 810.dp).coerceAtLeast(0.dp) / 2) else 170.tv

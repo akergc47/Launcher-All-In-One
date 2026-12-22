@@ -33,7 +33,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlin.math.absoluteValue
 import kotlin.random.Random
@@ -61,8 +63,11 @@ object HomeRepository {
         definitions: List<HomeCatalogDefinition>? = null,
     ) {
         val activeAddons = addons.enabledAddons()
-        val requests = definitions ?: buildHomeCatalogDefinitions(activeAddons)
-        currentDefinitions = requests
+        val all = definitions ?: buildHomeCatalogDefinitions(activeAddons)
+        currentDefinitions = all
+        // Lo que su complemento no pone en el Inicio por su cuenta no se pide hasta que el usuario lo enciende.
+        val preferences = HomeCatalogSettingsRepository.snapshot().preferences
+        val requests = all.filter { it.enabledByDefault || preferences[it.key]?.enabled == true }
         val requestCacheKeys = requests.mapTo(mutableSetOf(), HomeCatalogDefinition::cacheKey)
         cachedSections = cachedSections.filterKeys(requestCacheKeys::contains)
         // Sorted: the server's addon list can come back in another order, which does not change
@@ -207,6 +212,7 @@ object HomeRepository {
                 refreshSources = true,
                 requestKey = requestKey,
             )
+            loadEnabledOptionalRows()
             if (desktopContinuations.isNotEmpty()) {
                 completeDesktopRows(
                     definitions = prioritizedRequests,
@@ -218,7 +224,33 @@ object HomeRepository {
         }
     }
 
+    private val optionalInFlight = MutableStateFlow<Set<String>>(emptySet())
+
+    /** Los catálogos que se acaban de encender y no se habían pedido (los demás ya se cargaron con el Inicio). */
+    private fun loadEnabledOptionalRows() {
+        val preferences = HomeCatalogSettingsRepository.snapshot().preferences
+        val missing = currentDefinitions.filter { !it.enabledByDefault && preferences[it.key]?.enabled == true && it.cacheKey !in cachedSections && it.cacheKey !in optionalInFlight.value }
+        // con la carga del Inicio en marcha, se piden al terminar
+        if (missing.isEmpty() || activeRequestKey != null) return
+        optionalInFlight.update { inFlight -> inFlight + missing.map { it.cacheKey } }
+        val slots = Semaphore(HOME_CATALOG_FETCH_BATCH_SIZE)
+        missing.forEach { definition ->
+            scope.launch {
+                val row = slots.withPermit { runCatching { definition.toRow(forceRefresh = false) }.getOrNull() }
+                optionalInFlight.update { it - definition.cacheKey }
+                if (row == null || currentDefinitions.none { it.cacheKey == definition.cacheKey }) return@launch
+                publishMutex.withLock {
+                    cachedSections = cachedSections + (definition.cacheKey to row.section)
+                    publishCurrentState(isLoading = _uiState.value.isLoading, requestKey = currentRequestKey, keepHeroItems = true)
+                }
+            }
+        }
+    }
+
+    private val publishMutex = Mutex()
+
     fun applyCurrentSettings() {
+        loadEnabledOptionalRows()
         publishCurrentState(
             isLoading = _uiState.value.isLoading,
             requestKey = currentRequestKey,
@@ -268,7 +300,7 @@ object HomeRepository {
             .sortedBy { definition -> preferences[definition.key]?.order ?: Int.MAX_VALUE }
             .mapNotNull { definition ->
                 val preference = preferences[definition.key]
-                if (preference?.enabled == false) return@mapNotNull null
+                if (!(preference?.enabled ?: definition.enabledByDefault)) return@mapNotNull null
 
                 val section = cachedSections[definition.cacheKey]
                     ?.withPosterOverlay()
@@ -297,7 +329,7 @@ object HomeRepository {
         val catalogHeroItems = if (snapshot.heroEnabled) {
             val heroRandom = Random((requestKey?.hashCode() ?: 0).absoluteValue + 1)
             currentDefinitions
-                .filter { definition -> preferences[definition.key]?.heroSourceEnabled != false }
+                .filter { definition -> preferences[definition.key]?.heroSourceEnabled ?: definition.enabledByDefault }
                 .mapNotNull { definition -> cachedSections[definition.cacheKey] }
                 .map { section -> section.withPosterOverlay().withReleaseFilter() }
                 .flatMap { section -> section.items }
@@ -332,6 +364,7 @@ object HomeRepository {
             manifestUrl = manifestUrl,
             type = type,
             catalogId = catalogId,
+            genre = genre,
             maxItems = if (isDesktop) DESKTOP_HOME_ROW_ITEM_LIMIT else HOME_CATALOG_PREVIEW_FETCH_LIMIT,
             forceRefresh = forceRefresh,
         )
@@ -346,6 +379,7 @@ object HomeRepository {
                     manifestUrl = manifestUrl,
                     contentType = type,
                     catalogId = catalogId,
+                    genre = genre,
                     supportsPagination = supportsPagination,
                 ),
                 items = emptyList(),
@@ -363,6 +397,7 @@ object HomeRepository {
                 manifestUrl = manifestUrl,
                 contentType = type,
                 catalogId = catalogId,
+                genre = genre,
                 supportsPagination = supportsPagination,
             ),
             items = items,
@@ -398,6 +433,7 @@ object HomeRepository {
                 manifestUrl = manifestUrl,
                 type = type,
                 catalogId = catalogId,
+                genre = genre,
                 skip = nextSkip,
                 maxItems = DESKTOP_HOME_ROW_ITEM_LIMIT - loadedItemCount - items.size,
                 forceRefresh = forceRefresh,

@@ -62,6 +62,7 @@ import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.home.HomeRepository
+import com.nuvio.app.features.home.collectionFolderKey
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.library.LibraryItem
@@ -146,7 +147,7 @@ class MotorCineNuvio : MotorCine {
                 s.key, s.title, s.subtitle, s.addonName,
                 (s.items.map { it.aTitulo() } + masPaginas[s.key]?.titulos.orEmpty()).distinctBy { it.clave }.map(posteres), s.availableItemCount,
             )
-            val enOrden = orden.items.filter { it.enabled }.mapNotNull { x -> if (x.isCollection) deCarpetas[x.key]?.aFila(x.displayTitle) else porClave[x.key]?.let(::filaDe) }
+            val enOrden = orden.items.filter { it.enabled }.mapNotNull { x -> if (x.isCollection) deCarpetas[x.key]?.let { c -> c.copy(folders = c.folders.filter { f -> collectionFolderKey(c.id, f.id) !in orden.hiddenFolders }) }?.aFila(x.displayTitle) else porClave[x.key]?.let(::filaDe) }
             // lo que aún no esté en los ajustes del Inicio, al final
             val filas = (enOrden + home.sections.filter { s -> orden.items.none { it.key == s.key } }.map(::filaDe)).filter { it.titulos.isNotEmpty() || it.carpetas.isNotEmpty() }
             fun visto(t: TituloCine) = watchedItemKeys(type = t.tipo, id = t.id, season = null, episode = null).any(vistos.watchedKeys::contains)
@@ -450,23 +451,34 @@ class MotorCineNuvio : MotorCine {
     // ───────────── El tráiler de la tarjeta que se abre ─────────────
 
     private val extractor by lazy { com.nuvio.app.features.trailer.InAppYouTubeExtractor() }
-    /** Los ya buscados y hasta cuándo valen: las direcciones de YouTube duran horas. null: no tiene o no se pudo. */
-    private val trailersCortos = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, String?>>()
+    /** Qué video es el tráiler de cada título (se recuerda entre sesiones). */
+    private val cadena by lazy { CadenaTrailers(FuentesTrailerNuvio, com.aio.datos.Rutas.archivo("cine-trailers.json")) }
+    /** Las direcciones ya resueltas y hasta cuándo valen: las de YouTube duran horas. null: no tiene o no se pudo. */
+    private val trailersCortos = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, com.aio.cine.TrailerCorto?>>()
 
-    /** El mismo tráiler que elige Nuvio (TMDB o el del complemento, en YouTube), solo la imagen y hasta 720p. */
-    override suspend fun trailerCorto(titulo: TituloCine): String? {
+    private fun idiomaDeTrailers(): String? = EleccionNuvio.idiomaDe(com.nuvio.app.features.player.PlayerSettingsRepository.uiState.value.preferredAudioLanguage)
+
+    /** «es-419» y luego cualquier español: las pistas de audio y los subtítulos que se aceptan. */
+    private fun idiomasDeTrailers(): List<String> = idiomaDeTrailers()?.let { i -> listOf(i, i.substringBefore('-')).distinct() }.orEmpty()
+
+    override suspend fun trailerCorto(titulo: TituloCine): com.aio.cine.TrailerCorto? {
         val ahora = System.currentTimeMillis()
-        trailersCortos[titulo.clave]?.takeIf { ahora < it.first }?.let { return it.second }
-        val meta = MetaDetailsRepository.peek(titulo.tipo, titulo.id) ?: MetaDetailsRepository.fetch(titulo.tipo, titulo.id) ?: return null
-        val trailer = com.nuvio.app.features.details.selectHeroTrailer(meta.trailers)
-        val url = trailer?.let { extractor.extractPreviewUrl(it.youtubePlaybackUrl(), 720) }
+        val idioma = idiomaDeTrailers()
+        val clave = "${titulo.clave}|$idioma"
+        trailersCortos[clave]?.takeIf { ahora < it.first }?.let { return it.second }
+        val ids = cadena.buscar(titulo, idioma)
+        // muchos videos ya no existen o están bloqueados en tu país: se prueban los tres mejores
+        val t = ids.take(3).firstNotNullOfOrNull { id ->
+            extractor.extractPreview("https://www.youtube.com/watch?v=$id", 720, idiomasDeTrailers())?.let { com.aio.cine.TrailerCorto(it.videoUrl, it.audioUrl, it.subtitlesUrl) }
+        }
+        if (t == null && ids.isNotEmpty()) cadena.ningunoSirvio(titulo, idioma)
         // si había y no se pudo (sin red, o YouTube pide esperar), se intenta otra vez en unos minutos
-        trailersCortos[titulo.clave] = ahora + (if (url != null || trailer == null) 30 else 5) * 60_000L to url
-        return url
+        trailersCortos[clave] = ahora + (if (t != null || ids.isEmpty()) 30 else 5) * 60_000L to t
+        return t
     }
 
     override fun videoDeTarjeta(): com.aio.cine.VideoTarjeta = com.aio.cine.VideoTarjetaMpv(
-        { com.nuvio.app.rutaLibmpvAio() }, com.nuvio.app.features.trailer.agenteDeTrailers()?.let { mapOf("user-agent" to it) }.orEmpty(),
+        { com.nuvio.app.rutaLibmpvAio() }, com.nuvio.app.features.trailer.agenteDeTrailers()?.let { mapOf("user-agent" to it) }.orEmpty(), idiomasDeTrailers(),
     )
 
     // ───────────── La fuente automática y los idiomas ─────────────
@@ -599,7 +611,7 @@ class MotorCineNuvio : MotorCine {
 
     // ───────────── Configuración › Cine ─────────────
 
-    private val ajustesCine = AjustesCineNuvio { servicios }
+    private val ajustesCine = AjustesCineNuvio({ this }) { servicios }
 
     @Composable
     override fun ajustes(pagina: com.aio.cine.PaginaCine): List<com.aio.cine.GrupoCineAjustes> = ajustesCine.pagina(pagina)

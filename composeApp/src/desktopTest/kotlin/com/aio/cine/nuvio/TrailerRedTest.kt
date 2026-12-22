@@ -22,20 +22,20 @@ class TrailerRedTest {
         val meta = java.net.URI("https://v3-cinemeta.strem.io/meta/movie/tt1160419.json").toURL().readText()
         val id = assertNotNull(Regex("\"trailers\":\\[\\{\"source\":\"([^\"]+)\"").find(meta)?.groupValues?.get(1))
         val t0 = System.nanoTime()
-        val url = runBlocking { com.nuvio.app.features.trailer.InAppYouTubeExtractor().extractPreviewUrl("https://www.youtube.com/watch?v=$id", 720) }
-        println("TRAILER dirección en ${(System.nanoTime() - t0) / 1_000_000} ms: ${url?.take(60)}")
-        ver(assertNotNull(url), com.nuvio.app.features.trailer.agenteDeTrailers()?.let { mapOf("user-agent" to it) }.orEmpty(), "Red_TrailerYouTube")
+        val url = runBlocking { com.nuvio.app.features.trailer.InAppYouTubeExtractor().extractPreview("https://www.youtube.com/watch?v=$id", 720, listOf("es-419", "es")) }
+        println("TRAILER dirección en ${(System.nanoTime() - t0) / 1_000_000} ms: ${url?.videoUrl?.take(60)} audio=${url?.audioUrl != null} ${url?.audioLanguage} subs=${url?.subtitlesUrl != null}")
+        ver(assertNotNull(url).let { com.aio.cine.TrailerCorto(it.videoUrl, it.audioUrl, it.subtitlesUrl) }, com.nuvio.app.features.trailer.agenteDeTrailers()?.let { mapOf("user-agent" to it) }.orEmpty(), "Red_TrailerYouTube")
     }
 
-    @Test fun elVideoDeMuestra() { if (conRed) ver("https://media.w3.org/2010/05/sintel/trailer.mp4", emptyMap(), "Red_TrailerMuestra") }
+    @Test fun elVideoDeMuestra() { if (conRed) ver(com.aio.cine.TrailerCorto("https://media.w3.org/2010/05/sintel/trailer.mp4"), emptyMap(), "Red_TrailerMuestra") }
 
     /** Se abre en pausa, espera y corre. */
-    private fun ver(url: String, opciones: Map<String, String>, foto: String) {
+    private fun ver(t: com.aio.cine.TrailerCorto, opciones: Map<String, String>, foto: String) {
         val t0 = System.nanoTime()
         fun ms() = (System.nanoTime() - t0) / 1_000_000
         val v = VideoTarjetaMpv({ null }, opciones + proxy)
         try {
-            assertTrue(v.abrir(url, 747, 420))
+            assertTrue(v.abrir(t, 747, 420, true))
             while (!v.listo && !v.acabado && ms() < 40_000) Thread.sleep(20)
             println("TRAILER $foto: primer cuadro en ${ms()} ms, listo=${v.listo}")
             assertTrue(v.listo)

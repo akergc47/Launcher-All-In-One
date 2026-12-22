@@ -141,8 +141,11 @@ class VideoMpv(
         return try { p.getString(0, "UTF-8") } finally { l.mpv_free(p) }
     }
 
+    /** Una propiedad de mpv, para las pruebas. */
+    internal fun propiedad(nombre: String): String? = ctx?.let { c -> lib?.let { leer(it, c, nombre) } }
+
     /** Abre [ruta] y suena a [volumen] (0 a 100). Devuelve false si no hay libmpv. */
-    fun abrir(ruta: String, volumen: Int, inicioPorciento: Int = 0): Boolean {
+    fun abrir(ruta: String, volumen: Int, inicioPorciento: Int = 0, /** El sonido, si viene aparte. */ audio: String? = null, subtitulos: String? = null): Boolean {
         val c = iniciar() ?: run { estado = EstadoVideo.Fallo; mensaje = "No se encontró libmpv para el video."; return false }
         hayImagen = false
         fotograma = null
@@ -152,6 +155,11 @@ class VideoMpv(
         estado = EstadoVideo.Cargando
         poner("volume", volumen.coerceIn(0, 100).toString())
         poner("start", if (inicioPorciento > 0) "$inicioPorciento%" else "none")
+        // «change-list … append» no parte la dirección en sus dos puntos
+        for ((lista, url) in listOf("audio-files" to audio, "sub-files" to subtitulos)) {
+            lib?.mpv_command(c, arrayOf("change-list", lista, "clr", "", null))
+            if (url != null) lib?.mpv_command(c, arrayOf("change-list", lista, "append", url, null))
+        }
         lib?.mpv_command(c, arrayOf("loadfile", ruta, "replace", null))
         return true
     }

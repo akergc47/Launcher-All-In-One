@@ -92,10 +92,10 @@ interface MotorCine {
     fun enBiblioteca(titulo: TituloCine): Boolean
 
     /**
-     * La dirección de video del tráiler de [titulo] para la tarjeta que se abre en el Inicio (sin audio, hasta 720p); null si no
+     * El tráiler de [titulo] para la tarjeta que se abre en el Inicio (hasta 720p, en tu idioma si lo hay); null si no
      * hay. Puede tardar: se llama fuera de la interfaz.
      */
-    suspend fun trailerCorto(titulo: TituloCine): String? = null
+    suspend fun trailerCorto(titulo: TituloCine): TrailerCorto? = null
 
     /** Un reproductor nuevo para ese tráiler; null si este motor no tiene video. */
     fun videoDeTarjeta(): VideoTarjeta? = null

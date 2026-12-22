@@ -67,7 +67,7 @@ class ConfiguracionTest {
                     cine = com.aio.datos.MotorCineMuestra(), musica = com.aio.datos.MotorMusicaMuestra(), abrirEnlace = {}, estado = estado, despachador = d)
             }
         }
-        try { Prueba(e, d, estado).apply { completa() }.cuerpo() } finally { e.close() }
+        try { Prueba(e, d, estado).apply { completa() }.cuerpo() } finally { e.close(); System.gc() }
     }
 
     private fun enConfiguracion(cuerpo: Prueba.() -> Unit) = probar(preparar = { abrirConfiguracion(PaginaAjustes.Aspecto) }, cuerpo = cuerpo)
@@ -261,6 +261,36 @@ class ConfiguracionTest {
     private fun capturar(nombre: String, alto: Int = 1080, ancho: Int = 1920, preparar: EstadoAio.() -> Unit, despues: Prueba.() -> Unit = {}) {
         val registro = RegistroMedidas()
         probar(ancho, alto, registro, preparar) { despues(); guardar(nombre, registro) }
+    }
+
+    private fun Prueba.raton(t: androidx.compose.ui.input.pointer.PointerEventType, y: Float, abajo: Boolean) {
+        e.sendPointerEvent(t, androidx.compose.ui.geometry.Offset(700f, y), buttons = androidx.compose.ui.input.pointer.PointerButtons(isPrimaryPressed = abajo), button = androidx.compose.ui.input.pointer.PointerButton.Primary)
+        pintar()
+    }
+
+    @Test fun capturasDeMover() {
+        val c = "https://plataformas.example/manifest.json"
+        capturar("N_Complementos", preparar = { abrirConfiguracionCine(PaginaCine.Complementos) }) { nav.resaltado = null }
+        capturar("N_Complementos_ConA", preparar = { abrirConfiguracionCine(PaginaCine.Complementos) }) {
+            d.enviar(EventoEntrada(Boton.A, TipoEvento.Pulsar, Aparato.Control))
+            repeat(2) { d.enviar(EventoEntrada(Boton.Abajo, TipoEvento.Pulsar, Aparato.Control)); pintar() }
+            assertTrue(nav.llevando != null)
+        }
+        capturar("N_Complementos_Arrastrando", preparar = { abrirConfiguracionCine(PaginaCine.Complementos) }) {
+            nav.abrirCine(PaginaCine.Complementos); pintar()
+            raton(androidx.compose.ui.input.pointer.PointerEventType.Press, 226f, true)
+            for (k in 1..13) raton(androidx.compose.ui.input.pointer.PointerEventType.Move, 226f + k * 13f, true)
+            assertTrue(nav.llevando?.mouse == true)
+            for (ms in 1..20) e.render(ms * 16_000_000L)
+        }
+        capturar("N_Catalogos", preparar = { abrirConfiguracionCine(PaginaCine.Catalogos) }) {
+            nav.abrirCine(PaginaCine.Catalogos, "carp:$c/Netflix"); pintar(); boton(Boton.Derecha); nav.abrirCine(PaginaCine.Catalogos); pintar()
+        }
+        capturar("N_Catalogos_Carpetas", preparar = { abrirConfiguracionCine(PaginaCine.Catalogos) }) {
+            nav.abrirCine(PaginaCine.Catalogos, "carp:$c/Netflix"); pintar(); boton(Boton.Derecha); nav.resaltado = null
+        }
+        capturar("N_Catalogos_Orden", preparar = { abrirConfiguracionCine(PaginaCine.Catalogos) }) { boton(Boton.Derecha); nav.resaltado = null }
+        capturar("N_Trailers", preparar = { abrirConfiguracionCine(PaginaCine.VistaPrevia) }) { nav.resaltado = null; boton(Boton.Abajo); boton(Boton.Abajo) }
     }
 
     @Test fun capturasDeLaLista() {

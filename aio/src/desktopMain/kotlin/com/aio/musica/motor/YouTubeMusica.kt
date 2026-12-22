@@ -197,6 +197,13 @@ object YouTubeMusica {
     fun buscarVideos(texto: String): List<CancionMusica> =
         buscarCon(texto, YoutubeSearchQueryHandlerFactory.MUSIC_VIDEOS).filterIsInstance<StreamInfoItem>().mapNotNull { cancionDe(it) }
 
+    /** Un video de YouTube (no de YouTube Music) como sale al buscar. */
+    data class VideoYt(val id: String, val titulo: String, val canal: String, val segundos: Long, val vistas: Long)
+
+    /** Los primeros resultados de buscar [texto] en YouTube (los tráileres de Cine). */
+    fun buscarEnYouTube(texto: String): List<VideoYt> =
+        buscarCon(texto, YoutubeSearchQueryHandlerFactory.VIDEOS).filterIsInstance<StreamInfoItem>().mapNotNull { i -> idVideo(i.url)?.let { VideoYt(it, i.name.orEmpty(), i.uploaderName.orEmpty(), i.duration, i.viewCount) } }
+
     fun buscarAlbumes(texto: String): List<ItemListaYt> =
         buscarCon(texto, YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS).filterIsInstance<PlaylistInfoItem>().mapNotNull { itemLista(it) }
 

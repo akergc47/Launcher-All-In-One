@@ -34,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -168,19 +169,26 @@ fun PantallaAjustes(nav: NavegacionAjustes, modifier: Modifier = Modifier, solta
 /** La barra de abajo (aparte: cambia con cada movimiento y lo demás no). */
 @Composable
 private fun Barra(nav: NavegacionAjustes) = BarraBotones(
-    pistasDe(nav), alto = AltoBarraAjustes, linea = true, relleno = PaddingValues(horizontal = 64.n),
+    pistasDe(nav, com.aio.shell.conTeclas()), alto = AltoBarraAjustes, linea = true, relleno = PaddingValues(horizontal = 64.n),
 )
 
 /** Lo que dice la barra de abajo según lo enfocado. */
-internal fun pistasDe(nav: NavegacionAjustes): List<Pista> {
+internal fun pistasDe(nav: NavegacionAjustes, teclado: Boolean = false): List<Pista> {
     fun de(f: FilaCineAjuste?): List<Pista> = buildList {
         val cambia = when (f) {
             is FilaOpciones, is FilaBarra -> true
-            is FilaInterruptor, is FilaElemento -> true
+            is FilaInterruptor -> true
             else -> false
         }
         if (f?.activa == false) return@buildList
         if (cambia) add(Pista("← →", "Cambiar valor", destacada = true))
+        if (f is FilaElemento) {
+            if (f.abierta != null) add(Pista("← →", if (f.abierta) "Cerrar" else "Ver lo que tiene", destacada = true))
+            add(Pista("A", if (f.encendido) "Apagar" else "Encender"))
+            if (f.movible) add(if (teclado) Pista("Alt ↑ ↓", "Mover") else Pista("Mantener A", "Mover"))
+            if (f.conOpciones) add(Pista("X", "Opciones"))
+            return@buildList
+        }
         val a = when (f) {
             is FilaInterruptor -> if (f.valor) "Apagar" else "Encender"
             is FilaOpciones, is FilaVarias -> "Ver opciones"
@@ -189,13 +197,14 @@ internal fun pistasDe(nav: NavegacionAjustes): List<Pista> {
             is FilaTexto, is FilaCampo -> "Escribir"
             is FilaMando -> if (f.hacer != null) "Cambiar" else null
             is FilaBoton -> f.boton.trimEnd('…', '.').ifEmpty { "Elegir" }.takeIf { it.length <= 16 } ?: "Elegir"
-            is FilaPanel, is FilaIr, is FilaElemento -> "Abrir"
-            is FilaDato, null -> null
+            is FilaPanel, is FilaIr -> "Abrir"
+            is FilaElemento, is FilaDato, null -> null
         }
         if (a != null) add(Pista("A", a))
     }
     val subir = Pista("↑ ↓", "Subir y bajar")
     return when {
+        nav.llevando != null -> listOf(Pista("↑ ↓", "Mover", destacada = true), Pista(if (teclado) "Enter" else "A", "Suelta para dejarlo aquí"), Pista("B", "Regresarlo a su lugar"))
         nav.buscando -> listOf(Pista("↑ ↓", "Resultados"), Pista("A", if (nav.resultado < 0) "Escribir" else "Ir al ajuste"), Pista("Y", "Escribir"), Pista("B", "Cerrar la búsqueda"))
         nav.paneles.isNotEmpty() -> listOf(subir) + de(nav.focoDelPanel()) + Pista("B", "Regresar")
         else -> listOf(subir) + de(nav.enfocada?.fila) + Pista("LT · RT", "Apartado") + Pista("B", "Salir")
@@ -302,7 +311,11 @@ private fun Lista(nav: NavegacionAjustes) {
     val estado = rememberLazyListState()
     val elementos = nav.elementos
     SeguirEnfoque(nav, estado)
-    LazyColumn(state = estado, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 90.n)) {
+    val arrastre = remember { Arrastre() }
+    AlSostenerA(nav)
+    SeguirArrastre(nav, estado, arrastre)
+    val moviendo = nav.llevando != null || nav.acomodando != null
+    LazyColumn(state = estado, modifier = Modifier.fillMaxSize().arrastrarFilas(nav, estado, arrastre), contentPadding = PaddingValues(bottom = 90.n)) {
         items(elementos, key = { it.llave }, contentType = { it.javaClass }) { e ->
             when (e) {
                 is ElementoLista.Titulo -> TituloApartado(e)
@@ -310,8 +323,14 @@ private fun Lista(nav: NavegacionAjustes) {
                 is ElementoLista.Fila -> {
                     val enfocada by remember(e.clave) { derivedStateOf { nav.claveEnfocada == e.clave } }
                     LaunchedEffect(e.pagina) { nav.marcarVisto(e.pagina) }
-                    FilaAjusteN(
-                        e.fila, enfocada, resaltada = nav.resaltado == e.clave,
+                    val levantada = nav.llevando?.clave == e.clave
+                    val flota = levantada && nav.llevando?.mouse == true
+                    // las que se hacen a un lado se deslizan; la que lleva el mouse lo sigue
+                    val lugar = if (moviendo && !flota) Modifier.animateItem(fadeInSpec = null, placementSpec = tween(150), fadeOutSpec = null) else Modifier
+                    if (levantada) FilaLevantada(e, lugar, if (flota) arrastre else null, estado)
+                    else FilaAjusteN(
+                        e.fila, enfocada, lugar, resaltada = nav.resaltado == e.clave,
+                        alOpciones = { nav.enfocar(e.clave); nav.abrirPanel(e.fila.clave) },
                         alTocar = { nav.enfocar(e.clave); nav.elegir(e.fila) },
                         alCambiar = { d -> nav.enfocar(e.clave); nav.cambiarValor(e.fila, d) },
                         alPoner = { v -> nav.enfocar(e.clave); (e.fila as? FilaBarra)?.let { if (v != it.valor) it.cambiar(v) } },
@@ -338,19 +357,30 @@ private fun TituloApartado(e: ElementoLista.Titulo) {
 @Composable
 private fun SeguirEnfoque(nav: NavegacionAjustes, estado: LazyListState) {
     var salto by remember { mutableIntStateOf(-1) }
+    /** A dónde se saltó: mientras el enfoque siga ahí, los apartados que van llegando arriba no lo sacan de la vista. */
+    var claveSalto by remember { mutableStateOf<ClaveAjuste?>(null) }
+    val cuando = remember { LongArray(1) }
     val clave = nav.enfocada?.clave
-    LaunchedEffect(clave, nav.saltos) {
+    val cuantos = nav.elementos.size
+    LaunchedEffect(clave, nav.saltos, nav.llevando?.hasta, if (clave == claveSalto) cuantos else 0) {
         clave ?: return@LaunchedEffect
         val elementos = nav.elementos
         val i = elementos.indexOfFirst { it is ElementoLista.Fila && it.clave == clave }
         if (i < 0) return@LaunchedEffect
-        if (salto != nav.saltos) {
+        val seFue = clave == claveSalto && System.nanoTime() - cuando[0] < 2_000_000_000L && nav.llevando == null && estado.layoutInfo.visibleItemsInfo.none { it.key == clave }
+        if (salto != nav.saltos || seFue) {
+            if (salto != nav.saltos) cuando[0] = System.nanoTime()
             salto = nav.saltos
+            claveSalto = clave
             val inicio = elementos.indexOfFirst { it.pagina == clave.pagina }.coerceAtLeast(0)
             // hasta 6 filas más abajo, el ajuste y el título de su apartado se ven juntos
             if (i - inicio <= 7) estado.requestScrollToItem(inicio) else estado.requestScrollToItem((i - 4).coerceAtLeast(0))
             return@LaunchedEffect
         }
+        if (clave == claveSalto && nav.llevando == null) return@LaunchedEffect
+        claveSalto = null
+        // con el mouse, la lista solo se mueve cerca de las orillas
+        if (nav.llevando?.mouse == true) return@LaunchedEffect
         val info = estado.layoutInfo
         val visible = info.visibleItemsInfo.firstOrNull { it.index == i }
         if (visible == null) { estado.requestScrollToItem((i - 4).coerceAtLeast(0)); return@LaunchedEffect }
@@ -368,7 +398,7 @@ private fun SeguirEnfoque(nav: NavegacionAjustes, estado: LazyListState) {
 /** El valor de una fila, como texto (para el buscador y las listas). */
 internal fun valorDe(f: FilaCineAjuste): String = when (f) {
     is FilaInterruptor -> if (f.valor) "Encendido" else "Apagado"
-    is FilaElemento -> if (f.encendido) "Encendido" else "Apagado"
+    is FilaElemento -> f.valor.ifEmpty { if (f.encendido) "Encendido" else "Apagado" }
     is FilaOpciones -> f.opciones.getOrNull(f.elegida) ?: "—"
     is FilaVarias -> f.resumen
     is FilaBarra -> "${f.valor}"
@@ -396,8 +426,10 @@ internal fun FilaAjusteN(
     alTocar: () -> Unit = {},
     alCambiar: (Int) -> Unit = {},
     alPoner: (Int) -> Unit = {},
+    alOpciones: () -> Unit = {},
     derecha: (@Composable () -> Unit)? = null,
 ) {
+    val elemento = f as? FilaElemento
     val forma = RoundedCornerShape(16.n)
     val acento = ColoresAjustes.acento
     val fondo = when { enfocada -> ColoresAjustes.foco; resaltada -> acento.copy(alpha = 0.22f); else -> Color.Transparent }
@@ -407,13 +439,23 @@ internal fun FilaAjusteN(
             .clic(alTocar).let { if (f.activa) it else it.alpha(0.42f) }.padding(horizontal = 24.n, vertical = 6.n),
         horizontalArrangement = Arrangement.spacedBy(20.n), verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (elemento != null) {
+            if (elemento.nivel > 0) Box(Modifier.width((elemento.nivel * 34 - 20).n))
+            if (elemento.movible) AioIcono(AioIconos.Arrastrar, if (enfocada) ColoresAjustes.Valor else ColoresAjustes.Riel, 22.n)
+            if (elemento.abierta != null) Texto(
+                if (elemento.abierta) "▾" else "▸", texto(24.ns, FontWeight.Bold, ColoresAjustes.Detalle).copy(textAlign = TextAlign.Center),
+                Modifier.width(30.n).clic { elemento.abrir?.invoke(!elemento.abierta) }, sinCorte = true,
+            )
+        }
         if (enPanel && f.icono != null) AioIcono(f.icono!!, ColoresAjustes.Detalle, 24.n)
         Column(Modifier.weight(1f)) {
             Texto(f.titulo, tituloFila(), lineas = if (enPanel) 2 else 1)
-            val debajo = subtitulo ?: f.explicacion.takeIf { it.isNotEmpty() && (enPanel || enfocada) }
+            val debajo = subtitulo ?: f.explicacion.takeIf { it.isNotEmpty() && (enPanel || enfocada || elemento?.bloque != null) }
             if (debajo != null) Texto(debajo, texto(15.ns, color = ColoresAjustes.Detalle), lineas = if (enPanel) 4 else 1)
         }
         if (derecha != null) derecha() else ValorFila(f, alCambiar, alPoner)
+        // con el mouse; con el control es X
+        if (elemento?.conOpciones == true) Texto("···", texto(22.ns, FontWeight.Bold, ColoresAjustes.Detalle), Modifier.medida("caja", "opciones").clic(alOpciones).padding(horizontal = 6.n, vertical = 8.n), sinCorte = true)
     }
 }
 
@@ -421,7 +463,10 @@ internal fun FilaAjusteN(
 private fun ValorFila(f: FilaCineAjuste, alCambiar: (Int) -> Unit, alPoner: (Int) -> Unit) {
     when (f) {
         is FilaInterruptor -> InterruptorN(f.valor)
-        is FilaElemento -> InterruptorN(f.encendido)
+        is FilaElemento -> {
+            if (f.valor.isNotEmpty()) Texto(f.valor, texto(17.ns, color = ColoresAjustes.Detalle), sinCorte = true)
+            InterruptorN(f.encendido, f.parcial)
+        }
         is FilaOpciones -> Selector(f.opciones.getOrNull(f.elegida) ?: "—", alCambiar)
         is FilaBarra -> BarraN(f, alCambiar, alPoner)
         is FilaMarca -> {
@@ -505,9 +550,9 @@ private fun BarraN(f: FilaBarra, alCambiar: (Int) -> Unit, alPoner: (Int) -> Uni
 
 /** El interruptor de 64 × 36: encendido, del color principal con la bolita blanca a la derecha. */
 @Composable
-internal fun InterruptorN(si: Boolean) {
-    Box(Modifier.medida("caja", "interruptor").size(64.n, 36.n).clip(RoundedCornerShape(18.n)).background(if (si) ColoresAjustes.acento else ColoresAjustes.Apagado)) {
-        Box(Modifier.offset(x = if (si) 32.n else 4.n, y = 4.n).size(28.n).clip(CircleShape).background(if (si) Color.White else ColoresAjustes.Bolita))
+internal fun InterruptorN(si: Boolean, parcial: Boolean = false) {
+    Box(Modifier.medida("caja", "interruptor").size(64.n, 36.n).clip(RoundedCornerShape(18.n)).background(if (si) ColoresAjustes.acento else if (parcial) ColoresAjustes.acento.copy(alpha = 0.45f) else ColoresAjustes.Apagado)) {
+        Box(Modifier.offset(x = if (si) 32.n else if (parcial) 18.n else 4.n, y = 4.n).size(28.n).clip(CircleShape).background(if (si || parcial) Color.White else ColoresAjustes.Bolita))
     }
 }
 
@@ -557,7 +602,7 @@ private fun explicacionCorta(f: FilaCineAjuste): String = when (f) {
     is FilaInterruptor -> if (f.valor) "Está encendido." else "Está apagado."
     is FilaOpciones -> "Elige una de ${f.opciones.size} opciones."
     is FilaVarias -> "Puedes marcar varias."
-    is FilaElemento -> "Se puede mostrar, esconder y cambiar de lugar."
+    is FilaElemento -> if (f.abierta != null) "${f.valor} en el Inicio. Ábrela para elegir uno por uno, o enciéndela o apágala entera." else if (f.movible) "Se enciende, se apaga y se puede cambiar de lugar." else if (f.encendido) "Está encendido." else "Está apagado."
     is FilaBarra -> "De ${f.minimo} a ${f.maximo}."
     else -> "Se abre con el botón de elegir."
 }

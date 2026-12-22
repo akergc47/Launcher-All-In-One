@@ -50,6 +50,19 @@ internal data class StreamCandidate(
     // alternate-language dub track, not the video's original/default audio.
     // Always true for video/progressive candidates, so it never affects them.
     val isDefaultAudioTrack: Boolean = true,
+    /** «es-419», «en-US»…; null when the video has a single audio track. */
+    val audioLanguage: String? = null,
+    /** Dubbed by YouTube's AI, not by the studio. */
+    val isAutoDubbed: Boolean = false,
+)
+
+/** AIO: what a card preview plays. [audioUrl] is null when the video already carries its sound. */
+data class TrailerPreview(
+    val videoUrl: String,
+    val audioUrl: String? = null,
+    /** The language of [audioUrl] when the video has several. */
+    val audioLanguage: String? = null,
+    val subtitlesUrl: String? = null,
 )
 
 private data class ManifestBestVariant(
@@ -143,16 +156,22 @@ class InAppYouTubeExtractor {
         extract(youtubeUrl, singleUrl = true)?.videoUrl
 
     /**
-     * AIO: a light video for a small silent preview, at most [maxHeight] lines, preferring H.264 (cheap to decode). The first
-     * client that offers one is enough, so it opens sooner than [extractPlaybackSource].
+     * AIO: a light video for a small preview, at most [maxHeight] lines, preferring H.264 (cheap to decode), with its sound:
+     * the studio dub in the first of [languages] that has one, or the original. The first client that offers a video is
+     * enough, so it opens sooner than [extractPlaybackSource]. Without a dub, the subtitles in those languages if there are.
      */
-    suspend fun extractPreviewUrl(youtubeUrl: String, maxHeight: Int): String? =
-        extract(youtubeUrl, singleUrl = false, previewMaxHeight = maxHeight)?.videoUrl
+    suspend fun extractPreview(youtubeUrl: String, maxHeight: Int, languages: List<String> = emptyList()): TrailerPreview? {
+        var details: TrailerPreview? = null
+        val source = extract(youtubeUrl, singleUrl = false, previewMaxHeight = maxHeight, languages = languages) { details = it } ?: return null
+        return TrailerPreview(source.videoUrl, source.audioUrl, details?.audioLanguage, details?.subtitlesUrl)
+    }
 
     private suspend fun extract(
         youtubeUrl: String,
         singleUrl: Boolean,
         previewMaxHeight: Int? = null,
+        languages: List<String> = emptyList(),
+        onPreview: (TrailerPreview) -> Unit = {},
     ): TrailerPlaybackSource? = withContext(Dispatchers.Default) {
         if (youtubeUrl.isBlank()) {
             TrailerExtractionPlatform.diagnostic("blocked stage=input reason=blank_url")
@@ -161,7 +180,7 @@ class InAppYouTubeExtractor {
 
         runCatching {
             withTimeout(EXTRACTOR_TIMEOUT_MS) {
-                extractPlaybackSourceInternal(youtubeUrl, singleUrl, previewMaxHeight)
+                extractPlaybackSourceInternal(youtubeUrl, singleUrl, previewMaxHeight, languages, onPreview)
             }
         }.onFailure {
             TrailerExtractionPlatform.diagnostic(
@@ -175,6 +194,8 @@ class InAppYouTubeExtractor {
         youtubeUrl: String,
         singleUrl: Boolean,
         previewMaxHeight: Int? = null,
+        languages: List<String> = emptyList(),
+        onPreview: (TrailerPreview) -> Unit = {},
     ): TrailerPlaybackSource? {
         val videoId = extractVideoId(youtubeUrl)
         if (videoId == null) {
@@ -206,6 +227,7 @@ class InAppYouTubeExtractor {
         val adaptiveVideo = mutableListOf<StreamCandidate>()
         val adaptiveAudio = mutableListOf<StreamCandidate>()
         val manifestUrls = mutableListOf<Triple<String, Int, String>>()
+        var subtitlesUrl: String? = null
 
         for (client in CLIENTS) {
             runCatching {
@@ -220,6 +242,7 @@ class InAppYouTubeExtractor {
                     visitorData = watchConfig.visitorData,
                 )
 
+                if (subtitlesUrl == null) subtitlesUrl = pickSubtitles(playerResponse, languages)
                 val streamingData = playerResponse.objectValue("streamingData")
                     ?: throw IllegalStateException("missing streamingData")
                 val hlsManifestUrl = streamingData.stringValue("hlsManifestUrl")
@@ -309,6 +332,8 @@ class InAppYouTubeExtractor {
                             fps = 0,
                             ext = if (mimeType.contains("webm")) "webm" else "m4a",
                             isDefaultAudioTrack = isDefaultAudioTrack,
+                            audioLanguage = format.objectValue("audioTrack")?.stringValue("id")?.substringBefore('.'),
+                            isAutoDubbed = url.contains("dubbed-auto"),
                         )
                     }
                 }
@@ -325,14 +350,28 @@ class InAppYouTubeExtractor {
             }
             if (previewMaxHeight != null) {
                 val candidate = pickPreviewCandidate(adaptiveVideo.filter { it.client == client.key }, previewMaxHeight)
-                candidate?.let { TrailerExtractionPlatform.buildPlaybackSource(null, null, it, null) }?.let { return it }
+                val audio = pickPreviewAudio(adaptiveAudio.filter { it.client == client.key }, languages)
+                if (candidate != null && audio != null) {
+                    TrailerExtractionPlatform.buildPlaybackSource(null, null, candidate, audio)?.takeIf { it.audioUrl != null }?.let {
+                        val dubbed = languages.any { wanted -> audio.speaks(wanted) }
+                        onPreview(TrailerPreview(it.videoUrl, it.audioUrl, audio.audioLanguage, subtitlesUrl.takeUnless { dubbed }))
+                        return it
+                    }
+                }
                 // The master playlist: the player picks a light variant by bitrate.
-                manifestUrls.firstOrNull()?.let { return TrailerPlaybackSource(videoUrl = it.third) }
+                manifestUrls.firstOrNull()?.let {
+                    onPreview(TrailerPreview(it.third, subtitlesUrl = subtitlesUrl))
+                    return TrailerPlaybackSource(videoUrl = it.third)
+                }
             }
         }
         if (previewMaxHeight != null) {
-            val progressiveCandidate = pickPreviewCandidate(progressive, previewMaxHeight) ?: return null
-            return TrailerExtractionPlatform.buildPlaybackSource(null, progressiveCandidate, null, null)
+            pickPreviewCandidate(progressive, previewMaxHeight)?.let { TrailerExtractionPlatform.buildPlaybackSource(null, it, null, null) }?.let {
+                onPreview(TrailerPreview(it.videoUrl, subtitlesUrl = subtitlesUrl))
+                return it
+            }
+            // better a mute preview than none
+            return pickPreviewCandidate(adaptiveVideo, previewMaxHeight)?.let { TrailerExtractionPlatform.buildPlaybackSource(null, null, it, null) }
         }
 
         if (manifestUrls.isEmpty() && progressive.isEmpty() && adaptiveVideo.isEmpty() && adaptiveAudio.isEmpty()) {
@@ -402,6 +441,40 @@ class InAppYouTubeExtractor {
     internal fun pickPreviewCandidate(items: List<StreamCandidate>, maxHeight: Int): StreamCandidate? =
         items.filter { it.height in 1..maxHeight }
             .maxWithOrNull(compareBy({ it.height >= 480 }, { it.mimeType.contains("avc1") }, { it.height }, { -it.bitrate }))
+
+    /** The studio dub in the first language that has one; if none does, the original track. A dub made by YouTube's AI never. */
+    internal fun pickPreviewAudio(items: List<StreamCandidate>, languages: List<String>): StreamCandidate? {
+        val real = items.filterNot { it.isAutoDubbed }.ifEmpty { items.filter { it.isDefaultAudioTrack } }
+        val tracks = languages.firstNotNullOfOrNull { wanted -> real.filter { it.speaks(wanted) }.takeIf { it.isNotEmpty() } }
+            ?: real.filter { it.isDefaultAudioTrack }.ifEmpty { real }
+        return tracks.maxWithOrNull(compareBy({ it.ext == "m4a" }, { it.score }))
+    }
+
+    /** «es-419» is spoken by es-419, es-MX, es-US…; «es» by any Spanish. */
+    private fun StreamCandidate.speaks(language: String): Boolean = languageMatches(audioLanguage ?: return false, language)
+
+    internal fun languageMatches(has: String, wanted: String): Boolean {
+        val base = has.substringBefore('-').lowercase()
+        if (base != wanted.substringBefore('-').lowercase()) return false
+        val region = has.substringAfter('-', "").uppercase()
+        return when {
+            !wanted.contains('-') -> true
+            wanted.equals("es-419", ignoreCase = true) -> region.isNotEmpty() && region != "ES"
+            else -> has.equals(wanted, ignoreCase = true)
+        }
+    }
+
+    /** Captions written by a person, in one of [languages] or, failing that, translated to the first of them. */
+    private fun pickSubtitles(playerResponse: JsonObject, languages: List<String>): String? {
+        if (languages.isEmpty()) return null
+        val tracks = playerResponse.objectValue("captions")?.objectValue("playerCaptionsTracklistRenderer")?.listObjectValue("captionTracks").orEmpty()
+            .filter { it.stringValue("kind") != "asr" && !it.stringValue("baseUrl").isNullOrBlank() }
+        val own = languages.firstNotNullOfOrNull { wanted -> tracks.firstOrNull { languageMatches(it.stringValue("languageCode").orEmpty(), wanted) } }
+        val url = own?.stringValue("baseUrl")
+            ?: tracks.firstOrNull { it.booleanValue("isTranslatable") == true }?.stringValue("baseUrl")?.let { "$it&tlang=${languages.first()}" }
+            ?: return null
+        return absolutizeUrl("https://www.youtube.com/", url) + "&fmt=vtt"
+    }
 
     private suspend fun singleUrlSource(
         bestManifest: ManifestCandidate?,

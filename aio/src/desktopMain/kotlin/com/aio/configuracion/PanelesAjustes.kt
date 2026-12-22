@@ -40,10 +40,10 @@ internal fun contenidoDePanel(f: FilaCineAjuste, nav: NavegacionAjustes, panel: 
             )
         }
         is FilaElemento -> solo(
-            FilaInterruptor("mostrar", "Mostrar", "", f.encendido, f.activa, cambiar = f.cambiar),
             f.subir?.let { FilaBoton("subir", "Subir un lugar", "", "", f.activa, hacer = it) },
             f.bajar?.let { FilaBoton("bajar", "Bajar un lugar", "", "", f.activa, hacer = it) },
             f.renombrar?.let { FilaTexto("nombre", "Cambiar el nombre", "", f.titulo, "Nombre", activa = f.activa, guardar = it) },
+            *f.extras.toTypedArray(),
         )
         // «Cancelar» primero: es lo que queda enfocado
         is FilaBoton -> solo(

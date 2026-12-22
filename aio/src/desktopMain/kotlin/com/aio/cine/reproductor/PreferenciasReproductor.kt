@@ -111,6 +111,9 @@ data class DatosReproductor(
     val todosLosIdiomas: Boolean = false,
     /** El idioma de los subtítulos que vuelve al encenderlos (apagados, Nuvio no lo recuerda). */
     val idiomaSubtitulos: String? = null,
+    /** Los tráileres del Inicio de Cine: si se oyen y a qué volumen. */
+    val sonidoTrailers: Boolean = true,
+    val volumenTrailers: Int = 50,
 ) {
     /** Los botones que se ven, en su orden. */
     val visibles: List<BotonReproductor> get() = botones.filter { it !in botonesOcultos }
@@ -216,6 +219,7 @@ class PreferenciasReproductor(private val archivo: File? = null) {
             .put("porDispositivo", d.porDispositivo).put("retardos", JSONObject(d.retardos)).put("ganancia", d.ganancia)
             .put("calidadFuente", d.calidadFuente.id).put("idiomas", JSONArray(d.idiomas)).put("todosLosIdiomas", d.todosLosIdiomas)
             .put("idiomaSubtitulos", d.idiomaSubtitulos ?: JSONObject.NULL)
+            .put("sonidoTrailers", d.sonidoTrailers).put("volumenTrailers", d.volumenTrailers)
             .put("suave", d.suave).put("dialogo", d.dialogo).put("lugarSecundario", d.lugarSecundario.id)
             .put("estiloElegido", d.estiloElegido ?: JSONObject.NULL)
             .put("estilos", JSONArray(d.estilos.map { e ->
@@ -264,6 +268,7 @@ class PreferenciasReproductor(private val archivo: File? = null) {
                 idiomas = textos("idiomas")?.filter { it.isNotBlank() }?.distinct()?.ifEmpty { null } ?: b.idiomas,
                 todosLosIdiomas = j.optBoolean("todosLosIdiomas", b.todosLosIdiomas),
                 idiomaSubtitulos = j.optString("idiomaSubtitulos", "").takeIf { x -> x.isNotEmpty() && x != "null" },
+                sonidoTrailers = j.optBoolean("sonidoTrailers", b.sonidoTrailers), volumenTrailers = j.optInt("volumenTrailers", b.volumenTrailers).coerceIn(5, 100),
             )
         }
     }

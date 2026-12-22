@@ -68,7 +68,7 @@ class FuenteAutomaticaNuvioTest {
 class AjustesFuenteTest {
     @Test fun lasPaginasSeArmanYOfrecenSoloTusIdiomas() {
         val servicios = com.aio.cine.ServiciosCine()
-        val ajustes = AjustesCineNuvio { servicios }
+        val ajustes = AjustesCineNuvio({ error("no se usa") }) { servicios }
         val paginas = listOf(com.aio.cine.PaginaCine.Fuentes, com.aio.cine.PaginaCine.Audio, com.aio.cine.PaginaCine.Subtitulos)
         val filas = HashMap<com.aio.cine.PaginaCine, List<com.aio.cine.FilaCineAjuste>>()
         val escena = androidx.compose.ui.ImageComposeScene(10, 10) { for (p in paginas) filas[p] = ajustes.pagina(p).flatMap { it.filas } }

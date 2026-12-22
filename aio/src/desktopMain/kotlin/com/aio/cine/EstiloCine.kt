@@ -340,3 +340,6 @@ internal fun BoxScope.AvisoVacio(titulo: String, detalle: String? = null) {
 
 /** «Vista previa al enfocar» (Configuración › Cine): si el póster enfocado del Inicio se abre en su fondo a los 3 s. */
 val LocalVistaPreviaCine = androidx.compose.runtime.compositionLocalOf { true }
+
+/** A qué volumen se oye ahora el tráiler de la tarjeta (0: sin sonido, p. ej. porque suena tu música). */
+val LocalVolumenTrailer = androidx.compose.runtime.staticCompositionLocalOf<() -> Int> { { 0 } }

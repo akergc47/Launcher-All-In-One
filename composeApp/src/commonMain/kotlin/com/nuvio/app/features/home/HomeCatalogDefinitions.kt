@@ -23,6 +23,13 @@ data class HomeCatalogDefinition(
     val supportsPagination: Boolean,
     val descriptorSignature: String,
     val serverConnectionId: String? = null,
+    /** Lo que se le pide en `genre` (null: nada). */
+    val genre: String? = null,
+    /** false: el complemento no lo pone en el Inicio por su cuenta; está apagado hasta que el usuario lo enciende. */
+    val enabledByDefault: Boolean = true,
+    /** La carpeta de su complemento en la que va (null: suelto) y cómo se llama dentro de ella. */
+    val folder: String? = null,
+    val nameInFolder: String = catalogName,
 ) {
     val cacheKey: String
         get() = "$key|$descriptorSignature"
@@ -47,28 +54,48 @@ fun buildHomeCatalogDefinitions(addons: List<ManagedAddon>): List<HomeCatalogDef
         val manifest = addon.manifest ?: return@mapNotNull null
         addon to manifest
     }.flatMap { (addon, manifest) ->
-        manifest.catalogs
-            .filter { catalog -> catalog.extra.none { it.isRequired } }
-            .map { catalog ->
+        homeCatalogEntries(manifest.name, manifest.catalogs)
+            .map { entry ->
+                val catalog = entry.catalog
                 HomeCatalogDefinition(
-                    key = "${manifest.id}:${catalog.type}:${catalog.id}",
+                    key = "${manifest.id}:${catalog.type}:${catalog.id}" + if (entry.isGenreOption) "$GENRE_KEY_MARK${entry.genre}" else "",
                     defaultTitle = runBlocking {
                         getString(
                             Res.string.home_catalog_default_title,
-                            catalog.name,
+                            entry.name,
                             localizedMediaTypeLabel(catalog.type),
                         )
                     },
-                    catalogName = catalog.name,
+                    catalogName = entry.name,
                     addonName = addon.displayTitle,
                     manifestUrl = addon.manifestUrl,
                     type = catalog.type,
                     catalogId = catalog.id,
                     supportsPagination = catalog.supportsPagination(),
                     descriptorSignature = buildHomeCatalogDescriptorSignature(addon, manifest, catalog),
+                    genre = entry.genre,
+                    enabledByDefault = !entry.optional,
+                    folder = entry.folder,
+                    nameInFolder = entry.nameInFolder,
                 )
             }
-    }.distinctBy(HomeCatalogDefinition::key) + ServerCatalog.homeDefinitions()
+    }.distinctKeys() + ServerCatalog.homeDefinitions()
+
+/** Separa, en la clave de una fila, el catálogo y la opción de `genre` que muestra. */
+internal const val GENRE_KEY_MARK = "#genre="
+
+/**
+ * El mismo complemento instalado dos veces (con otra configuración) repite las claves: las del segundo llevan una marca de su
+ * dirección, para que también salgan. Lo repetido dentro de un mismo complemento sí se quita.
+ */
+private fun List<HomeCatalogDefinition>.distinctKeys(): List<HomeCatalogDefinition> {
+    val owners = mutableMapOf<String, String>()
+    return mapNotNull { definition ->
+        val owner = owners.getOrPut(definition.key) { definition.manifestUrl }
+        if (owner == definition.manifestUrl) definition
+        else CatalogDescriptorSignature().run { add(definition.manifestUrl); definition.copy(key = "${definition.key}#${value()}") }
+    }.distinctBy(HomeCatalogDefinition::key)
+}
 
 private fun buildHomeCatalogDescriptorSignature(
     addon: ManagedAddon,
