@@ -470,8 +470,8 @@ class PantallasCineTest {
     @Test fun cadaMovimientoSuenaYElegirYVolverSuenanMasSuave() = conCine {
         fun suenan(vararg b: Boton): Pair<Int, SonidosNavegacion.Momento?> { val antes = SonidosNavegacion.pedidos; boton(*b); return SonidosNavegacion.pedidos - antes to SonidosNavegacion.ultimo }
         assertEquals(2 to SonidosNavegacion.Momento.Mover, suenan(Boton.Abajo, Boton.Derecha))
-        assertEquals(1 to SonidosNavegacion.Momento.ElegirSuave, suenan(Boton.A))
-        assertEquals(1 to SonidosNavegacion.Momento.AtrasSuave, suenan(Boton.B))
+        assertEquals(1 to SonidosNavegacion.Momento.Elegir, suenan(Boton.A))
+        assertEquals(1 to SonidosNavegacion.Momento.Atras, suenan(Boton.B))
         assertEquals(1 to SonidosNavegacion.Momento.Mover, suenan(Boton.RT), "cambiar de pestaña")
         boton(Boton.LT)
         assertEquals(1, suenan(*Array(30) { Boton.Izquierda }).first, "contra el borde ya no suena")

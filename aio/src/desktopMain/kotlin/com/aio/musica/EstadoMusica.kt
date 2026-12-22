@@ -187,10 +187,17 @@ class EstadoMusica {
     /** El deslizador que se está ajustando con ←/→ (volumen, avance): A entra, A o B salen. null: ninguno. */
     var ajustando by mutableStateOf<String?>(null)
 
-    /** El mini reproductor (arriba a la derecha de toda la app) y su cola desplegada. */
+    /**
+     * El mini reproductor desplegado (arriba a la derecha de toda la app) y su cola. Sin desplegar queda asomada su
+     * etiqueta con la canción (ver [EtiquetaMini]).
+     */
     var miniAbierto by mutableStateOf(false)
         private set
     var miniCola by mutableStateOf(false)
+
+    /** Se quitó la etiqueta con ✕: no se asoma hasta volver a abrir el mini (L3 o M). */
+    var miniQuitado by mutableStateOf(false)
+        private set
 
     /** Los mapas de enfoque de lo que está abierto, el de más arriba al final (para las pruebas). */
     internal val mapas = mutableListOf<com.aio.entrada.MapaEnfoque>()
@@ -203,12 +210,17 @@ class EstadoMusica {
         if (!hayCancion) return false
         miniAbierto = true
         miniCola = false
+        miniQuitado = false
         return true
     }
 
+    /** Lo guarda: queda asomada la etiqueta con la canción. */
     fun cerrarMini() { miniAbierto = false; miniCola = false }
 
-    /** L3 o M mantenidos: abre el mini reproductor o lo cierra (sin detener la música). false si no hay nada cargado y estaba cerrado. */
+    /** La ✕ del mini: lo guarda y quita también la etiqueta. */
+    fun quitarMini() { cerrarMini(); miniQuitado = true }
+
+    /** L3 o M mantenidos: despliega el mini reproductor o lo guarda (sin detener la música). false si no hay nada cargado y estaba guardado. */
     fun alternarMini(hayCancion: Boolean): Boolean {
         if (miniAbierto) { cerrarMini(); return true }
         return abrirMini(hayCancion)

@@ -3,13 +3,11 @@ package com.aio.app
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.structuralEqualityPolicy
 import com.aio.datos.MuestraCarrusel
 import com.aio.entrada.Boton
 import com.aio.entrada.LocalMapaEnfoque
@@ -42,13 +40,14 @@ internal var relojCarruselMs: () -> Long = { System.nanoTime() / 1_000_000L }
 
 /**
  * El Inicio (el Carrusel) con lo de verdad. Con el control o el teclado: ←→ mueven el enfoque entre los juegos (con su
- * sonido); ↓ baja a los botones del juego enfocado (filtro, Jugar, Detalles, favorito) y ↑ regresa; A ve el juego o usa
+ * sonido); ↓ baja a los botones del juego enfocado (filtro, Jugar, Detalles, favorito), otro ↓ a la Biblioteca
+ * (DeslizarInicioYBiblioteca) y ↑ regresa; A ve el juego o usa
  * el botón; Y abre el panel de filtros; B en los botones regresa al carrusel y en el carrusel abre el menú lateral (lo
  * hace la app). Si una serie de tu calendario estrena en dos días o menos, ↑ va a ella y A abre su ficha en Cine. Con el panel abierto, la cruceta y A recorren sus chips, y B, Y o «Aplicar» lo cierran.
  */
 @Composable
 internal fun InicioVivo(
-    estado: EstadoAio, motores: MotoresJuegos, juegos: EstadoJuegos, musica: com.aio.musica.MotorMusica?,
+    estado: EstadoAio, motores: MotoresJuegos, juegos: EstadoJuegos,
     calendario: com.aio.cine.calendario.CalendarioCine? = null, alAbrirEstreno: (com.aio.cine.calendario.Estreno) -> Unit = {},
 ) {
     val motor = motores.biblioteca
@@ -63,9 +62,6 @@ internal fun InicioVivo(
     // sin juegos todavía, los de muestra (como en la ilustración); los filtros solo cambian tu biblioteca
     val carrusel = remember(visibles, reales) { if (reales) carruselReal(visibles) else MuestraCarrusel.juegos }
     val grupos = remember(todos, c.mostrar, c.tiendas, c.generos, c.horas, c.orden) { c.grupos(todos) }
-    // Música: la canción del reproductor (una vez por segundo, no cuatro)
-    val ultimaCancion by remember(musica) { derivedStateOf(structuralEqualityPolicy()) { musica?.ahora?.let(::ultimaCancionReal) } }
-    val datos = remember(ultimaCancion) { com.aio.datos.DatosInicio(seguirViendo = null, ultimaCancion = ultimaCancion) }
     val total = carrusel.size
     val f = estado.enfocadoInicio.coerceIn(0, (total - 1).coerceAtLeast(0))
     // al cambiar la lista (filtros, orden o un juego que abriste) el enfoque se queda en el mismo juego si sigue ahí
@@ -138,6 +134,8 @@ internal fun InicioVivo(
             }
             Boton.Abajo -> {
                 if (c.zona == ZonaCarrusel.Aviso) { c.zona = ZonaCarrusel.Juegos; SonidosNavegacion.mover() }
+                // más abajo de los botones está la Biblioteca (solo con un toque nuevo: mantener ↓ se detiene en Jugar)
+                else if (c.zona == ZonaCarrusel.Acciones && pulsar) { SonidosNavegacion.mover(); estado.bajarABiblioteca(juegos) }
                 else if (c.zona == ZonaCarrusel.Juegos && total > 0) { c.zona = ZonaCarrusel.Acciones; c.accion = AccionCarrusel.Jugar; SonidosNavegacion.mover() }
                 true
             }
@@ -174,11 +172,10 @@ internal fun InicioVivo(
             alQuitarFiltros = { c.quitarFiltros() },
             alAplicar = { cerrarPanel() },
             alRueda = { d -> mover(d, repetir = true, minimoMs = PasoMinimoRuedaMs) },
-            alMusica = { musica?.alternarPausa() },
         )
     }
     CompositionLocalProvider(LocalMapaEnfoque provides mapaPanel) {
-        InicioCarrusel(datos, carrusel, f, grupos, estado = c, acciones = acciones, animar = true, aviso = aviso)
+        InicioCarrusel(carrusel, f, grupos, estado = c, acciones = acciones, animar = true, aviso = aviso)
     }
 }
 

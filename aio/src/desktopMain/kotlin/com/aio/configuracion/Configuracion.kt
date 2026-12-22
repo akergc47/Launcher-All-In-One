@@ -226,7 +226,7 @@ private fun ItemLista(icono: ImageVector, nombre: String, elegida: Boolean, enLi
     }
 }
 
-/** Las páginas de Cine: bloques con título, subpáginas sangradas y lo que se quitó de Nuvio. */
+/** Las páginas de Cine: bloques con título y subpáginas sangradas. */
 @Composable
 private fun ListaCine(nav: NavegacionAjustes, enLista: Boolean) {
     for (p in PaginaCine.entries) {
@@ -234,17 +234,6 @@ private fun ListaCine(nav: NavegacionAjustes, enLista: Boolean) {
             Texto(it.uppercase(), texto(12.sp, FontWeight.Bold, AioColores.Apagado, espaciado = 0.6.sp), Modifier.padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 4.dp), sinCorte = true)
         }
         ItemLista(iconoDe(p), p.nombre, p == nav.paginaCine, enLista, sub = p.sub) { nav.elegirPaginaCine(p); nav.nivel = NivelAjustes.Paginas }
-    }
-    ColumnaCss(
-        Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(AioColores.Tarjeta)
-            .padding(vertical = 12.dp, horizontal = 14.dp),
-        separacion = 4.dp,
-    ) {
-        Texto("Quitado de Nuvio", texto(12.sp, FontWeight.Bold))
-        Texto(
-            "Cuenta, Watch Party y Simkl. El color y el efecto los maneja AIO en Pantalla y sonido. Las claves (MDBList, TMDB, Debrid) están en Cuentas y claves.",
-            texto(12.sp, color = AioColores.Apagado),
-        )
     }
 }
 

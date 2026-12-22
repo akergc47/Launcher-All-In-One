@@ -95,7 +95,7 @@ internal fun InicioCine(c: ContextoCine, foco: EnfoqueFilas) {
                 val i = foco.indice(f)
                 val t = elemento(f, i) as? TituloCine ?: return@ManejarFilas false
                 menu = menuDeTitulo(c, t, v.seguirViendo.getOrNull(i).takeIf { f == FilaSeguir })
-                SonidosNavegacion.elegirSuave()
+                SonidosNavegacion.elegir()
                 true
             }
             // B: de una fila de abajo, a la primera; en la primera, el menú lateral

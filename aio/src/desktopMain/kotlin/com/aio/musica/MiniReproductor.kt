@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,7 +27,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +38,8 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -50,11 +56,41 @@ import com.aio.ui.SonidosNavegacion
 import com.aio.ui.Texto
 
 /*
- * El mini reproductor: una ventanita horizontal del tamaño de un aviso, arriba a la derecha de toda la app. Se abre
- * manteniendo L3 (M con el teclado) con el círculo de progreso; se cierra con B, manteniendo L3
- * otra vez, con su ✕ o con un clic fuera. Mientras está abierto, el control solo se mueve entre sus botones: A, B y la
- * cruceta no llegan a la pantalla de atrás. «Ver cola» despliega hacia abajo lo que sigue.
+ * El mini reproductor acompaña por toda la app, siempre en el mismo lugar (arriba a la derecha):
+ *
+ * - Guardado, solo se asoma una etiqueta con la canción ([EtiquetaMini]): cuelga del borde de arriba y mide lo que todas
+ *   las páginas dejan libre ahí, así que no tapa nada. No toma el enfoque: se navega como si no estuviera.
+ * - Desplegado (L3 o M mantenidos con su círculo, o un clic en la etiqueta), una ventanita horizontal del tamaño de un
+ *   aviso. Mientras está así, el control solo se mueve entre sus botones: A, B y la cruceta no llegan a la pantalla de
+ *   atrás. Se guarda solo a los [EsperaMiniMs] sin tocarlo, con B, manteniendo L3 otra vez o con un clic fuera. Su ✕ quita
+ *   también la etiqueta, hasta volver a abrirlo. «Ver cola» despliega hacia abajo lo que sigue.
  */
+
+/** Cuánto se queda desplegado sin tocarlo (con la cola abierta no se guarda solo). */
+const val EsperaMiniMs = 8_000L
+
+/** Alto de la etiqueta asomada: lo que las páginas dejan libre arriba (MargenSuperior). */
+private val AltoEtiquetaMini = 20.dp
+
+/**
+ * Lo que se asoma del mini reproductor guardado: si suena, la canción y con qué se abre. [boton]: «L3» o «M».
+ */
+@Composable
+fun EtiquetaMini(motor: MotorMusica, boton: String, modifier: Modifier = Modifier, alAbrir: () -> Unit) {
+    val r = reproduccionQuieta(motor)
+    val c = r.actual ?: return
+    val p = paletaDe(motor.ajustes.estilo)
+    val forma = RoundedCornerShape(bottomStart = 10.dp, bottomEnd = 10.dp)
+    Row(
+        modifier.padding(end = 24.dp).height(AltoEtiquetaMini).widthIn(max = 300.dp).clip(forma).background(Color(0xFF16181E).copy(alpha = 0.94f))
+            .clicSuelto(alAbrir).padding(horizontal = 9.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AioIcono(if (r.sonando) AioIconos.Musica else AioIconos.Pausa, if (r.sonando) p.acento else Color.White.copy(alpha = 0.6f), 11.dp)
+        Texto("${c.titulo} · ${c.artista}", tm(11, FontWeight.SemiBold, Color.White.copy(alpha = 0.88f)), Modifier.weight(1f, fill = false), lineas = 1)
+        Texto(boton, tm(9, FontWeight.ExtraBold, Color.White.copy(alpha = 0.55f)), sinCorte = true)
+    }
+}
 
 /** Ancho del mini reproductor (un poco más que un aviso, para que quepan sus botones en una fila). */
 val AnchoMiniReproductor = 452.dp
@@ -78,10 +114,18 @@ fun MiniReproductor(
     c ?: return
     val p = paletaDe(motor.ajustes.estilo)
     val mapa = remember { MapaEnfoque().apply { enfocado = "mini:pausa" } }
+    // se guarda solo: cada botón, clic o movimiento del mouse sobre él vuelve a contar
+    var toques by remember { mutableIntStateOf(0) }
+    LaunchedEffect(toques, estado.miniCola) {
+        if (estado.miniCola) return@LaunchedEffect
+        kotlinx.coroutines.delay(EsperaMiniMs)
+        estado.cerrarMini()
+    }
     AnotarMapa(estado, mapa)
     ManejarEntrada(encima = true) { e ->
+        toques++
         when (e.boton) {
-            // el menú lateral y el rápido se siguen abriendo (al abrir el lateral, AIO cierra el mini)
+            // el menú lateral se sigue abriendo (al abrirlo, AIO guarda el mini)
             Boton.Guia, Boton.Menu -> return@ManejarEntrada false
             Boton.Arriba, Boton.Abajo, Boton.Izquierda, Boton.Derecha -> {
                 if (e.baja && mapa.mover(e.boton)) SonidosNavegacion.mover()
@@ -105,13 +149,14 @@ fun MiniReproductor(
         true
     }
     CompositionLocalProvider(LocalMapaEnfoque provides mapa, LocalPaleta provides p) {
-        // un clic fuera lo cierra (sin tocar lo de atrás)
+        // un clic fuera lo guarda (sin tocar lo de atrás)
         Box(modifier.fillMaxSize().clicSuelto { estado.cerrarMini() }) {
             val forma = RoundedCornerShape(20.dp)
             Column(
                 Modifier.align(Alignment.TopEnd).padding(top = 20.dp, end = 24.dp).width(AnchoMiniReproductor)
                     .shadow(28.dp, forma).clip(forma).background(Color(0xFF16181E).copy(alpha = 0.97f)).border(1.dp, Color.White.copy(alpha = 0.1f), forma)
-                    .clicSuelto { },
+                    .clicSuelto { }
+                    .pointerInput(Unit) { awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); toques++ } } },
             ) {
                 Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -125,7 +170,7 @@ fun MiniReproductor(
                         }
                         TiempoMini(motor)
                         BotonMini(AioIconos.PantallaCompleta, "mini:abrir", tamanoIcono = 15.dp) { estado.cerrarMini(); alAbrirMusica() }
-                        BotonMini(AioIconos.Cerrar, "mini:cerrar", tamanoIcono = 15.dp) { estado.cerrarMini() }
+                        BotonMini(AioIconos.Cerrar, "mini:cerrar", tamanoIcono = 15.dp) { estado.quitarMini() }
                     }
                     AvanceMini(motor, p.acento)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {

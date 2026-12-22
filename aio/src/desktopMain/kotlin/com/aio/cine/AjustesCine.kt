@@ -25,7 +25,6 @@ enum class PaginaCine(val nombre: String, val grupo: String? = null, val sub: Bo
     Contenido("Contenido y descubrimiento"),
     Complementos("Complementos", sub = true),
     Plugins("Plugins", sub = true),
-    Servidores("Servidores multimedia (Plex, Jellyfin, Emby, Silo)", sub = true),
     Integraciones("Integraciones", grupo = "Servicios"),
     Tmdb("Enriquecimiento TMDB", sub = true),
     MdbList("Calificaciones de MDBList", sub = true),
@@ -40,8 +39,7 @@ enum class PaginaCine(val nombre: String, val grupo: String? = null, val sub: Bo
     Streams("Streams", sub = true),
     VistaPrevia("Vista previa al enfocar", sub = true),
     Notificaciones("Notificaciones", grupo = "Sistema"),
-    Avanzado("Avanzado"),
-    AcercaDe("Acerca de Nuvio y licencias");
+    Avanzado("Avanzado");
 
     /** Las subpáginas que cuelgan de esta (para las páginas que solo sirven de índice). */
     val hijas: List<PaginaCine> get() = entries.drop(ordinal + 1).takeWhile { it.sub }

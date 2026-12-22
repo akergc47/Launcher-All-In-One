@@ -455,6 +455,23 @@ def teclado(p):
 
 
 @prueba
+def el_volumen_del_control_sale_arriba_a_la_derecha(p):
+    p.js("Hud.esconder()"); p.eventos()
+    p.js("window.aioMensaje({ t: 'orden', o: 'volumen', d: -1 })"); p.espera(500)
+    igual([x for x in p.eventos() if x.startswith('vol')], ['volumeChange:0.95'], 'Vista y ↓ bajan un paso')
+    c = p.val("(() => { const r = document.getElementById('volumen').getBoundingClientRect(); return [r.left / innerWidth, r.right / innerWidth, r.bottom / innerHeight]; })()")
+    cierto(c[0] > .8 and c[1] < 1 and c[2] < .1, f'arriba a la derecha y chica: {c}')
+    igual(p.encima(), 'pelicula', 'no abre ni toma nada')
+
+
+@prueba
+def el_circulo_de_mantener_va_abajo_a_la_derecha(p):
+    p.js("window.aioMensaje({ t: 'mantener', id: 9, etiqueta: 'Imagen en imagen', ms: 600, lleva: 0 })"); p.espera(200)
+    c = p.val("(() => { const r = document.getElementById('mantener').getBoundingClientRect(); return [(innerWidth - r.right) / innerWidth, (innerHeight - r.bottom) / innerHeight, r.left / innerWidth]; })()")
+    cierto(abs(c[0] - 20 / 1440) < .001 and abs(c[1] - 20 / 810) < .002 and c[2] > .85, f'a 20 de los dos bordes, como en el video de inicio: {c}')
+
+
+@prueba
 def mouse(p):
     m = p.p.mouse; p.js("Hud.esconder()"); p.eventos()
     m.move(500, 300); m.move(520, 320); p.espera(30); cierto(p.val("Hud.visible"), 'mover muestra los controles')
@@ -492,6 +509,7 @@ FOTOS = {
     'EnPausa': "avanzar({ paused: true }); Hud.mostrar('barra')",
     'NombreDeEstilo': "PanelAjustes.abrir('subtitulos'); PanelAjustes.Dialogo.nombre('Guardar estilo', 'Mi estilo 1', () => {})",
     'Aviso': "Hud.mostrar(); window.aioMensaje({ t: 'aviso', texto: 'Subtítulo no disponible: español 2' }); AIO.volumen.poner(.6)",
+    'Volumen': "Hud.esconder(); AIO.volumen.poner(.45)",
     'Mantener': "window.aioMensaje({ t: 'mantener', id: 5, etiqueta: 'Salir de la película', ms: 800, lleva: 0 })",
 }
 ESPERAS = {'Controles': 2900, 'EnPausa': 5600, 'Recorrer': 2300, 'Mantener': 560, 'Capitulos': 1200}

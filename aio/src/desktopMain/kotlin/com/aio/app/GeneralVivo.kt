@@ -30,9 +30,6 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalTime
 
-/** La página del proyecto en GitHub (público; todavía sin versiones publicadas). */
-internal const val EnlaceProyecto = "https://github.com/akergc47/Launcher-All-In-One"
-
 /** Pantalla y sonido › Color, fondo y hora. «Otro color» abre el selector de colores de Windows (como en el asistente). */
 @Composable
 internal fun PaginaAspectoViva(estado: EstadoAio) {

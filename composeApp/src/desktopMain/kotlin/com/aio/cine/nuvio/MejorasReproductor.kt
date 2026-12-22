@@ -175,7 +175,7 @@ internal class MejorasReproductor(
         val si = valor >= 0.5
         when (tipo) {
             "mpvReply", "mpvReplyError" -> esperando.remove(n)?.invoke(tipo == "mpvReply")
-            "aioSonido" -> when (n) { 1 -> com.aio.ui.SonidosNavegacion.elegirSuave(); 2 -> com.aio.ui.SonidosNavegacion.atrasSuave(); else -> com.aio.ui.SonidosNavegacion.mover() }
+            "aioSonido" -> when (n) { 1 -> com.aio.ui.SonidosNavegacion.elegir(); 2 -> com.aio.ui.SonidosNavegacion.atras(); else -> com.aio.ui.SonidosNavegacion.mover() }
             "aioControles" -> subirSubtitulos(n)
             "aioFondo" -> capturarFondo()
             "aioVista" -> if (d.vistaPrevia) cuadros.pedir("vista", valor.toLong(), 0) { f -> llego("vista", valor.toLong(), f) }

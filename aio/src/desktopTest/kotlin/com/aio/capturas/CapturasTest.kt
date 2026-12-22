@@ -15,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
-import com.aio.datos.Muestra
 import com.aio.datos.MuestraDescarga
 import com.aio.datos.MuestraDescargas
 import com.aio.datos.MuestraDescubrir
@@ -100,7 +99,7 @@ class CapturasTest {
      */
     @Test fun inicioCarrusel() = capturar("InicioCarrusel", 1440, 810) {
         InicioCarrusel(
-            Muestra.inicio, MuestraCarrusel.juegos, MuestraCarrusel.enfocado, MuestraCarrusel.filtros,
+            MuestraCarrusel.juegos, MuestraCarrusel.enfocado, MuestraCarrusel.filtros,
             estado = com.aio.inicio.EstadoCarrusel(panelAbierto = true), animar = false, comoIlustracion = true,
         )
     }
@@ -111,17 +110,17 @@ class CapturasTest {
      */
     @Test fun inicioCarruselComoEnLaApp() {
         capturar("App_InicioCarrusel", 1440, 810) {
-            InicioCarrusel(Muestra.inicio, MuestraCarrusel.juegos, MuestraCarrusel.enfocado, MuestraCarrusel.filtros, animar = false)
+            InicioCarrusel(MuestraCarrusel.juegos, MuestraCarrusel.enfocado, MuestraCarrusel.filtros, animar = false)
         }
         capturar("App_InicioCarrusel_filtros", 1440, 810) {
             InicioCarrusel(
-                Muestra.inicio, MuestraCarrusel.juegos, MuestraCarrusel.enfocado, MuestraCarrusel.filtros,
+                MuestraCarrusel.juegos, MuestraCarrusel.enfocado, MuestraCarrusel.filtros,
                 estado = com.aio.inicio.EstadoCarrusel(panelAbierto = true), animar = false,
             )
         }
         // en pantallas 16:10 (la Legion Go) el bloque del carrusel queda centrado en el alto que sobra
         capturar("App_InicioCarrusel_1610", 1440, 900) {
-            InicioCarrusel(Muestra.inicio, MuestraCarrusel.juegos, MuestraCarrusel.enfocado, MuestraCarrusel.filtros, animar = false)
+            InicioCarrusel(MuestraCarrusel.juegos, MuestraCarrusel.enfocado, MuestraCarrusel.filtros, animar = false)
         }
     }
 

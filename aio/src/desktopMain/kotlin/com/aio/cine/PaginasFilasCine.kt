@@ -91,7 +91,7 @@ internal fun PaginaFilas(
     ManejarFilas(foco, activa = menu == null, alElegir = ::elegir) { e ->
         if (e.tipo != TipoEvento.Pulsar) return@ManejarFilas false
         when (e.boton) {
-            Boton.X -> { titulo()?.let { t -> SonidosNavegacion.elegirSuave(); if (enX != null) enX(t) else menu = menuDeTitulo(c, t) }; true }
+            Boton.X -> { titulo()?.let { t -> SonidosNavegacion.elegir(); if (enX != null) enX(t) else menu = menuDeTitulo(c, t) }; true }
             else -> false
         }
     }
@@ -110,7 +110,7 @@ internal fun PaginaFilas(
                         TituloFila(f.titulo + if (conCuenta) " • ${f.total}" else "", Modifier.padding(start = MargenFilas).offset(y = 8.tv), f.complemento)
                         TiraCine(
                             anchos, i, MedidasCine.AltoPoster, margen = MargenFilas, aire = 28.tv,
-                            alTocar = { k -> if (foco.esta(f.clave, k)) { SonidosNavegacion.elegirSuave(); elegir(f.clave, k) } else { foco.enfocar(f.clave, k); SonidosNavegacion.mover() } },
+                            alTocar = { k -> if (foco.esta(f.clave, k)) { SonidosNavegacion.elegir(); elegir(f.clave, k) } else { foco.enfocar(f.clave, k); SonidosNavegacion.mover() } },
                             alPasar = { d -> foco.enfocar(f.clave, (i + d).coerceIn(0, f.titulos.lastIndex)); SonidosNavegacion.mover() },
                             clave = { f.titulos[it].clave },
                         ) { k, _ -> TarjetaTitulo(f.titulos[k].copy(apaisado = false), enfocada && k == i, escala = 1.05f, insignia = insignia(f.titulos[k])) }

@@ -151,12 +151,12 @@ private fun manejarCine(e: EventoEntrada, estado: EstadoCine, alSalir: () -> Uni
             true
         }
         Boton.B -> {
-            SonidosNavegacion.atrasSuave()
+            SonidosNavegacion.atras()
             if (!estado.volver()) alSalir()
             true
         }
         Boton.Y -> {
-            if (estado.pila.isEmpty() && estado.pestana != PestanaCine.Buscar) { estado.pestana = PestanaCine.Buscar; SonidosNavegacion.elegirSuave(); true } else false
+            if (estado.pila.isEmpty() && estado.pestana != PestanaCine.Buscar) { estado.pestana = PestanaCine.Buscar; SonidosNavegacion.elegir(); true } else false
         }
         // LB y RB no hacen nada que saque de aquí
         Boton.LB, Boton.RB -> true

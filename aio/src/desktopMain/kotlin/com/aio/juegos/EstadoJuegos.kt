@@ -49,6 +49,8 @@ class EstadoJuegos {
         return if (i < 0) null else listaFicha.getOrNull(i + d)
     }
 
+    /** Al llegar a la Biblioteca, el enfoque va a su primer juego (una vez). */
+    var enfocarPrimero by mutableStateOf(false)
     /** Buscar del menú lateral: al abrir Biblioteca o Descubrir, el enfoque va a su caja de búsqueda (una vez). */
     var pedirBusqueda by mutableStateOf(false)
     /** Aviso de algo que salió bien (abajo al centro, 5 s). */

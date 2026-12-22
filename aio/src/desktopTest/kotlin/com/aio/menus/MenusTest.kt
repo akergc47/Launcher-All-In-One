@@ -98,8 +98,10 @@ class MenusTest {
             assertTrue(estado.menuPrincipal, "Inicio (Guía) abre el menú principal")
             tecla(e, Key.DirectionDown)
             tecla(e, Key.Enter)
+            assertTrue(estado.menuPrincipal, "Juegos abre su lista: Biblioteca, Descubrir y Descargas")
+            tecla(e, Key.Enter)
             assertFalse(estado.menuPrincipal)
-            assertEquals(Seccion.Juegos, estado.seccion, "Biblioteca lleva a Juegos")
+            assertEquals(Seccion.Juegos, estado.seccion, "Juegos › Biblioteca")
             assertEquals(PestanaJuegos.Biblioteca, juegos.pestana)
             // Energía › Suspender pide confirmación; B la cancela sin cerrar el menú
             tecla(e, Key.MoveHome)

@@ -83,9 +83,7 @@ class CapturasMenusTest {
             val nada = {}
             val entradas = listOf(
                 EntradaPrincipal("inicio", "Inicio", { AioIconos.Inicio }, accion = nada),
-                EntradaPrincipal("biblioteca", "Biblioteca", { AioIconos.Biblioteca }, accion = nada),
-                EntradaPrincipal("descubrir", "Descubrir", { AioIconos.Destello }, accion = nada),
-                EntradaPrincipal("descargas", "Descargas", { AioIconos.Descargar }, accion = nada),
+                EntradaPrincipal("juegos", "Juegos", { AioIconos.Biblioteca }, sub = emptyList()),
                 EntradaPrincipal("musica", "Música", { AioIconos.Musica }, accion = nada),
                 EntradaPrincipal("cine", "Cine", { AioIconos.Cine }, accion = nada),
                 EntradaPrincipal("buscar", "Buscar", { AioIconos.Buscar }, sub = emptyList()),
@@ -99,7 +97,7 @@ class CapturasMenusTest {
                 ),
             )
             // como en la ilustración: Energía enfocada con su menú abierto; se está en el Inicio
-            val estado = EstadoMenuPrincipal().apply { foco = 10; abierto = 10; subFoco = 0 }
+            val estado = EstadoMenuPrincipal().apply { foco = 8; abierto = 8; subFoco = 0 }
             MenuPrincipal(PerfilMenu("Jugador", "En línea", true), entradas, estado, sistema = EstadoSistema(82, "7:24 p. m."), actual = "inicio")
         }
     }

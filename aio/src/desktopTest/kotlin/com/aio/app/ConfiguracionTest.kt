@@ -112,7 +112,7 @@ class ConfiguracionTest {
         boton(Boton.LT); boton(Boton.LT)
         assertEquals(GrupoAjustes.PantallaSonido, nav.grupo, "LT: grupo anterior")
         boton(Boton.LT)
-        assertEquals(GrupoAjustes.AcercaDe, nav.grupo, "LT en el primero da la vuelta al último")
+        assertEquals(GrupoAjustes.SistemaDatos, nav.grupo, "LT en el primero da la vuelta al último")
         // dentro de una página, ← sin nada a la izquierda regresa a la lista
         estado.abrirConfiguracion(PaginaAjustes.Teclado); pintar()
         boton(Boton.Derecha)
@@ -172,7 +172,7 @@ class ConfiguracionTest {
         assertTrue(titulos("subtitulos").any { it == "Subtítulos" }, "encuentra páginas de Cine")
         assertTrue(titulos("estreno").any { it == "Notificaciones" }, "el aviso de estreno vive en Cine › Notificaciones")
         assertTrue(titulos("enfocar").any { it == "Vista previa al enfocar" })
-        assertTrue("Licencia de AIO" in titulos("gpl"), "la licencia de AIO se busca por GPL")
+        for (q in listOf("gpl", "licencia", "acerca", "plex", "jellyfin", "servidores multimedia", "github")) assertTrue(titulos(q).isEmpty(), "«$q» ya no existe: ${titulos(q)}")
         assertTrue(titulos("catalogos de la portada").none { it.startsWith("Catálogos de la portada") })
         assertTrue(titulos("zzzz").isEmpty())
         assertTrue(buscarAjustes("letras", GrupoAjustes.entries - GrupoAjustes.Musica).none { it.ajuste.grupo == GrupoAjustes.Musica }, "sin Música no salen sus ajustes")

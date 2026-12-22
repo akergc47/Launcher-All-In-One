@@ -609,6 +609,11 @@ class MotorCineNuvio : MotorCine {
     override fun indicarMantener(m: com.aio.entrada.Mantenido?) {
         ReproductorAio.mantener = m
     }
+    override val ventanita: java.awt.Rectangle?
+        get() = com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture.pipWindow?.takeIf { it.isShowing }?.bounds
+
+    override fun cambiarVolumen(paso: Int): Float? = ReproductorAio.cambiarVolumen(paso)
+
     override fun botonReproductor(e: com.aio.entrada.EventoEntrada) = ReproductorAio.boton(e.boton.name, e.tipo.name.lowercase())
     override val opcionesVentanita: Boolean get() = ReproductorAio.opcionesVentanita
 

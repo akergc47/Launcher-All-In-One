@@ -53,11 +53,7 @@ internal fun entradaActual(estado: EstadoAio, juegos: EstadoJuegos): String = wh
     estado.centroAvisos -> "notificaciones"
     else -> when (estado.seccion) {
         Seccion.Inicio -> "inicio"
-        Seccion.Juegos -> when (juegos.pestana) {
-            PestanaJuegos.Descubrir -> "descubrir"
-            PestanaJuegos.Descargas -> "descargas"
-            else -> "biblioteca"
-        }
+        Seccion.Juegos -> "juegos"
         Seccion.Musica -> "musica"
         Seccion.Cine -> "cine"
     }
@@ -94,9 +90,16 @@ internal fun MenuPrincipalVivo(
     val actual = remember { entradaActual(estado, juegos) }
     val entradas = buildList {
         add(EntradaPrincipal("inicio", "Inicio", { AioIconos.Inicio }) { ir(Seccion.Inicio) })
-        add(EntradaPrincipal("biblioteca", "Biblioteca", { AioIconos.Biblioteca }) { ir(Seccion.Juegos, PestanaJuegos.Biblioteca) })
-        add(EntradaPrincipal("descubrir", "Descubrir", { AioIconos.Destello }) { ir(Seccion.Juegos, PestanaJuegos.Descubrir) })
-        add(EntradaPrincipal("descargas", "Descargas", { AioIconos.Descargar }) { ir(Seccion.Juegos, PestanaJuegos.Descargas) })
+        val deJuegos = listOf(
+            Triple(PestanaJuegos.Biblioteca, "Biblioteca", { AioIconos.Biblioteca }),
+            Triple(PestanaJuegos.Descubrir, "Descubrir", { AioIconos.Destello }),
+            Triple(PestanaJuegos.Descargas, "Descargas", { AioIconos.Descargar }),
+        )
+        add(EntradaPrincipal(
+            "juegos", "Juegos", { AioIconos.Biblioteca },
+            sub = deJuegos.map { (p, nombre, icono) -> EntradaPrincipal("j:${p.name}", nombre, icono) { ir(Seccion.Juegos, p) } },
+            subInicial = if (estado.seccion == Seccion.Juegos) deJuegos.indexOfFirst { it.first == juegos.pestana }.coerceAtLeast(0) else 0,
+        ))
         if (hayMusica) add(EntradaPrincipal("musica", "Música", { AioIconos.Musica }) { ir(Seccion.Musica) })
         if (hayCine) add(EntradaPrincipal("cine", "Cine", { AioIconos.Cine }) { ir(Seccion.Cine) })
         add(EntradaPrincipal(
@@ -105,11 +108,11 @@ internal fun MenuPrincipalVivo(
                 add(EntradaPrincipal("b:biblioteca", "En tu biblioteca de juegos", { AioIconos.Biblioteca }) {
                     ir(Seccion.Juegos, PestanaJuegos.Biblioteca); juegos.pedirBusqueda = true
                 })
-                add(EntradaPrincipal("b:descubrir", "En Descubrir (tus fuentes)", { AioIconos.Destello }) {
+                add(EntradaPrincipal("b:descubrir", "Juegos ilícitos ;)", { AioIconos.Destello }) {
                     ir(Seccion.Juegos, PestanaJuegos.Descubrir); juegos.pedirBusqueda = true
                 })
                 if (alBuscarMusica != null) add(EntradaPrincipal("b:musica", "En Música", { AioIconos.Musica }) { ir(Seccion.Musica); alBuscarMusica() })
-                if (alBuscarCine != null) add(EntradaPrincipal("b:cine", "En Cine", { AioIconos.Cine }) { ir(Seccion.Cine); alBuscarCine() })
+                if (alBuscarCine != null) add(EntradaPrincipal("b:cine", "Serie o Película", { AioIconos.Cine }) { ir(Seccion.Cine); alBuscarCine() })
             },
         ))
         add(EntradaPrincipal("notificaciones", "Notificaciones", { AioIconos.Campana }, insignia = avisos.sinLeer) {

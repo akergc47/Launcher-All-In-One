@@ -156,10 +156,10 @@ class NavegacionLateralTest {
     }
 
     @Test fun desdeElMenuLateralSeVaATodasPartes() = probar {
-        // abre con el enfoque en donde estás (Inicio) y con Música y Cine: Inicio, Biblioteca, Descubrir, Descargas,
+        // abre con el enfoque en donde estás (Inicio) y con Música y Cine: Inicio, Juegos,
         // Música, Cine, Buscar, Notificaciones, Configuración, Controles, Energía
         tecla(Key.MoveHome)
-        repeat(4) { tecla(Key.DirectionDown) }
+        repeat(2) { tecla(Key.DirectionDown) }
         tecla(Key.Enter)
         assertEquals(Seccion.Musica, estado.seccion, "Música")
         assertFalse(estado.menuPrincipal)
@@ -185,12 +185,41 @@ class NavegacionLateralTest {
         assertFalse(juegos.pedirBusqueda, "la Biblioteca tomó el pedido de búsqueda (su caja queda enfocada)")
         // Buscar › En Música
         tecla(Key.MoveHome)
-        repeat(5) { tecla(Key.DirectionDown) }
+        repeat(3) { tecla(Key.DirectionDown) }
         tecla(Key.Enter)
         repeat(2) { tecla(Key.DirectionDown) }
         tecla(Key.Enter)
         assertEquals(Seccion.Musica, estado.seccion)
         assertEquals(com.aio.musica.DestinoMusica.Buscar, musica.destino, "Buscar › En Música")
+    }
+
+    @Test fun juegosEsUnaSolaOpcionConSusTresLugares() = probar {
+        for ((i, p) in listOf(PestanaJuegos.Biblioteca, PestanaJuegos.Descubrir, PestanaJuegos.Descargas).withIndex()) {
+            estado.seccion = Seccion.Inicio
+            juegos.pestana = PestanaJuegos.Biblioteca
+            e.render(0)
+            tecla(Key.MoveHome)
+            tecla(Key.DirectionDown)
+            tecla(Key.DirectionRight)
+            repeat(i) { tecla(Key.DirectionDown) }
+            tecla(Key.Enter)
+            assertEquals(Seccion.Juegos, estado.seccion)
+            assertEquals(p, juegos.pestana)
+            assertFalse(estado.menuPrincipal)
+        }
+        // otra vez: se está en Descargas, y la lista abre ahí
+        tecla(Key.MoveHome)
+        tecla(Key.Enter)
+        tecla(Key.DirectionUp)
+        tecla(Key.Enter)
+        assertEquals(PestanaJuegos.Descubrir, juegos.pestana, "uno arriba de Descargas")
+        // ← cierra la lista sin salir del menú
+        tecla(Key.MoveHome)
+        tecla(Key.DirectionRight)
+        tecla(Key.DirectionLeft)
+        assertTrue(estado.menuPrincipal)
+        tecla(Key.Escape)
+        assertFalse(estado.menuPrincipal)
     }
 
     @Test fun elAccesoDeAbajoALaIzquierdaAbreElMenuConUnClic() = probar {

@@ -24,9 +24,13 @@ import androidx.compose.ui.input.key.type
  * cambian de sección desde cualquier lugar).
  *
  * Teclado: flechas = cruceta; Enter o Espacio = A; Esc o Retroceso = B; X = X; F = Y (buscar); Q / E = LB / RB;
- * Re Pág / Av Pág = LT / RT; Inicio = Guía; F10 = Menú; M = L3 y P = R3 (se usan
- * mantenidos: ver MantenerParaActivar). Con una caja de texto enfocada, las letras (M, P, Q, E, X, F), el Espacio y
- * Inicio son del texto: no llegan como botones (Inicio mueve el cursor al principio de la línea).
+ * Re Pág / Av Pág = LT / RT; V = Vista; Inicio = Guía; F10 = Menú; M = L3 y P = R3 (se usan
+ * mantenidos: ver MantenerParaActivar); + y − suben y bajan el volumen (como Vista mantenida con ↑ ↓). Con una caja de
+ * texto enfocada, las letras, el Espacio e Inicio son del texto: no llegan como botones. De la caja se sale con Esc (se
+ * suelta y ya) o con ↑ ↓ (se suelta y el enfoque se mueve).
+ *
+ * Las teclas las ve AIO antes que lo que tenga el foco de Compose ([Despachador.teclaAntes]): si no, después de un clic
+ * Enter volvería a elegir lo que se tocó con el mouse.
  */
 
 /** Botones de AIO (los de un control de Xbox). */
@@ -63,13 +67,20 @@ class Despachador(reloj: () -> Long = System::currentTimeMillis) {
      */
     val mantenedor = MantenedorBotones(reloj)
 
-    private val camposConFoco = mutableSetOf<Any>()
+    /** Vista mantenida y ↑ ↓: el volumen (ver [CombinacionVolumen]). */
+    val volumen = CombinacionVolumen()
+
+    /** Las cajas de texto con el foco. */
+    private val camposConFoco = mutableMapOf<Any, CampoConFoco>()
+
+    /** [variasLineas]: ↑ ↓ mueven el cursor. [escSigue]: Esc, además de soltarla, llega a la pantalla (el buscador se cierra). */
+    private class CampoConFoco(val variasLineas: Boolean, val escSigue: Boolean)
 
     /** Hay una caja de texto con el foco: el teclado escribe, no navega (M, P, Inicio… son del texto). */
     val escribiendo: Boolean get() = camposConFoco.isNotEmpty()
 
     /** Una caja de texto ([campo]) ganó o perdió el foco (ver [marcarCampoDeTexto]). */
-    fun campoConFoco(campo: Any, tiene: Boolean) { if (tiene) camposConFoco.add(campo) else camposConFoco.remove(campo) }
+    fun campoConFoco(campo: Any, tiene: Boolean, variasLineas: Boolean = false, escSigue: Boolean = false) { if (tiene) camposConFoco[campo] = CampoConFoco(variasLineas, escSigue) else camposConFoco.remove(campo) }
 
     /** Último aparato usado. */
     var aparato by mutableStateOf(Aparato.Control)
@@ -118,9 +129,15 @@ class Despachador(reloj: () -> Long = System::currentTimeMillis) {
         }
         if (!paraAio()) {
             mantenedor.cancelar() // lo que se mantenía en AIO no se completa si AIO ya no está al frente
+            volumen.cancelar()
             return false
         }
         aparato = e.aparato
+        if (!mantenedor.suspendido) volumen.evento(e) { repartir(it) }?.let { return it }
+        return repartir(e)
+    }
+
+    private fun repartir(e: EventoEntrada): Boolean {
         if (mantenedor.evento(e)) return true
         if (e.aparato == Aparato.Control && interceptor?.invoke(e) == true) return true
         for (m in encima.asReversed().toList() + pila.asReversed()) if (m(e)) {
@@ -139,17 +156,10 @@ class Despachador(reloj: () -> Long = System::currentTimeMillis) {
     /** Un clic o la rueda del ratón de verdad (los del puntero de la palanca no cuentan). */
     fun raton() { if (System.currentTimeMillis() > ratonPropioHasta) aparato = Aparato.Teclado }
 
-    /** Traduce una tecla a botón y la envía; true si alguien la usó. */
-    fun tecla(ev: KeyEvent): Boolean {
-        val tipo = when (ev.type) {
-            KeyEventType.KeyDown -> TipoEvento.Pulsar
-            KeyEventType.KeyUp -> TipoEvento.Soltar
-            else -> return false
-        }
-        if (ev.isCtrlPressed) return false
-        // con el cursor en una caja de texto, esas teclas son del texto (Inicio lleva el cursor al principio)
-        if (escribiendo && ev.key in TeclasDelTexto) return false
-        val boton = when (ev.key) {
+    /** El botón que hace [ev] (null: ninguno). */
+    private fun botonDe(ev: KeyEvent): Boton? {
+        if (ev.isCtrlPressed) return null
+        return when (ev.key) {
             Key.DirectionUp -> Boton.Arriba
             Key.DirectionDown -> Boton.Abajo
             Key.DirectionLeft -> Boton.Izquierda
@@ -162,13 +172,62 @@ class Despachador(reloj: () -> Long = System::currentTimeMillis) {
             Key.E -> Boton.RB
             Key.PageUp -> Boton.LT
             Key.PageDown -> Boton.RT
+            Key.V -> Boton.Vista
             Key.MoveHome -> Boton.Guia
             Key.F10 -> Boton.Menu
-            // los clics de las palanchas, con el teclado: M = L3 (música) y P = R3 (imagen en imagen), mantenidos
-            Key.M -> if (ev.isAltPressed) return false else Boton.L3
-            Key.P -> if (ev.isAltPressed) return false else Boton.R3
+            // los clics de las palancas, con el teclado: M = L3 (música) y P = R3 (imagen en imagen), mantenidos
+            Key.M -> if (ev.isAltPressed) null else Boton.L3
+            Key.P -> if (ev.isAltPressed) null else Boton.R3
+            else -> null
+        }
+    }
+
+    /**
+     * Una tecla antes de que la vea lo que tenga el foco de Compose. true: ya se usó (o es de AIO y nadie más debe verla).
+     * Sin una caja de texto enfocada, toda tecla que es un botón es de AIO. Escribiendo, la caja recibe todo menos Esc (la
+     * suelta con [soltarTexto]) y ↑ ↓ (la sueltan y mueven el enfoque). [tecladoEnPantalla]: está abierto y es suyo lo demás.
+     */
+    fun teclaAntes(ev: KeyEvent, tecladoEnPantalla: Boolean = false, soltarTexto: () -> Unit = {}): Boolean {
+        val b = botonDe(ev)
+        // lo que se presionó antes de llegar a la caja termina de soltarse (F enfoca la búsqueda y se suelta ya en ella)
+        if (ev.type == KeyEventType.KeyUp && b != null && b in teclasAbajo) { tecla(ev); return true }
+        if (!escribiendo) {
+            if (ev.type == KeyEventType.KeyDown && !ev.isCtrlPressed) {
+                val d = when (ev.key) { Key.Plus, Key.Equals, Key.NumPadAdd -> 1; Key.Minus, Key.NumPadSubtract -> -1; else -> 0 }
+                if (d != 0 && paraAio()) { volumen.alCambiar?.invoke(d); return true }
+            }
+            if (b == null) return false
+            tecla(ev)
+            return true
+        }
+        if (tecladoEnPantalla || ev.type != KeyEventType.KeyDown) return false
+        if (ev.key == Key.Escape) {
+            val sigue = camposConFoco.values.any { it.escSigue }
+            soltarTexto()
+            if (sigue) tecla(ev) else teclasAbajo.add(Boton.B) // si se deja presionada, repetirse no regresa otro paso
+            return true
+        }
+        if ((b == Boton.Arriba || b == Boton.Abajo) && camposConFoco.values.none { it.variasLineas }) {
+            soltarTexto()
+            tecla(ev)
+            return true
+        }
+        return false
+    }
+
+    /** Una tecla que la caja de texto enfocada no usó. */
+    fun teclaDespues(ev: KeyEvent): Boolean = escribiendo && tecla(ev)
+
+    /** Traduce una tecla a botón y la envía; true si alguien la usó. */
+    fun tecla(ev: KeyEvent): Boolean {
+        val tipo = when (ev.type) {
+            KeyEventType.KeyDown -> TipoEvento.Pulsar
+            KeyEventType.KeyUp -> TipoEvento.Soltar
             else -> return false
         }
+        val boton = botonDe(ev) ?: return false
+        // con el cursor en una caja de texto, esas teclas son del texto (Inicio lleva el cursor al principio)
+        if (escribiendo && ev.key in TeclasDelTexto && !(tipo == TipoEvento.Soltar && boton in teclasAbajo)) return false
         // mantener una tecla repite el KeyDown: se manda como Repetir
         val t = if (tipo == TipoEvento.Pulsar && boton in teclasAbajo) TipoEvento.Repetir else tipo
         if (tipo == TipoEvento.Pulsar) teclasAbajo.add(boton) else teclasAbajo.remove(boton)
@@ -177,22 +236,26 @@ class Despachador(reloj: () -> Long = System::currentTimeMillis) {
 
     private val teclasAbajo = mutableSetOf<Boton>()
 
+    /** La ventana perdió el frente: lo que estaba presionado se suelta en otra parte y AIO no se entera. */
+    fun olvidarTeclas() { teclasAbajo.clear(); mantenedor.cancelar(); volumen.cancelar() }
+
     private companion object {
         /** Las teclas que escriben o mueven el cursor: con una caja de texto enfocada no son botones. */
-        val TeclasDelTexto = setOf(Key.M, Key.P, Key.Q, Key.E, Key.X, Key.F, Key.Spacebar, Key.MoveHome)
+        val TeclasDelTexto = setOf(Key.M, Key.P, Key.Q, Key.E, Key.X, Key.F, Key.V, Key.Spacebar, Key.MoveHome)
     }
 }
 
 /**
  * Se pone en cada caja de texto (BasicTextField): mientras tiene el foco, el [Despachador] deja el teclado para escribir
  * (la tecla Inicio mueve el cursor en lugar de abrir el menú lateral; M y P escriben en lugar de mantenerse).
+ * [variasLineas]: ↑ ↓ mueven el cursor entre líneas (se sale con Esc). [escSigue]: Esc la suelta y además regresa.
  */
 @Composable
-fun Modifier.marcarCampoDeTexto(): Modifier {
+fun Modifier.marcarCampoDeTexto(variasLineas: Boolean = false, escSigue: Boolean = false): Modifier {
     val d = LocalDespachador.current ?: return this
     val clave = remember { Any() }
     DisposableEffect(d, clave) { onDispose { d.campoConFoco(clave, false) } }
-    return this.onFocusChanged { d.campoConFoco(clave, it.isFocused) }
+    return this.onFocusChanged { d.campoConFoco(clave, it.isFocused, variasLineas, escSigue) }
 }
 
 val LocalDespachador = staticCompositionLocalOf<Despachador?> { null }

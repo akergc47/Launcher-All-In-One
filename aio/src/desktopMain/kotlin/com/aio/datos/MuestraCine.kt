@@ -458,6 +458,14 @@ class MotorCineMuestra(
 
     override fun indicarMantener(m: com.aio.entrada.Mantenido?) { mantenidoIndicado = m }
 
+    private var volumen = 1f
+    override fun cambiarVolumen(paso: Int): Float? {
+        if (navegacionReproductor == null) return null
+        volumen = (volumen + 0.05f * paso).coerceIn(0f, 2f)
+        pedidos += "volumen:${Math.round(volumen * 100)}"
+        return volumen
+    }
+
     override fun ordenReproductor(orden: OrdenReproductor): Boolean {
         pedidos += "orden:$orden"
         when (orden) {

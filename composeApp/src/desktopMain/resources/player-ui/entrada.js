@@ -97,7 +97,7 @@ const Entrada = (() => {
     }
   };
   al("boton", m => { boton(m.b, m.f); if (manteniendo) manteniendo.delControl = true; });
-  al("orden", m => { if (m.o === "atras") atras(); else if (m.o === "opciones") Ventanita.alternar(); });
+  al("orden", m => { if (m.o === "atras") atras(); else if (m.o === "opciones") Ventanita.alternar(); else if (m.o === "volumen") volumen.cambiar(0.05 * m.d); });
 
   // los subtítulos suben con los controles (1) y con el panel de abajo (2)
   let nivel = 0;
@@ -121,7 +121,7 @@ const Entrada = (() => {
   al("mantener", pintarCirculo);
 
   // ═════════════ El teclado ═════════════
-  const Teclas = { ArrowUp: "Arriba", ArrowDown: "Abajo", ArrowLeft: "Izquierda", ArrowRight: "Derecha", Enter: "A", NumpadEnter: "A", KeyX: "X", KeyF: "Y", KeyQ: "LB", KeyE: "RB", PageUp: "LT", PageDown: "RT" };
+  const Teclas = { ArrowUp: "Arriba", ArrowDown: "Abajo", ArrowLeft: "Izquierda", ArrowRight: "Derecha", Enter: "A", NumpadEnter: "A", KeyX: "X", KeyF: "Y", KeyQ: "LB", KeyE: "RB", PageUp: "LT", PageDown: "RT", KeyV: "Vista" };
   // Esc y Retroceso mantenidos salen; P mantenida pasa a imagen en imagen y de vuelta
   let sostenida = null;
   const sostener = (tecla, etiqueta, ms, hacer, toque) => {

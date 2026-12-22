@@ -204,6 +204,15 @@ interface MotorCine {
      */
     fun indicarMantener(m: com.aio.entrada.Mantenido?) = Unit
 
+    /** Dónde está en el monitor la ventana pequeña de la imagen en imagen (null: no hay). */
+    val ventanita: java.awt.Rectangle? get() = null
+
+    /**
+     * Sube (1) o baja (−1) un paso el volumen de la película abierta y devuelve en cuánto queda (1 = 100 %); null si no hay.
+     * A pantalla completa el nivel lo dibuja la interfaz del reproductor, arriba a la derecha.
+     */
+    fun cambiarVolumen(paso: Int): Float? = null
+
     /** Pausa la película o serie; true si estaba sonando y se pausó. */
     fun pausarReproduccion(): Boolean = false
 

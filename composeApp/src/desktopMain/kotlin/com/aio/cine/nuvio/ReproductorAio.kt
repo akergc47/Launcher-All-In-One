@@ -79,6 +79,19 @@ internal object ReproductorAio {
     /** Una orden: «atras» (un toque de B) u «opciones» (las de la ventanita). */
     fun ordenar(o: String) = mensaje(buildJsonObject { put("t", "orden"); put("o", o) })
 
+    /** Sube o baja el volumen un paso (la página lo cambia y muestra el nivel); devuelve en cuánto queda, null sin reproductor. */
+    fun cambiarVolumen(paso: Int): Float? {
+        val antes = control?.nivelDeVolumen ?: return null
+        mensaje(buildJsonObject { put("t", "orden"); put("o", "volumen"); put("d", paso) })
+        return volumenSiguiente(antes, paso)
+    }
+
+    /** De 5 en 5 % hasta 200 %, con un descanso en 100 % (igual que `volumen.cambiar` de la página). */
+    fun volumenSiguiente(antes: Float, paso: Int): Float {
+        val n = Math.round((antes + 0.05f * paso) * 100) / 100f
+        return if (antes < 1f && n > 1f) 1f else n.coerceIn(0f, 2f)
+    }
+
     /** El círculo de «mantener»: [Mantenido.desdeMs] es su id (la página arranca el círculo una vez por id). */
     fun mensajeMantener(m: com.aio.entrada.Mantenido?, ahora: Long = System.currentTimeMillis()): JsonObject = buildJsonObject {
         put("t", "mantener")

@@ -210,7 +210,7 @@ fun main(args: Array<String>) {
                             val musica = remember { com.aio.musica.motor.MotorMusicaReal(com.aio.musica.motor.ReproductorMpv(::rutaLibmpvAio)) }
                             AppAio(
                                 cine = cine, abrirEnlace = ::abrirEnNavegador, musica = musica,
-                                rutaLibmpv = ::rutaLibmpvAio, version = com.nuvio.app.core.build.AppVersionConfig.DESKTOP_VERSION_NAME,
+                                rutaLibmpv = ::rutaLibmpvAio,
                                 alCerrarAio = closeApplication,
                             )
                         }

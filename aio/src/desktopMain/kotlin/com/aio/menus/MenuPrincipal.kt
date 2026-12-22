@@ -58,7 +58,7 @@ import com.aio.ui.texto
  * Picture): una barra de 340 que entra desde la izquierda sobre AIO oscurecida, con tu nombre, las secciones, Buscar,
  * Notificaciones, Configuración, Controles y Energía, y abajo la hora y la batería. Es la única forma de cambiar de
  * sección (no hay barra arriba). Se abre con Guía, con Menú (≡) solo, con la tecla Inicio o con el acceso de abajo a la
- * izquierda. Buscar, Configuración y Energía abren un menú al lado; lo que apaga, reinicia o cierra se confirma
+ * izquierda. Juegos (Biblioteca, Descubrir y Descargas), Buscar, Configuración y Energía abren un menú al lado; lo que apaga, reinicia o cierra se confirma
  * eligiéndolo otra vez.
  */
 
@@ -73,6 +73,8 @@ class EntradaPrincipal(
     val sub: List<EntradaPrincipal>? = null,
     val confirmar: String? = null,
     val insignia: Int = 0,
+    /** Con cuál de [sub] enfocada se abre su menú (donde ya estás). */
+    val subInicial: Int = 0,
     val accion: () -> Unit = {},
 )
 
@@ -97,7 +99,7 @@ private fun EstadoMenuPrincipal.elegir(e: EntradaPrincipal, indice: Int, esSub: 
     if (!esSub && e.sub != null) {
         foco = indice
         abierto = if (abierto == indice) null else indice
-        subFoco = 0
+        subFoco = e.subInicial
         confirmando = null
         return
     }
@@ -279,7 +281,7 @@ fun ManejarMenuPrincipal(entradas: List<EntradaPrincipal>, estado: EstadoMenuPri
             }
             Boton.Derecha -> if (sub == null && entradas.getOrNull(estado.foco)?.sub != null) {
                 estado.abierto = estado.foco
-                estado.subFoco = 0
+                estado.subFoco = entradas[estado.foco].subInicial
                 com.aio.ui.SonidosNavegacion.mover()
             }
             Boton.Izquierda -> if (sub != null) { estado.abierto = null; estado.confirmando = null }

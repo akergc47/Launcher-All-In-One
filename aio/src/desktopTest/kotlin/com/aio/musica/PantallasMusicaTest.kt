@@ -27,7 +27,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.assertFalse
 
-/** Lo que hacen las pantallas de Música: clic derecho, renombrar, porcentaje de descarga, menú del control, mini y «Última canción». */
+/** Lo que hacen las pantallas de Música: clic derecho, renombrar, porcentaje de descarga, menú del control, mini. */
 class PantallasMusicaTest {
     private class Prueba(val motor: MotorMusicaMuestra, val estado: EstadoMusica, val d: Despachador, val escena: ImageComposeScene, val registro: RegistroMedidas) {
         fun boton(b: Boton) {
@@ -99,14 +99,5 @@ class PantallasMusicaTest {
         assertTrue(OpcionMenuMusica.Renombrar in ops && OpcionMenuMusica.BorrarPlaylist in ops, "$ops")
         val ajena = opcionesMenu(ObjetivoMenu.Lista(tarjeta, editable = false), false)
         assertFalse(OpcionMenuMusica.Renombrar in ajena || OpcionMenuMusica.BorrarPlaylist in ajena, "$ajena")
-    }
-
-    @Test fun laUltimaCancionDelInicioSaleDelReproductorYSinCancionNoHayNada() {
-        assertNull(com.aio.app.ultimaCancionReal(VistaReproduccion()))
-        val c = MuestraMusica.album[0]
-        val u = assertNotNull(com.aio.app.ultimaCancionReal(VistaReproduccion(actual = c, estado = EstadoSonido.EnPausa, posicionMs = 102_000, duracionMs = 238_000)))
-        assertEquals(c.titulo, u.titulo)
-        assertEquals("1:42 de 3:58", u.posicion)
-        assertTrue(u.progreso in 0.42f..0.44f)
     }
 }

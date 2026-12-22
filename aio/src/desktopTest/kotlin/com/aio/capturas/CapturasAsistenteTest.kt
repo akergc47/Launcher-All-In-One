@@ -199,8 +199,4 @@ class CapturasAsistenteTest {
             com.aio.configuracion.PaginaRespaldo(DatosRespaldo("Listo: AIO-respaldo-2026-12-15.zip · 142 archivos · 3.2 MB", false))
         }
     }
-
-    @Test fun acercaDe() = capturar("App_Ajustes_AcercaDe", 1440, 810) {
-        MarcoEn(PaginaAjustes.AcercaDe) { com.aio.configuracion.PaginaAcercaDe("0.1.0", "https://github.com/akergc47/Launcher-All-In-One") }
-    }
 }

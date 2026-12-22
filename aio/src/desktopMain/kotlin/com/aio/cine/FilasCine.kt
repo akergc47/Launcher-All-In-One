@@ -238,7 +238,7 @@ internal fun Modifier.alPasarRaton(alEntrar: () -> Unit): Modifier {
 internal fun Modifier.controlRaton(foco: EnfoqueFilas, fila: String, i: Int, alElegir: () -> Unit): Modifier {
     val elegir by rememberUpdatedState(alElegir)
     return this.alPasarRaton { if (!foco.esta(fila, i)) { foco.enfocar(fila, i, raton = true); SonidosNavegacion.mover() } }
-        .clickable(remember { MutableInteractionSource() }, null) { foco.enfocar(fila, i, raton = true); SonidosNavegacion.elegirSuave(); elegir() }
+        .clickable(remember { MutableInteractionSource() }, null) { foco.enfocar(fila, i, raton = true); SonidosNavegacion.elegir(); elegir() }
 }
 
 /**

@@ -98,7 +98,7 @@ fun PanelBusqueda(nav: NavegacionAjustes, resultados: List<ResultadoBusqueda>, s
                     textStyle = texto(16.sp, color = Color.Transparent),
                     cursorBrush = SolidColor(AioColores.Texto),
                     modifier = Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, arriba = 0.dp, abajo = 0.dp)
-                        .marcarCampoDeTexto().then(campo.modificador).focusRequester(pedir)
+                        .marcarCampoDeTexto(escSigue = true).then(campo.modificador).focusRequester(pedir)
                         .onPreviewKeyEvent { ev ->
                             if (ev.type != KeyEventType.KeyDown) false
                             else when (ev.key) {

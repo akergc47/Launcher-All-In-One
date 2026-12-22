@@ -190,7 +190,7 @@ private fun VentanaImportar(motor: MotorCine, estado: EstadoCine, mapa: MapaEnfo
                 onValueChange = { estado.importarColecciones = it },
                 textStyle = estilo.copy(color = Color.Transparent),
                 cursorBrush = SolidColor(AioColores.Texto),
-                modifier = Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, arriba = 0.dp, abajo = 0.dp).marcarCampoDeTexto().focusRequester(pedir),
+                modifier = Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, arriba = 0.dp, abajo = 0.dp).marcarCampoDeTexto(variasLineas = true).focusRequester(pedir),
             )
         }
         if (r?.valido == true) Aviso(

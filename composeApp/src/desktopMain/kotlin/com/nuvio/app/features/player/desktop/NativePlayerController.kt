@@ -774,6 +774,9 @@ internal class NativePlayerController(
         DesktopPlayerPictureInPicture.toggle()
     }
 
+    /** AIO: el volumen de ahora (1 = 100 %, hasta 2). */
+    val nivelDeVolumen: Float get() = currentVolumeLevel
+
     override fun adjustVolumeBy(deltaFraction: Float): Boolean {
         adjustFallbackVolume(deltaFraction * 100f)
         return true

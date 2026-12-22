@@ -54,6 +54,9 @@ class EstadoAio(val persistir: Boolean = true) {
     /** El Inicio Carrusel: enfoque en los botones, panel de filtros y filtros puestos (mientras AIO está abierto). */
     val carrusel = com.aio.inicio.EstadoCarrusel()
 
+    /** Los motores de Juegos que usa AppAio en una prueba que pone sus propios juegos (null: los suyos). */
+    internal var motoresDePrueba: MotoresJuegos? = null
+
     /** Abre Configuración en [pagina]; con [ajuste], ese control enfocado y resaltado un momento. */
     fun abrirConfiguracion(pagina: PaginaAjustes, nivel: NivelAjustes = NivelAjustes.Paginas, ajuste: String? = null) {
         ajustes.cerrarBusqueda()
@@ -80,6 +83,23 @@ class EstadoAio(val persistir: Boolean = true) {
     fun abrirMenuLateral() {
         centroAvisos = false
         menuPrincipal = true
+    }
+
+    /** El Inicio y la Biblioteca se están deslizando uno por el otro (ver DeslizarInicioYBiblioteca). */
+    var deslizando by mutableStateOf(false)
+
+    /** ↓ más allá de los botones del Inicio: la Biblioteca sube a ocupar su lugar, con el enfoque en su primer juego. */
+    fun bajarABiblioteca(juegos: com.aio.juegos.EstadoJuegos) {
+        juegos.abrirPestana(com.aio.juegos.PestanaJuegos.Biblioteca)
+        juegos.enfocarPrimero = true
+        deslizando = true
+        seccion = Seccion.Juegos
+    }
+
+    /** ↑ en lo más alto de la Biblioteca: vuelve el Inicio, como se dejó. */
+    fun subirAInicio() {
+        deslizando = true
+        seccion = Seccion.Inicio
     }
 
     // ───────────── Guardado ─────────────

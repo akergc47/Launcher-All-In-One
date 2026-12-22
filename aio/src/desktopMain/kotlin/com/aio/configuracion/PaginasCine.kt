@@ -75,7 +75,7 @@ fun iconoDe(p: PaginaCine): ImageVector = when (p) {
     PaginaCine.Reproduccion, PaginaCine.Reproductor, PaginaCine.Fuentes, PaginaCine.Siguiente, PaginaCine.Segmentos,
     PaginaCine.Interfaz, PaginaCine.Audio, PaginaCine.Subtitulos, PaginaCine.Video, PaginaCine.Bufer, PaginaCine.P2p,
     -> AioIconos.Reproducir
-    PaginaCine.Contenido, PaginaCine.Complementos, PaginaCine.Plugins, PaginaCine.Servidores -> AioIconos.Complemento
+    PaginaCine.Contenido, PaginaCine.Complementos, PaginaCine.Plugins -> AioIconos.Complemento
     PaginaCine.Integraciones, PaginaCine.Tmdb, PaginaCine.MdbList, PaginaCine.Debrid, PaginaCine.Usenet -> AioIconos.Enlace
     PaginaCine.Seguimiento -> AioIconos.Ojo
     PaginaCine.Diseno, PaginaCine.Inicio, PaginaCine.Meta, PaginaCine.SeguirViendo, PaginaCine.Poster, PaginaCine.Streams,
@@ -83,7 +83,6 @@ fun iconoDe(p: PaginaCine): ImageVector = when (p) {
     -> AioIconos.Biblioteca
     PaginaCine.Notificaciones -> AioIconos.Campana
     PaginaCine.Avanzado -> AioIconos.i035
-    PaginaCine.AcercaDe -> AioIconos.Info
 }
 
 /** El título de la página: nombre a la izquierda y «Configuración › Cine» a la derecha. */

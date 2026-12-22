@@ -24,7 +24,6 @@ import com.aio.cine.FilaVarias
 import com.aio.cine.GrupoCineAjustes
 import com.aio.cine.PaginaCine
 import com.aio.cine.ServiciosCine
-import com.nuvio.app.core.build.AppVersionConfig
 import com.nuvio.app.core.poster.CustomPosterScreen
 import com.nuvio.app.core.poster.CustomPosterUrlRepository
 import com.nuvio.app.features.addons.AddonRepository
@@ -112,7 +111,6 @@ import kotlinx.coroutines.launch
  */
 internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
     private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val servidores = ServidoresCineNuvio(alcance) { servicios() }
 
     // ── Debrid con código ──
     private var debridCodigo by mutableStateOf<CodigoDebrid?>(null)
@@ -164,7 +162,6 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
         PaginaCine.P2p -> p2p()
         PaginaCine.Complementos -> complementos()
         PaginaCine.Plugins -> plugins()
-        PaginaCine.Servidores -> servidores.pagina()
         PaginaCine.Tmdb -> tmdb()
         PaginaCine.MdbList -> mdblist()
         PaginaCine.Debrid -> debrid()
@@ -193,7 +190,6 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
             ),
         )
         PaginaCine.Avanzado -> avanzado()
-        PaginaCine.AcercaDe -> acercaDe()
     }
 
     // ───────────── Ayudas ─────────────
@@ -1123,30 +1119,6 @@ internal class AjustesCineNuvio(private val servicios: () -> ServiciosCine) {
                     opengl, !DesktopRendererSettings.isExternallyControlled) { DesktopRendererSettings.setUseOpenGl(it); opengl = it },
             ),
             grupo("Caché", filaCacheSeguir(), filaCacheP2p()),
-        )
-    }
-
-    @Composable
-    private fun acercaDe(): List<GrupoCineAjustes> {
-        fun enlace(clave: String, nombre: String, explicacion: String, url: String) =
-            FilaBoton(clave, nombre, explicacion, "Abrir") { servicios().abrirEnlace(url) }
-        return listOf(
-            grupo(
-                "Acerca de",
-                FilaDato("version", "Nuvio dentro de AIO", "El motor de Cine", AppVersionConfig.VERSION_NAME),
-                FilaDato("actualizar", "Actualizaciones", "Llegan con las de AIO."),
-                FilaDato("licencia", "AIO", "AIO se distribuye bajo GPL-3.0", "GPL-3.0"),
-            ),
-            grupo(
-                "Licencias y atribuciones",
-                enlace("l:nuvio", "Nuvio", "Software libre (GPL-3.0)", "https://github.com/NuvioMedia/NuvioDesktop"),
-                enlace("l:tmdb", "TMDB", "Este producto usa la API de TMDB pero no está avalado ni certificado por TMDB.", "https://www.themoviedb.org"),
-                enlace("l:trakt", "Trakt", "Seguimiento de lo que ves", "https://trakt.tv"),
-                enlace("l:mdblist", "MDBList", "Calificaciones", "https://mdblist.com"),
-                enlace("l:torbox", "TorBox", "Servicio en la nube", "https://torbox.app"),
-                enlace("l:introskip", "AnimeSkip", "Marcas para saltar", "https://anime-skip.com"),
-                enlace("l:mpv", "mpv y FFmpeg", "Reproducción de video", "https://mpv.io"),
-            ),
         )
     }
 }

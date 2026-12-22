@@ -16,7 +16,7 @@ import com.aio.ui.Texto
 import com.aio.ui.texto
 
 /*
- * Sistema y datos (Inicio con Windows, Respaldo) y Acerca de: páginas sin ilustración, con el mismo acomodo que las
+ * Sistema y datos (Inicio con Windows, Respaldo): páginas sin ilustración, con el mismo acomodo que las
  * demás (grupo con título, tarjeta de filas) y solo ajustes y acciones que ya hacen algo.
  */
 
@@ -97,31 +97,4 @@ fun PaginaRespaldo(d: DatosRespaldo, a: AccionesRespaldo = AccionesRespaldo()) {
     }
     if (d.aviso != null) Nota(d.aviso)
     Nota("El respaldo lleva tus claves de servicios: guárdalo como una contraseña. No lleva tus videos de inicio, las portadas bajadas ni la música descargada.")
-}
-
-/**
- * Acerca de AIO: la versión y la página del proyecto. El proyecto es público en GitHub pero todavía no publica versiones
- * (no hay «Releases»), así que no se ofrece «Buscar actualizaciones» y se dice.
- */
-@Composable
-fun PaginaAcercaDe(version: String, enlaceProyecto: String, alAbrirLicencia: () -> Unit = {}, alAbrirProyecto: () -> Unit = {}) {
-    Grupo("AIO") {
-        FilaAjuste(AioIconos.Info, "Versión instalada", "AIO todavía no revisa versiones nuevas: el proyecto aún no publica versiones que bajar", linea = true) {
-            Texto(version, texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
-        }
-        FilaAjuste(
-            AioIconos.Enlace, "Página del proyecto", enlaceProyecto, linea = true,
-            Modifier.accion("abrirProyecto", 12.dp, alElegir = alAbrirProyecto),
-        ) {
-            Texto("Abrir", texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
-            AioIcono(AioIconos.i043, AioColores.Apagado, 18.dp)
-        }
-        FilaAjuste(
-            AioIconos.Info, "Licencia", "AIO se distribuye bajo GPL-3.0", linea = false,
-            Modifier.accion("licencia", 12.dp, alElegir = alAbrirLicencia),
-        ) {
-            Texto("GPL-3.0", texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
-            AioIcono(AioIconos.i043, AioColores.Apagado, 18.dp)
-        }
-    }
 }

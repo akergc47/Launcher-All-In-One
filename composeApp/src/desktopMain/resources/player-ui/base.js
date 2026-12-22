@@ -258,9 +258,9 @@ const AIO = (() => {
     mostrar() {
       const v = $("volumen"), p = Math.round(volumen.nivel * 100);
       v.innerHTML = `${icono(p === 0 ? "mudo" : "bocina")}<span class="riel"><i style="width:${Math.min(100, p)}%"></i>${p > 100 ? `<b style="width:${p - 100}%"></b>` : ""}</span><span class="n">${p}</span>`;
-      v.classList.add("visible");
+      v.classList.add("visible"); raiz.classList.add("con-volumen");
       window.clearTimeout(relojVolumen);
-      relojVolumen = window.setTimeout(() => v.classList.remove("visible"), 1800);
+      relojVolumen = window.setTimeout(() => { v.classList.remove("visible"); raiz.classList.remove("con-volumen"); }, 1800);
     },
   };
 

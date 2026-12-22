@@ -44,7 +44,7 @@ import kotlinx.coroutines.delay
  * lleva su círculo de progreso (CapaMantener) y, mientras se mantiene, no dispara nada más. B mantenido para salir del
  * reproductor de Cine vive en el propio reproductor (PantallaCine.kt).
  *
- * - L3 / M: abre y cierra el mini reproductor de Música en toda la app. Sin nada cargado en Música, avisa (Sistema).
+ * - L3 / M: despliega y guarda el mini reproductor de Música en toda la app. Sin nada cargado en Música, avisa (Sistema).
  * - R3 / P: en el reproductor de Cine lo pasa a imagen en imagen; con la imagen en imagen puesta, desde cualquier lugar
  *   de AIO vuelve al reproductor. Lo hace [MotorCine.alternarImagenEnImagen], el único punto de la imagen en imagen.
  *   Un toque (sin mantener) con la ventanita puesta abre sus opciones: pantalla completa, cerrar y cambiarla de esquina;
@@ -78,7 +78,7 @@ internal fun AtajosMantenidos(
         val quitar = despachador.mantenedor.registrar(
             ReglaMantener(
                 Boton.L3, TiemposMantener.Atajo,
-                etiqueta = { if (estadoMusica.miniAbierto) "Cerrar el mini reproductor" else "Mini reproductor de Música" },
+                etiqueta = { if (estadoMusica.miniAbierto) "Guardar el mini reproductor" else "Mini reproductor" },
                 alActivar = {
                     if (estadoMusica.alternarMini(hayCancion())) {
                         // al abrirlo se queda con el control: lo que estuviera abierto encima se cierra
@@ -94,7 +94,7 @@ internal fun AtajosMantenidos(
         onDispose { quitar() }
     }
 
-    // el mini reproductor se quita solo donde no puede estar: con el menú lateral, el centro de notificaciones o el
+    // el mini reproductor se guarda solo (queda su etiqueta) donde no puede estar desplegado: con el menú lateral, el centro de notificaciones o el
     // asistente abiertos (tienen su propio enfoque) y con una película a pantalla completa (quedaría debajo del video)
     val estorba = estado.menuPrincipal || estado.centroAvisos || estado.asistente || viendoPelicula(estado, estadoCine)
     LaunchedEffect(estorba) { if (estorba) estadoMusica.cerrarMini() }

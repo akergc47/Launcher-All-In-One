@@ -51,7 +51,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aio.datos.DatosInicio
 import com.aio.datos.EstiloFiltro
 import com.aio.datos.GrupoFiltro
 import com.aio.datos.JuegoCarrusel
@@ -82,10 +81,8 @@ import com.aio.ui.Kbd
 import com.aio.ui.LocalAioTema
 import com.aio.ui.LocalFondoCompartido
 import com.aio.ui.LocalSombraTexto
-import com.aio.ui.MiniaturaVideo
 import com.aio.ui.Sombra
 import com.aio.ui.Texto
-import com.aio.ui.Vidrio
 import com.aio.ui.absolutoCss
 import com.aio.ui.contornoCss
 import com.aio.ui.degradadoLinealCss
@@ -130,8 +127,6 @@ class AccionesCarrusel(
     val alAplicar: () -> Unit = {},
     /** La rueda del mouse sobre el carrusel: −1 a la izquierda, 1 a la derecha. */
     val alRueda: (Int) -> Unit = {},
-    /** El botón de la tarjeta «Última canción»: pausar o seguir. */
-    val alMusica: () -> Unit = {},
 )
 
 /** Hasta dónde quedan las portadas de los lados: más allá de ±8 del enfoque no se componen (no se ven). */
@@ -141,7 +136,7 @@ private const val Alcance = 8
  * Inicio · Carrusel. Ilustración: diseno/ilustraciones/InicioCarrusel.dc.html, sin la barra de arriba (todo sube 50 y,
  * en pantallas más altas que 810, el carrusel y su ficha se centran). Portadas grandes en carrusel con reflejo (las de
  * los lados más chicas y oscuras), el enfocado al centro con su brillo que pasa y la barra de «listo para jugar»;
- * «Seguir viendo» y «Última canción» arriba a la izquierda; a la derecha, la serie que está por estrenarse ([aviso]). El panel de filtros de la derecha está escondido hasta que se
+ * arriba a la derecha, la serie que está por estrenarse ([aviso]). El panel de filtros de la derecha está escondido hasta que se
  * pulsa el botón de filtro; mientras está abierto el carrusel se corre a la izquierda.
  *
  * Fluidez: el carrusel se desliza a su lugar con un resorte (también al mantener una dirección); la posición se lee
@@ -153,7 +148,6 @@ private const val Alcance = 8
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun InicioCarrusel(
-    datos: DatosInicio,
     juegos: List<JuegoCarrusel>,
     enfocado: Int,
     filtros: List<GrupoFiltro>,
@@ -223,18 +217,6 @@ fun InicioCarrusel(
                         ZonaCarrusel.Juegos -> if (aviso != null) PistasInicioConAviso else PistasInicio
                     }
                     pistas.forEach { p -> PistaCarrusel(p) }
-                }
-                ColumnaCss(Modifier.absolutoCss(izquierda = 32.dp, arriba = 78.dp - quitado, ancho = 330.dp), separacion = 10.dp) {
-                    datos.seguirViendo?.let { s ->
-                        TarjetaCarrusel("SEGUIR VIENDO · CINE", s.titulo, "${s.episodio} · ${s.falta}", sonando = false) {
-                            MiniaturaVideo(s.color, s.progreso, ancho = 96.dp, alto = 54.dp)
-                        }
-                    }
-                    datos.ultimaCancion?.let { c ->
-                        TarjetaCarrusel("ÚLTIMA CANCIÓN · MÚSICA", c.titulo, "${c.artista} · ${c.posicion}", c.sonando, acciones.alMusica) {
-                            Box(Modifier.size(54.dp).clip(RoundedCornerShape(10.dp)).background(c.color))
-                        }
-                    }
                 }
                 // el panel de filtros ocupa ese lugar
                 if (aviso != null && !estado.panelAbierto) {
@@ -504,33 +486,6 @@ private fun FichaCarrusel(j: JuegoCarrusel?, estado: EstadoCarrusel, acciones: A
                 Modifier.anillo(AccionCarrusel.Favorito, 12.dp).tocar(AccionCarrusel.Favorito, acciones.alFavorito),
                 color = if (fav) AioColores.Rojo else AioColores.TextoSecundario,
                 fondo = AioColores.Boton,
-            )
-        }
-    }
-}
-
-/** Tarjeta de vidrio de arriba a la izquierda (330 de ancho, radio 16, relleno 10 12 10 10). [alBoton]: el botón redondo. */
-@Composable
-private fun TarjetaCarrusel(
-    etiqueta: String,
-    titulo: String,
-    detalle: String,
-    sonando: Boolean,
-    alBoton: (() -> Unit)? = null,
-    imagen: @Composable () -> Unit,
-) {
-    Vidrio(Modifier.width(330.dp), radio = 16.dp, colorFondo = Color(0xFF141821).copy(alpha = 0.45f), capas = false) {
-        FilaCss(Modifier.fillMaxWidth().padding(start = 10.dp, top = 10.dp, end = 12.dp, bottom = 10.dp), separacion = 14.dp) {
-            imagen()
-            ColumnaCss(Modifier.pesoCss(), separacion = 3.dp) {
-                Texto(etiqueta, texto(11.sp, FontWeight.ExtraBold, AioColores.TextoVidrio, espaciado = 0.5.sp), sinCorte = true)
-                Texto(titulo, texto(15.sp, FontWeight.Bold), lineas = 1)
-                Texto(detalle, texto(12.sp, color = AioColores.TextoVidrio), lineas = 1)
-            }
-            BotonIcono(
-                if (sonando) AioIconos.Pausa else AioIconos.Jugar,
-                if (alBoton != null) Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = alBoton) else Modifier,
-                color = Color.White, fondo = Color.White.copy(alpha = 0.18f), redondo = true, tamanoIcono = 16.dp,
             )
         }
     }

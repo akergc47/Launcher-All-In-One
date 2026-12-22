@@ -4,17 +4,8 @@ import com.aio.datos.JuegoCarrusel
 import com.aio.juegos.JuegoBiblioteca
 
 /*
- * Lo que muestra el Inicio (el Carrusel) con la biblioteca de verdad: los últimos juegos y la canción del reproductor.
+ * Lo que muestra el Inicio (el Carrusel) con la biblioteca de verdad: los últimos juegos.
  */
-
-/** «Última canción» del Inicio: la que está en el reproductor (sonando o en pausa); sin ninguna, no hay tarjeta. */
-internal fun ultimaCancionReal(v: com.aio.musica.VistaReproduccion): com.aio.datos.UltimaCancion? {
-    val c = v.actual ?: return null
-    return com.aio.datos.UltimaCancion(
-        c.titulo, c.artista, "${com.aio.musica.formatoTiempo(v.posicionMs)} de ${com.aio.musica.formatoTiempo(v.duracionMs)}",
-        com.aio.musica.colorMusica(c.id, c.color), v.progreso, sonando = v.sonando,
-    )
-}
 
 /**
  * Los juegos del Carrusel: los de la biblioteca con los filtros y el orden del panel (de fábrica, todos, los que abriste

@@ -217,7 +217,7 @@ private fun CuerpoFicha(c: ContextoCine, p: PantallaCine.Ficha, f: FichaCine, fo
     ManejarFilas(foco, activa = menu == null, alElegir = ::elegir) { e ->
         if (e.tipo != TipoEvento.Pulsar) return@ManejarFilas false
         when (e.boton) {
-            Boton.X -> { menu = opciones(); if (menu != null) SonidosNavegacion.elegirSuave(); true }
+            Boton.X -> { menu = opciones(); if (menu != null) SonidosNavegacion.elegir(); true }
             Boton.Y -> f.trailers.firstOrNull()?.let { c.motor.reproducirTrailer(it); true } ?: false
             Boton.LB, Boton.RB -> {
                 // con los episodios enfocados: la temporada de antes o la que sigue
@@ -489,7 +489,7 @@ private fun TiraFicha(fila: String, cantidad: Int, ancho: Dp, alto: Dp, foco: En
     val i = foco.indice(fila)
     TiraCine(
         anchos, i, alto, separacion = separacion, margen = margen, aire = 28.tv,
-        alTocar = { k -> if (foco.esta(fila, k)) { SonidosNavegacion.elegirSuave(); alElegir(k) } else { foco.enfocar(fila, k); SonidosNavegacion.mover() } },
+        alTocar = { k -> if (foco.esta(fila, k)) { SonidosNavegacion.elegir(); alElegir(k) } else { foco.enfocar(fila, k); SonidosNavegacion.mover() } },
         alPasar = { d -> foco.enfocar(fila, (i + d).coerceIn(0, cantidad - 1)); SonidosNavegacion.mover() },
     ) { k, _ -> tarjeta(k) }
 }

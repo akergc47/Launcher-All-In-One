@@ -49,9 +49,9 @@ class MapaEnfoque {
     /** ¿Hay algo que enfocar? */
     val vacio: Boolean get() = lugares.isEmpty()
 
-    /** Enfoca el control de más arriba (y de más a la izquierda en esa altura). false: no hay ninguno. */
-    fun enfocarPrimero(): Boolean {
-        val primero = lugares.entries.minWithOrNull(compareBy<Map.Entry<Any, Lugar>>({ Math.round(it.value.rect.top / 4f) }, { it.value.rect.left }))
+    /** Enfoca el control de más arriba (y de más a la izquierda en esa altura) de los que cumplan [cuales]. false: no hay ninguno. */
+    fun enfocarPrimero(cuales: (Any) -> Boolean = { true }): Boolean {
+        val primero = lugares.entries.filter { cuales(it.key) }.minWithOrNull(compareBy<Map.Entry<Any, Lugar>>({ Math.round(it.value.rect.top / 4f) }, { it.value.rect.left }))
             ?: return false
         enfocado = primero.key
         return true

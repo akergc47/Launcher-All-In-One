@@ -74,7 +74,7 @@ internal fun BibliotecaCine(c: ContextoCine, foco: EnfoqueFilas) {
         if (e.tipo != TipoEvento.Pulsar) return@ManejarFilas false
         val fila = foco.fila ?: ""
         when (e.boton) {
-            Boton.X -> titulo(fila, foco.indice(fila))?.let { t -> menu = menuDeBiblioteca(c, t, v); SonidosNavegacion.elegirSuave(); true } ?: false
+            Boton.X -> titulo(fila, foco.indice(fila))?.let { t -> menu = menuDeBiblioteca(c, t, v); SonidosNavegacion.elegir(); true } ?: false
             // más abajo en la rejilla, B vuelve a la primera fila; ahí, el menú lateral
             Boton.B -> if (fila.startsWith(FilaBiblioteca) && (foco.indice(fila) >= columnas || fila != "${FilaBiblioteca}0")) { foco.enfocar("${FilaBiblioteca}0", 0); true } else false
             else -> false

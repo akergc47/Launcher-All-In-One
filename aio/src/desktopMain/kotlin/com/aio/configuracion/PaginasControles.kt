@@ -168,7 +168,8 @@ private fun GrupoBotones(d: DatosControles, a: AccionesControles) {
         FilaBotonControl("btn:Y", kbdDe(d, Boton.Y), "Buscar", true, if (cambiar) ({ a.alCambiarBoton(Boton.Y) }) else null, d.esperando == Boton.Y)
         FilaBotonControl("btn:LR", GlifosBotones.etiqueta("LT · RT", f), "Pestaña anterior / siguiente", true, null)
         FilaBotonControl("btn:G", GlifosBotones.etiqueta("Guía · Menú", f), "Menú lateral (también la tecla Inicio)", true, null)
-        FilaBotonControl("btn:L3", "Mantener " + GlifosBotones.etiqueta("L3", f), "Mini reproductor de Música (también M mantenida)", true, null)
+        FilaBotonControl("btn:L3", "Mantener " + GlifosBotones.etiqueta("L3", f), "Desplegar o guardar el mini reproductor (también M mantenida)", true, null)
+        FilaBotonControl("btn:Vista", "Mantener " + GlifosBotones.etiqueta("Vista", f) + " y ↑ ↓", "Subir y bajar el volumen (también las teclas + y −)", true, null)
         FilaBotonControl("btn:B3", "Mantener " + kbdDe(d, Boton.B), "Salir de una película en Cine (un toque solo cierra paneles)", d.conImagenEnImagen, null)
         if (d.conImagenEnImagen) FilaBotonControl("btn:R3", "Mantener " + GlifosBotones.etiqueta("R3", f), "Imagen en imagen de Cine; mantenido de nuevo, vuelve (también P)", false, null)
     }

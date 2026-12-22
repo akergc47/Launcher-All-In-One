@@ -189,10 +189,10 @@ internal fun CalendarioCinePantalla(c: ContextoCine, foco: EnfoqueFilas) {
             Boton.B -> if (ev.tipo == TipoEvento.Pulsar && fila == FilasCalendario.Panel) { ponerDia(dia); true } else false
             Boton.X -> if (ev.tipo == TipoEvento.Pulsar && fila != FilaPestanas) {
                 val x = lista.getOrNull(foco.indice(FilasCalendario.Panel)).takeIf { fila == FilasCalendario.Panel }
-                if (x != null) { menu = menuDeTitulo(c, tituloDe(x)); SonidosNavegacion.elegirSuave() } else { filtrar(1); SonidosNavegacion.mover() }
+                if (x != null) { menu = menuDeTitulo(c, tituloDe(x)); SonidosNavegacion.elegir() } else { filtrar(1); SonidosNavegacion.mover() }
                 true
             } else false
-            Boton.Y -> if (ev.tipo == TipoEvento.Pulsar) { ponerDia(hoy); SonidosNavegacion.elegirSuave(); true } else false
+            Boton.Y -> if (ev.tipo == TipoEvento.Pulsar) { ponerDia(hoy); SonidosNavegacion.elegir(); true } else false
             Boton.LB, Boton.RB -> { if (fila != FilaPestanas && cambiarMes(if (ev.boton == Boton.LB) -1 else 1)) SonidosNavegacion.mover(); true }
             else -> false
         }

@@ -255,6 +255,14 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
     LaunchedEffect(estado.pedirBusqueda, estado.pestana) {
         if (estado.pedirBusqueda && libre) { mapa.enfocado = "buscar"; estado.pedirBusqueda = false }
     }
+    // desde el Inicio (↓ más allá de Jugar): el enfoque va al primer juego; mientras carga la biblioteca se espera un poco
+    LaunchedEffect(estado.enfocarPrimero) {
+        if (!estado.enfocarPrimero) return@LaunchedEffect
+        var listo = false
+        repeat(60) { if (!listo && mapa.enfocado == null) { androidx.compose.runtime.withFrameNanos { }; listo = mapa.enfocarPrimero { it is String && it.startsWith("juego:") } } }
+        if (!listo && mapa.enfocado == null) mapa.enfocarPrimero()
+        estado.enfocarPrimero = false
+    }
     // al pasar de juego en su página, la lista de atrás sigue al juego que se ve (al volver con B está ahí)
     LaunchedEffect(estado.ficha, estado.descarga) {
         val id = estado.ficha ?: estado.descarga ?: return@LaunchedEffect
@@ -271,6 +279,8 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
     ManejarMapa(mapa, activa = libre && !superpuestoDescubrir && !menuBiblioteca) { e ->
         if (e.tipo != TipoEvento.Pulsar) return@ManejarMapa false
         when (e.boton) {
+            // ↑ en lo más alto de la Biblioteca: el Inicio baja otra vez (con un toque nuevo: mantener ↑ se detiene aquí)
+            Boton.Arriba -> if (enBiblioteca && mapa.enfocado != null) { com.aio.ui.SonidosNavegacion.mover(); app.subirAInicio(); true } else false
             Boton.LT -> { estado.moverPestana(-1); true }
             Boton.RT -> { estado.moverPestana(1); true }
             Boton.LB, Boton.RB -> {

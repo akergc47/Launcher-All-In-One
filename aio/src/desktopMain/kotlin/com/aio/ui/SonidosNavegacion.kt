@@ -11,15 +11,14 @@ import kotlin.math.exp
 import kotlin.math.sin
 
 /**
- * Los sonidos al navegar: al mover el enfoque, al elegir (A) y al regresar (B). Suena «Cristal», hecho aquí mismo; si
- * la carpeta Sonidos tiene mover, elegir o atras (en .wav u .ogg), suenan esos. El volumen es el de Configuración › Juegos.
- * Cine elige y regresa con dos sonidos más suaves y graves (también hechos aquí), para que lo que se oiga sea el clic corto
- * al mover el enfoque, como en la app de Apple TV.
+ * Los sonidos al navegar, los mismos en toda AIO (los que estrenó Cine): al mover el enfoque, un clic corto y agudo
+ * («Cristal»); al elegir (A) y al regresar (B), dos más suaves y graves, para que lo que se oiga sea el clic al moverse,
+ * como en la app de Apple TV. Están hechos aquí mismo; si la carpeta Sonidos tiene mover, elegir o atras (en .wav u .ogg),
+ * suenan esos. El volumen es el de Configuración.
  */
 object SonidosNavegacion {
     enum class Momento(val archivo: String, val tono: Double, val suave: Boolean = false) {
-        Mover("mover", 1.0), Elegir("elegir", 1.26), Atras("atras", 0.8),
-        ElegirSuave("elegir", 1.0, suave = true), AtrasSuave("atras", 0.75, suave = true),
+        Mover("mover", 1.0), Elegir("elegir", 1.0, suave = true), Atras("atras", 0.75, suave = true),
     }
 
     /** Lo que decide qué suena (lo pone la app; null: no suena nada, como en las pruebas). */
@@ -35,8 +34,6 @@ object SonidosNavegacion {
     fun mover() = sonar(Momento.Mover)
     fun elegir() = sonar(Momento.Elegir)
     fun atras() = sonar(Momento.Atras)
-    fun elegirSuave() = sonar(Momento.ElegirSuave)
-    fun atrasSuave() = sonar(Momento.AtrasSuave)
 
     /** Cuántas veces se pidió un sonido (lo leen las pruebas: el carrusel y los menús deben pedirlo al moverse). */
     @Volatile var pedidos = 0
@@ -125,7 +122,7 @@ object SonidosNavegacion {
         (0.7 * sin(2 * PI * 1760.0 * tono * t) + 0.3 * sin(2 * PI * 2640.0 * tono * t)) * exp(-t * 38)
     }
 
-    /** El de Cine al elegir y regresar: un tono grave y redondo, a la mitad de fuerza y con la entrada más lenta. */
+    /** El de elegir y regresar: un tono grave y redondo, a la mitad de fuerza y con la entrada más lenta. */
     internal fun suave(tono: Double, volumen: Int): ByteArray = sintetizar(0.11, 0.008, volumen, 0.26) { t ->
         (0.85 * sin(2 * PI * 740.0 * tono * t) + 0.15 * sin(2 * PI * 1110.0 * tono * t)) * exp(-t * 30)
     }

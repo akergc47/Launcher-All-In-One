@@ -20,7 +20,6 @@ enum class GrupoAjustes(val nombre: String, val icono: () -> ImageVector, val de
     Cine("Cine", { AioIconos.Cine }, "Reproductor, fuentes, complementos y servicios de Cine"),
     Cuentas("Cuentas y claves", { AioIconos.Llave }, "Las claves gratis que usan Juegos, Cine y las descargas"),
     SistemaDatos("Sistema y datos", { AioIconos.Carpeta }, "Inicio con Windows, carpetas y respaldo"),
-    AcercaDe("Acerca de", { AioIconos.Info }, "Versión de AIO y página del proyecto"),
 }
 
 /**
@@ -58,7 +57,6 @@ enum class PaginaAjustes(val grupo: GrupoAjustes, val nombre: String, val icono:
     Carpetas(GrupoAjustes.SistemaDatos, "Carpetas y espacio", { AioIconos.Carpeta }),
     Respaldo(GrupoAjustes.SistemaDatos, "Respaldo", { AioIconos.Sincronizar }),
 
-    AcercaDe(GrupoAjustes.AcercaDe, "Acerca de AIO", { AioIconos.Info }),
     ;
 
     companion object {
@@ -178,9 +176,6 @@ val CatalogoAjustes: List<AjusteBuscable> = buildList {
     add(a(PaginaAjustes.Carpetas, "Liberar espacio de portadas", "liberarCache", "borrar caché"))
     add(a(PaginaAjustes.Respaldo, "Guardar un respaldo", "respaldoExportar", "copia de seguridad zip exportar"))
     add(a(PaginaAjustes.Respaldo, "Traer un respaldo", "respaldoImportar", "importar restaurar"))
-    // Acerca de
-    add(a(PaginaAjustes.AcercaDe, "Página del proyecto", "abrirProyecto", "github versión"))
-    add(a(PaginaAjustes.AcercaDe, "Licencia de AIO", "licencia", "gpl gpl-3.0 software libre derechos"))
 }
 
 /** Lo que el buscador reconoce además del nombre de cada página de Cine, para los ajustes que viven en ella. */
@@ -192,7 +187,6 @@ private fun palabrasDe(p: PaginaCine): String = when (p) {
     PaginaCine.Audio -> "retardo retraso sincronizar amplificación amplificar volumen decibeles sonidos fuertes modo noche diálogo voces salida audífonos bluetooth"
     PaginaCine.Video -> "aspecto recortar zoom estirar franjas negras recorte automático frecuencia monitor hz hercios igualar fotogramas fps"
     PaginaCine.Subtitulos -> "estilo tamaño color fondo contorno tipografía letra idioma"
-    PaginaCine.AcercaDe -> "licencia gpl gpl-3.0 software libre"
     else -> ""
 }
 

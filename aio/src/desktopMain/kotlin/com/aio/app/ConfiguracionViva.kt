@@ -57,7 +57,6 @@ internal fun PantallaConfiguracion(
     estadoCine: com.aio.cine.EstadoCine,
     musica: com.aio.musica.MotorMusica?,
     rutaLibmpv: () -> String?,
-    version: String,
     probarVideo: (java.io.File) -> Unit,
 ) {
     val nav = estado.ajustes
@@ -77,7 +76,7 @@ internal fun PantallaConfiguracion(
             MarcoConfiguracion(nav, grupos, busqueda = busqueda, encima = encima, pagina = pagina)
         }
         else MarcoConfiguracion(nav, grupos, busqueda = busqueda) {
-            PaginaViva(nav.pagina, estado, abrirEnlace, motores, cine, musica, rutaLibmpv, version, probarVideo)
+            PaginaViva(nav.pagina, estado, abrirEnlace, motores, cine, musica, rutaLibmpv, probarVideo)
         }
     }
 }
@@ -92,7 +91,6 @@ private fun PaginaViva(
     cine: com.aio.cine.MotorCine?,
     musica: com.aio.musica.MotorMusica?,
     rutaLibmpv: () -> String?,
-    version: String,
     probarVideo: (java.io.File) -> Unit,
 ) {
     when (p.grupo) {
@@ -111,7 +109,6 @@ private fun PaginaViva(
             PaginaAjustes.Carpetas -> PaginaCarpetasViva(estado, motores, musica)
             else -> PaginaRespaldoViva(estado)
         }
-        GrupoAjustes.AcercaDe -> com.aio.configuracion.PaginaAcercaDe(version.ifBlank { "sin número" }, EnlaceProyecto, alAbrirLicencia = { abrirEnlace("$EnlaceProyecto/blob/main/LICENSE") }) { abrirEnlace(EnlaceProyecto) }
     }
 }
 

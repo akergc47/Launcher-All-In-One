@@ -147,12 +147,12 @@ internal fun ManejarFilas(foco: EnfoqueFilas, activa: Boolean = true, alElegir: 
             Boton.A -> {
                 if (e.tipo != TipoEvento.Pulsar) return@ManejarEntrada true
                 val f = foco.fila ?: return@ManejarEntrada extra(e)
-                SonidosNavegacion.elegirSuave()
+                SonidosNavegacion.elegir()
                 alElegir(f, foco.indice(f))
                 true
             }
             Boton.LB, Boton.RB -> extra(e) || (foco.saltar(if (e.boton == Boton.LB) -5 else 5).also { if (it) SonidosNavegacion.mover() })
-            else -> extra(e).also { if (it && e.boton == Boton.B && e.tipo == TipoEvento.Pulsar) SonidosNavegacion.atrasSuave() }
+            else -> extra(e).also { if (it && e.boton == Boton.B && e.tipo == TipoEvento.Pulsar) SonidosNavegacion.atras() }
         }
     }
 }

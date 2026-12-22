@@ -35,7 +35,7 @@ val PistasInicioAviso = listOf(
     Pista("A", "Ver la serie en Cine"), Pista("↓", "Volver a los juegos"), Pista("Y", "Filtros"),
 )
 val PistasInicioAcciones = listOf(
-    Pista("A", "Elegir"), Pista("↑", "Volver a los juegos"), Pista("Y", "Filtros"),
+    Pista("A", "Elegir"), Pista("↑", "Volver a los juegos"), Pista("↓", "Biblioteca"), Pista("Y", "Filtros"),
 )
 
 /** Fila de pistas: 12 px, #C9D0DD, 18 entre pistas, 6 entre botón y texto, relleno 10×32, pasa a otra línea si no cabe. */

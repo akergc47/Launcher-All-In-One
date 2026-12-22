@@ -1,6 +1,5 @@
 package com.aio.app
 
-import androidx.compose.ui.input.key.key
 import com.aio.juegos.tiendaVisible
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -10,7 +9,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
@@ -26,14 +24,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aio.datos.Muestra
 import com.aio.datos.MuestraCarrusel
 import com.aio.entrada.Boton
 import com.aio.entrada.Despachador
@@ -92,8 +87,6 @@ fun AppAio(
     estadoMusica: com.aio.musica.EstadoMusica = remember { com.aio.musica.EstadoMusica() },
     /** Dónde está libmpv (el que trae Cine): lo usa el video de inicio. */
     rutaLibmpv: () -> String? = { null },
-    /** El número de versión de AIO (Configuración › Acerca de). */
-    version: String = "",
     /** Cierra AIO (menú lateral › Energía › Cerrar AIO); null: no se ofrece. */
     alCerrarAio: (() -> Unit)? = null,
     /** Por donde llegan los botones (las pruebas mandan los del control por aquí). */
@@ -111,8 +104,8 @@ fun AppAio(
     val control = conjunto.control
     val teclado = conjunto.teclado
     LaunchedEffect(Unit) { runCatching { foco.requestFocus() } }
-    // la biblioteca de juegos (en las pruebas, en una carpeta temporal y sin buscar en las tiendas)
-    val motores = remember { MotoresJuegos.crear(estado.persistir) }
+    // la biblioteca de juegos y sus descargas (en las pruebas, en una carpeta temporal y sin buscar en las tiendas)
+    val motores = remember { estado.motoresDePrueba ?: MotoresJuegos.crear(estado.persistir) }
     DisposableEffect(motores) { motores.iniciar(); onDispose { motores.detener() } }
     // sonidos al navegar: «Cristal», con el volumen de Configuración › Juegos; si la carpeta de sonidos tiene mover,
     // elegir o atras (.wav u .ogg), suenan esos
@@ -253,6 +246,9 @@ fun AppAio(
     }
     // L3 y R3 (y M y P) mantenidos: la música y la imagen en imagen
     AtajosMantenidos(estado, despachador, musica, estadoMusica, cine, estadoCine, avisos, bloqueado = { reproduccion != null })
+    // el volumen con el control (Vista mantenida y ↑ ↓) y con + y −
+    val volumen = remember { EstadoVolumen() }
+    VolumenConMando(volumen, despachador, estado, musica, cine, estadoCine, bloqueado = { reproduccion != null })
     LaunchedEffect(Unit) {
         if (!estado.persistir) return@LaunchedEffect
         val g = estado.generales
@@ -263,10 +259,12 @@ fun AppAio(
         }
     }
     val densidadOriginal = LocalDensity.current
+    val viendo = viendoPelicula(estado, estadoCine)
+    DevolverTecladoAlSalirDelVideo(estado, viendo)
     BoxWithConstraints(
         Modifier.fillMaxSize().background(AioColores.Fondo)
             .avisarSiUsaTecladoORaton(despachador)
-            .onKeyEvent { despachador.tecla(it) }.focusRequester(foco).focusable(),
+            .tecladoDeAio(despachador, foco, teclado, cedido = viendo),
     ) {
         // AIO se dibuja a 1440 × 810 dp y se escala a los píxeles reales de la ventana (sea cual sea el escalado de Windows)
         val escala = Density(
@@ -320,20 +318,16 @@ fun AppAio(
                             CapasDeJuegos(estado, motores, juegos, abrirEnlace)
                         }
                         Encima.Configuracion -> PantallaConfiguracion(
-                            estado, abrirEnlace, motores, cine, estadoCine, musica, rutaLibmpv, version, ::reproducirVideo,
+                            estado, abrirEnlace, motores, cine, estadoCine, musica, rutaLibmpv, ::reproducirVideo,
                         )
                         Encima.AnimacionInicio -> PantallaAnimacionInicio(estado, motores)
                     }
                     // el reproductor de Cine: un solo lugar para toda la app, así sigue vivo (en una esquina) si lo pasas a
                     // imagen en imagen y sigues navegando
                     ReproductorDeCine(estado, cine, estadoCine, densidadOriginal)
-                    // el mini reproductor de Música: arriba a la derecha de toda la app, donde lo pidas (L3 o M)
-                    if (musica != null && estadoMusica.miniAbierto) {
-                        com.aio.musica.MiniReproductor(
-                            musica, estadoMusica, reglas.cinePausadoPorMusica,
-                            alAbrirMusica = { estado.seccion = Seccion.Musica; estado.encima = Encima.Nada; estadoMusica.abrirReproduciendo() },
-                        )
-                    }
+                    // el mini reproductor de Música: arriba a la derecha de toda la app (asomado, o desplegado con L3 o M)
+                    if (musica != null) MiniDeToda(estado, musica, estadoMusica, estadoCine, juegos, despachador, control, reglas)
+                    BarraVolumen(volumen, estadoMusica, Modifier.align(Alignment.TopEnd))
                     // encima de todo: los avisos, el centro de notificaciones, el acceso al menú lateral y el menú lateral
                     PilaAvisosViva(estado, avisos)
                     if (estado.centroAvisos) CentroAvisosVivo(estado, juegos, avisos)
@@ -359,7 +353,7 @@ fun AppAio(
                         PildoraImagenEnImagen(alVolver = { cine?.alternarImagenEnImagen() })
                     }
                     // el círculo de lo que se está manteniendo (L3, R3, M, P…)
-                    com.aio.entrada.CapaMantener(despachador.mantenedor)
+                    com.aio.entrada.CapaMantener(despachador.mantenedor) { corridoPorVentanita(cine?.ventanita, ventanaAio()?.bounds).dp }
                     }
                 }
                 // el teclado en pantalla, encima de todo lo de AIO
@@ -367,6 +361,44 @@ fun AppAio(
             }
         }
     }
+}
+
+/**
+ * El mini reproductor en toda la app: su etiqueta asomada (menos en Música, que ya tiene su reproductor a la vista, sobre una
+ * película y durante la animación de un juego) o, si se pidió, desplegado.
+ */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.MiniDeToda(
+    estado: EstadoAio, musica: com.aio.musica.MotorMusica, estadoMusica: com.aio.musica.EstadoMusica, estadoCine: com.aio.cine.EstadoCine,
+    juegos: EstadoJuegos, despachador: Despachador, control: com.aio.entrada.ControlesAio, reglas: com.aio.reproduccion.ReglasReproduccion,
+) {
+    if (estadoMusica.miniAbierto) {
+        com.aio.musica.MiniReproductor(
+            musica, estadoMusica, reglas.cinePausadoPorMusica,
+            alAbrirMusica = { estado.seccion = Seccion.Musica; estado.encima = Encima.Nada; estadoMusica.abrirReproduciendo() },
+        )
+        return
+    }
+    if (!seAsomaElMini(estado, estadoMusica, estadoCine, juegos)) return
+    val boton = if (despachador.aparato == com.aio.entrada.Aparato.Teclado) "M" else com.aio.ui.GlifosBotones.etiqueta("L3", control.familiaDeBotones())
+    com.aio.musica.EtiquetaMini(musica, boton, Modifier.align(Alignment.TopEnd)) { estadoMusica.abrirMini(true) }
+}
+
+/** ¿Va la etiqueta del mini reproductor? (si además hay una canción cargada). */
+internal fun seAsomaElMini(estado: EstadoAio, estadoMusica: com.aio.musica.EstadoMusica, estadoCine: com.aio.cine.EstadoCine, juegos: EstadoJuegos): Boolean {
+    val enMusica = estado.encima == Encima.Nada && estado.seccion == Seccion.Musica
+    return !estadoMusica.miniAbierto && !estadoMusica.miniQuitado && !enMusica && !viendoPelicula(estado, estadoCine) && juegos.iniciandoConStart == null
+}
+
+/**
+ * Cuánto (en dp del diseño) hay que correr a la izquierda el círculo de «mantener» para que la película en imagen en imagen
+ * ([ventanita], en el monitor) no lo tape; 0 si no está en esa esquina de la [ventana] de AIO.
+ */
+internal fun corridoPorVentanita(ventanita: java.awt.Rectangle?, ventana: java.awt.Rectangle?): Float {
+    if (ventanita == null || ventana == null || ventana.width <= 0) return 0f
+    val esquina = java.awt.Rectangle(ventana.x + ventana.width * 7 / 8, ventana.y + ventana.height * 7 / 8, ventana.width / 8, ventana.height / 8)
+    if (!esquina.intersects(ventanita)) return 0f
+    return (ventana.x + ventana.width - ventanita.x).coerceIn(0, ventana.width) * AnchoDiseno / ventana.width
 }
 
 /** El calendario de Cine con lo que guarda AIO (en las pruebas, sin guardar nada). */
@@ -390,13 +422,18 @@ private fun SeccionActual(
     estadoMusica: com.aio.musica.EstadoMusica,
 ) {
     when (estado.seccion) {
-        Seccion.Inicio -> InicioVivo(estado, motores, juegos, musica, calendario) { x ->
-            // la ficha de la serie en Cine, en su episodio; al regresar queda el Calendario (si no había nada abierto)
-            if (estadoCine.pila.isEmpty()) estadoCine.pestana = com.aio.cine.PestanaCine.Calendario
-            estadoCine.abrirFicha(com.aio.cine.calendario.tituloDe(x), x.temporada, x.episodio)
-            estado.seccion = Seccion.Cine
-        }
-        Seccion.Juegos -> PantallaJuegos(estado, motores, juegos, abrirEnlace)
+        Seccion.Inicio, Seccion.Juegos -> DeslizarInicioYBiblioteca(
+            estado,
+            inicio = {
+                InicioVivo(estado, motores, juegos, calendario) { x ->
+                    // la ficha de la serie en Cine, en su episodio; al regresar queda el Calendario (si no había nada abierto)
+                    if (estadoCine.pila.isEmpty()) estadoCine.pestana = com.aio.cine.PestanaCine.Calendario
+                    estadoCine.abrirFicha(com.aio.cine.calendario.tituloDe(x), x.temporada, x.episodio)
+                    estado.seccion = Seccion.Cine
+                }
+            },
+            juegos = { PantallaJuegos(estado, motores, juegos, abrirEnlace) },
+        )
         // Cine con el diseño de AIO; lo que dibuja Nuvio (el reproductor) usa la densidad de la ventana
         Seccion.Cine -> if (cine != null && calendario != null) CompositionLocalProvider(com.aio.cine.LocalDensidadVentana provides densidadOriginal) {
             // B sin nada que regresar: el menú lateral

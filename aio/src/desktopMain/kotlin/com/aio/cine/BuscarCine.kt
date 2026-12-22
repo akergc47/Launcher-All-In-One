@@ -146,7 +146,7 @@ internal fun BuscarCine(c: ContextoCine, foco: EnfoqueFilas) {
             Boton.X -> when (fila) {
                 FilasBuscar.Letras -> { if (estado.busqueda.isNotEmpty()) { escribir(TeclaCine.Borrar); SonidosNavegacion.mover() }; true }
                 FilasBuscar.Resultados, FilasBuscar.Descubrir -> {
-                    (if (fila == FilasBuscar.Resultados) resultados else d.titulos).getOrNull(i)?.takeIf { e.tipo == TipoEvento.Pulsar }?.let { menu = menuDeTitulo(c, it); SonidosNavegacion.elegirSuave() }
+                    (if (fila == FilasBuscar.Resultados) resultados else d.titulos).getOrNull(i)?.takeIf { e.tipo == TipoEvento.Pulsar }?.let { menu = menuDeTitulo(c, it); SonidosNavegacion.elegir() }
                     true
                 }
                 else -> false

@@ -54,7 +54,7 @@ class FluidezCineTest {
 
     @Test fun fluidezDeCine() {
         val imagenes = ImagenesMuestra(File(System.getProperty("aio.capturas") ?: "build/aio-capturas").resolve("muestra"))
-        conCine(MotorCineMuestra(imagenes)) {
+        conCine(MotorCineMuestra(imagenes), vistaPrevia = false) {
             relojCineMs = { t / 1_000_000L }
             // que carguen las imágenes y se asiente todo
             repeat(60) { t += cuadroNs; escena.render(t); Thread.sleep(8) }
