@@ -30,6 +30,8 @@ class AjustesGenerales {
     /** «Texto grande»: las letras de toda AIO un 15 % más grandes. */
     var textoGrande by mutableStateOf(false)
     var formatoHora by mutableStateOf(FormatoHora.Sistema)
+    /** El último día (en México) en que el Inicio mostró la animación de «Hoy se estrena»: sale solo una vez al día. */
+    var estrenoAnimado by mutableStateOf<java.time.LocalDate?>(null)
     /** Mientras hay un juego abierto, AIO pide al sistema menos prioridad para dejarle el procesador al juego. */
     var prioridadBajaEnJuego by mutableStateOf(false)
 
@@ -48,6 +50,7 @@ class AjustesGenerales {
         negroPuro = p.getProperty("negroPuro")?.toBooleanStrictOrNull() ?: false
         textoGrande = p.getProperty("textoGrande")?.toBooleanStrictOrNull() ?: false
         formatoHora = FormatoHora.entries.find { it.name == p.getProperty("formatoHora") } ?: FormatoHora.Sistema
+        estrenoAnimado = p.getProperty("cine.estrenoAnimado")?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
         prioridadBajaEnJuego = p.getProperty("prioridadBajaEnJuego")?.toBooleanStrictOrNull() ?: false
         videoActivo = p.getProperty("video.activo")?.toBooleanStrictOrNull() ?: false
         videoAleatorio = p.getProperty("video.aleatorio")?.toBooleanStrictOrNull() ?: false
@@ -62,6 +65,7 @@ class AjustesGenerales {
         p.setProperty("negroPuro", negroPuro.toString())
         p.setProperty("textoGrande", textoGrande.toString())
         p.setProperty("formatoHora", formatoHora.name)
+        estrenoAnimado?.let { p.setProperty("cine.estrenoAnimado", it.toString()) }
         p.setProperty("prioridadBajaEnJuego", prioridadBajaEnJuego.toString())
         p.setProperty("video.activo", videoActivo.toString())
         p.setProperty("video.aleatorio", videoAleatorio.toString())

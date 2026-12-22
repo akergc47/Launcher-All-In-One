@@ -1,267 +1,318 @@
 package com.aio.cine
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.layout
-import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.aio.entrada.Boton
-import com.aio.entrada.ManejarEntrada
-import com.aio.entrada.MapaEnfoque
 import com.aio.entrada.TipoEvento
 import com.aio.shell.Pista
-import com.aio.ui.AioColores
-import com.aio.ui.AioIconos
-import com.aio.ui.AlinearCss
-import com.aio.ui.CajaCss
-import com.aio.ui.ColumnaCss
-import com.aio.ui.FilaCss
+import com.aio.ui.SonidosNavegacion
 import com.aio.ui.Texto
-import com.aio.ui.absolutoCss
-import com.aio.ui.degradadoLinealCss
-import com.aio.ui.pesoCss
-import com.aio.ui.texto
-import com.aio.ui.titulo
-import kotlinx.coroutines.launch
+import com.aio.ui.cargarImagenEscalada
+import kotlin.math.roundToInt
 
-/** Clave de la fila «Seguir viendo» en el mapa de enfoque. */
+/** Clave de la fila «Continuar viendo». */
 internal const val FilaSeguir = "seguir"
+/** Los botones de la primera vez, sin complementos. */
+private const val FilaPrimeraVez = "primera"
+
+/** Lo que enseña el encabezado del Inicio: el título en el que te quedaste un momento, o una carpeta. */
+@Stable
+internal sealed interface Heroe {
+    data class Titulo(val titulo: TituloCine, val seguir: SeguirViendoCine? = null) : Heroe
+    data class Carpeta(val carpeta: CarpetaCine) : Heroe
+}
+
+private val Heroe.arte: ArteFondo get() = when (this) {
+    is Heroe.Titulo -> titulo.arteFondo()
+    is Heroe.Carpeta -> ArteFondo((carpeta.fondo ?: carpeta.portada)?.takeIf { it.isNotBlank() }, colorDe(carpeta.id, carpeta.color))
+}
 
 /**
- * Inicio de Cine (CineInicio.dc.html): el destacado arriba (fijo) y, debajo, Seguir viendo y los catálogos de tus
- * complementos en filas que se desplazan. A abre la ficha (o reanuda en Seguir viendo), X más acciones.
+ * Inicio de Cine: el fondo del título enfocado a pantalla completa, sus datos arriba a la izquierda y, debajo, las filas:
+ * Continuar viendo, tus colecciones y los catálogos de tus complementos. Lo enfocado siempre queda en el mismo lugar (son las
+ * filas las que se mueven), el fondo y los datos cambian 0.3 s después de quedarte en un título y a los 3 s su póster se abre
+ * en su fondo.
  */
 @Composable
-internal fun InicioCine(motor: MotorCine, estado: EstadoCine, mapa: MapaEnfoque) {
-    val v = motor.vistaInicio()
-    val lista = rememberLazyListState()
-    val alcance = rememberCoroutineScope()
-    var menu by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<TituloCine?>(null) }
-    // las filas: Seguir viendo y los catálogos (el destacado es la fila 1)
-    val filas = buildList {
-        if (v.seguirViendo.isNotEmpty()) add(FilaSeguir)
-        v.filas.forEach { add(it.clave) }
+internal fun InicioCine(c: ContextoCine, foco: EnfoqueFilas) {
+    val v = c.motor.vistaInicio()
+    val filas = remember(v.seguirViendo, v.filas) {
+        buildList {
+            if (v.seguirViendo.isNotEmpty()) add(FilaCine(FilaSeguir, "Continuar viendo", titulos = v.seguirViendo.map { it.titulo }))
+            v.filas.filter { it.titulos.isNotEmpty() || it.carpetas.isNotEmpty() }.forEach { add(it) }
+        }
     }
-    val enfocada = mapa.enfocado as? EnFila
-    val filaActual = enfocada?.let { filas.indexOf(it.fila) + 2 } ?: 1
-    fun reanudar(s: SeguirViendoCine) {
-        // Configuración › Cine › Seguir viendo › «Al elegir un título»
-        if (s.abrirFicha) { estado.abrirFicha(s.titulo); return }
-        val ep = s.temporada?.let { t -> EpisodioCine(s.videoId, t, s.episodio ?: 0, s.tituloEpisodio ?: "") }
-        estado.abrir(PantallaCine.Fuentes(motor.pedirFuentes(PedidoReproduccion(s.titulo, ep, s.posicionMs.takeIf { it > 0 }))))
+    val primeraVez = filas.isEmpty() && v.ofrecerCinemeta
+    PonerFilas(
+        foco, remember(filas, c.estado.pestana, primeraVez) { listOf(filaPestanas(c.estado), FilaFoco(FilaPrimeraVez, if (primeraVez) 2 else 0)) + filas.map { FilaFoco(it.clave, it.carpetas.size + it.titulos.size) } },
+        inicial = if (primeraVez) FilaPrimeraVez else filas.firstOrNull()?.clave,
+    )
+    var menu by remember { mutableStateOf<OpcionesMenu?>(null) }
+    fun elemento(fila: String, i: Int): Any? = filas.firstOrNull { it.clave == fila }?.let { f -> f.carpetas.getOrNull(i) ?: f.titulos.getOrNull(i) }
+    fun abrir(fila: String, i: Int) {
+        if (fila == FilaPestanas) { elegirPestana(c, foco, i); return }
+        if (fila == FilaPrimeraVez) { if (i == 0) c.motor.instalarCinemeta() else c.estado.abrir(PantallaCine.Complementos); return }
+        if (fila == FilaSeguir) { v.seguirViendo.getOrNull(i)?.let(c::reanudar); return }
+        when (val x = elemento(fila, i)) {
+            is TituloCine -> c.estado.abrirFicha(x)
+            is CarpetaCine -> c.estado.abrir(PantallaCine.Carpeta(x.coleccion, x.id))
+        }
     }
-    // X: más acciones del título enfocado; abajo/arriba sin nada más que enfocar: se desplaza y vuelve a intentar
-    ManejarEntrada(menu == null) { e ->
-        if (!e.baja) return@ManejarEntrada false
+    ManejarFilas(foco, activa = menu == null, alElegir = ::abrir) { e ->
+        if (e.tipo != TipoEvento.Pulsar) return@ManejarFilas false
         when (e.boton) {
             Boton.X -> {
-                if (e.tipo != TipoEvento.Pulsar) return@ManejarEntrada false
-                val f = enfocada ?: return@ManejarEntrada false
-                menu = if (f.fila == FilaSeguir) v.seguirViendo.getOrNull(f.i)?.titulo else v.filas.firstOrNull { it.clave == f.fila }?.titulos?.getOrNull(f.i)
-                menu != null
-            }
-            Boton.Abajo, Boton.Arriba -> {
-                if (mapa.mover(e.boton)) { com.aio.ui.SonidosNavegacion.mover(); return@ManejarEntrada true }
-                if (enfocada == null) return@ManejarEntrada false
-                alcance.launch {
-                    lista.animateScrollBy(if (e.boton == Boton.Abajo) 300f else -300f)
-                    androidx.compose.runtime.withFrameNanos { }
-                    if (mapa.mover(e.boton)) com.aio.ui.SonidosNavegacion.mover()
-                }
+                val f = foco.fila ?: return@ManejarFilas false
+                val i = foco.indice(f)
+                val t = elemento(f, i) as? TituloCine ?: return@ManejarFilas false
+                menu = menuDeTitulo(c, t, v.seguirViendo.getOrNull(i).takeIf { f == FilaSeguir })
+                SonidosNavegacion.elegirSuave()
                 true
             }
+            // B: de una fila de abajo, a la primera; en la primera, el menú lateral
+            Boton.B -> if (foco.fila != FilaPestanas && !foco.enPrimera(FilaPestanas)) { filas.firstOrNull()?.let { foco.enfocar(it.clave, foco.indice(it.clave)) }; true } else false
             else -> false
         }
     }
-    CajaCss(Modifier.fillMaxSize()) {
-        ColumnaCss(Modifier.fillMaxSize()) {
-            when {
-                v.ofrecerCinemeta -> OfrecerCinemeta(motor, estado)
-                v.destacados.isNotEmpty() -> Destacado(v, motor, estado)
-            }
-            LazyColumn(
-                Modifier.pesoCss(1f).fillMaxWidth(),
-                state = lista,
-                contentPadding = PaddingValues(start = 32.dp, end = 56.dp, top = 8.dp),
-                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
-            ) {
-                var n = 0
-                if (v.seguirViendo.isNotEmpty()) {
-                    val arriba = 6.dp
-                    item(key = "h:$FilaSeguir") {
-                        val pos = (mapa.enfocado as? EnFila)?.takeIf { it.fila == FilaSeguir }
-                        EncabezadoFila(
-                            "Seguir viendo",
-                            pos?.let { posicionDe(it.i + 1, v.seguirViendo.size) } ?: AnnotatedString("${v.seguirViendo.size} títulos"),
-                            Modifier.padding(top = arriba), derechaFuerte = pos != null,
-                        )
-                    }
-                    item(key = "f:$FilaSeguir") {
-                        FilaDesplazable {
-                            v.seguirViendo.forEachIndexed { i, s ->
-                                val clave = EnFila(FilaSeguir, i)
-                                PortadaConAvance(
-                                    s.titulo.nombre, s.detalle, s.titulo.colorFondo, clave, mapa.enfocado == clave,
-                                    212.dp, 120.dp, s.progreso, s.imagen, desenfocada = s.desenfocar,
-                                ) { reanudar(s) }
-                            }
-                        }
-                    }
-                    n++
-                }
-                v.filas.forEachIndexed { fi, f ->
-                    val arriba = when (n + fi) { 0 -> 6.dp; 1 -> 2.dp; else -> 0.dp }
-                    item(key = "h:${f.clave}") {
-                        val pos = (mapa.enfocado as? EnFila)?.takeIf { it.fila == f.clave }
-                        EncabezadoFila(
-                            f.titulo,
-                            pos?.let { posicionDe(it.i + 1, f.total) } ?: AnnotatedString("${f.total} títulos"),
-                            Modifier.padding(top = arriba), complemento = f.complemento, derechaFuerte = pos != null,
-                        )
-                    }
-                    item(key = "f:${f.clave}") {
-                        FilaDesplazable {
-                            f.titulos.forEachIndexed { i, t ->
-                                PortadaTitulo(t, EnFila(f.clave, i), mapa) { estado.abrirFicha(t, "Inicio › ${nombreCorto(f.titulo)}") }
-                            }
-                        }
-                    }
-                }
-                if (v.filas.isEmpty() && v.seguirViendo.isEmpty() && !v.ofrecerCinemeta) item(key = "mensaje") {
-                    MensajeCine(if (v.carga == EstadoCarga.Cargando) "Cargando los catálogos de tus complementos…" else v.mensaje ?: "Tus complementos no tienen catálogos para el Inicio.")
-                }
-            }
-        }
-        val ubicacion = buildList {
-            add("Cine"); add("Inicio")
-            when {
-                enfocada?.fila == FilaSeguir -> { add("Seguir viendo"); add("${enfocada.i + 1} de ${v.seguirViendo.size}") }
-                enfocada != null -> v.filas.firstOrNull { it.clave == enfocada.fila }?.let { f -> add(nombreCorto(f.titulo)); add("${enfocada.i + 1} de ${f.total}") }
-                v.destacados.isNotEmpty() -> add("Destacado")
-            }
-        }
-        CapasCine(
-            listOf(
-                Pista("A", "Abrir"), Pista("X", "Más acciones"), Pista("Y", "Buscar"),
-                Pista("LT", "/ RT Pestañas de Cine"), Pista("B", "Atrás"),
+    val heroe = heroeAsentado(v, filas, foco)
+    val (abiertaFila, abiertaEn) = posterAbierto(v, filas, foco, menu == null)
+    BoxWithConstraints(Modifier.fillMaxSize().ruedaCine { if (menu == null && foco.mover(it)) SonidosNavegacion.mover() }) {
+        // en 16:10 sobra alto: la mitad para el encabezado y la mitad para que se vea más de la fila de abajo
+        val altoHeroe = if (v.conEncabezado) 500.tv + ((maxHeight - 810.dp).coerceAtLeast(0.dp) / 2) else 170.tv
+        FondoPantalla(heroe?.arte, alinear = Alignment.Center)
+        Box(Modifier.fillMaxSize().veloIzquierdo().veloAbajo())
+        if (v.conEncabezado) heroe?.let { Encabezado(c, it, Modifier.height(altoHeroe)) }
+        if (filas.isEmpty()) EstadoDelInicio(v, foco, ::abrir)
+        else FilasInicio(c, v, filas, foco, abiertaFila, abiertaEn, altoHeroe, ::abrir)
+        PistasCine(
+            if (foco.fila == FilaPrimeraVez) listOf(Pista("A", "Elegir"), Pista("LT", "/ RT Pestañas"), Pista("B", "Menú"))
+            else if (foco.fila == FilaPestanas) listOf(Pista("A", "Entrar"), Pista("LT", "/ RT Pestañas"), Pista("B", "Menú"))
+            else listOfNotNull(
+                Pista("A", if (foco.fila == FilaSeguir) "Seguir viendo" else "Abrir"), Pista("X", "Más opciones"), Pista("Y", "Buscar"), Pista("LT", "/ RT Pestañas"), Pista("B", "Atrás"),
             ),
-            ubicacion,
-            riel = filaActual to filas.size + 1,
-            rielArriba = 360.dp,
         )
-        menu?.let { t -> MenuAccionesTitulo(t, motor, estado, alCerrar = { menu = null }) }
+        menu?.let { m -> MenuCine(m) { menu = null } }
     }
 }
 
-/** «.rowx»: fila de portadas que se desplaza (relleno 18 14 12 dentro de un margen de −14 a los lados). */
+/** El título (o la carpeta) del encabezado: cambia cuando el enfoque se queda 0.3 s; al pasar rápido, se queda el de antes. */
 @Composable
-internal fun FilaDesplazable(separacion: androidx.compose.ui.unit.Dp = 14.dp, contenido: @Composable () -> Unit) {
-    FilaCss(
-        Modifier.fillMaxWidth().margenLateral(14.dp).horizontalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, top = 18.dp, bottom = 12.dp),
-        separacion = separacion,
-        alinear = AlinearCss.Inicio,
-        contenido = contenido,
-    )
+private fun heroeAsentado(v: VistaInicioCine, filas: List<FilaCine>, foco: EnfoqueFilas): Heroe? {
+    var h by remember { mutableStateOf<Heroe?>(null) }
+    val fila = foco.fila.takeIf { it != FilaPestanas } ?: h?.let { return it } ?: filas.firstOrNull()?.clave
+    val i = fila?.let { foco.indice(it) } ?: 0
+    val nuevo: Heroe? = remember(filas, v.seguirViendo, fila, i) {
+        val f = filas.firstOrNull { it.clave == fila } ?: filas.firstOrNull()
+        when {
+            f == null -> null
+            f.clave == FilaSeguir -> v.seguirViendo.getOrNull(i)?.let { Heroe.Titulo(it.titulo, it) }
+            f.carpetas.isNotEmpty() -> f.carpetas.getOrNull(i)?.let { Heroe.Carpeta(it) }
+            else -> f.titulos.getOrNull(i)?.let { Heroe.Titulo(it) }
+        }
+    }
+    LaunchedEffect(nuevo) {
+        if (h != null && nuevo != null) kotlinx.coroutines.delay(MovimientoCine.AsentarMs)
+        if (nuevo != null) h = nuevo
+    }
+    return h ?: nuevo
 }
 
-/** margin: 0 −[m]: ocupa [m] más de cada lado. */
-internal fun Modifier.margenLateral(m: androidx.compose.ui.unit.Dp): Modifier = this.then(
-    Modifier.layout { medible, c ->
-        val extra = m.roundToPx()
-        val p = medible.measure(c.copy(minWidth = c.minWidth + 2 * extra, maxWidth = if (c.hasBoundedWidth) c.maxWidth + 2 * extra else c.maxWidth))
-        layout(p.width - 2 * extra, p.height) { p.place(-extra, 0) }
-    },
-)
-
-/** El destacado (236 de alto, a 32 de los lados, radio 20): imagen o degradado, el texto y los botones. */
+/** Qué póster está abierto en su fondo: el enfocado, tras 3 s quieto y con su fondo ya leído. */
 @Composable
-private fun Destacado(v: VistaInicioCine, motor: MotorCine, estado: EstadoCine) {
-    var i by remember { mutableIntStateOf(0) }
-    val lista = v.destacados.take(5)
-    // pasa solo al siguiente cada 10 s
-    LaunchedEffect(lista.size) { while (lista.size > 1) { kotlinx.coroutines.delay(10_000); i = (i + 1) % lista.size } }
-    val d = lista[i.coerceAtMost(lista.lastIndex)]
-    val enBiblioteca = d.id in v.bibliotecaIds
-    CajaCss(
-        Modifier.padding(horizontal = 32.dp).fillMaxWidth().height(236.dp).clip(RoundedCornerShape(20.dp))
-            .drawBehind { if (d.fondo == null) drawRect(degradadoLinealCss(120f, 0f to Color(0xFF6B4A2E), 0.45f to Color(0xFFB07A3E), 1f to Color(0xFF3A2E1E))) },
-    ) {
-        d.fondo?.let { com.aio.ui.ImagenPortada(it, Modifier.fillMaxSize()) }
-        Box(Modifier.fillMaxSize().drawBehind {
-            drawRect(degradadoLinealCss(110f, 0.08f to AioColores.Fondo, 0.55f to AioColores.Fondo.copy(alpha = 0.35f), 1f to AioColores.Fondo.copy(alpha = 0.1f)))
-        })
-        ColumnaCss(Modifier.absolutoCss(izquierda = 28.dp, arriba = 24.dp).widthIn(max = 560.dp), separacion = 10.dp, alinear = AlinearCss.Inicio) {
-            Texto(
-                "DESTACADO" + (d.complemento?.let { " · ${it.uppercase()}" } ?: ""),
-                texto(12.sp, FontWeight.Bold, Color(0xFFF5C27A), espaciado = 0.6.sp), sinCorte = true,
-            )
-            Texto(d.nombre, titulo(38.sp, FontWeight.Normal).copy(lineHeight = 38.sp), sinCorte = true)
-            val linea = listOfNotNull(d.anio, d.duracion, d.generos.firstOrNull()).joinToString(" · ")
-            RenglonConEtiquetas(if (d.calificacion != null && linea.isNotEmpty()) "$linea ·" else linea, texto(12.sp, color = AioColores.TextoVidrio)) {
-                d.calificacion?.let { EtiquetaCine("IMDb $it", AioColores.Amarillo, Color.Black) }
-            }
-            d.descripcion?.let { Texto(it, texto(12.sp, color = AioColores.TextoSecundario), Modifier.widthIn(max = 520.dp)) }
-            FilaCss(Modifier.padding(top = 4.dp), separacion = 10.dp) {
-                BotonCine("Reproducir", "dest:reproducir", icono = AioIconos.Reproducir, fondo = AioColores.Texto, color = AioColores.Fondo, peso = FontWeight.Bold) {
-                    estado.abrir(PantallaCine.Fuentes(motor.pedirFuentes(PedidoReproduccion(d))))
+private fun posterAbierto(v: VistaInicioCine, filas: List<FilaCine>, foco: EnfoqueFilas, activo: Boolean): Pair<String?, Int> {
+    var abierto by remember { mutableStateOf<Pair<String?, Int>>(null to -1) }
+    val fila = foco.fila
+    val i = fila?.let { foco.indice(it) } ?: 0
+    val d = LocalDensity.current
+    LaunchedEffect(fila, i, activo) {
+        abierto = null to -1
+        if (!activo || fila == null) return@LaunchedEffect
+        val t = filas.firstOrNull { it.clave == fila }?.takeIf { it.carpetas.isEmpty() }?.titulos?.getOrNull(i)?.takeIf { !it.apaisado } ?: return@LaunchedEffect
+        kotlinx.coroutines.delay(350)
+        val s = v.seguirViendo.getOrNull(i).takeIf { fila == FilaSeguir }
+        val imagen = s?.imagen?.takeIf { s.temporada != null } ?: t.fondo ?: s?.imagen
+        if (!imagen.isNullOrBlank()) with(d) { cargarImagenEscalada(imagen, MedidasCine.AnchoFondo.roundToPx(), MedidasCine.AltoPoster.roundToPx()) }
+        kotlinx.coroutines.delay(MovimientoCine.ExpandirMs - 350)
+        abierto = fila to i
+    }
+    return abierto
+}
+
+/** Los datos del título enfocado: logo, línea de datos, calificaciones, lo que falta y la descripción. */
+@Composable
+private fun Encabezado(c: ContextoCine, h: Heroe, modifier: Modifier) {
+    Box(modifier.padding(start = MargenCine, bottom = 20.tv), contentAlignment = Alignment.BottomStart) {
+        when (h) {
+            is Heroe.Titulo -> EncabezadoTitulo(c.motor.detalle(h.titulo), h.seguir)
+            is Heroe.Carpeta -> {
+                val k = h.carpeta
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.tv)) {
+                    if (k.logo == null) k.emoji?.let { Texto(it, letra(52), sinCorte = true) }
+                    LogoTitulo(k.logo, k.titulo, 520.tv, 136.tv, 48)
                 }
-                BotonCine("Ver detalles", "dest:ficha") { estado.abrirFicha(d, "Inicio › Destacado") }
-                BotonCine(
-                    if (enBiblioteca) "En tu biblioteca" else "Biblioteca", "dest:biblioteca",
-                    icono = if (enBiblioteca) AioIconos.Palomita else AioIconos.Mas,
-                ) { motor.alternarBiblioteca(d) }
-            }
-        }
-        if (lista.size > 1) FilaCss(Modifier.absolutoCss(derecha = 20.dp, abajo = 16.dp), separacion = 6.dp) {
-            lista.indices.forEach { k ->
-                Box(Modifier.size(if (k == i) 22.dp else 5.dp, 5.dp).clip(RoundedCornerShape(3.dp)).background(if (k == i) Color.White else Color.White.copy(alpha = 0.4f)))
             }
         }
     }
 }
 
-/** Sin complementos: en el lugar del destacado, la oferta de instalar Cinemeta (la primera vez). */
 @Composable
-private fun OfrecerCinemeta(motor: MotorCine, estado: EstadoCine) {
-    ColumnaCss(
-        Modifier.padding(horizontal = 32.dp).fillMaxWidth().height(236.dp).clip(RoundedCornerShape(20.dp)).background(AioColores.Tarjeta).padding(horizontal = 28.dp, vertical = 24.dp),
-        separacion = 10.dp, alinear = AlinearCss.Inicio,
-    ) {
-        Texto("PRIMEROS PASOS", texto(12.sp, FontWeight.Bold, Color(0xFFF5C27A), espaciado = 0.6.sp), sinCorte = true)
-        Texto("Aún no tienes complementos", titulo(38.sp, FontWeight.Normal).copy(lineHeight = 38.sp), sinCorte = true)
-        Texto(
-            "Cine muestra lo que traen tus complementos de Stremio. Cinemeta (oficial) da los catálogos de películas y series; las fuentes para verlas las agregas tú en Complementos.",
-            texto(12.sp, color = AioColores.TextoSecundario), Modifier.widthIn(max = 520.dp),
-        )
-        FilaCss(Modifier.padding(top = 4.dp), separacion = 10.dp) {
-            BotonCine("Instalar Cinemeta", "cinemeta", fondo = AioColores.Texto, color = AioColores.Fondo, peso = FontWeight.Bold) { motor.instalarCinemeta() }
-            BotonCine("Ir a Complementos", "irComplementos") { estado.pestana = PestanaCine.Complementos }
+private fun EncabezadoTitulo(t: TituloCine, seguir: SeguirViendoCine?) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.tv)) {
+        LogoTitulo(t.logo, t.nombre, 520.tv, 136.tv, 54)
+        val linea = lineaDeDatos(t, seguir)
+        if (linea.isNotEmpty()) Texto(linea, letra(22, FontWeight.SemiBold, Color.White.copy(alpha = 0.72f)), Modifier.widthIn(max = 900.tv), lineas = 1)
+        val estado = insigniaEstado(t.estado)
+        val cal = t.calificaciones.ifEmpty { t.calificacion?.takeIf { it.isNotBlank() }?.let { listOf("IMDb" to it) } ?: emptyList() }
+        if (estado != null || cal.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(14.tv), verticalAlignment = Alignment.CenterVertically) {
+            estado?.let { RecuadroDato(it) }
+            Calificaciones(cal.take(5))
+        }
+        seguir?.let { s -> Texto((quedaTexto(s) ?: if (s.progreso <= 0f) "Siguiente" else s.detalle).uppercase(), letra(22, FontWeight.SemiBold, Color.White.copy(alpha = 0.72f)), lineas = 1) }
+        t.descripcion?.takeIf { it.isNotBlank() }?.let {
+            Texto(it, letra(24, interlineado = 33), Modifier.widthIn(max = 620.tv), lineas = if (seguir != null) 3 else 4)
+        }
+    }
+}
+
+/** «Película • Ciencia ficción • 2h 45m • 2026», o en Continuar viendo «T1 E3 · El camino • Drama • 2023-». */
+internal fun lineaDeDatos(t: TituloCine, seguir: SeguirViendoCine?): String {
+    val ep = seguir?.temporada?.let { "T$it E${seguir.episodio ?: 0}" + (seguir.tituloEpisodio?.takeIf { x -> x.isNotBlank() }?.let { x -> " · $x" } ?: "") }
+    return listOfNotNull(
+        ep ?: if (t.esSerie) "Serie" else "Película",
+        t.generos.firstOrNull(),
+        if (ep == null) duracionCorta(t.duracion) else null,
+        t.anio?.takeIf { it.isNotBlank() },
+    ).joinToString("  •  ")
+}
+
+/** Las filas del Inicio, una debajo de otra; la enfocada siempre queda debajo del encabezado. */
+@Composable
+private fun FilasInicio(
+    c: ContextoCine, v: VistaInicioCine, filas: List<FilaCine>, foco: EnfoqueFilas, abiertaFila: String?, abiertaEn: Int, altoHeroe: Dp, abrir: (String, Int) -> Unit,
+) {
+    val alto = 36.tv + 10.tv + MedidasCine.AltoPoster + MedidasCine.AireFila * 2
+    val paso = alto + 28.tv
+    val densidad = LocalDensity.current.density
+    // con el enfoque en las pestañas, las filas se quedan donde estaban
+    var ultima by remember { mutableStateOf(filas.firstOrNull()?.clave) }
+    val clave = foco.fila?.takeIf { f -> filas.any { it.clave == f } } ?: ultima
+    androidx.compose.runtime.SideEffect { if (clave != ultima) ultima = clave }
+    val n = filas.indexOfFirst { it.clave == clave }.coerceAtLeast(0)
+    val corrida = remember { Animatable(n.toFloat()) }
+    LaunchedEffect(n) { if (corrida.targetValue != n.toFloat()) corrida.animateTo(n.toFloat(), MovimientoCine.Vertical) }
+    val desde = (n - 1).coerceAtLeast(0)
+    val hasta = (n + 2).coerceAtMost(filas.lastIndex)
+    val abrirAhora by rememberUpdatedState(abrir)
+    Layout(
+        content = {
+            for (k in desde..hasta) key(filas[k].clave) {
+                val f = filas[k]
+                FilaInicio(
+                    f, v, foco.indice(f.clave), enfocada = foco.fila == f.clave, abierta = if (abiertaFila == f.clave) abiertaEn else -1,
+                    alTocar = remember(f.clave) { { i -> if (foco.esta(f.clave, i)) abrirAhora(f.clave, i) else { foco.enfocar(f.clave, i); SonidosNavegacion.mover() } } },
+                    alPasar = remember(f.clave) { { d ->
+                        val j = foco.indice(f.clave) + d
+                        if (j in 0 until (foco.filas.firstOrNull { it.clave == f.clave }?.cantidad ?: 0)) { foco.enfocar(f.clave, j); SonidosNavegacion.mover() }
+                    } },
+                )
+                // cerca del final, otra página del catálogo
+                LaunchedEffect(f.clave, f.titulos.size, foco.indice(f.clave)) {
+                    if (f.clave != FilaSeguir && f.titulos.isNotEmpty() && foco.fila == f.clave && foco.indice(f.clave) >= f.titulos.size - 8) c.motor.masDeFila(f.clave)
+                }
+            }
+        },
+        modifier = Modifier.fillMaxSize().padding(top = altoHeroe).clipToBounds(),
+    ) { medibles, r ->
+        val h = (alto.value * densidad).roundToInt()
+        val colocadas = medibles.map { it.measure(Constraints.fixed(r.maxWidth, h)) }
+        layout(r.maxWidth, r.maxHeight) {
+            val p = corrida.value
+            colocadas.forEachIndexed { k, pl ->
+                val y = ((4.tv.value + (desde + k - p) * paso.value) * densidad).roundToInt()
+                if (y < r.maxHeight && y + h > 0) pl.place(0, y)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilaInicio(f: FilaCine, v: VistaInicioCine, indice: Int, enfocada: Boolean, abierta: Int, alTocar: (Int) -> Unit, alPasar: (Int) -> Unit) {
+    val deCarpetas = f.carpetas.isNotEmpty()
+    val anchos = remember(f) {
+        if (deCarpetas) f.carpetas.map { it.anchoTarjeta } else f.titulos.map { if (it.apaisado) MedidasCine.AnchoFondo else MedidasCine.AnchoPoster }
+    }
+    Column(Modifier.fillMaxWidth()) {
+        TituloFila(f.titulo, Modifier.padding(start = MargenCine).offset(y = 8.tv), f.complemento)
+        TiraCine(
+            anchos, indice, MedidasCine.AltoPoster, Modifier.padding(top = 10.tv), abierta = abierta, alTocar = alTocar, alPasar = alPasar,
+            clave = { i -> if (deCarpetas) f.carpetas[i].id else f.titulos[i].clave },
+        ) { i, progreso ->
+            if (deCarpetas) TarjetaCarpeta(f.carpetas[i], enfocada && i == indice, f.carpetas[i].anchoTarjeta)
+            else {
+                val t = f.titulos[i]
+                TarjetaTitulo(
+                    t, enfocada && i == indice, progreso = progreso, seguir = if (f.clave == FilaSeguir) v.seguirViendo.getOrNull(i) else null,
+                    visto = f.clave != FilaSeguir && t.clave in v.vistos,
+                )
+            }
+        }
+    }
+}
+
+internal val CarpetaCine.anchoTarjeta: Dp get() = when (forma) {
+    FormaCarpeta.Poster -> MedidasCine.AnchoPoster
+    FormaCarpeta.Apaisada -> MedidasCine.AnchoFondo
+    FormaCarpeta.Cuadrada -> MedidasCine.AltoPoster
+}
+
+/** Sin filas todavía: cargando, sin complementos (se ofrece Cinemeta) o lo que pasó. */
+@Composable
+private fun EstadoDelInicio(v: VistaInicioCine, foco: EnfoqueFilas, alElegir: (String, Int) -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        when {
+            v.ofrecerCinemeta -> Column(Modifier.align(Alignment.Center).widthIn(max = 900.tv), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.tv)) {
+                Texto("Aún no tienes complementos", letra(46, FontWeight.Bold), sinCorte = true)
+                Texto(
+                    "Cine muestra lo que traen tus complementos de Stremio. Cinemeta (oficial) da los catálogos de películas y series; las fuentes para verlas las agregas tú en Complementos.",
+                    letra(24, color = Color.White.copy(alpha = 0.7f), interlineado = 34).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+                )
+                Row(Modifier.padding(top = 8.tv), horizontalArrangement = Arrangement.spacedBy(20.tv)) {
+                    listOf("Instalar Cinemeta", "Ir a Complementos").forEachIndexed { i, t ->
+                        ChipVidrio(t, foco.esta(FilaPrimeraVez, i), Modifier.controlRaton(foco, FilaPrimeraVez, i) { alElegir(FilaPrimeraVez, i) }, llenaConFoco = true)
+                    }
+                }
+            }
+            v.carga == EstadoCarga.Cargando -> Cargando(Modifier.align(Alignment.Center), 60.tv)
+            else -> AvisoVacio("No hay nada que mostrar", v.mensaje ?: "Tus complementos no tienen catálogos para el Inicio.")
         }
     }
 }

@@ -13,9 +13,14 @@ import kotlin.math.sin
 /**
  * Los sonidos al navegar: al mover el enfoque, al elegir (A) y al regresar (B). Suena «Cristal», hecho aquí mismo; si
  * la carpeta Sonidos tiene mover, elegir o atras (en .wav u .ogg), suenan esos. El volumen es el de Configuración › Juegos.
+ * Cine elige y regresa con dos sonidos más suaves y graves (también hechos aquí), para que lo que se oiga sea el clic corto
+ * al mover el enfoque, como en la app de Apple TV.
  */
 object SonidosNavegacion {
-    enum class Momento(val archivo: String, val tono: Double) { Mover("mover", 1.0), Elegir("elegir", 1.26), Atras("atras", 0.8) }
+    enum class Momento(val archivo: String, val tono: Double, val suave: Boolean = false) {
+        Mover("mover", 1.0), Elegir("elegir", 1.26), Atras("atras", 0.8),
+        ElegirSuave("elegir", 1.0, suave = true), AtrasSuave("atras", 0.75, suave = true),
+    }
 
     /** Lo que decide qué suena (lo pone la app; null: no suena nada, como en las pruebas). */
     class Ajustes(val volumen: Int, val misArchivos: File?)
@@ -30,13 +35,18 @@ object SonidosNavegacion {
     fun mover() = sonar(Momento.Mover)
     fun elegir() = sonar(Momento.Elegir)
     fun atras() = sonar(Momento.Atras)
+    fun elegirSuave() = sonar(Momento.ElegirSuave)
+    fun atrasSuave() = sonar(Momento.AtrasSuave)
 
     /** Cuántas veces se pidió un sonido (lo leen las pruebas: el carrusel y los menús deben pedirlo al moverse). */
     @Volatile var pedidos = 0
         private set
+    /** El último que se pidió. */
+    @Volatile var ultimo: Momento? = null
+        private set
 
     /**
-     * Deja abiertos los tres sonidos con el volumen de ahora (lo llama la app al arrancar): el primer movimiento suena
+     * Deja abiertos los sonidos con el volumen de ahora (lo llama la app al arrancar): el primer movimiento suena
      * al momento, sin esperar a que Windows abra la salida de audio.
      */
     fun precargar() {
@@ -50,7 +60,7 @@ object SonidosNavegacion {
         val clave = if (propio != null) "archivo:${propio.absolutePath}:${propio.lastModified()}:${a.volumen}" else "cristal:${m.name}:${a.volumen}"
         val clip = clips.getOrPut(clave) {
             val audio = if (propio != null) leerArchivo(propio, a.volumen)
-            else Audio(formato, cristal(m.tono, a.volumen))
+            else Audio(formato, if (m.suave) suave(m.tono, a.volumen) else cristal(m.tono, a.volumen))
             AudioSystem.getClip().apply {
                 open(AudioInputStream(ByteArrayInputStream(audio.pcm), audio.formato, audio.pcm.size.toLong() / audio.formato.frameSize))
             }
@@ -61,6 +71,7 @@ object SonidosNavegacion {
 
     private fun sonar(m: Momento) {
         pedidos++
+        ultimo = m
         val a = runCatching { ajustes?.invoke() }.getOrNull() ?: return
         if (a.volumen <= 0) return
         hilo.execute {
@@ -109,18 +120,23 @@ object SonidosNavegacion {
         return salida
     }
 
-    /** «Cristal»: dos tonos agudos que se apagan rápido (16 bits, mono). */
-    internal fun cristal(tono: Double, volumen: Int): ByteArray {
-        val v = volumen / 100.0
-        val segundos = 0.12
+    /** «Cristal»: dos tonos agudos que se apagan rápido (16 bits, mono). 3 ms de entrada y salida suaves (sin chasquidos). */
+    internal fun cristal(tono: Double, volumen: Int): ByteArray = sintetizar(0.12, 0.003, volumen, 0.5) { t ->
+        (0.7 * sin(2 * PI * 1760.0 * tono * t) + 0.3 * sin(2 * PI * 2640.0 * tono * t)) * exp(-t * 38)
+    }
+
+    /** El de Cine al elegir y regresar: un tono grave y redondo, a la mitad de fuerza y con la entrada más lenta. */
+    internal fun suave(tono: Double, volumen: Int): ByteArray = sintetizar(0.11, 0.008, volumen, 0.26) { t ->
+        (0.85 * sin(2 * PI * 740.0 * tono * t) + 0.15 * sin(2 * PI * 1110.0 * tono * t)) * exp(-t * 30)
+    }
+
+    /** [onda] por [segundos] s (16 bits, mono), con [borde] s de entrada y salida suaves y a [fuerza] del máximo. */
+    private inline fun sintetizar(segundos: Double, borde: Double, volumen: Int, fuerza: Double, onda: (Double) -> Double): ByteArray {
         val n = (segundos * Muestras).toInt()
         val b = ByteArray(n * 2)
         for (i in 0 until n) {
             val t = i / Muestras.toDouble()
-            // 3 ms de entrada y salida suaves (sin chasquidos)
-            val borde = minOf(1.0, t / 0.003, (segundos - t) / 0.003)
-            val onda = (0.7 * sin(2 * PI * 1760.0 * tono * t) + 0.3 * sin(2 * PI * 2640.0 * tono * t)) * exp(-t * 38)
-            val s = (onda * borde * v * 0.5 * 32767).toInt().coerceIn(-32768, 32767)
+            val s = (onda(t) * minOf(1.0, t / borde, (segundos - t) / borde) * (volumen / 100.0) * fuerza * 32767).toInt().coerceIn(-32768, 32767)
             b[2 * i] = (s and 0xFF).toByte(); b[2 * i + 1] = (s shr 8).toByte()
         }
         return b

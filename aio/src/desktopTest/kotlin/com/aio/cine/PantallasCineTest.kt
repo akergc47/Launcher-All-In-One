@@ -1,130 +1,452 @@
 package com.aio.cine
 
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.ImageComposeScene
-import androidx.compose.ui.unit.Density
+import com.aio.cine.calendario.FuentesFalsas
 import com.aio.datos.MotorCineMuestra
 import com.aio.datos.MuestraCine
-import com.aio.entrada.Aparato
 import com.aio.entrada.Boton
-import com.aio.entrada.Despachador
-import com.aio.entrada.EventoEntrada
-import com.aio.entrada.LocalDespachador
-import com.aio.entrada.TipoEvento
-import com.aio.prueba.enHiloUi
-import com.aio.ui.ConEstiloBase
+import com.aio.ui.SonidosNavegacion
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Lo que hacen los botones del control en cada pantalla de Cine (con el motor de muestra). */
+/** Cada pantalla de Cine con los botones del control, de la primera fila a la última y de regreso. */
 class PantallasCineTest {
-    private class Prueba(val motor: MotorCineMuestra, val estado: EstadoCine, val d: Despachador, val escena: ImageComposeScene) {
-        fun boton(b: Boton) {
-            d.enviar(EventoEntrada(b, TipoEvento.Pulsar, Aparato.Control))
-            d.enviar(EventoEntrada(b, TipoEvento.Soltar, Aparato.Control))
-            escena.render(0)
-            escena.render(0)
+    /** Aprieta [b] hasta que el enfoque llega a la fila [fila]. */
+    private fun EscenaCine.hasta(fila: String, b: Boton, max: Int = 30) {
+        repeat(max) { if (foco.fila == fila) return; boton(b) }
+        error("no se llegó a $fila: $donde (${foco.filas.map { it.clave }})")
+    }
+
+    // ───────────── Pestañas ─────────────
+
+    @Test fun ltYRtRecorrenLasCuatroPestanasYLbRbNoSacanDeNinguna() = conCine {
+        val vistas = PestanaCine.entries.map { p ->
+            assertEquals(p, estado.pestana)
+            boton(Boton.LB, Boton.RB, Boton.RB)
+            assertEquals(p, estado.pestana, "LB y RB no cambian de pestaña")
+            boton(Boton.RT)
+            p
+        }
+        assertEquals(listOf("Inicio", "Buscar", "Biblioteca", "Calendario"), vistas.map { it.titulo })
+        assertEquals(PestanaCine.Inicio, estado.pestana, "RT en la última da la vuelta")
+        boton(Boton.LT)
+        assertEquals(PestanaCine.Calendario, estado.pestana)
+        assertEquals(0, salidas, "ninguno de los cuatro sale de Cine")
+    }
+
+    @Test fun lasPestanasSeRecorrenConLaCrucetaYConfiguracionEsLaUltima() = conCine {
+        hasta(FilaPestanas, Boton.Arriba)
+        assertEquals(0, foco.indice(FilaPestanas), "se entra a la elegida")
+        boton(Boton.Derecha); cuadros(3)
+        assertEquals(PestanaCine.Buscar, estado.pestana, "pasar por ella la muestra")
+        assertEquals("$FilaPestanas:1", donde, "y el enfoque sigue en las pestañas")
+        boton(Boton.Derecha); cuadros(3); boton(Boton.Derecha); cuadros(3); boton(Boton.Derecha); cuadros(3)
+        assertEquals(PestanaCine.Calendario, estado.pestana)
+        assertEquals("$FilaPestanas:4", donde)
+        boton(Boton.A)
+        assertEquals(1, ajustes, "Configuración abre la de Cine de AIO")
+        boton(Boton.Izquierda); cuadros(3)
+        boton(Boton.A)
+        assertFalse(foco.fila == FilaPestanas, "A en una pestaña baja a lo suyo")
+    }
+
+    @Test fun bEnLaRaizDeCadaPestanaAbreElMenuLateral() {
+        for (p in PestanaCine.entries) conCine(preparar = { it.pestana = p }) {
+            repeat(3) { if (salidas == 0) boton(Boton.B) }
+            assertEquals(1, salidas, "$p")
+            assertEquals(p, estado.pestana)
         }
     }
 
-    private fun probar(enfoque: Any?, preparar: (EstadoCine) -> Unit, cuerpo: Prueba.() -> Unit) = enHiloUi {
-        val motor = MotorCineMuestra()
-        val estado = EstadoCine().also(preparar)
-        val d = Despachador()
-        val escena = ImageComposeScene(1440, 900, Density(1f)) {
-            CompositionLocalProvider(LocalDespachador provides d) { ConEstiloBase { SeccionCine(motor, estado, enfoqueInicial = enfoque) } }
-        }
-        try {
-            escena.render(0)
-            escena.render(0)
-            Prueba(motor, estado, d, escena).cuerpo()
-        } finally { escena.close() }
-    }
+    // ───────────── Inicio ─────────────
 
-    @Test fun complementosXMueveConLaCrucetaYASuelta() = probar(EnComplemento(1), { it.pestana = PestanaCine.Complementos }) {
-        boton(Boton.X)
-        assertEquals(1, estado.moviendo?.desde)
+    @Test fun elInicioSeRecorreHastaLaUltimaFilaYBSubeALaPrimera() = conCine {
+        assertEquals("$FilaSeguir:0", donde)
+        val filas = MuestraCine.inicio.filas.map { it.clave }
+        filas.forEach { f -> boton(Boton.Abajo); assertEquals(f, foco.fila) }
         boton(Boton.Abajo)
-        assertEquals(2, estado.moviendo?.hasta)
-        boton(Boton.A)
-        assertNull(estado.moviendo)
-        assertTrue("mover:1:2" in motor.pedidos, "${motor.pedidos}")
-    }
-
-    @Test fun complementosBCancelaElMovimiento() = probar(EnComplemento(1), { it.pestana = PestanaCine.Complementos }) {
-        boton(Boton.X)
-        boton(Boton.Arriba)
+        assertEquals(filas.last(), foco.fila, "abajo de la última no hay nada")
         boton(Boton.B)
-        assertNull(estado.moviendo)
-        assertTrue(motor.pedidos.none { it.startsWith("mover:") })
-        assertEquals(PestanaCine.Complementos, estado.pestana, "B solo cancela el movimiento")
+        assertEquals(FilaSeguir, foco.fila, "B regresa arriba")
+        assertEquals(0, salidas)
+        boton(Boton.B)
+        assertEquals(1, salidas)
     }
 
-    @Test fun bibliotecaXCambiaElEstado() = probar(EnFila(FilaBiblioteca, 0), { it.pestana = PestanaCine.Biblioteca }) {
+    @Test fun cadaFilaRecuerdaDondeTeQuedaste() = conCine {
+        boton(Boton.Abajo, Boton.Derecha, Boton.Derecha, Boton.Derecha)
+        assertEquals("cinemeta:movie:top:3", donde)
+        boton(Boton.Abajo, Boton.Derecha, Boton.Arriba)
+        assertEquals("cinemeta:movie:top:3", donde)
+        // LB y RB saltan dentro de la fila
+        boton(Boton.RB)
+        assertEquals("cinemeta:movie:top:8", donde)
+        boton(Boton.LB, Boton.LB)
+        assertEquals("cinemeta:movie:top:0", donde)
+        assertEquals(PestanaCine.Inicio, estado.pestana)
+    }
+
+    @Test fun aAbreLaFichaYAlRegresarSigueEnElMismoTitulo() = conCine {
+        boton(Boton.Abajo, Boton.Derecha, Boton.Derecha, Boton.A)
+        assertEquals("Deadpool y Wolverine", (estado.arriba as? PantallaCine.Ficha)?.titulo?.nombre)
+        boton(Boton.B)
+        assertNull(estado.arriba)
+        assertEquals("cinemeta:movie:top:2", donde)
+    }
+
+    @Test fun unaCarpetaDeUnaColeccionSeAbreConSusCatalogos() = conCine {
+        hasta("coleccion:plataformas", Boton.Abajo)
+        boton(Boton.Derecha, Boton.A)
+        assertEquals(PantallaCine.Carpeta("plataformas", "max"), estado.arriba)
+        boton(Boton.Abajo, Boton.A)
+        assertTrue(estado.arriba is PantallaCine.Ficha)
+        boton(Boton.B, Boton.B)
+        assertEquals("coleccion:plataformas:1", donde)
+    }
+
+    @Test fun xAbreMasOpcionesYQuitaDeContinuarViendo() = conCine {
         boton(Boton.X)
-        val arcane = MuestraCine.biblioteca.titulos.first()
-        assertTrue("estado:${arcane.id}:${EstadoBiblioteca.Viendo.siguiente}" in motor.pedidos, "${motor.pedidos}")
+        boton(Boton.B)
+        assertEquals(0, salidas, "B cierra el menú")
+        boton(Boton.X)
+        repeat(9) { boton(Boton.Abajo) }
+        boton(Boton.A)
+        assertTrue("quitarSeguir:tt3581920:2:3" in motor.pedidos, "la última opción lo quita de la fila: ${motor.pedidos}")
+        assertEquals("$FilaSeguir:0", donde, "y el enfoque pasa al siguiente")
     }
 
-    @Test fun bibliotecaALosBotonesCambianTipoYVista() = probar("bib:filas", { it.pestana = PestanaCine.Biblioteca }) {
-        boton(Boton.A)
-        assertTrue(estado.biblioteca.enFilas)
+    @Test fun alLlegarAlFinalDeUnaFilaSePidenMas() = conCine {
+        boton(Boton.Abajo, Boton.RB); cuadros(3)
+        assertTrue("mas:cinemeta:movie:top" in motor.pedidos, "${motor.pedidos}")
     }
 
-    @Test fun buscarConElTecladoDeAio() = probar(EnTecla("d"), { it.pestana = PestanaCine.Buscar }) {
+    @Test fun sinComplementosElInicioOfreceCinemeta() = conCine(MotorCineMuestra().apply { inicio = VistaInicioCine(EstadoCarga.Vacio, ofrecerCinemeta = true) }) {
         boton(Boton.A)
-        boton(Boton.Derecha)
-        boton(Boton.A)
-        assertEquals("df", estado.busqueda)
+        assertTrue("cinemeta" in motor.pedidos, "$donde ${motor.pedidos}")
+        assertFalse(foco.fila == FilaPestanas)
+        boton(Boton.Derecha, Boton.A)
+        assertEquals(PantallaCine.Complementos, estado.arriba, "o abrir los complementos: $donde")
+    }
+
+    @Test fun siLosCatalogosTardanElEnfoqueLosEsperaPeroNoTeMueveSiYaTeMoviste() {
+        val listo = MuestraCine.inicio
+        conCine(MotorCineMuestra().apply { inicio = VistaInicioCine(EstadoCarga.Cargando) }) {
+            assertEquals(FilaPestanas, foco.fila, "todavía no hay otra cosa")
+            motor.inicio = listo; cuadros(3)
+            assertEquals("$FilaSeguir:0", donde, "al llegar, a la primera fila")
+            // y si después llega más arriba, no te mueve
+            boton(Boton.Abajo)
+            motor.inicio = listo.copy(filas = listo.filas.reversed()); cuadros(3)
+            assertEquals("cinemeta:movie:top", foco.fila)
+        }
+        conCine(MotorCineMuestra().apply { inicio = VistaInicioCine(EstadoCarga.Cargando) }) {
+            boton(Boton.Derecha, Boton.Izquierda); cuadros(3)
+            motor.inicio = listo; cuadros(3)
+            assertEquals(FilaPestanas, foco.fila, "te estabas moviendo por las pestañas")
+        }
+    }
+
+    // ───────────── Ficha ─────────────
+
+    @Test fun laFichaDeUnaSerieSeRecorreEnteraConLaCruceta() = conCine(preparar = { it.abrirFicha(MuestraCine.tlou) }) {
+        assertEquals("${FilasFicha.Acciones}:0", donde, "empieza en Reproducir")
+        val orden = foco.filas.map { it.clave }
+        for (f in listOf(FilasFicha.Temporadas, FilasFicha.Episodios, FilasFicha.Guia, FilasFicha.Reparto, FilasFicha.Mas, FilasFicha.Cadenas, FilasFicha.Productoras)) assertTrue(f in orden, "$f en $orden")
+        orden.drop(1).forEach { f -> boton(Boton.Abajo); assertEquals(f, foco.fila) }
+        orden.reversed().drop(1).forEach { f -> boton(Boton.Arriba); assertEquals(f, foco.fila) }
+        boton(Boton.B)
+        assertNull(estado.arriba, "B la cierra")
+    }
+
+    @Test fun enLaFichaLbYRbCambianDeTemporadaXMarcaYYAbreElTrailer() = conCine(preparar = { it.abrirFicha(MuestraCine.tlou) }) {
+        boton(Boton.LT, Boton.RT)
+        assertEquals(PestanaCine.Inicio, estado.pestana, "LT y RT no hacen nada aquí")
+        assertTrue(estado.arriba is PantallaCine.Ficha)
         boton(Boton.Y)
+        assertTrue(motor.pedidos.any { it.startsWith("trailer:") })
+        hasta(FilasFicha.Episodios, Boton.Abajo)
+        assertEquals("${FilasFicha.Episodios}:2", donde, "en el episodio que toca")
+        boton(Boton.RB)
+        assertEquals(2, estado.temporadas.values.single())
+        boton(Boton.RB, Boton.LB)
+        assertEquals(1, estado.temporadas.values.single())
+        assertEquals("${FilasFicha.Episodios}:0", donde, "la otra temporada, desde el principio")
+        boton(Boton.Derecha, Boton.Derecha)
+        boton(Boton.X)
+        boton(Boton.B)
+        assertTrue(estado.arriba is PantallaCine.Ficha, "B cierra el menú del episodio y no la ficha")
+        boton(Boton.A)
+        assertTrue(estado.arriba is PantallaCine.Fuentes)
+        assertTrue("fuentes:${MuestraCine.tlou.id}:1x3" in motor.pedidos, "${motor.pedidos}")
     }
 
-    @Test fun descargasXPideConfirmarYEliminaYAbreLaFicha() = probar(EnDescarga("d2"), { it.pestana = PestanaCine.Descargas }) {
+    @Test fun elBotonDelCalendarioDeLaFichaLoAgregaYLoQuita() = conCine(preparar = { it.abrirFicha(MuestraCine.dune) }) {
+        assertFalse(calendario.sigue("movie", MuestraCine.dune.id))
+        boton(Boton.Derecha, Boton.Derecha, Boton.A)
+        assertTrue(calendario.sigue("movie", MuestraCine.dune.id), "quedó en el calendario")
+        assertEquals("«Dune: Parte Dos» está en tu calendario", estado.aviso)
+        boton(Boton.A)
+        assertFalse(calendario.sigue("movie", MuestraCine.dune.id), "otra vez, lo quita")
+    }
+
+    @Test fun deLaFichaSeLlegaALaPersonaYALaCadena() = conCine(preparar = { it.abrirFicha(MuestraCine.tlou) }) {
+        hasta(FilasFicha.Reparto, Boton.Abajo)
+        boton(Boton.A)
+        val p = estado.arriba as? PantallaCine.Persona
+        assertNotNull(p)
+        boton(Boton.Abajo)
+        boton(Boton.A)
+        assertTrue(estado.arriba is PantallaCine.Ficha, "de la persona a uno de sus títulos")
+        boton(Boton.B, Boton.B)
+        assertEquals(FilasFicha.Reparto, foco.fila)
+        hasta(FilasFicha.Cadenas, Boton.Abajo)
+        boton(Boton.A)
+        assertEquals("HBO", (estado.arriba as? PantallaCine.Compania)?.compania?.nombre)
+    }
+
+    // ───────────── Buscar ─────────────
+
+    @Test fun seEscribeConElRenglonDeLetras() = conCine(preparar = { it.pestana = PestanaCine.Buscar }) {
+        assertEquals("${FilasBuscar.Letras}:2", donde, "empieza en la «a»")
+        boton(Boton.A, Boton.Derecha, Boton.A)
+        assertEquals("ab", estado.busqueda)
+        boton(Boton.RB, Boton.A)
+        assertEquals("abg", estado.busqueda, "RB salta cinco letras")
+        boton(Boton.X)
+        assertEquals("ab", estado.busqueda, "X borra")
+        boton(Boton.B)
+        assertEquals("", estado.busqueda, "B limpia")
+        assertEquals(0, salidas)
+        // los números, con el espacio y borrar
+        boton(Boton.LB, Boton.LB, Boton.A)
+        assertEquals("${FilasBuscar.Letras}:0", donde)
+        boton(Boton.Derecha, Boton.Derecha, Boton.A)
+        assertEquals("1", estado.busqueda)
+        boton(Boton.B, Boton.B)
+        assertEquals(1, salidas, "B sin nada escrito abre el menú lateral")
+    }
+
+    @Test fun losResultadosLasPersonasYLosFiltros() = conCine(preparar = { it.pestana = PestanaCine.Buscar; it.busqueda = "dune" }) {
+        cuadros(3)
+        boton(Boton.Abajo)
+        assertEquals("${FilasBuscar.Filtros}:0", donde)
+        boton(Boton.Abajo)
+        assertEquals(FilasBuscar.Personas, foco.fila)
+        boton(Boton.A)
+        assertEquals("Denis Villeneuve", (estado.arriba as? PantallaCine.Persona)?.persona?.nombre)
+        assertTrue("guardar:dune" in motor.pedidos, "lo buscado queda en las recientes")
+        boton(Boton.B, Boton.Abajo)
+        assertEquals(FilasBuscar.Resultados, foco.fila)
+        boton(Boton.A)
+        assertTrue(estado.arriba is PantallaCine.Ficha)
+        boton(Boton.B)
+        // solo películas
+        hasta(FilasBuscar.Filtros, Boton.Arriba)
+        boton(Boton.Derecha, Boton.A)
+        assertFalse(foco.filas.any { it.clave == FilasBuscar.Personas })
+        boton(Boton.B)
+        assertEquals(FilasBuscar.Letras, foco.fila)
+    }
+
+    @Test fun lasRecientesYDescubrir() = conCine(preparar = { it.pestana = PestanaCine.Buscar }) {
+        boton(Boton.Abajo)
+        assertEquals(FilasBuscar.Recientes, foco.fila)
+        hasta(FilasBuscar.DescubrirFiltros, Boton.Abajo)
+        boton(Boton.Derecha, Boton.Derecha, Boton.A)
+        boton(Boton.Abajo, Boton.A)
+        assertTrue("descubrirGenero:Acción" in motor.pedidos, "el chip abre su menú: ${motor.pedidos}")
+        boton(Boton.Abajo)
+        assertEquals(FilasBuscar.Descubrir, foco.fila)
+        boton(Boton.Abajo, Boton.Abajo); cuadros(3)
+        assertTrue("masDescubrir" in motor.pedidos || !MuestraCine.descubrir.hayMas)
+        boton(Boton.A)
+        assertTrue(estado.arriba is PantallaCine.Ficha)
+        boton(Boton.B)
+        hasta(FilasBuscar.Recientes, Boton.Arriba)
+        repeat(MuestraCine.recientes.size) { boton(Boton.Derecha) }
+        boton(Boton.A)
+        assertTrue("borrarBusquedas" in motor.pedidos)
+        assertFalse(foco.filas.any { it.clave == FilasBuscar.Recientes })
+    }
+
+    // ───────────── Biblioteca ─────────────
+
+    @Test fun laBibliotecaSeOrdenaSeFiltraYAbreSusPaginas() = conCine(preparar = { it.pestana = PestanaCine.Biblioteca }) {
+        val rejilla = foco.filas.last().clave
+        assertEquals(rejilla, foco.fila, "empieza en los títulos: $donde")
+        boton(Boton.Abajo, Boton.Derecha, Boton.A)
+        assertEquals(MuestraCine.biblioteca.titulos[8].nombre, (estado.arriba as? PantallaCine.Ficha)?.titulo?.nombre, "la rejilla tiene 7 columnas")
+        boton(Boton.B)
+        // X: en qué va
+        boton(Boton.X)
+        repeat(12) { boton(Boton.Abajo) }
+        boton(Boton.A)
+        assertTrue(motor.pedidos.any { it.startsWith("estado:") && it.endsWith(":${EstadoBiblioteca.Abandonado}") }, "${motor.pedidos}")
+        // de la rejilla a los chips de filtros y a los de arriba
+        val filas = foco.filas.map { it.clave }
+        assertEquals(4, filas.size, "pestañas, páginas, filtros y títulos: $filas")
+        hasta(filas[2], Boton.Arriba)
+        foco.enfocar(filas[2], 0)
+        boton(Boton.A, Boton.Abajo, Boton.A)
+        assertEquals(OrdenBibliotecaCine.Nombre, estado.biblioteca.orden)
+        hasta(filas[1], Boton.Arriba)
+        repeat(4) { boton(Boton.Derecha) }
+        boton(Boton.A)
+        assertEquals(PantallaCine.Descargas, estado.arriba, "el último chip: las descargas")
+        boton(Boton.B)
+        assertNull(estado.arriba)
+        boton(Boton.Izquierda, Boton.A)
+        assertEquals(PantallaCine.Colecciones, estado.arriba)
+    }
+
+    // ───────────── Calendario ─────────────
+
+    private fun conCalendario(ahora: String = "2026-12-21T18:00:00Z", cuerpo: EscenaCine.() -> Unit) =
+        conCine(calendario = calendarioDe(FuentesFalsas.ejemplo(), ahora), preparar = { it.pestana = PestanaCine.Calendario }, cuerpo = cuerpo)
+
+    private val EscenaCine.dia get() = "${estado.calendario.dia ?: calendario.hoy}"
+    private val EscenaCine.mesVisto get() = "${estado.calendario.mes ?: java.time.YearMonth.from(calendario.hoy)}"
+    private val mes = com.aio.cine.calendario.FilasCalendario.Mes
+    private val panel = com.aio.cine.calendario.FilasCalendario.Panel
+    private val cabecera = com.aio.cine.calendario.FilasCalendario.Cabecera
+
+    @Test fun elCalendarioSeRecorrePorDiasSemanasYMeses() = conCalendario {
+        assertEquals("$mes:20", donde, "empieza en hoy, lunes 21")
+        boton(Boton.Derecha); assertEquals("2026-12-22", dia)
+        boton(Boton.Abajo); assertEquals("2026-12-29", dia)
+        boton(Boton.Abajo); assertEquals("2026-12-29", dia, "abajo de la última semana no hay nada")
+        boton(Boton.Arriba, Boton.Arriba, Boton.Arriba, Boton.Arriba); assertEquals("2026-12-01", dia)
+        boton(Boton.Arriba); assertEquals(cabecera, foco.fila, "arriba de la primera semana, los botones")
+        boton(Boton.Abajo); assertEquals("$mes:0", donde, "y abajo se regresa al mismo día")
+        boton(Boton.RB); assertEquals("2027-01", mesVisto, "RB: el mes que sigue")
+        assertEquals(PestanaCine.Calendario, estado.pestana)
+        repeat(9) { boton(Boton.LB) }
+        assertEquals("2026-11", mesVisto, "hasta un mes atrás")
+        boton(Boton.Y); assertEquals("2026-12-21", dia, "Y regresa a hoy")
+    }
+
+    @Test fun delDiaALaListaDeProximosYDeRegreso() = conCalendario {
+        boton(Boton.A)
+        assertEquals(panel, foco.fila)
+        val x = calendario.datos.estrenos[foco.indice(panel)]
+        assertEquals("2026-12-21", "${x.dia}", "A va a los estrenos de ese día")
+        boton(Boton.Abajo); cuadros(3)
+        val y = calendario.datos.estrenos[foco.indice(panel)]
+        assertEquals("${y.dia}", dia, "el mes acompaña a la lista")
+        boton(Boton.B)
+        assertEquals(mes, foco.fila, "B regresa al día del estreno")
+        assertEquals("${y.dia}", dia)
+        assertEquals(0, salidas)
+        // a la derecha del sábado, la lista
+        while (java.time.LocalDate.parse(dia).dayOfWeek != java.time.DayOfWeek.SATURDAY) boton(Boton.Derecha)
+        boton(Boton.Derecha)
+        assertEquals(panel, foco.fila)
+        boton(Boton.Izquierda)
+        assertEquals(mes, foco.fila)
+    }
+
+    @Test fun cadaEstrenoAbreSuFichaEnSuEpisodio() = conCalendario {
+        boton(Boton.A)
+        val x = calendario.datos.estrenos[foco.indice(panel)]
+        boton(Boton.A)
+        val f = estado.arriba as? PantallaCine.Ficha
+        assertEquals(x.id, f?.id)
+        assertEquals(x.temporada to x.episodio, f?.temporada to f?.episodio)
+        boton(Boton.B)
+        assertEquals(panel, foco.fila, "y al regresar sigue en él")
+    }
+
+    @Test fun losFiltrosDelCalendario() = conCalendario {
+        val todos = foco.filas.last().cantidad
+        boton(Boton.X)
+        assertEquals(FiltroCalendario.Series, estado.calendario.filtro)
+        val series = foco.filas.last().cantidad
+        boton(Boton.X)
+        assertEquals(FiltroCalendario.Peliculas, estado.calendario.filtro)
+        assertEquals(todos, series + foco.filas.last().cantidad)
+        boton(Boton.X)
+        assertEquals(FiltroCalendario.Todo, estado.calendario.filtro)
+        // con el botón de arriba
+        hasta(cabecera, Boton.Arriba)
+        assertEquals("$cabecera:2", donde)
+        boton(Boton.A, Boton.Abajo, Boton.A)
+        assertEquals(FiltroCalendario.Series, estado.calendario.filtro)
+        boton(Boton.Derecha, Boton.A)
+        assertEquals(PantallaCine.Sugerencias, estado.arriba, "el de agregar abre lo que está por estrenarse")
+    }
+
+    @Test fun elCalendarioVacioNoAtoraElEnfoque() = conCine(preparar = { it.pestana = PestanaCine.Calendario }) {
+        assertEquals(mes, foco.fila)
+        boton(Boton.A, Boton.X, Boton.Y)
+        repeat(7) { boton(Boton.Derecha) }
+        assertEquals(mes, foco.fila)
+        hasta(FilaPestanas, Boton.Arriba)
+    }
+
+    // ───────────── Fuentes, colecciones, descargas y complementos ─────────────
+
+    @Test fun lasFuentes() = conCine(preparar = { it.abrir(PantallaCine.Fuentes(1)) }) {
+        assertEquals("$FilaFuentes:0", donde)
+        boton(Boton.RT)
+        assertTrue("filtrar:torrentio" in motor.pedidos, "${motor.pedidos}")
+        boton(Boton.Arriba)
+        assertEquals(FilaGrupos, foco.fila)
+        boton(Boton.Abajo, Boton.Abajo)
+        assertEquals("$FilaFuentes:1", donde)
+        boton(Boton.A)
+        assertTrue(estado.arriba is PantallaCine.Reproductor)
+        assertTrue("elegir:1" in motor.pedidos)
+    }
+
+    @Test fun complementosXMueveConLaCrucetaYLaSueltaOLaCancela() = conCine(preparar = { it.abrir(PantallaCine.Complementos) }) {
+        repeat(12) { if (estado.moviendo == null) { boton(Boton.Abajo); boton(Boton.X) } }
+        val m = assertNotNull(estado.moviendo, "se llega a un complemento con la cruceta")
+        boton(Boton.Abajo)
+        assertEquals(m.desde + 1, estado.moviendo?.hasta)
+        boton(Boton.B)
+        assertNull(estado.moviendo, "B solo cancela")
+        assertTrue(motor.pedidos.none { it.startsWith("mover:") })
+        assertEquals(PantallaCine.Complementos, estado.arriba)
+        boton(Boton.X, Boton.Abajo, Boton.A)
+        assertTrue("mover:${m.desde}:${m.desde + 1}" in motor.pedidos, "${motor.pedidos}")
+        repeat(3) { boton(Boton.B) }
+        assertNull(estado.arriba)
+    }
+
+    @Test fun descargasXPideConfirmarYEliminaYAbreLaFicha() = conCine(preparar = { it.abrir(PantallaCine.Descargas) }) {
+        repeat(6) { if (motor.pedidos.isEmpty()) { boton(Boton.Abajo); boton(Boton.A) } }
+        assertTrue(motor.pedidos.isNotEmpty(), "A en una descarga la pausa, la reanuda o la reproduce")
+        while (estado.arriba is PantallaCine.Reproductor) estado.volver()
+        cuadros(2)
         boton(Boton.X)
         assertTrue(motor.pedidos.none { it.startsWith("eliminar:") })
         assertNotNull(estado.aviso)
         boton(Boton.X)
-        assertTrue("eliminar:d2" in motor.pedidos)
-        boton(Boton.A)
-        assertTrue("pausar:d2" in motor.pedidos, "A pausa la que se está bajando")
+        assertTrue(motor.pedidos.any { it.startsWith("eliminar:") })
         boton(Boton.Y)
         assertTrue(estado.arriba is PantallaCine.Ficha)
     }
 
-    @Test fun coleccionesYAbreLaVentanaYBLaCierra() = probar(null, { it.pestana = PestanaCine.Colecciones }) {
+    @Test fun coleccionesYAbreLaVentanaYBLaCierra() = conCine(preparar = { it.abrir(PantallaCine.Colecciones) }) {
         boton(Boton.Y)
         assertEquals("", estado.importarColecciones)
         boton(Boton.B)
         assertNull(estado.importarColecciones)
-        assertEquals(PestanaCine.Colecciones, estado.pestana)
+        assertEquals(PantallaCine.Colecciones, estado.arriba)
     }
 
-    @Test fun inicioXAbreMasAccionesYAVaALaFicha() = probar(EnFila("cinemeta:movie:top", 2), { it.pestana = PestanaCine.Inicio }) {
-        boton(Boton.X)
-        boton(Boton.A)
-        val f = estado.arriba as? PantallaCine.Ficha
-        assertEquals("Deadpool y Wolverine", f?.nombre)
-    }
+    // ───────────── Sonidos ─────────────
 
-    @Test fun fichaLtRtCambianDePestanaYXMarcaElEpisodio() = probar(
-        EnFila(FilaEpisodios, 2),
-        { it.abrir(PantallaCine.Ficha("series", MuestraCine.tlou.id, "The Last of Us")) },
-    ) {
-        boton(Boton.X)
-        assertTrue("visto:${MuestraCine.tlou.id}" in motor.pedidos, "${motor.pedidos}")
-        boton(Boton.Y)
-        assertTrue(motor.pedidos.any { it.startsWith("trailer:") })
-        boton(Boton.A)
-        assertTrue(estado.arriba is PantallaCine.Fuentes, "A en un episodio abre sus fuentes")
-    }
-
-    @Test fun fuentesLtRtFiltranYVistaActualiza() = probar(EnFuente(0), { it.abrir(PantallaCine.Fuentes(1)) }) {
-        boton(Boton.RT)
-        assertTrue("filtrar:torrentio" in motor.pedidos, "${motor.pedidos}")
-        boton(Boton.A)
-        assertTrue(estado.arriba is PantallaCine.Reproductor)
+    @Test fun cadaMovimientoSuenaYElegirYVolverSuenanMasSuave() = conCine {
+        fun suenan(vararg b: Boton): Pair<Int, SonidosNavegacion.Momento?> { val antes = SonidosNavegacion.pedidos; boton(*b); return SonidosNavegacion.pedidos - antes to SonidosNavegacion.ultimo }
+        assertEquals(2 to SonidosNavegacion.Momento.Mover, suenan(Boton.Abajo, Boton.Derecha))
+        assertEquals(1 to SonidosNavegacion.Momento.ElegirSuave, suenan(Boton.A))
+        assertEquals(1 to SonidosNavegacion.Momento.AtrasSuave, suenan(Boton.B))
+        assertEquals(1 to SonidosNavegacion.Momento.Mover, suenan(Boton.RT), "cambiar de pestaña")
+        boton(Boton.LT)
+        assertEquals(1, suenan(*Array(30) { Boton.Izquierda }).first, "contra el borde ya no suena")
     }
 }

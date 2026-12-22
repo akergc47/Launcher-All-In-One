@@ -23,9 +23,16 @@ import com.aio.ui.texto
 /** Una pista de abajo: el botón del control y lo que hace. */
 data class Pista(val boton: String, val accion: String)
 
-/** Pistas del Inicio con el enfoque en el carrusel y en la fila de botones del juego. */
+/** Pistas del Inicio con el enfoque en el carrusel, en la fila de botones del juego y en la serie por estrenarse. */
 val PistasInicio = listOf(
     Pista("A", "Ver juego"), Pista("↓", "Jugar y más"), Pista("Y", "Filtros"), Pista("Vista + Menú", "Menú rápido"),
+)
+/** Con una serie por estrenarse arriba a la derecha. */
+val PistasInicioConAviso = listOf(
+    Pista("A", "Ver juego"), Pista("↓", "Jugar y más"), Pista("↑", "Próximo estreno"), Pista("Y", "Filtros"), Pista("Vista + Menú", "Menú rápido"),
+)
+val PistasInicioAviso = listOf(
+    Pista("A", "Ver la serie en Cine"), Pista("↓", "Volver a los juegos"), Pista("Y", "Filtros"), Pista("Vista + Menú", "Menú rápido"),
 )
 val PistasInicioAcciones = listOf(
     Pista("A", "Elegir"), Pista("↑", "Volver a los juegos"), Pista("Y", "Filtros"), Pista("Vista + Menú", "Menú rápido"),

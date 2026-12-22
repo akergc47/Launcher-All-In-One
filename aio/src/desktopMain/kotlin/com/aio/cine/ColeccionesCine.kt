@@ -9,10 +9,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import com.aio.entrada.marcarCampoDeTexto
 import androidx.compose.runtime.getValue
@@ -62,7 +60,7 @@ private const val PlantillaColeccion = """[
 ]"""
 
 /**
- * Colecciones de Cine (CineColecciones.dc.html): tus colecciones a la izquierda y, abierta, la ventana «Importar
+ * Colecciones de Cine (se llega desde la Biblioteca): tus colecciones a la izquierda y, abierta, la ventana «Importar
  * colecciones» (de un archivo, del portapapeles o escribiendo el JSON), que revisa el JSON antes de importarlo.
  */
 @Composable
@@ -118,15 +116,9 @@ internal fun ColeccionesCine(motor: MotorCine, estado: EstadoCine, mapa: MapaEnf
             if (json != null) VentanaImportar(motor, estado, mapa, json, acento)
         }
         val enVentana = json != null
-        val botonVentana = when (mapa.enfocado) {
-            "col:archivo" -> "Elegir archivo .json"; "col:pegar" -> "Pegar del portapapeles"; "col:teclado", ClaveCampo -> "Escribir con el teclado"
-            "col:cancelar" -> "Cancelar"; "col:aceptar" -> "Importar"; else -> null
-        }
         CapasCine(
             if (enVentana) listOf(Pista("A", "Elegir"), Pista("←→", "Moverse entre botones"), Pista("B", "Cerrar ventana"))
-            else listOf(Pista("A", "Opciones"), Pista("Y", "Importar"), Pista("LT", "/ RT Pestañas de Cine"), Pista("B", "Atrás")),
-            if (enVentana) listOfNotNull("Cine", "Colecciones", "Importar", botonVentana)
-            else listOfNotNull("Cine", "Colecciones", enfocada?.let { "${it + 1} de ${v.colecciones.size}" }),
+            else listOf(Pista("A", "Opciones"), Pista("Y", "Importar"), Pista("B", "Atrás")),
         )
         opciones?.let { c -> OpcionesColeccion(c, motor, alCerrar = { opciones = null }) }
     }

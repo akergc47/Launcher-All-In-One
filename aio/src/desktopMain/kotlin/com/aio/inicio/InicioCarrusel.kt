@@ -61,6 +61,8 @@ import com.aio.shell.AltoQuitado
 import com.aio.shell.Pista
 import com.aio.shell.PistasInicio
 import com.aio.shell.PistasInicioAcciones
+import com.aio.shell.PistasInicioAviso
+import com.aio.shell.PistasInicioConAviso
 import com.aio.ui.AioColores
 import com.aio.ui.AioIcono
 import com.aio.ui.AioIconos
@@ -139,7 +141,7 @@ private const val Alcance = 8
  * Inicio · Carrusel. Ilustración: diseno/ilustraciones/InicioCarrusel.dc.html, sin la barra de arriba (todo sube 50 y,
  * en pantallas más altas que 810, el carrusel y su ficha se centran). Portadas grandes en carrusel con reflejo (las de
  * los lados más chicas y oscuras), el enfocado al centro con su brillo que pasa y la barra de «listo para jugar»;
- * «Seguir viendo» y «Última canción» arriba a la izquierda. El panel de filtros de la derecha está escondido hasta que se
+ * «Seguir viendo» y «Última canción» arriba a la izquierda; a la derecha, la serie que está por estrenarse ([aviso]). El panel de filtros de la derecha está escondido hasta que se
  * pulsa el botón de filtro; mientras está abierto el carrusel se corre a la izquierda.
  *
  * Fluidez: el carrusel se desliza a su lugar con un resorte (también al mantener una dirección); la posición se lee
@@ -160,6 +162,8 @@ fun InicioCarrusel(
     acciones: AccionesCarrusel = AccionesCarrusel(),
     animar: Boolean = true,
     comoIlustracion: Boolean = false,
+    /** La serie que está por estrenarse (arriba a la derecha); null: no hay nada que avisar. */
+    aviso: AvisoInicio? = null,
 ) {
     // la posición del carrusel (en portadas): sigue al enfocado con un resorte, sin saltos aunque cambie a medio camino
     val posicion = remember { Animatable(enfocado.toFloat()) }
@@ -213,7 +217,11 @@ fun InicioCarrusel(
                     justificar = Justificar.Centro,
                     envolver = true,
                 ) {
-                    val pistas = if (estado.zona == ZonaCarrusel.Acciones) PistasInicioAcciones else PistasInicio
+                    val pistas = when (estado.zona) {
+                        ZonaCarrusel.Acciones -> PistasInicioAcciones
+                        ZonaCarrusel.Aviso -> PistasInicioAviso
+                        ZonaCarrusel.Juegos -> if (aviso != null) PistasInicioConAviso else PistasInicio
+                    }
                     pistas.forEach { p -> PistaCarrusel(p) }
                 }
                 ColumnaCss(Modifier.absolutoCss(izquierda = 32.dp, arriba = 78.dp - quitado, ancho = 330.dp), separacion = 10.dp) {
@@ -227,6 +235,10 @@ fun InicioCarrusel(
                             Box(Modifier.size(54.dp).clip(RoundedCornerShape(10.dp)).background(c.color))
                         }
                     }
+                }
+                // el panel de filtros ocupa ese lugar
+                if (aviso != null && !estado.panelAbierto) {
+                    TarjetaAvisoEstreno(aviso, estado.zona == ZonaCarrusel.Aviso, Modifier.absolutoCss(derecha = 24.dp, arriba = 24.dp + dy.coerceAtLeast(-quitado) + quitado), animacion = animar)
                 }
                 PanelFiltros(
                     filtros, estado.panelAbierto, acciones,
@@ -405,7 +417,7 @@ private fun PortadaCarrusel(j: JuegoCarrusel, indice: Int, pos: State<Float>, en
 
 /** «.glint»: franja de luz a 135° que cruza la portada (0 → 55 % de 3.6 s, ease-in-out). */
 @Composable
-private fun Brillo(modifier: Modifier) {
+internal fun Brillo(modifier: Modifier) {
     val t = rememberInfiniteTransition(label = "brillo")
     val p = t.animateFloat(
         -1f, 1f,

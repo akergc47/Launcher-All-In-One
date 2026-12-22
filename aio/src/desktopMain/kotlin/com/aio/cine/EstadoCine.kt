@@ -8,23 +8,32 @@ import androidx.compose.runtime.setValue
 
 /**
  * Estado de Cine mientras AIO está abierto: la pestaña (LT/RT) y la pila de lo abierto encima (ficha, fuentes,
- * reproductor). B quita lo de arriba; sin nada encima, B regresa al Inicio de AIO (lo decide la app).
+ * reproductor). B quita lo de arriba; sin nada encima, B abre el menú lateral (lo decide la app).
  */
 class EstadoCine {
     var pestana by mutableStateOf(PestanaCine.Inicio)
     val pila = mutableStateListOf<PantallaCine>()
     /** Lo escrito en Buscar. */
     var busqueda by mutableStateOf("")
-    /** Temporada elegida en la ficha (LB/RB), por título. */
-    val temporadas = mutableMapOf<String, Int>()
+    /** Temporada elegida en la ficha, por título. */
+    val temporadas = androidx.compose.runtime.mutableStateMapOf<String, Int>()
     /** Un aviso de Cine (abajo al centro). */
     var aviso by mutableStateOf<String?>(null)
     /** La ventana «Importar colecciones»: null cerrada; si no, el JSON escrito. */
     var importarColecciones by mutableStateOf<String?>(null)
     /** El complemento que se está moviendo con ↑↓ (Complementos). */
     var moviendo by mutableStateOf<MovimientoComplemento?>(null)
-    /** Filtros, orden y vista de la Biblioteca (se quedan al cambiar de pestaña). */
+    /** Filtros y orden de la Biblioteca (se quedan al cambiar de pestaña). */
     val biblioteca = FiltrosBiblioteca()
+    /** Todo, Series o Películas en el Calendario, y el mes y el día en que está. */
+    val calendario = EstadoCalendario()
+
+    private val enfoques = HashMap<Any, EnfoqueFilas>()
+    /** Lo último enfocado en las páginas de lista (Colecciones, Descargas, Complementos), que usan el mapa de enfoque de AIO. */
+    internal val enfocados = HashMap<PantallaCine, Any>()
+
+    /** El enfoque de la pestaña o de la pantalla [clave]: al volver a ella, sigue donde estaba. */
+    fun enfoque(clave: Any): EnfoqueFilas = enfoques.getOrPut(clave) { EnfoqueFilas() }
 
     /** Se llama al quitar de la pila una pantalla de Fuentes o del reproductor (el motor libera lo suyo). */
     var alSoltar: (PantallaCine) -> Unit = {}
@@ -41,7 +50,6 @@ class EstadoCine {
         private set
 
     val arriba: PantallaCine? get() = pila.lastOrNull()
-    val enReproductor: Boolean get() = arriba is PantallaCine.Reproductor
     val enImagenEnImagen: Boolean get() = pip != null
     /** ¿Hay un reproductor abierto (en la pila aunque esté tapado, o en imagen en imagen)? */
     val reproduciendo: Boolean get() = pip != null || pila.any { it is PantallaCine.Reproductor }
@@ -68,8 +76,8 @@ class EstadoCine {
         pila.add(p)
     }
 
-    fun abrirFicha(titulo: TituloCine, desde: String? = null) =
-        abrir(PantallaCine.Ficha(titulo.tipo, titulo.id, titulo.nombre, desde ?: (arriba as? PantallaCine.Ficha)?.nombre ?: pestana.titulo))
+    fun abrirFicha(titulo: TituloCine, temporada: Int? = null, episodio: Int? = null) =
+        abrir(PantallaCine.Ficha(titulo.tipo, titulo.id, titulo, temporada, episodio))
 
     /** Cambia lo de arriba por [p] (p. ej. Fuentes por el reproductor con la reproducción automática). */
     fun reemplazar(p: PantallaCine) {
@@ -82,6 +90,7 @@ class EstadoCine {
     /** B: quita lo de arriba; false si no había nada. */
     fun volver(): Boolean {
         val quitada = pila.removeLastOrNull() ?: return false
+        if (quitada !in pila) { enfoques.remove(quitada); enfocados.remove(quitada) }
         alSoltar(quitada)
         return true
     }
@@ -153,18 +162,64 @@ class EstadoCine {
     }
 }
 
-/** Orden de la Biblioteca. */
-enum class OrdenBibliotecaCine(val titulo: String) { Recientes("Añadidos recientes"), Nombre("Nombre"), Anio("Año") }
+/** Orden de la Biblioteca (elegirlo otra vez le da la vuelta). */
+enum class OrdenBibliotecaCine(val titulo: String) { Agregado("Agregado"), Nombre("Nombre"), Anio("Año"), Calificacion("Calificación") }
+
+/** Cómo se agrupa la Biblioteca. */
+enum class GrupoBibliotecaCine(val titulo: String) { Ninguno("Ninguno"), Tipo("Tipo"), Genero("Género"), Estado("Estado") }
 
 /** Lo elegido en la Biblioteca de Cine. */
 class FiltrosBiblioteca {
     /** «movie», «series»…; null: todos los tipos. */
     var tipo by mutableStateOf<String?>(null)
-    var orden by mutableStateOf(OrdenBibliotecaCine.Recientes)
-    /** Filas por tipo en lugar de la cuadrícula. */
-    var enFilas by mutableStateOf(false)
-    /** null: todo. */
+    var genero by mutableStateOf<String?>(null)
+    var orden by mutableStateOf(OrdenBibliotecaCine.Agregado)
+    /** De más a menos (los más nuevos primero); al revés si no. */
+    var descendente by mutableStateOf(true)
+    var grupo by mutableStateOf(GrupoBibliotecaCine.Ninguno)
+    /** null: todos. */
     var estado by mutableStateOf<EstadoBiblioteca?>(null)
+
+    val hayFiltros: Boolean get() = tipo != null || genero != null || estado != null
+
+    /** Los títulos de [v] que pasan los filtros, en su orden y en sus grupos (un solo grupo sin nombre si no se agrupa). */
+    fun aplicar(v: VistaBibliotecaCine): List<Pair<String, List<TituloCine>>> {
+        val estadoDe = { t: TituloCine -> v.estados[t.clave] ?: EstadoBiblioteca.Pendiente }
+        val lista = v.titulos.filter { (tipo == null || it.tipo == tipo) && (genero == null || genero in it.generos) && (estado == null || estadoDe(it) == estado) }
+        val enOrden = when (orden) {
+            // ya vienen los más nuevos primero
+            OrdenBibliotecaCine.Agregado -> lista.reversed()
+            OrdenBibliotecaCine.Nombre -> lista.sortedWith(compareBy(java.text.Collator.getInstance(java.util.Locale("es", "MX"))) { it.nombre })
+            OrdenBibliotecaCine.Anio -> lista.sortedBy { it.anio?.take(4)?.toIntOrNull() ?: 0 }
+            OrdenBibliotecaCine.Calificacion -> lista.sortedBy { it.calificacion?.toFloatOrNull() ?: 0f }
+        }.let { if (descendente) it.reversed() else it }
+        return when (grupo) {
+            GrupoBibliotecaCine.Ninguno -> listOf("" to enOrden)
+            GrupoBibliotecaCine.Tipo -> enOrden.groupBy { nombreTipo(it.tipo) }.toList()
+            GrupoBibliotecaCine.Genero -> enOrden.groupBy { it.generos.firstOrNull() ?: "Sin género" }.toList().sortedBy { it.first }
+            GrupoBibliotecaCine.Estado -> EstadoBiblioteca.entries.mapNotNull { e -> enOrden.filter { estadoDe(it) == e }.takeIf { it.isNotEmpty() }?.let { e.titulo to it } }
+        }.filter { it.second.isNotEmpty() }
+    }
+}
+
+/** «Películas», «Series»… para el «type» de Stremio. */
+internal fun nombreTipo(tipo: String): String = when (tipo) {
+    "movie" -> "Películas"
+    "series" -> "Series"
+    "tv" -> "TV"
+    "anime" -> "Anime"
+    "channel" -> "Canales"
+    else -> tipo.replaceFirstChar { it.uppercase() }
+}
+
+/** Lo que muestra el Calendario. */
+enum class FiltroCalendario(val titulo: String) { Todo("Todo"), Series("Series"), Peliculas("Películas") }
+
+/** Dónde está el Calendario: el filtro, el mes y el día elegido (null: hoy). */
+class EstadoCalendario {
+    var filtro by mutableStateOf(FiltroCalendario.Todo)
+    var mes by mutableStateOf<java.time.YearMonth?>(null)
+    var dia by mutableStateOf<java.time.LocalDate?>(null)
 }
 
 /** Un complemento que se mueve con ↑↓: de dónde salió y dónde va (A lo suelta ahí, B lo regresa). */

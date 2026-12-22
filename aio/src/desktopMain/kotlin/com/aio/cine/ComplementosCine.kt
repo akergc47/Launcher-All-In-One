@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -52,7 +51,6 @@ import com.aio.ui.FilaCss
 import com.aio.ui.Justificar
 import com.aio.ui.LocalAioTema
 import com.aio.ui.Texto
-import com.aio.ui.absolutoCss
 import com.aio.ui.alinearCss
 import com.aio.ui.medida
 import com.aio.ui.pesoCss
@@ -75,7 +73,7 @@ private sealed interface PanelComplementos {
 }
 
 /**
- * Complementos de Cine (CineComplementos.dc.html): cuentas arriba; a la izquierda añadir un complemento y los
+ * Complementos de Cine (se llega desde Configuración › Cine › Complementos): cuentas arriba; a la izquierda añadir un complemento y los
  * instalados (el orden es la prioridad: X para moverlo con ↑↓); a la derecha los plugins, sus repositorios y otros
  * JSON (etiquetas de streams, colecciones y tipografía de subtítulos).
  */
@@ -251,8 +249,8 @@ internal fun ComplementosCine(motor: MotorCine, estado: EstadoCine, mapa: MapaEn
                             "URL JSON · " + (if (n == 0) "ninguna importada" else "$n importada${if (n == 1) "" else "s"}") + " · cada una se actualiza o elimina por separado",
                             "comp:etiquetas", icono = AioIconos.i074,
                         ) { panel = PanelComplementos.Etiquetas }
-                        RenglonLista("Colecciones", "Importar o copiar el JSON · en la pestaña Colecciones", "comp:colecciones", icono = AioIconos.Biblioteca) {
-                            estado.irA(PestanaCine.Colecciones)
+                        RenglonLista("Colecciones", "Importar o copiar su JSON", "comp:colecciones", icono = AioIconos.Biblioteca) {
+                            estado.abrir(PantallaCine.Colecciones)
                         }
                         RenglonLista(
                             "Tipografía de subtítulos", "Archivo .ttf u .otf de hasta 10 MB", "comp:tipografia", icono = AioIconos.Subtitulos, ultimo = true,
@@ -274,9 +272,9 @@ internal fun ComplementosCine(motor: MotorCine, estado: EstadoCine, mapa: MapaEn
                     Pista("X", "Fuera de este modo: mover"), Pista("Y", "Configurar"), Pista("View", "Activar o desactivar"),
                 )
             }
-            else -> listOf(Pista("A", "Elegir"), Pista("X", "Mover"), Pista("Y", "Configurar"), Pista("View", "Activar o desactivar"), Pista("LT", "/ RT Pestañas de Cine"), Pista("B", "Atrás"))
+            else -> listOf(Pista("A", "Elegir"), Pista("X", "Mover"), Pista("Y", "Configurar"), Pista("View", "Activar o desactivar"), Pista("B", "Atrás"))
         }
-        CapasCine(pistas, listOfNotNull("Cine", "Complementos", enfocado?.let { "Instalados" }, enfocado?.nombre))
+        CapasCine(pistas)
         when (val p = panel) {
             is PanelComplementos.Detalle -> v.complementos.firstOrNull { it.url == p.url }?.let { c -> DetalleComplemento(c, motor, estado) { panel = null } } ?: run { panel = null }
             PanelComplementos.Etiquetas -> PanelEtiquetas(v, motor, estado) { panel = null }

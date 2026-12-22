@@ -16,5 +16,7 @@ fun <T> enHiloUi(bloque: () -> T): T {
     } catch (e: InvocationTargetException) {
         throw e.cause ?: e
     }
+    // las imágenes de Skia de la escena se sueltan al recoger la memoria: si no, se juntan las de todas las pruebas
+    System.gc()
     return resultado!!.getOrThrow()
 }

@@ -32,6 +32,7 @@ import com.nuvio.app.core.ui.platformProvidesImageLoader
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.addons.isWaitingForFirstEnabledManifest
+import com.nuvio.app.features.collection.CollectionRepository
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.home.HomeRepository
 import com.nuvio.app.features.home.buildAddonCatalogRefreshSignature
@@ -94,6 +95,8 @@ internal object ArranqueCine {
                 }
             }
             _listo.value = true
+            // las filas de tus colecciones en el Inicio siguen a lo que importes o quites
+            launch { CollectionRepository.initialize(); CollectionRepository.collections.collectLatest { HomeCatalogSettingsRepository.syncCollections(it) } }
             // los catálogos del Inicio siguen a los complementos (como MainAppContent)
             AddonRepository.uiState
                 .map { buildAddonCatalogRefreshSignature(it.addons) }

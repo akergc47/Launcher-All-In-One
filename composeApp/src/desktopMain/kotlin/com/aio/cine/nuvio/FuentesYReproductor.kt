@@ -224,6 +224,7 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
             reanudar = reanudar.positionMs?.let { "Reanudar desde ${tiempoTexto(it)}" }
                 ?: reanudar.progressFraction?.let { "Reanudar desde el ${(it * 100).toInt()} %" },
             fondo = l.background ?: l.poster,
+            logo = l.logo,
             carga = when {
                 !f.videoResuelto || ui.isAnyLoading && streams.isEmpty() -> EstadoCarga.Cargando
                 streams.isEmpty() && ui.emptyStateReason != null -> EstadoCarga.Vacio

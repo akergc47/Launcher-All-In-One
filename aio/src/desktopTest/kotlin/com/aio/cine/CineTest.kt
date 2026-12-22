@@ -2,7 +2,6 @@
 
 package com.aio.cine
 
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -18,10 +17,7 @@ import com.aio.reproduccion.ControlMusica
 import com.aio.reproduccion.LosslessCine
 import com.aio.reproduccion.ReglasReproduccion
 import com.aio.shell.Seccion
-import com.aio.ui.ConEstiloBase
 import kotlinx.coroutines.runBlocking
-import org.jetbrains.skia.EncodedImageFormat
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -30,12 +26,10 @@ import kotlin.test.assertTrue
 
 /** Cine: navegación (pestañas, pila, reproductor), reglas de reproducción y 60 FPS con Lossless Scaling. */
 class CineTest {
-    private val salida = File(System.getProperty("aio.capturas") ?: "build/aio-capturas").apply { mkdirs() }
-
     @Test fun lasPestanasDanLaVueltaYNoCambianConAlgoEncima() {
         val e = EstadoCine()
         e.moverPestana(-1)
-        assertEquals(PestanaCine.Complementos, e.pestana)
+        assertEquals(PestanaCine.Calendario, e.pestana)
         e.moverPestana(1)
         assertEquals(PestanaCine.Inicio, e.pestana)
         e.abrirFicha(MuestraCine.tlou)
@@ -58,9 +52,9 @@ class CineTest {
         e.cerrarReproduccion()
         assertTrue(e.arriba is PantallaCine.Ficha, "al abrir un juego se cierra el reproductor; la ficha se queda")
         assertFalse(e.reproduciendo)
-        e.irA(PestanaCine.Descargas)
+        e.irA(PestanaCine.Biblioteca)
         assertNull(e.arriba)
-        assertEquals(PestanaCine.Descargas, e.pestana)
+        assertEquals(PestanaCine.Biblioteca, e.pestana)
     }
 
     @Test fun reglasAlAbrirUnJuegoSeCierraCineYAlVerCineSePausaLaMusica() {
@@ -160,6 +154,28 @@ class CineTest {
             tecla(e, Key.Escape)
             assertEquals(Seccion.Cine, estado.seccion, "B sin nada abierto no se sale de Cine…")
             assertTrue(estado.menuPrincipal, "…abre el menú lateral de AIO")
+        } finally { e.close() }
+    }
+
+    @Test fun enBuscarElTecladoFisicoEscribeEnLaCajaYEscLaSuelta() = enHiloUi {
+        val estado = EstadoAio(persistir = false).apply { seccion = Seccion.Cine }
+        val cine = EstadoCine().apply { pestana = PestanaCine.Buscar; busqueda = "dune" }
+        val d = com.aio.entrada.Despachador()
+        val e = ImageComposeScene(1440, 810, Density(1f)) { AppAio(cine = MotorCineMuestra(), abrirEnlace = {}, estado = estado, estadoCine = cine, despachador = d) }
+        try {
+            repeat(3) { e.render(0) }
+            tecla(e, Key.F); repeat(3) { e.render(0) }
+            assertTrue(d.escribiendo, "F (Y) pasa a la caja")
+            val letra = cine.enfoque(PestanaCine.Buscar).indice(FilasBuscar.Letras)
+            tecla(e, Key.E); tecla(e, Key.Q); tecla(e, Key.X)
+            assertEquals(letra, cine.enfoque(PestanaCine.Buscar).indice(FilasBuscar.Letras), "ahí la E y la Q son letras")
+            assertEquals("dune", cine.busqueda, "y la X no borra")
+            tecla(e, Key.Escape); repeat(2) { e.render(0) }
+            assertFalse(d.escribiendo)
+            assertEquals("dune", cine.busqueda, "Esc deja la caja sin borrar")
+            tecla(e, Key.DirectionRight); tecla(e, Key.Enter)
+            assertEquals("duneb", cine.busqueda, "y las flechas vuelven al renglón de letras")
+            assertFalse(estado.menuPrincipal)
         } finally { e.close() }
     }
 }

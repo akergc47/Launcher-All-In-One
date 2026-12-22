@@ -4,8 +4,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import com.aio.cine.AvisoPadresCine
+import com.aio.cine.CarpetaCine
 import com.aio.cine.ColeccionCine
+import com.aio.cine.CompaniaCine
 import com.aio.cine.ComplementoCine
 import com.aio.cine.DescargaCine
 import com.aio.cine.EpisodioCine
@@ -13,7 +17,9 @@ import com.aio.cine.EstadoCarga
 import com.aio.cine.EstadoDescargaCine
 import com.aio.cine.FichaCine
 import com.aio.cine.FilaCine
+import com.aio.cine.FormaCarpeta
 import com.aio.cine.MotorCine
+import com.aio.cine.NivelAviso
 import com.aio.cine.OrigenBiblioteca
 import com.aio.cine.PersonaCine
 import com.aio.cine.RepositorioPluginsCine
@@ -26,50 +32,61 @@ import com.aio.cine.VistaBuscarCine
 import com.aio.cine.VistaColeccionesCine
 import com.aio.cine.VistaComplementosCine
 import com.aio.cine.VistaDescargasCine
+import com.aio.cine.VistaDescubrirCine
 import com.aio.cine.VistaFichaCine
 import com.aio.cine.VistaInicioCine
+import com.aio.cine.VistaPaginaCine
+import com.nuvio.app.core.poster.CustomPosterScreen
+import com.nuvio.app.core.poster.CustomPosterUrlRepository
+import com.nuvio.app.core.poster.CustomPosterUrlResolver
 import com.nuvio.app.features.addons.AddAddonResult
 import com.nuvio.app.features.addons.AddonRepository
+import com.nuvio.app.features.addons.enabledAddons
+import com.nuvio.app.features.catalog.CatalogTarget
+import com.nuvio.app.features.catalog.fetchCatalogPage
 import com.nuvio.app.features.collection.Collection
 import com.nuvio.app.features.collection.CollectionRepository
+import com.nuvio.app.features.collection.FolderDetailRepository
 import com.nuvio.app.features.collection.upsertCollectionById
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.details.MetaExternalRating
+import com.nuvio.app.features.details.MetaScreenSectionKey
+import com.nuvio.app.features.details.MetaScreenSettingsRepository
+import com.nuvio.app.features.details.MetaScreenSettingsUiState
+import com.nuvio.app.features.details.seriesPrimaryAction
 import com.nuvio.app.features.downloads.DownloadItem
 import com.nuvio.app.features.downloads.DownloadStatus
 import com.nuvio.app.features.downloads.DownloadsRepository
+import com.nuvio.app.features.home.HomeCatalogSection
+import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.home.HomeRepository
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.library.LibraryItem
 import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.library.LibrarySourceMode
+import com.nuvio.app.features.player.ParentalGuideRepository
+import com.nuvio.app.features.player.ParentalGuideResult
 import com.nuvio.app.features.plugins.AddPluginRepositoryResult
 import com.nuvio.app.features.plugins.PluginRepository
-import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.search.DiscoverEmptyStateReason
 import com.nuvio.app.features.search.SearchHistoryRepository
 import com.nuvio.app.features.search.SearchRepository
 import com.nuvio.app.features.tracking.TrackingProviderId
 import com.nuvio.app.features.tracking.TrackingProviderRegistry
 import com.nuvio.app.features.tracking.TrackingSettingsRepository
-import com.nuvio.app.core.poster.CustomPosterScreen
-import com.nuvio.app.core.poster.CustomPosterUrlRepository
-import com.nuvio.app.core.poster.CustomPosterUrlResolver
-import com.nuvio.app.features.details.MetaScreenSectionKey
-import com.nuvio.app.features.details.MetaScreenSettingsRepository
-import com.nuvio.app.features.details.MetaScreenSettingsUiState
 import com.nuvio.app.features.trakt.TraktCommentsSettings
-import com.nuvio.app.features.watchprogress.ContinueWatchingClickAction
-import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepository
-import com.nuvio.app.features.watchprogress.ContinueWatchingSortMode
 import com.nuvio.app.features.watched.WatchedItem
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watched.watchedItemKeys
+import com.nuvio.app.features.watchprogress.ContinueWatchingClickAction
+import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepository
+import com.nuvio.app.features.watchprogress.ContinueWatchingSortMode
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
+import com.nuvio.app.features.watchprogress.nextUpDismissKey
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.async
-import com.nuvio.app.features.details.seriesPrimaryAction
 import kotlinx.serialization.json.Json
 
 /**
@@ -91,7 +108,10 @@ class MotorCineNuvio : MotorCine {
         val addons by AddonRepository.uiState.collectAsState()
         val progreso by WatchProgressRepository.uiState.collectAsState()
         val vistos by WatchedRepository.uiState.collectAsState()
-        val lib by LibraryRepository.uiState.collectAsState()
+        // qué filas se ven, en su orden (Configuración › Cine › Inicio) y las colecciones, que van entre los catálogos
+        val orden by HomeCatalogSettingsRepository.uiState.collectAsState()
+        val colecciones by remember { CollectionRepository.initialize(); CollectionRepository.collections }.collectAsState()
+        val masPaginas = paginasExtra.toMap()
         // Configuración › Cine › Seguir viendo y los pósteres propios
         val sv by remember { ContinueWatchingPreferencesRepository.ensureLoaded(); ContinueWatchingPreferencesRepository.uiState }.collectAsState()
         val posteres = posteresPropios(CustomPosterScreen.HOME)
@@ -101,12 +121,13 @@ class MotorCineNuvio : MotorCine {
         ) {
             value = siguientesEpisodios(progreso.entries, progreso.hiddenContentIds, vistos.items, vistos.watchedKeys, sv.upNextFromFurthestEpisode, sv.showUnairedNextUp)
         }
-        return remember(listo, home, addons, progreso, siguientes, lib, sv, posteres) {
+        return remember(listo, home, addons, progreso, siguientes, orden, colecciones, masPaginas, vistos.watchedKeys, sv, posteres) {
             val enCurso = progreso.continueWatchingEntries
                 .filter { it.parentMetaId !in progreso.hiddenContentIds }
                 .map { it.lastUpdatedEpochMs to it.aSeguirViendo() }
             val ids = enCurso.map { it.second.titulo.id }.toSet()
-            val juntos = (enCurso + siguientes.filter { it.second.titulo.id !in ids })
+            // lo que se quitó de la fila (X › Quitar de Continuar viendo) no vuelve hasta que lo veas otra vez
+            val juntos = (enCurso + siguientes.filter { it.second.titulo.id !in ids && nextUpDismissKey(it.second.titulo.id, null, null) !in sv.dismissedNextUpKeys })
                 .sortedByDescending { it.first }.map { it.second }
             val seguir = if (!sv.isVisible) emptyList() else juntos
                 // «Lo que aún no sale, al final»
@@ -118,9 +139,16 @@ class MotorCineNuvio : MotorCine {
                         abrirFicha = sv.clickAction == ContinueWatchingClickAction.DETAILS,
                     )
                 }
-            val filas = home.sections.map { s ->
-                FilaCine(s.key, s.title, s.subtitle, s.addonName, s.items.map { posteres(it.aTitulo()) }, s.availableItemCount)
-            }
+            val porClave = home.sections.associateBy { it.key }
+            val deCarpetas = colecciones.associateBy { "collection_${it.id}" }
+            fun filaDe(s: HomeCatalogSection) = FilaCine(
+                s.key, s.title, s.subtitle, s.addonName,
+                (s.items.map { it.aTitulo() } + masPaginas[s.key]?.titulos.orEmpty()).distinctBy { it.clave }.map(posteres), s.availableItemCount,
+            )
+            val enOrden = orden.items.filter { it.enabled }.mapNotNull { x -> if (x.isCollection) deCarpetas[x.key]?.aFila(x.displayTitle) else porClave[x.key]?.let(::filaDe) }
+            // lo que aún no esté en los ajustes del Inicio, al final
+            val filas = (enOrden + home.sections.filter { s -> orden.items.none { it.key == s.key } }.map(::filaDe)).filter { it.titulos.isNotEmpty() || it.carpetas.isNotEmpty() }
+            fun visto(t: TituloCine) = watchedItemKeys(type = t.tipo, id = t.id, season = null, episode = null).any(vistos.watchedKeys::contains)
             VistaInicioCine(
                 carga = when {
                     !listo || home.isLoading -> EstadoCarga.Cargando
@@ -128,24 +156,19 @@ class MotorCineNuvio : MotorCine {
                     filas.isEmpty() -> EstadoCarga.Vacio
                     else -> EstadoCarga.Listo
                 },
-                destacados = home.heroItems.map { posteres(it.aTitulo()) },
                 seguirViendo = seguir,
                 filas = filas,
-                mensaje = home.errorMessage,
+                mensaje = home.errorMessage, conEncabezado = orden.heroEnabled,
                 ofrecerCinemeta = listo && addons.addons.isEmpty(),
-                bibliotecaIds = lib.items.map { it.id }.toSet(),
+                vistos = if (vistos.watchedKeys.isEmpty()) emptySet() else filas.flatMap { f -> f.titulos.filter(::visto) }.map { it.clave }.toSet(),
             )
         }
     }
 
     @Composable
-    override fun vistaBuscar(texto: String, persona: PersonaCine?): VistaBuscarCine {
+    override fun vistaBuscar(texto: String): VistaBuscarCine {
         val personas by androidx.compose.runtime.produceState(emptyList<PersonaCine>(), texto) {
             value = if (texto.isBlank()) emptyList() else PersonasTmdb.buscar(texto)
-        }
-        val dePersona by androidx.compose.runtime.produceState<FilaCine?>(null, persona) {
-            value = null
-            if (persona != null) value = PersonasTmdb.titulos(persona)
         }
         val addons by AddonRepository.uiState.collectAsState()
         val listos = addons.addons.count { it.manifest != null }
@@ -153,9 +176,9 @@ class MotorCineNuvio : MotorCine {
             if (texto.isBlank()) SearchRepository.clear() else SearchRepository.search(texto, addons.addons)
         }
         val s by SearchRepository.uiState.collectAsState()
-        val recientes by SearchHistoryRepository.uiState.collectAsState()
+        val recientes by remember { SearchHistoryRepository.ensureLoaded(); SearchHistoryRepository.uiState }.collectAsState()
         val posteres = posteresPropios(CustomPosterScreen.SEARCH)
-        return remember(texto, s, recientes, personas, dePersona, posteres) {
+        return remember(texto, s, recientes, personas, posteres) {
             val filas = s.sections.map { sec -> FilaCine(sec.key, sec.title, sec.subtitle, sec.addonName, sec.items.map { posteres(it.aTitulo()) }, sec.availableItemCount) }
             VistaBuscarCine(
                 texto = texto,
@@ -170,9 +193,114 @@ class MotorCineNuvio : MotorCine {
                 recientes = recientes,
                 mensaje = s.errorMessage ?: s.emptyStateReason?.let { motivoBusqueda(it) },
                 personas = personas,
-                dePersona = dePersona,
             )
         }
+    }
+
+    @Composable
+    override fun vistaDescubrir(): VistaDescubrirCine {
+        val addons by AddonRepository.uiState.collectAsState()
+        val firma = remember(addons) { addons.addons.enabledAddons().map { it.manifestUrl to (it.manifest != null) } }
+        LaunchedEffect(firma) { SearchRepository.refreshDiscover(addons.addons) }
+        val d by SearchRepository.discoverUiState.collectAsState()
+        val posteres = posteresPropios(CustomPosterScreen.SEARCH)
+        return remember(d, posteres) {
+            VistaDescubrirCine(
+                carga = when { d.isLoading -> EstadoCarga.Cargando; d.items.isNotEmpty() -> EstadoCarga.Listo; d.errorMessage != null -> EstadoCarga.Error; else -> EstadoCarga.Vacio },
+                tipos = d.typeOptions, tipo = d.selectedType,
+                // el mismo nombre en dos complementos se distingue con el del complemento
+                catalogos = d.catalogOptions.map { o -> o.key to if (d.catalogOptions.count { it.catalogName == o.catalogName } > 1) "${o.catalogName} · ${o.addonName}" else o.catalogName },
+                catalogo = d.selectedCatalogKey, generos = d.genreOptions, genero = d.selectedGenre, generoObligado = d.selectedCatalog?.genreRequired == true,
+                titulos = d.items.map { posteres(it.aTitulo()) }.distinctBy { it.clave }, hayMas = d.canLoadMore,
+                mensaje = when (d.emptyStateReason) {
+                    DiscoverEmptyStateReason.NoActiveAddons -> "No tienes complementos activos. Agrégalos en Configuración › Cine › Complementos."
+                    DiscoverEmptyStateReason.NoDiscoverCatalogs -> "Tus complementos no tienen catálogos para descubrir."
+                    DiscoverEmptyStateReason.NoResults -> "Este catálogo no tiene títulos con ese género."
+                    DiscoverEmptyStateReason.RequestFailed -> d.errorMessage ?: "No se pudo leer el catálogo."
+                    null -> d.errorMessage
+                },
+            )
+        }
+    }
+
+    override fun elegirTipoDescubrir(tipo: String) = SearchRepository.selectDiscoverType(tipo)
+    override fun elegirCatalogoDescubrir(clave: String) = SearchRepository.selectDiscoverCatalog(clave)
+    override fun elegirGeneroDescubrir(genero: String?) = SearchRepository.selectDiscoverGenre(genero)
+    override fun masDeDescubrir() = SearchRepository.loadMoreDiscover()
+
+    /** Lo que se pidió de más de cada catálogo del Inicio al llegar a su final. */
+    private class PaginasExtra(val titulos: List<TituloCine>, val siguiente: Int?, val pidiendo: Boolean = false)
+    private val paginasExtra = mutableStateMapOf<String, PaginasExtra>()
+    private val alcance = kotlinx.coroutines.MainScope()
+
+    override fun masDeFila(clave: String) {
+        if (clave.startsWith(FilaDeCarpeta)) {
+            clave.removePrefix(FilaDeCarpeta).toIntOrNull()?.let { FolderDetailRepository.selectTab(it); FolderDetailRepository.loadMoreSelectedTab() }
+            return
+        }
+        val s = HomeRepository.uiState.value.sections.firstOrNull { it.key == clave } ?: return
+        val destino = (s.target as? CatalogTarget.Addon)?.takeIf { it.supportsPagination } ?: return
+        val antes = paginasExtra[clave]
+        if (antes != null && (antes.pidiendo || antes.siguiente == null)) return
+        val desde = antes?.siguiente ?: maxOf(s.availableItemCount, s.items.size)
+        paginasExtra[clave] = PaginasExtra(antes?.titulos.orEmpty(), desde, pidiendo = true)
+        alcance.launch {
+            val p = runCatching { fetchCatalogPage(destino.manifestUrl, destino.contentType, destino.catalogId, destino.genre, skip = desde) }.getOrNull()
+            val yaEstan = s.items.map { "${it.type}:${it.id}" }.toSet() + antes?.titulos.orEmpty().map { it.clave }
+            val nuevos = p?.items.orEmpty().map { it.aTitulo() }.filter { it.clave !in yaEstan }
+            // una página que no trae nada nuevo es el final (o el catálogo no sabe de páginas)
+            paginasExtra[clave] = PaginasExtra(antes?.titulos.orEmpty() + nuevos, p?.nextSkip?.takeIf { nuevos.isNotEmpty() && it > desde })
+        }
+    }
+
+    /** Lo que el catálogo no trae para el encabezado del Inicio (se pide al quedarse en el título; Nuvio lo guarda). */
+    @Composable
+    override fun detalle(titulo: TituloCine): TituloCine {
+        val d by androidx.compose.runtime.produceState(titulo, titulo) {
+            value = titulo
+            val m = MetaDetailsRepository.peek(titulo.tipo, titulo.id) ?: runCatching { MetaDetailsRepository.fetch(titulo.tipo, titulo.id) }.getOrNull() ?: return@produceState
+            value = titulo.con(m)
+        }
+        return d
+    }
+
+    @Composable
+    override fun vistaPersona(persona: PersonaCine): VistaPaginaCine {
+        val v by androidx.compose.runtime.produceState(VistaPaginaCine(EstadoCarga.Cargando, persona.papel, persona.nombre, foto = persona.foto), persona) { value = PersonasTmdb.pagina(persona) }
+        return v.conPosteres()
+    }
+
+    @Composable
+    override fun vistaCompania(compania: CompaniaCine): VistaPaginaCine {
+        val v by androidx.compose.runtime.produceState(VistaPaginaCine(EstadoCarga.Cargando, if (compania.esCadena) "Cadena" else "Productora", compania.nombre, logo = compania.logo), compania) { value = paginaDeCompania(compania) }
+        return v.conPosteres()
+    }
+
+    @Composable
+    private fun VistaPaginaCine.conPosteres(): VistaPaginaCine {
+        val posteres = posteresPropios(CustomPosterScreen.SEARCH)
+        return remember(this, posteres) { copy(filas = filas.map { it.copy(titulos = it.titulos.map(posteres)) }) }
+    }
+
+    @Composable
+    override fun vistaCarpeta(coleccion: String, carpeta: String): VistaPaginaCine {
+        LaunchedEffect(coleccion, carpeta) { FolderDetailRepository.initialize(coleccion, carpeta) }
+        val ui by FolderDetailRepository.uiState.collectAsState()
+        val posteres = posteresPropios(CustomPosterScreen.HOME)
+        return remember(ui, carpeta, posteres) {
+            // la que estaba abierta antes no se enseña mientras se lee esta
+            if (ui.folder != null && ui.folder?.id != carpeta) VistaPaginaCine(EstadoCarga.Cargando) else ui.aPagina(posteres)
+        }
+    }
+
+    @Composable
+    override fun guiaParaPadres(tipo: String, id: String): List<AvisoPadresCine> {
+        val g by androidx.compose.runtime.produceState(emptyList<AvisoPadresCine>(), tipo, id) {
+            value = emptyList()
+            val imdb = id.takeIf { it.startsWith("tt") } ?: MetaDetailsRepository.peek(tipo, id)?.imdbId ?: return@produceState
+            value = runCatching { ParentalGuideRepository.getParentalGuide(imdb) }.getOrNull()?.avisos().orEmpty()
+        }
+        return g
     }
 
     @Composable
@@ -198,7 +326,6 @@ class MotorCineNuvio : MotorCine {
                 carga = if (!lib.isLoaded || lib.isLoading) EstadoCarga.Cargando else if (lib.items.isEmpty()) EstadoCarga.Vacio else EstadoCarga.Listo,
                 origen = if (lib.sourceMode == LibrarySourceMode.TRAKT) OrigenBiblioteca.Trakt else OrigenBiblioteca.Local,
                 traktConectado = TrackingProviderId.TRAKT in conectados,
-                secciones = lib.sections.map { sec -> FilaCine("lib:${sec.type}", sec.displayTitle, titulos = sec.items.map { posteres(it.aTitulo()) }) },
                 titulos = lib.items.sortedByDescending { it.savedAtEpochMs }.map { posteres(it.aTitulo()) },
                 mensaje = lib.errorMessage,
             )
@@ -321,15 +448,22 @@ class MotorCineNuvio : MotorCine {
 
     override fun reproducirTrailer(trailer: com.aio.cine.TrailerCine) = servicios.abrirEnlace(trailer.url)
 
-    @Composable
-    override fun perfil(): String {
-        val p by ProfileRepository.state.collectAsState()
-        return p.activeProfile?.name?.takeIf { it.isNotBlank() } ?: ArranqueCine.PerfilLocal
-    }
-
     // ───────────── Acciones ─────────────
 
+    override val fuentesCalendario: com.aio.cine.calendario.FuentesCalendario get() = CalendarioNuvio
+
     override fun guardarBusqueda(texto: String) = SearchHistoryRepository.recordSearch(texto)
+    override fun borrarBusquedas() = SearchHistoryRepository.uiState.value.forEach(SearchHistoryRepository::removeSearch)
+
+    override fun quitarDeSeguirViendo(s: SeguirViendoCine) {
+        // lo que está a medias pierde su lugar guardado; lo ya visto sigue visto, y la serie no vuelve a la fila con «siguiente»
+        WatchProgressRepository.uiState.value.entries.filter { it.parentMetaId == s.titulo.id && it.isResumable }.forEach { e ->
+            if (e.seasonNumber != null && e.episodeNumber != null) WatchProgressRepository.removeProgress(e.parentMetaId, e.seasonNumber, e.episodeNumber) else WatchProgressRepository.removeProgress(e.parentMetaId)
+        }
+        if (s.temporada != null) ContinueWatchingPreferencesRepository.addDismissedNextUpKey(nextUpDismissKey(s.titulo.id, s.temporada, s.episodio))
+    }
+
+    override fun enBiblioteca(titulo: TituloCine): Boolean = LibraryRepository.uiState.value.items.any { it.id == titulo.id }
 
     override fun instalarCinemeta() {
         kotlinx.coroutines.MainScope().launch { runCatching { instalarComplemento(Cinemeta) }.getOrNull()?.let { servicios.aviso(it) } }
@@ -352,14 +486,16 @@ class MotorCineNuvio : MotorCine {
         TrackingSettingsRepository.setLibrarySourceMode(if (origen == OrigenBiblioteca.Trakt) LibrarySourceMode.TRAKT else LibrarySourceMode.LOCAL)
     }
 
-    override fun alternarVisto(titulo: TituloCine, episodio: EpisodioCine?) {
-        WatchedRepository.toggleWatched(
-            WatchedItem(
-                id = titulo.id, type = titulo.tipo, name = titulo.nombre, poster = titulo.poster, releaseInfo = titulo.anio,
-                season = episodio?.temporada, episode = episodio?.episodio, videoId = episodio?.videoId,
-                markedAtEpochMs = System.currentTimeMillis(),
-            ),
-        )
+    private fun vistoDe(titulo: TituloCine, episodio: EpisodioCine?) = WatchedItem(
+        id = titulo.id, type = titulo.tipo, name = titulo.nombre, poster = titulo.poster, releaseInfo = titulo.anio,
+        season = episodio?.temporada, episode = episodio?.episodio, videoId = episodio?.videoId, markedAtEpochMs = System.currentTimeMillis(),
+    )
+
+    override fun alternarVisto(titulo: TituloCine, episodio: EpisodioCine?) = WatchedRepository.toggleWatched(vistoDe(titulo, episodio))
+
+    override fun marcarVistos(titulo: TituloCine, episodios: List<EpisodioCine>, vistos: Boolean) {
+        val l = episodios.map { vistoDe(titulo, it) }
+        if (vistos) WatchedRepository.markWatched(l) else WatchedRepository.unmarkWatched(l)
     }
 
     override fun revisarColecciones(json: String): RevisionColecciones {
@@ -499,66 +635,6 @@ class MotorCineNuvio : MotorCine {
 
 
 /**
- * Personas en TMDB (con la clave de TMDB de Nuvio): las que coinciden con lo buscado y los títulos de una (con su
- * id de IMDb, para que los complementos los encuentren). Sin clave no hay personas.
- */
-internal object PersonasTmdb {
-    private val json = Json { ignoreUnknownKeys = true }
-
-    private fun clave(): String = runCatching { com.nuvio.app.features.tmdb.TmdbSettingsRepository.effectiveApiKey() }.getOrDefault("")
-
-    private suspend fun pedir(ruta: String, consulta: Map<String, String>): kotlinx.serialization.json.JsonObject? {
-        val k = clave().ifBlank { return null }
-        val url = com.nuvio.app.features.tmdb.buildTmdbUrl(ruta, k, consulta)
-        return runCatching { json.parseToJsonElement(com.nuvio.app.features.addons.httpGetText(url)) as kotlinx.serialization.json.JsonObject }.getOrNull()
-    }
-
-    private fun kotlinx.serialization.json.JsonObject.texto(k: String) =
-        (this[k] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }
-
-    suspend fun buscar(texto: String): List<PersonaCine> {
-        val r = pedir("search/person", mapOf("query" to java.net.URLEncoder.encode(texto.trim(), "UTF-8"), "language" to "es-MX")) ?: return emptyList()
-        val lista = r["results"] as? kotlinx.serialization.json.JsonArray ?: return emptyList()
-        return lista.mapNotNull { it as? kotlinx.serialization.json.JsonObject }.take(12).mapNotNull { p ->
-            val nombre = p.texto("name") ?: return@mapNotNull null
-            val papel = when (p.texto("known_for_department")) {
-                "Acting" -> "Actuación"; "Directing" -> "Dirección"; "Writing" -> "Guion"; "Production" -> "Producción"
-                "Sound" -> "Música"; "Camera" -> "Fotografía"; "Editing" -> "Edición"; null -> null; else -> p.texto("known_for_department")
-            }
-            PersonaCine(nombre, papel, p.texto("profile_path")?.let { "https://image.tmdb.org/t/p/w185$it" }, id = (p["id"] as? kotlinx.serialization.json.JsonPrimitive)?.content)
-        }
-    }
-
-    /** Lo más conocido de la persona (hasta 20), con id de IMDb. */
-    suspend fun titulos(p: PersonaCine): FilaCine? {
-        val id = p.id ?: return null
-        val r = pedir("person/$id/combined_credits", mapOf("language" to "es-MX")) ?: return null
-        val todos = listOf("cast", "crew").flatMap { k -> (r[k] as? kotlinx.serialization.json.JsonArray).orEmpty() }
-            .mapNotNull { it as? kotlinx.serialization.json.JsonObject }
-            .filter { it.texto("media_type") == "movie" || it.texto("media_type") == "tv" }
-            .distinctBy { (it["id"] as? kotlinx.serialization.json.JsonPrimitive)?.content }
-            .sortedByDescending { (it["popularity"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toDoubleOrNull() ?: 0.0 }
-            .take(20)
-        val titulos = kotlinx.coroutines.coroutineScope {
-            todos.map { t ->
-                async {
-                    val tmdb = (t["id"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull() ?: return@async null
-                    val tv = t.texto("media_type") == "tv"
-                    val imdb = runCatching { com.nuvio.app.features.tmdb.TmdbService.tmdbToImdb(tmdb, if (tv) "tv" else "movie") }.getOrNull() ?: return@async null
-                    TituloCine(
-                        id = imdb, tipo = if (tv) "series" else "movie",
-                        nombre = t.texto("title") ?: t.texto("name") ?: return@async null,
-                        poster = t.texto("poster_path")?.let { "https://image.tmdb.org/t/p/w342$it" },
-                        anio = (t.texto("release_date") ?: t.texto("first_air_date"))?.take(4),
-                    )
-                }
-            }.mapNotNull { it.await() }
-        }
-        return FilaCine("persona:$id", "Con ${p.nombre}", titulos = titulos)
-    }
-}
-
-/**
  * En qué va cada título de la biblioteca cuando el usuario lo elige (X en la Biblioteca). Se guarda en este equipo
  * (aio_cine_biblioteca.properties, junto a los datos de Nuvio); sin elegir, lo dice lo visto.
  */
@@ -593,7 +669,7 @@ internal object EstadosBiblioteca {
 internal fun MetaPreview.aTitulo() = TituloCine(
     id = id, tipo = type, nombre = name, poster = poster, fondo = banner, logo = logo, anio = releaseInfo,
     descripcion = description, calificacion = imdbRating, generos = genres, duracion = runtime,
-    apaisado = posterShape == PosterShape.Landscape,
+    apaisado = posterShape == PosterShape.Landscape, estado = status, calificaciones = calificacionesDe(imdbRating, externalRatings),
 )
 
 internal fun LibraryItem.aTitulo() = TituloCine(
@@ -603,8 +679,45 @@ internal fun LibraryItem.aTitulo() = TituloCine(
 
 internal fun MetaDetails.aTitulo() = TituloCine(
     id = id, tipo = type, nombre = name, poster = poster, fondo = background, logo = logo, anio = releaseInfo,
-    descripcion = description, calificacion = imdbRating, generos = genres, duracion = runtime,
+    descripcion = description, calificacion = imdbRating, generos = genres, duracion = runtime, estado = status, calificaciones = calificacionesDe(imdbRating, externalRatings),
 )
+
+private fun calificacionesDe(imdb: String?, otras: List<MetaExternalRating>): List<Pair<String, String>> = buildList {
+    imdb?.takeIf { it.isNotBlank() }?.let { add("IMDb" to it) }
+    otras.filter { !it.source.equals("imdb", true) }.forEach { r ->
+        add(r.source to if (r.value <= 10.0) String.format(java.util.Locale.ROOT, "%.1f", r.value) else "${r.value.toInt()} %")
+    }
+}
+
+/** El título con lo que le falte de [m] (lo suyo manda). */
+internal fun TituloCine.con(m: MetaDetails): TituloCine {
+    val d = m.aTitulo()
+    return copy(
+        fondo = fondo ?: d.fondo, logo = logo ?: d.logo, poster = poster ?: d.poster, anio = d.anio ?: anio, descripcion = descripcion?.takeIf { it.isNotBlank() } ?: d.descripcion,
+        calificacion = calificacion ?: d.calificacion, generos = generos.ifEmpty { d.generos }, duracion = duracion ?: d.duracion, estado = estado ?: d.estado,
+        calificaciones = d.calificaciones.ifEmpty { calificaciones },
+    )
+}
+
+/** La fila de una colección: sus carpetas. */
+internal fun Collection.aFila(titulo: String): FilaCine = FilaCine(
+    "collection_$id", titulo.ifBlank { title },
+    carpetas = folders.map { f ->
+        CarpetaCine(
+            coleccion = id, id = f.id, titulo = f.title, portada = f.coverImageUrl, gif = f.focusGifUrl.takeIf { f.focusGifEnabled }, emoji = f.coverEmoji, logo = f.titleLogoUrl,
+            fondo = f.heroBackdropUrl, sinTitulo = f.hideTitle,
+            forma = when (f.posterShape) { PosterShape.Landscape -> FormaCarpeta.Apaisada; PosterShape.Square -> FormaCarpeta.Cuadrada; PosterShape.Poster -> FormaCarpeta.Poster },
+        )
+    },
+)
+
+/** De la más fuerte a la más leve; lo que no tiene, no sale. */
+internal fun ParentalGuideResult.avisos(): List<AvisoPadresCine> = listOf(
+    "Desnudez" to nudity, "Violencia" to violence, "Lenguaje inapropiado" to profanity, "Alcohol/Drogas" to alcohol, "Escenas aterradoras" to frightening,
+).mapNotNull { (t, n) ->
+    val nivel = when (n?.trim()?.lowercase()) { "severe" -> NivelAviso.Severo; "moderate" -> NivelAviso.Moderado; "mild" -> NivelAviso.Leve; else -> return@mapNotNull null }
+    AvisoPadresCine(t, nivel)
+}.sortedBy { it.nivel.ordinal }
 
 /**
  * El episodio que sigue de cada serie cuyo último episodio visto se terminó (hasta 10, las más recientes), con la
@@ -726,21 +839,21 @@ private fun DownloadItem.aDescarga(velocidad: Long?): DescargaCine {
 /** La ficha con lo de Configuración › Cine › Pantalla meta (secciones, calificaciones, episodios sin ver). */
 private fun FichaCine.segun(a: MetaScreenSettingsUiState, comentarios: Boolean): FichaCine {
     fun si(k: MetaScreenSectionKey) = a.items.firstOrNull { it.key == k }?.enabled != false
-    val conTrailers = si(MetaScreenSectionKey.TRAILERS)
+    val detalles = si(MetaScreenSectionKey.DETAILS)
     return copy(
+        titulo = if (a.showOverallRatings) titulo else titulo.copy(calificacion = null, calificaciones = emptyList()),
+        creditos = creditos.takeIf { detalles }, pais = pais.takeIf { detalles }, idioma = idioma.takeIf { detalles },
         reparto = if (si(MetaScreenSectionKey.CAST)) reparto else emptyList(),
-        trailers = if (conTrailers) trailers else emptyList(),
-        conTrailer = conTrailers && conTrailer,
+        trailers = if (si(MetaScreenSectionKey.TRAILERS)) trailers else emptyList(),
         masComoEsto = if (si(MetaScreenSectionKey.MORE_LIKE_THIS)) masComoEsto else emptyList(),
-        conDetalles = si(MetaScreenSectionKey.DETAILS),
+        cadenas = if (si(MetaScreenSectionKey.PRODUCTION)) cadenas else emptyList(), productoras = if (si(MetaScreenSectionKey.PRODUCTION)) productoras else emptyList(),
+        deLaSaga = if (si(MetaScreenSectionKey.COLLECTION)) deLaSaga else emptyList(),
         conComentarios = comentarios && si(MetaScreenSectionKey.COMMENTS),
-        calificaciones = if (a.showOverallRatings) calificaciones else emptyList(),
-        fuenteCalificaciones = fuenteCalificaciones.takeIf { a.showOverallRatings },
         episodios = if (a.blurUnwatchedEpisodes) episodios.map { it.copy(desenfocar = !it.visto) } else episodios,
     )
 }
 
-private fun fichaDe(meta: MetaDetails, enBiblioteca: Boolean, vistos: Set<String>, progreso: List<WatchProgressEntry>): FichaCine {
+internal fun fichaDe(meta: MetaDetails, enBiblioteca: Boolean, vistos: Set<String>, progreso: List<WatchProgressEntry>): FichaCine {
     val titulo = meta.aTitulo()
     fun visto(s: Int?, e: Int?) = watchedItemKeys(type = meta.type, id = meta.id, season = s, episode = e).any(vistos::contains)
     val deEste = progreso.filter { it.parentMetaId == meta.id }
@@ -751,45 +864,41 @@ private fun fichaDe(meta: MetaDetails, enBiblioteca: Boolean, vistos: Set<String
             miniatura = v.thumbnail, duracion = v.runtime, estreno = v.released,
             visto = visto(v.season, v.episode) || p?.isEffectivelyCompleted == true,
             progreso = p?.takeIf { it.isResumable }?.progressFraction,
+            calificacion = v.rating?.takeIf { it > 0 }?.let { String.format(java.util.Locale.ROOT, "%.1f", it) },
         )
     }
+    // los especiales (temporada 0), al final
     val temporadas = episodios.map { it.temporada }.distinct().sortedWith(compareBy<Int> { it == 0 }.thenBy { it })
-    val reanudar = deEste.filter { it.isResumable }.maxByOrNull { it.lastUpdatedEpochMs }?.aSeguirViendo()
-    val tipo = if (titulo.esSerie) "Serie" else "Película"
-    val linea = listOfNotNull(
-        tipo, meta.releaseInfo, meta.networks.firstOrNull()?.name ?: meta.productionCompanies.firstOrNull()?.name,
-        temporadas.count { it > 0 }.takeIf { it > 0 }?.let { "$it temporada${if (it == 1) "" else "s"}" } ?: meta.runtime,
-    ).joinToString(" · ")
-    val calificaciones = buildList {
-        meta.imdbRating?.takeIf { it.isNotBlank() }?.let { add("IMDb" to it) }
-        meta.externalRatings.filter { !it.source.equals("imdb", true) }.forEach { r ->
-            add(r.source to if (r.value <= 10.0) String.format(java.util.Locale.ROOT, "%.1f", r.value) else "${r.value.toInt()} %")
-        }
-    }
+    val quienes = meta.director.ifEmpty { if (titulo.esSerie) meta.writer else emptyList() }
     return FichaCine(
-        titulo = titulo, linea = linea, calificaciones = calificaciones,
-        reparto = meta.cast.take(24).map { PersonaCine(it.name, it.role, it.photo) },
+        titulo = titulo,
+        creditos = quienes.takeIf { it.isNotEmpty() }?.let { (if (titulo.esSerie) "Creador: " else "Dirección: ") + it.take(3).joinToString(", ") },
+        clasificacion = meta.ageRating?.takeIf { it.isNotBlank() }, fecha = fechaDeFicha(meta), pais = meta.country?.takeIf { it.isNotBlank() }?.let(::pais), idioma = meta.language?.takeIf { it.isNotBlank() }?.let(::idioma),
+        reparto = meta.cast.take(24).map { PersonaCine(it.name, it.role, it.photo, id = it.tmdbId?.toString()) },
         temporadas = temporadas, episodios = episodios, masComoEsto = meta.moreLikeThis.map { it.aTitulo() },
-        enBiblioteca = enBiblioteca, visto = visto(null, null), reanudar = reanudar,
+        enBiblioteca = enBiblioteca, visto = visto(null, null), reanudar = deEste.filter { it.isResumable }.maxByOrNull { it.lastUpdatedEpochMs }?.aSeguirViendo(),
         trailers = meta.trailers.mapNotNull { t ->
-            val url = when (t.site.lowercase()) {
-                "youtube" -> "https://www.youtube.com/watch?v=${t.key}"
-                "vimeo" -> "https://vimeo.com/${t.key}"
+            val youtube = t.site.equals("youtube", true)
+            val url = when {
+                youtube -> "https://www.youtube.com/watch?v=${t.key}"
+                t.site.equals("vimeo", true) -> "https://vimeo.com/${t.key}"
                 else -> t.key.takeIf { it.startsWith("http") }
             } ?: return@mapNotNull null
-            com.aio.cine.TrailerCine(t.displayName ?: t.name, url, if (t.type.equals("Trailer", true)) "Tráiler" else t.type)
+            val tipo = when (t.type.lowercase()) { "trailer" -> "Tráiler"; "teaser" -> "Avance"; "clip" -> "Clip"; "featurette", "behind the scenes" -> "Detrás de cámaras"; else -> t.type }
+            com.aio.cine.TrailerCine(t.displayName ?: t.name, url, tipo, if (youtube) "https://i.ytimg.com/vi/${t.key}/hqdefault.jpg" else null)
         },
-        fuenteCalificaciones = if (meta.externalRatings.any { !it.source.equals("imdb", true) }) "MDBList" else null,
-        detalles = listOfNotNull(
-            meta.genres.takeIf { it.isNotEmpty() }?.let { "Géneros" to it.joinToString(", ") },
-            meta.runtime?.let { "Duración" to it },
-            meta.releaseInfo?.let { "Año" to it },
-            meta.status?.let { "Estado" to it },
-            meta.ageRating?.let { "Clasificación" to it },
-            meta.director.takeIf { it.isNotEmpty() }?.let { "Dirección" to it.joinToString(", ") },
-            meta.writer.takeIf { it.isNotEmpty() }?.let { "Guion" to it.joinToString(", ") },
-            meta.country?.let { "País" to it },
-            meta.language?.let { "Idioma" to it },
-        ),
+        cadenas = meta.networks.map { CompaniaCine(it.name, it.logo, it.tmdbId, esCadena = true) },
+        productoras = meta.productionCompanies.map { CompaniaCine(it.name, it.logo, it.tmdbId) },
+        saga = meta.collectionName, deLaSaga = meta.collectionItems.map { it.aTitulo() },
     )
+}
+
+/** «2022-» de una serie que sigue, «2016-2021» de una que terminó; de una película, su año (o la fecha si viene completa). */
+internal fun fechaDeFicha(m: MetaDetails): String? {
+    val desde = m.releaseInfo?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    if (m.type == "movie") return desde
+    val primero = desde.take(4).takeIf { a -> a.length == 4 && a.all(Char::isDigit) } ?: return desde
+    val termino = m.status?.lowercase()?.let { it in listOf("ended", "canceled", "cancelled") } == true
+    val ultimo = desde.drop(5).take(4).takeIf { a -> a.length == 4 && a.all(Char::isDigit) } ?: m.lastAirDate?.take(4)
+    return when { !termino -> "$primero-"; ultimo == null || ultimo == primero -> primero; else -> "$primero-$ultimo" }
 }

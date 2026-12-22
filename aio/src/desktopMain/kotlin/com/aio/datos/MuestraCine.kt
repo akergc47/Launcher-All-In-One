@@ -38,10 +38,20 @@ import com.aio.cine.VistaDescargasCine
 import com.aio.cine.VistaFichaCine
 import com.aio.cine.VistaFuentesCine
 import com.aio.cine.VistaInicioCine
+import com.aio.cine.VistaDescubrirCine
+import com.aio.cine.VistaPaginaCine
+import com.aio.cine.CarpetaCine
+import com.aio.cine.CompaniaCine
+import com.aio.cine.FormaCarpeta
+import com.aio.cine.AvisoPadresCine
+import com.aio.cine.NivelAviso
+import com.aio.cine.TrailerCine
+import com.aio.cine.calendario.FuentesCalendario
+import com.aio.cine.calendario.Seguido
 
 /**
- * Lo que muestran las ilustraciones de Cine (CineInicio, CineFicha, CineFuentes…). Solo para las capturas de prueba
- * y las pruebas: en la app real Cine siempre muestra lo de Nuvio (MotorCineNuvio), aunque esté vacío.
+ * Un Cine de ejemplo, solo para las capturas de prueba y las pruebas: en la app real Cine siempre muestra lo de Nuvio
+ * (MotorCineNuvio), aunque esté vacío.
  */
 object MuestraCine {
     private fun t(nombre: String, anio: String = "2024", tipo: String = "movie", cal: String? = null, color: Long? = null) =
@@ -55,9 +65,11 @@ object MuestraCine {
         id = "tt15239678", tipo = "movie", nombre = "Dune: Parte Dos", anio = "2024", duracion = "2 h 46 min",
         generos = listOf("Ciencia ficción"), calificacion = "8.5", complemento = "Cinemeta",
         descripcion = "Paul Atreides se une a Chani y los Fremen en su guerra de venganza contra quienes destruyeron a su familia.",
+        calificaciones = listOf("IMDb" to "8.5", "TMDB" to "82 %", "RT" to "92 %"), color = 0xFF7A5A2E,
     )
 
-    val tlou = TituloCine(id = "tt3581920", tipo = "series", nombre = "The Last of Us", anio = "2023", calificacion = "8.6",
+    val tlou = TituloCine(id = "tt3581920", tipo = "series", nombre = "The Last of Us", anio = "2023–", calificacion = "8.6", generos = listOf("Drama", "Terror"),
+        estado = "Returning Series", duracion = "55 min", calificaciones = listOf("IMDb" to "8.6", "TMDB" to "86 %", "RT" to "96 %"), color = 0xFF2E4A3A,
         descripcion = "Joel y Ellie, un dúo conectado por la dureza del mundo en el que viven, se ven obligados a soportar circunstancias brutales y asesinos despiadados en un viaje por Estados Unidos.")
 
     val seguirViendo = listOf(
@@ -78,26 +90,27 @@ object MuestraCine {
         total = 20,
     )
 
-    val ghibli = FilaCine(
-        "coleccion:ghibli", "Colección · Studio Ghibli", "", "",
-        lista(
-            listOf("El viaje de Chihiro", "Mi vecino Totoro", "La princesa Mononoke", "El castillo ambulante", "Ponyo", "Nausicaä", "Kiki", "El niño y la garza", "Porco Rosso", "Arrietty"),
-            listOf(0xFF2E6B5A, 0xFF3A6B2E, 0xFF6B3A2E, 0xFF5A2E6B, 0xFF2E5F7A, 0xFF7A5A2E, 0xFF2E3F6B, 0xFF4A4F5C, 0xFF7A2E2E, 0xFF2E4A7A), anio = "",
-        ),
-        total = 12,
+    /** Una colección: sus carpetas, como tarjetas. */
+    val plataformas = FilaCine(
+        "coleccion:plataformas", "Plataformas",
+        carpetas = listOf("Netflix" to 0xFF7A1E22, "Max" to 0xFF1E3A7A, "Disney+" to 0xFF123A6B, "Prime Video" to 0xFF1E5A7A, "Apple TV+" to 0xFF2A2C33, "Paramount+" to 0xFF1E4AA0, "Crunchyroll" to 0xFF9A4E1E)
+            .map { (n, c) -> CarpetaCine("plataformas", n.lowercase(), n, forma = FormaCarpeta.Apaisada, color = c) },
     )
 
-    /** Más catálogos debajo (no se ven en la ilustración: la fila 3 de 7). */
+    /** Más catálogos debajo. */
     private val masFilas = listOf(
         FilaCine("cinemeta:series:top", "Populares · Series", "Series", "Cinemeta", lista(listOf("Arcane", "Shōgun", "Fallout", "The Bear"), listOf(0xFF2E3F6B), tipo = "series")),
         FilaCine("cinemeta:movie:imdbRating", "Mejor valoradas · Películas", "Películas", "Cinemeta", lista(listOf("Parásitos", "Whiplash", "Her"), listOf(0xFF4A4F5C))),
-        FilaCine("coleccion:nolan", "Colección · Christopher Nolan", "", "", lista(listOf("Interestelar", "Oppenheimer", "Tenet"), listOf(0xFF1E2A3A))),
     )
 
     val inicio = VistaInicioCine(
-        EstadoCarga.Listo,
-        listOf(dune, t("Furiosa"), t("Civil War"), t("Twisters")),
-        seguirViendo, listOf(populares, ghibli) + masFilas,
+        EstadoCarga.Listo, seguirViendo, listOf(populares, plataformas) + masFilas,
+        vistos = setOf(populares.titulos[3].clave),
+    )
+
+    val descubrir = VistaDescubrirCine(
+        EstadoCarga.Listo, listOf("movie", "series"), "movie", listOf("cinemeta:top" to "Populares", "cinemeta:imdbRating" to "Mejor valoradas"), "cinemeta:top",
+        listOf("Acción", "Comedia", "Drama", "Terror"), titulos = populares.titulos + masFilas.flatMap { it.titulos },
     )
 
     fun buscar(texto: String) = if (texto.isBlank()) VistaBuscarCine(texto, EstadoCarga.Vacio, recientes = recientes)
@@ -121,9 +134,9 @@ object MuestraCine {
         ),
     )
 
-    private val recientes = listOf("arcane", "studio ghibli", "tom hanks", "severance")
+    val recientes = listOf("arcane", "studio ghibli", "tom hanks", "severance")
 
-    /** La ilustración: 30 de 34 (la última fila no se ve), Arcane, The Last of Us y Severance «Viendo». */
+    /** Treinta títulos; Arcane, The Last of Us y Severance, «Viendo». */
     val biblioteca: VistaBibliotecaCine = run {
         val datos = listOf(
             "Arcane" to "S", "Shōgun" to "S", "Interestelar" to "2014", "The Last of Us" to "S", "Oppenheimer" to "2023",
@@ -134,16 +147,12 @@ object MuestraCine {
             "Atlanta" to "S", "Akira" to "1988", "Ted Lasso" to "S", "Alien" to "1979", "Mindhunter" to "S",
         )
         val colores = listOf(0xFF7A2E2E, 0xFF2E4A7A, 0xFF3D2E7A, 0xFF2E6B5A, 0xFF7A5A2E, 0xFF4A4F5C, 0xFF2E5F7A, 0xFF5A2E6B, 0xFF6B3A2E, 0xFF2E3F6B, 0xFF3A6B2E)
-        val titulos = datos.mapIndexed { i, (n, a) -> if (a == "S") t(n, "", "series", color = colores[i % 11]) else t(n, a, color = colores[i % 11]) }
+        val generos = listOf("Drama", "Ciencia ficción", "Comedia", "Terror")
+        val titulos = datos.mapIndexed { i, (n, a) -> (if (a == "S") t(n, "2022", "series", color = colores[i % 11]) else t(n, a, color = colores[i % 11])).copy(generos = listOf(generos[i % 4])) }
         VistaBibliotecaCine(
             EstadoCarga.Listo,
-            secciones = listOf(FilaCine("lib:todo", "Todo", titulos = titulos)),
-            total = 34,
+            titulos = titulos,
             estados = titulos.filter { it.nombre in setOf("Arcane", "The Last of Us", "Severance") }.associate { it.clave to com.aio.cine.EstadoBiblioteca.Viendo },
-            cuentas = mapOf(
-                com.aio.cine.EstadoBiblioteca.Viendo to 6, com.aio.cine.EstadoBiblioteca.Pendiente to 14, com.aio.cine.EstadoBiblioteca.EnPausa to 3,
-                com.aio.cine.EstadoBiblioteca.Completado to 9, com.aio.cine.EstadoBiblioteca.Abandonado to 2,
-            ),
         )
     }
 
@@ -157,7 +166,7 @@ object MuestraCine {
         ),
     )
 
-    /** El JSON de la ventana «Importar colecciones» de la ilustración. */
+    /** Un JSON para la ventana «Importar colecciones». */
     val jsonColecciones = """[
   { "id": "ghibli", "title": "Studio Ghibli",
     "folders": [ { "id": "peliculas", "title": "Películas", "coverEmoji": "🌿",
@@ -204,25 +213,46 @@ object MuestraCine {
     }
 
     val ficha = FichaCine(
-        tlou, "Serie · 2023 · HBO · 2 temporadas",
-        listOf("IMDb" to "8.6", "TMDB" to "86 %", "RT" to "96 %"),
-        listOf(
+        tlou, creditos = "Creador: Craig Mazin, Neil Druckmann", clasificacion = "D", fecha = "2023-", pais = "Estados Unidos", idioma = "Inglés",
+        reparto = listOf(
             Triple("Pedro Pascal", "Joel", 0xFF4A3A2E), Triple("Bella Ramsey", "Ellie", 0xFF3A4A5A), Triple("Gabriel Luna", "Tommy", 0xFF2E4A3A),
             Triple("Anna Torv", "Tess", 0xFF5A3A4A), Triple("Nick Offerman", "Bill", 0xFF3A3A5A), Triple("Murray Bartlett", "Frank", 0xFF4A4A2E),
             Triple("Merle Dandridge", "Marlene", 0xFF2E3A4A),
-        ).map { (n, p, c) -> PersonaCine(n, p, color = c) },
-        listOf(1, 2), episodios, enBiblioteca = true,
+        ).mapIndexed { i, (n, p, c) -> PersonaCine(n, p, color = c, id = "${100 + i}") },
+        temporadas = listOf(1, 2), episodios = episodios + (1..7).map { EpisodioCine("${tlou.id}:2:$it", 2, it, "Episodio $it", duracion = 55) }, enBiblioteca = true,
         reanudar = SeguirViendoCine(tlou, "${tlou.id}:1:3", 1, 3, "El camino", "T1 E3 · faltan 24 min", 0.6f, 36 * 60_000L, 60 * 60_000L),
-        trailers = listOf(com.aio.cine.TrailerCine("Tráiler oficial", "https://www.youtube.com/watch?v=uLtkt8BonwM")),
-        fuenteCalificaciones = "MDBList",
-        episodiosEnTemporada = mapOf(1 to 9, 2 to 7),
-        totalReparto = 14,
-        masComoEsto = listOf(t("Chernobyl", "2019", "series"), t("Fallout", tipo = "series"), t("Station Eleven", "2021", "series")),
+        trailers = listOf(TrailerCine("Tráiler oficial", "https://www.youtube.com/watch?v=uLtkt8BonwM")),
+        cadenas = listOf(CompaniaCine("HBO", id = 49, esCadena = true)), productoras = listOf(CompaniaCine("PlayStation Productions", id = 125281), CompaniaCine("Naughty Dog", id = 120000)),
+        masComoEsto = listOf("Chernobyl" to 0xFF4A4F5C, "Fallout" to 0xFF2E5F7A, "Station Eleven" to 0xFF5A2E6B, "The Walking Dead" to 0xFF6B3A2E, "Sweet Tooth" to 0xFF2E6B5A, "Black Summer" to 0xFF7A2E2E, "Kingdom" to 0xFF2E3F6B)
+            .map { (n, c) -> t(n, "2021", "series", color = c) },
     )
+
+    val fichaDune = FichaCine(
+        dune, creditos = "Dirección: Denis Villeneuve", clasificacion = "B", fecha = "1 de marzo de 2024", pais = "Estados Unidos", idioma = "Inglés",
+        reparto = listOf(PersonaCine("Timothée Chalamet", "Paul Atreides", color = 0xFF3A4A5A, id = "1190668"), PersonaCine("Zendaya", "Chani", color = 0xFF5A3A4A, id = "505710"), PersonaCine("Rebecca Ferguson", "Lady Jessica", color = 0xFF4A3A2E, id = "933238")),
+        trailers = listOf(TrailerCine("Tráiler oficial", "https://www.youtube.com/watch?v=Way9Dexny3w")),
+        productoras = listOf(CompaniaCine("Legendary Pictures", id = 923)), saga = "Dune (saga)", deLaSaga = listOf(t("Dune", "2021", color = 0xFF7A2E2E), dune),
+        masComoEsto = populares.titulos.take(6),
+    )
+
+    val guia = listOf(AvisoPadresCine("Violencia", NivelAviso.Severo), AvisoPadresCine("Lenguaje inapropiado", NivelAviso.Severo), AvisoPadresCine("Escenas aterradoras", NivelAviso.Moderado), AvisoPadresCine("Alcohol/Drogas", NivelAviso.Leve))
+
+    fun persona(p: PersonaCine) = VistaPaginaCine(
+        EstadoCarga.Listo, p.papel, p.nombre, "Nació el 2 de abril de 1975 (51 años) • Santiago, Chile",
+        "José Pedro Balmaceda Pascal es un actor chileno-estadounidense. Después de casi dos décadas de papeles pequeños en cine y televisión, saltó a la fama como Oberyn Martell en la cuarta temporada de «Game of Thrones».",
+        filas = listOf(FilaCine("persona:movie", "Películas", titulos = populares.titulos), FilaCine("persona:series", "Series", titulos = ficha.masComoEsto)),
+    )
+
+    fun compania(k: CompaniaCine) = VistaPaginaCine(
+        EstadoCarga.Listo, if (k.esCadena) "Cadena" else "Productora", k.nombre, "Nueva York · Estados Unidos",
+        filas = listOf(FilaCine("compania:populares", "Series populares", titulos = ficha.masComoEsto), FilaCine("compania:mejores", "Mejor calificadas", titulos = populares.titulos)),
+    )
+
+    fun carpeta(id: String) = VistaPaginaCine(EstadoCarga.Listo, titulo = plataformas.carpetas.firstOrNull { it.id == id }?.titulo ?: id, filas = listOf(populares.copy(clave = "carpeta:1", titulo = "Películas"), FilaCine("carpeta:2", "Series", titulos = ficha.masComoEsto)))
 
     val fuentes = VistaFuentesCine(
         "The Last of Us", "T1 E3 · El camino", "Reanudar desde 36 min", carga = EstadoCarga.Listo,
-        externoDisponible = true,
+        externoDisponible = true, logo = null,
         grupos = listOf(GrupoFuentesCine("torrentio", "Torrentio", 12), GrupoFuentesCine("comet", "Comet", 5), GrupoFuentesCine("plugins", "Plugins", 4), GrupoFuentesCine("jellyfin", "Jellyfin", 1), GrupoFuentesCine("usenet", "Usenet", 2)),
         fuentes = listOf(
             FuenteCine(0, "Torrentio", "Torrentio 4K", null, listOf("4K", "DV", "HDR10", "Atmos"), grupo = "torrentio", archivo = "The.Last.of.Us.S01E03.2160p.WEB-DL.DV.HDR.DDP5.1.Atmos", tamano = "18,4 GB", semillas = "412 semillas", destacadas = listOf("RD+ en caché")),
@@ -241,10 +271,25 @@ object MuestraCine {
 }
 
 /**
- * Motor de Cine con lo de las ilustraciones ([MuestraCine]), para las capturas y las pruebas. Anota lo que se le
+ * Motor de Cine de ejemplo ([MuestraCine]), para las capturas y las pruebas. Anota lo que se le
  * pide (para revisar la navegación y las reglas de reproducción).
  */
-class MotorCineMuestra : MotorCine {
+class MotorCineMuestra(
+    /** Las capturas le ponen aquí imágenes a los títulos, las carpetas y las personas. */
+    private val vestir: Vestir = Vestir(),
+    override val fuentesCalendario: FuentesCalendario = SinFuentesCalendario,
+) : MotorCine {
+    /** Le cambia las imágenes a lo de ejemplo. */
+    open class Vestir {
+        open fun titulo(t: TituloCine): TituloCine = t
+        open fun carpeta(c: CarpetaCine): CarpetaCine = c
+        open fun persona(p: PersonaCine): PersonaCine = p
+        open fun episodio(e: EpisodioCine): EpisodioCine = e
+        fun fila(f: FilaCine) = f.copy(titulos = f.titulos.map(::titulo), carpetas = f.carpetas.map(::carpeta))
+        fun seguir(s: SeguirViendoCine) = s.copy(titulo = titulo(s.titulo))
+        fun pagina(v: VistaPaginaCine) = v.copy(filas = v.filas.map(::fila))
+    }
+
     val pedidos = mutableListOf<String>()
     var menuAbierto by mutableStateOf(false)
     private var siguiente = 1L
@@ -252,14 +297,32 @@ class MotorCineMuestra : MotorCine {
     var directoAlReproductor = false
     private val pendientes = mutableSetOf<Long>()
 
-    @Composable override fun vistaInicio() = MuestraCine.inicio
-    @Composable override fun vistaBuscar(texto: String, persona: com.aio.cine.PersonaCine?) = MuestraCine.buscar(texto)
-    @Composable override fun vistaBiblioteca() = MuestraCine.biblioteca
+    /** El Inicio (las pruebas lo cambian: sin complementos, cargando…). */
+    var inicio by mutableStateOf(MuestraCine.inicio)
+    private val biblioteca = mutableSetOf(MuestraCine.tlou.id)
+    @Composable override fun vistaInicio() = androidx.compose.runtime.remember(inicio) { inicio.copy(seguirViendo = inicio.seguirViendo.map(vestir::seguir), filas = inicio.filas.map(vestir::fila)) }
+    @Composable override fun vistaBuscar(texto: String) = androidx.compose.runtime.remember(texto, recientes) { MuestraCine.buscar(texto).let { v -> v.copy(filas = v.filas.map(vestir::fila), personas = v.personas.map(vestir::persona), recientes = recientes) } }
+    @Composable override fun vistaDescubrir() = androidx.compose.runtime.remember(genero) { MuestraCine.descubrir.copy(titulos = MuestraCine.descubrir.titulos.map(vestir::titulo), genero = genero) }
+    @Composable override fun vistaBiblioteca() = androidx.compose.runtime.remember { MuestraCine.biblioteca.copy(titulos = MuestraCine.biblioteca.titulos.map(vestir::titulo)) }
+    @Composable override fun vistaPersona(persona: PersonaCine) = androidx.compose.runtime.remember(persona) { vestir.pagina(MuestraCine.persona(persona)).copy(foto = vestir.persona(persona).foto) }
+    @Composable override fun vistaCompania(compania: CompaniaCine) = androidx.compose.runtime.remember(compania) { vestir.pagina(MuestraCine.compania(compania)) }
+    @Composable override fun vistaCarpeta(coleccion: String, carpeta: String) = androidx.compose.runtime.remember(carpeta) { vestir.pagina(MuestraCine.carpeta(carpeta)) }
+    @Composable override fun guiaParaPadres(tipo: String, id: String) = MuestraCine.guia
+    var recientes by mutableStateOf(MuestraCine.recientes)
+    var genero by mutableStateOf<String?>(null)
     @Composable override fun vistaColecciones() = MuestraCine.colecciones
     @Composable override fun vistaDescargas() = MuestraCine.descargas
     @Composable override fun vistaComplementos() = MuestraCine.complementos
-    @Composable override fun vistaFicha(tipo: String, id: String) = VistaFichaCine(EstadoCarga.Listo, MuestraCine.ficha)
-    @Composable override fun perfil() = "Sala"
+    @Composable override fun vistaFicha(tipo: String, id: String) = androidx.compose.runtime.remember(tipo, id) {
+        val f = if (tipo == "movie") MuestraCine.fichaDune else MuestraCine.ficha
+        VistaFichaCine(
+            EstadoCarga.Listo,
+            f.copy(
+                titulo = vestir.titulo(f.titulo), reparto = f.reparto.map(vestir::persona), episodios = f.episodios.map(vestir::episodio), masComoEsto = f.masComoEsto.map(vestir::titulo),
+                deLaSaga = f.deLaSaga.map(vestir::titulo), reanudar = f.reanudar?.let(vestir::seguir),
+            ),
+        )
+    }
 
     // Configuración › Cine: unas filas de ejemplo de cada tipo, que sí cambian
     var negrita by mutableStateOf(false)
@@ -302,13 +365,22 @@ class MotorCineMuestra : MotorCine {
 
     override fun instalarCinemeta() { pedidos += "cinemeta" }
     override fun guardarBusqueda(texto: String) { pedidos += "guardar:$texto" }
-    override fun alternarBiblioteca(titulo: TituloCine) { pedidos += "biblioteca:${titulo.id}" }
+    override fun borrarBusquedas() { pedidos += "borrarBusquedas"; recientes = emptyList() }
+    override fun elegirTipoDescubrir(tipo: String) { pedidos += "descubrir:$tipo" }
+    override fun elegirCatalogoDescubrir(clave: String) { pedidos += "descubrirCatalogo:$clave" }
+    override fun elegirGeneroDescubrir(genero: String?) { pedidos += "descubrirGenero:$genero"; this.genero = genero }
+    override fun masDeDescubrir() { pedidos += "masDescubrir" }
+    override fun masDeFila(clave: String) { pedidos += "mas:$clave" }
+    override fun quitarDeSeguirViendo(s: SeguirViendoCine) { pedidos += "quitarSeguir:${s.videoId}"; inicio = inicio.copy(seguirViendo = inicio.seguirViendo.filterNot { it.videoId == s.videoId }) }
+    override fun enBiblioteca(titulo: TituloCine) = titulo.id in biblioteca
+    override fun marcarVistos(titulo: TituloCine, episodios: List<EpisodioCine>, vistos: Boolean) { pedidos += "vistos:${episodios.size}:$vistos" }
+    override fun alternarBiblioteca(titulo: TituloCine) { pedidos += "biblioteca:${titulo.id}"; if (!biblioteca.remove(titulo.id)) biblioteca += titulo.id }
     override fun reproducirTrailer(trailer: com.aio.cine.TrailerCine) { pedidos += "trailer:${trailer.url}" }
     @Composable override fun comentarios(tipo: String, id: String): List<com.aio.cine.ComentarioCine>? = null
     override fun cambiarOrigenBiblioteca(origen: OrigenBiblioteca) { pedidos += "origen:$origen" }
     override fun cambiarEstadoBiblioteca(titulo: TituloCine, estado: com.aio.cine.EstadoBiblioteca) { pedidos += "estado:${titulo.id}:$estado" }
     override fun alternarVisto(titulo: TituloCine, episodio: EpisodioCine?) { pedidos += "visto:${titulo.id}" }
-    // la de la ilustración: válido y, de ejemplo, cómo se ve un aviso
+    // válido y, de ejemplo, cómo se ve un aviso
     override fun revisarColecciones(json: String) = if (json.isBlank()) RevisionColecciones(false, error = "Vacío")
     else RevisionColecciones(true, 2, 3, "Ejemplo de aviso: «La colección \"nolan\" tiene el título vacío.» El aviso dice qué colección o carpeta corregir antes de importar.")
     override fun importarColecciones(json: String): String? { pedidos += "importar"; return null }
@@ -348,7 +420,7 @@ class MotorCineMuestra : MotorCine {
         if (clave in pendientes) {
             androidx.compose.runtime.LaunchedEffect(clave) { pendientes -= clave; navegacion.reemplazarPorReproductor(siguiente++) }
         }
-        contenido(MuestraCine.fuentes, AccionesFuentesCine(
+        contenido(MuestraCine.fuentes.copy(fondo = vestir.titulo(MuestraCine.tlou).fondo), AccionesFuentesCine(
             alElegir = { f -> pedidos += "elegir:${f.id}"; navegacion.abrirReproductor(siguiente++) },
             alFiltrar = { pedidos += "filtrar:$it" },
             alVolver = { navegacion.volver() },
@@ -401,4 +473,15 @@ class MotorCineMuestra : MotorCine {
     var servicios: ServiciosCine? = null
     override fun conectar(servicios: ServiciosCine) { this.servicios = servicios }
     override fun soltar(pantalla: PantallaCine) { pedidos += "soltar:$pantalla" }
+}
+
+/** Un Calendario sin de dónde sacar fechas (las pruebas que lo revisan ponen las suyas). */
+object SinFuentesCalendario : FuentesCalendario {
+    override val hayTmdb get() = false
+    override suspend fun tmdb(ruta: String, consulta: Map<String, String>): String = throw com.aio.cine.calendario.FalloFuente(com.aio.cine.calendario.MotivoFallo.NoEncontrado)
+    override suspend fun tvmaze(ruta: String): String = throw com.aio.cine.calendario.FalloFuente(com.aio.cine.calendario.MotivoFallo.NoEncontrado)
+    override suspend fun trakt(ruta: String): String? = null
+    override suspend fun idTmdb(id: String, serie: Boolean): Int? = null
+    override suspend fun idImdb(tmdb: Int, serie: Boolean): String? = null
+    override suspend fun automaticos(): List<Seguido> = emptyList()
 }

@@ -9,8 +9,11 @@ import com.aio.datos.Tienda
 import com.aio.juegos.Categoria
 import com.aio.juegos.JuegoBiblioteca
 
-/** Dónde está el enfoque del Inicio: en los juegos del carrusel o en la fila de botones del juego enfocado. */
-enum class ZonaCarrusel { Juegos, Acciones }
+/**
+ * Dónde está el enfoque del Inicio: en los juegos del carrusel, en la fila de botones del juego enfocado o en la serie que
+ * está por estrenarse (arriba a la derecha).
+ */
+enum class ZonaCarrusel { Juegos, Acciones, Aviso }
 
 /** Los botones de debajo del juego enfocado, en su orden (← →). */
 enum class AccionCarrusel { Filtro, Jugar, Detalles, Favorito }

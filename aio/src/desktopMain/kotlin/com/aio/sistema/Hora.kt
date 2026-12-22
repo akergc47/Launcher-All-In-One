@@ -28,6 +28,9 @@ object Hora {
         return "$h:$m ${if (hora.hour < 12) "a. m." else "p. m."}"
     }
 
+    /** ¿Se escribe de 0 a 24? */
+    fun en24(formato: FormatoHora, sistemaDoce: Boolean = sistemaEsDeDoceHoras()): Boolean = formato == FormatoHora.Veinticuatro || (formato == FormatoHora.Sistema && !sistemaDoce)
+
     /** «Buenos días», «Buenas tardes» o «Buenas noches». */
     fun saludo(hora: LocalTime): String = when (hora.hour) {
         in 5..11 -> "Buenos días"

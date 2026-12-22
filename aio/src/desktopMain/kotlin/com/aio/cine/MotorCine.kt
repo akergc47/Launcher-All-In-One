@@ -14,11 +14,17 @@ interface MotorCine {
 
     @Composable fun vistaInicio(): VistaInicioCine
 
+    /** Busca [texto] en los catálogos de búsqueda de tus complementos (vacío: nada) y las personas que coinciden. */
+    @Composable fun vistaBuscar(texto: String): VistaBuscarCine
+
+    /** Descubrir: los catálogos de tus complementos con sus filtros. */
+    @Composable fun vistaDescubrir(): VistaDescubrirCine
+
     /**
-     * Busca [texto] en los catálogos de búsqueda de tus complementos (vacío: nada) y, si se eligió una persona
-     * ([persona]), trae sus títulos en [VistaBuscarCine.dePersona].
+     * Lo que le falte a [titulo] para el encabezado del Inicio (logo, duración, estado, calificaciones); el mismo mientras
+     * se busca o si no hay más.
      */
-    @Composable fun vistaBuscar(texto: String, persona: PersonaCine? = null): VistaBuscarCine
+    @Composable fun detalle(titulo: TituloCine): TituloCine = titulo
 
     @Composable fun vistaBiblioteca(): VistaBibliotecaCine
 
@@ -30,13 +36,20 @@ interface MotorCine {
 
     @Composable fun vistaFicha(tipo: String, id: String): VistaFichaCine
 
+    /** La página de una persona: quién es y sus películas y series. */
+    @Composable fun vistaPersona(persona: PersonaCine): VistaPaginaCine
+
+    /** La página de una productora o de una cadena. */
+    @Composable fun vistaCompania(compania: CompaniaCine): VistaPaginaCine
+
+    /** Una carpeta de una colección: una fila por cada uno de sus catálogos. */
+    @Composable fun vistaCarpeta(coleccion: String, carpeta: String): VistaPaginaCine
+
+    /** La guía para padres del título; vacía si no la tiene. */
+    @Composable fun guiaParaPadres(tipo: String, id: String): List<AvisoPadresCine>
+
     /** Comentarios de Trakt del título; null si Trakt no está conectado. */
     @Composable fun comentarios(tipo: String, id: String): List<ComentarioCine>?
-
-    /** El nombre del perfil local («Sala»): Cine no usa cuentas. */
-    @Composable fun perfil(): String
-
-    // ───────────── Acciones ─────────────
 
     // ───────────── Configuración › Cine ─────────────
 
@@ -52,12 +65,31 @@ interface MotorCine {
     /** Clave de reproducción de un video de muestra de Internet (para probar los 60 FPS); null si no se puede. */
     fun videoDePrueba(): Long? = null
 
+    // ───────────── Acciones ─────────────
+
     fun instalarCinemeta()
 
     /** Guarda [texto] en las búsquedas recientes. */
     fun guardarBusqueda(texto: String)
 
+    fun borrarBusquedas()
+
+    fun elegirTipoDescubrir(tipo: String)
+    fun elegirCatalogoDescubrir(clave: String)
+    fun elegirGeneroDescubrir(genero: String?)
+    fun masDeDescubrir()
+
+    /** Se llegó al final de la fila [clave] del Inicio o de una carpeta: trae otra página si la hay. */
+    fun masDeFila(clave: String)
+
+    /** Quita un título de «Continuar viendo» (no borra lo visto). */
+    fun quitarDeSeguirViendo(s: SeguirViendoCine)
+
+    /** De dónde saca sus fechas el Calendario (TMDB, TVmaze, Trakt). Lo usa [com.aio.cine.calendario.CalendarioCine]. */
+    val fuentesCalendario: com.aio.cine.calendario.FuentesCalendario
+
     fun alternarBiblioteca(titulo: TituloCine)
+    fun enBiblioteca(titulo: TituloCine): Boolean
 
     /** Reproduce un tráiler (en Windows, en el navegador del sistema). */
     fun reproducirTrailer(trailer: TrailerCine)
@@ -69,6 +101,9 @@ interface MotorCine {
 
     /** Marca (o desmarca) como visto la película o el episodio. */
     fun alternarVisto(titulo: TituloCine, episodio: EpisodioCine? = null)
+
+    /** Marca como vistos [episodios] (o los desmarca, con [vistos] en false): una temporada, o todo hasta un episodio. */
+    fun marcarVistos(titulo: TituloCine, episodios: List<EpisodioCine>, vistos: Boolean)
 
     /** Lo que diría Importar del JSON (sin importar nada). */
     fun revisarColecciones(json: String): RevisionColecciones
@@ -246,8 +281,21 @@ class ServiciosCine(
 
 /** Lo que está encima de las pestañas de Cine (la pila: B regresa a la anterior). */
 sealed interface PantallaCine {
-    /** [desde]: de dónde se abrió («Inicio › Seguir viendo»), para la ruta de arriba. */
-    data class Ficha(val tipo: String, val id: String, val nombre: String? = null, val desde: String? = null) : PantallaCine
+    /**
+     * [titulo]: lo que ya se sabe de él al abrirla (su fondo se ve desde el primer cuadro). [temporada] y [episodio]: abierta
+     * desde el Calendario, el enfoque empieza en ese episodio.
+     */
+    data class Ficha(val tipo: String, val id: String, val titulo: TituloCine? = null, val temporada: Int? = null, val episodio: Int? = null) : PantallaCine
+    data class Persona(val persona: PersonaCine) : PantallaCine
+    data class Compania(val compania: CompaniaCine) : PantallaCine
+    data class Carpeta(val coleccion: String, val carpeta: String) : PantallaCine
+    /** Lo que está por estrenarse, para agregarlo al Calendario. */
+    data object Sugerencias : PantallaCine
+    /** Tus colecciones y tus descargas (se llega desde los chips de la Biblioteca). */
+    data object Colecciones : PantallaCine
+    data object Descargas : PantallaCine
+    /** Complementos y plugins (se llega desde Configuración › Cine › Complementos y, sin ninguno instalado, desde el Inicio). */
+    data object Complementos : PantallaCine
     data class Fuentes(val clave: Long) : PantallaCine
     data class Reproductor(val clave: Long) : PantallaCine
 }

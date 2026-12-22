@@ -112,6 +112,32 @@ suspend fun cargarImagenEscalada(ubicacion: String, ancho: Int, alto: Int): Imag
 }
 
 /**
+ * Unas pocas imágenes grandes ya preparadas (los fondos y los logos de Cine), las últimas [maximo]: se leen, se recortan
+ * o se desenfocan una sola vez, fuera del hilo de la interfaz.
+ */
+class CacheImagenes(private val maximo: Int) {
+    private val listas: MutableMap<String, ImageBitmap> = Collections.synchronizedMap(
+        object : LinkedHashMap<String, ImageBitmap>(16, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>?) = size > maximo
+        },
+    )
+
+    fun lista(ubicacion: String, variante: String): ImageBitmap? = listas["$ubicacion@$variante"]
+
+    /** La imagen de [ubicacion] como la deja [preparar]; [variante] la distingue de otras de la misma dirección. */
+    suspend fun cargar(ubicacion: String, variante: String, preparar: (org.jetbrains.skia.Image) -> org.jetbrains.skia.Image?): ImageBitmap? {
+        lista(ubicacion, variante)?.let { return it }
+        if (ubicacion in fallidas) return null
+        return withContext(Dispatchers.IO) {
+            val archivo = archivoListo(ubicacion) ?: return@withContext null
+            runCatching {
+                preparar(org.jetbrains.skia.Image.makeFromEncoded(archivo.readBytes()))?.toComposeImageBitmap()
+            }.getOrNull()?.also { listas["$ubicacion@$variante"] = it }
+        }
+    }
+}
+
+/**
  * Una portada que se dibuja a [ancho] × [alto] (o más chica): se decodifica una sola vez a ese tamaño en píxeles, fuera
  * del hilo de la interfaz, y se guarda. Mientras se lee no dibuja nada (se ve el color de la portada).
  */

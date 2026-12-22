@@ -221,7 +221,7 @@ private fun AjustesCineVivo(
         pagina, grupos, motores.preferencias, textoAtajo(motores.preferencias.atajoLossless), capturando,
         com.aio.configuracion.AccionesAjustesCine(
             alElegirPagina = { nav.elegirPaginaCine(it); nav.nivel = com.aio.configuracion.NivelAjustes.Paginas },
-            alAbrirComplementos = { aCine(); estadoCine.irA(com.aio.cine.PestanaCine.Complementos) },
+            alAbrirComplementos = { aCine(); estadoCine.abrir(com.aio.cine.PantallaCine.Complementos) },
             sesentaFps = com.aio.configuracion.AccionesSesentaFps(
                 alCambiarAtajo = capturar,
                 alProbar = {

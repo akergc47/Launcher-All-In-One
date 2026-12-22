@@ -25,6 +25,12 @@ Las ilustraciones de Juegos no se tocaron (siguen con la barra de aplicación de
 - [JuegosFicha](JuegosFicha.md) y [JuegosDescargaDescubrir](JuegosDescargaDescubrir.md): la misma barra de pestañas que Biblioteca/Descubrir/Descargas (una sola, 60 px, fondo sólido) con «Juego anterior / siguiente» (LB/RB) a la derecha; el héroe empieza debajo de la barra; en la descarga la ruta «Descubrir / nombre» y el botón de volver ya no están (B vuelve) y el panel «Filtrar por fuente» es plano.
 - [AjustesJuegos](AjustesJuegos.md) (Rendimiento en juego): fila nueva «Ruta de Lossless Scaling» con «Buscar».
 
+## Cambios de la etapa 7a (Cine, diciembre de 2026)
+
+- Cine ya no sigue sus ilustraciones: manda la app NuvioTVOS (Apple TV) y el video del usuario. Quedaron obsoletas [CineInicio](CineInicio.md), [CineFicha](CineFicha.md), [CineFuentes](CineFuentes.md), [CineBuscar](CineBuscar.md) y [CineBiblioteca](CineBiblioteca.md). [CineColecciones](CineColecciones.md), [CineDescargas](CineDescargas.md) y [CineComplementos](CineComplementos.md) siguen valiendo para lo de dentro, pero ya no son pestañas (son páginas con su título arriba y sin la fila de pestañas ni el riel). [CineReproductor](CineReproductor.md) no cambió.
+- Pantallas sin ilustración, revisadas a ojo contra los cuadros del video y las medidas de su código, en 16:9 y 16:10 (`-1610`): `CineInicio`, `CineInicioAbierto`, `CineInicioColeccion`, `CineInicioPestanas`, `CineFicha`, `CineFichaEpisodios`, `CineFichaReparto`, `CineFichaMas`, `CineFichaPelicula`, `CinePersona`, `CineCompania`, `CineCarpeta`, `CineBuscar`, `CineDescubrir`, `CineBuscarResultados`, `CineBiblioteca`, `CineCalendario`, `CineCalendarioDia`, `CineCalendarioLista`, `CineFuentes`, `CineMenu`.
+- [InicioCarrusel](InicioCarrusel.md): arriba a la derecha sale la serie que está por estrenarse (`InicioAvisoHoy`, `InicioAvisoHoyVuelta`, `InicioAvisoDosDias`, `InicioAvisoEnfocado`), que no está en la ilustración.
+
 ## Inicio
 
 - [ ] [Inicio · A: Consola (predeterminado)](Main.md) — 21 de 39 casillas sin marcar

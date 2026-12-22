@@ -8,15 +8,8 @@ package com.aio.cine
  * inicio de sesión, membresía, Watch Party ni Simkl: no existen en el contrato.
  */
 
-/** Pestañas de Cine (arriba, LT/RT), en el orden de las ilustraciones. */
-enum class PestanaCine(val titulo: String) {
-    Inicio("Inicio"),
-    Buscar("Buscar"),
-    Biblioteca("Biblioteca"),
-    Colecciones("Colecciones"),
-    Descargas("Descargas"),
-    Complementos("Complementos"),
-}
+/** Pestañas de Cine (arriba, LT/RT), como en la app de Apple TV. Descubrir va dentro de Buscar. */
+enum class PestanaCine(val titulo: String) { Inicio("Inicio"), Buscar("Buscar"), Biblioteca("Biblioteca"), Calendario("Calendario") }
 
 /** Cómo va lo que se pidió a los complementos. */
 enum class EstadoCarga { Cargando, Listo, Vacio, Error }
@@ -40,17 +33,40 @@ data class TituloCine(
     val duracion: String? = null,
     /** Portada apaisada (16:9) en lugar de póster. */
     val apaisado: Boolean = false,
-    /** De qué complemento viene (el «Destacado · Cinemeta» del Inicio). */
+    /** De qué complemento viene. */
     val complemento: String? = null,
     /** Color (ARGB) mientras no hay imagen; null: uno estable por id. */
     val color: Long? = null,
+    /** «Returning Series», «Released»… como lo da el catálogo. */
+    val estado: String? = null,
+    /** («IMDb», «8.5»), («TMDB», «86 %»)… */
+    val calificaciones: List<Pair<String, String>> = emptyList(),
 ) {
     val esSerie: Boolean get() = tipo == "series" || tipo == "tv" || tipo == "anime"
     /** Clave única (tipo:id), como la de Nuvio. */
     val clave: String get() = "$tipo:$id"
 }
 
-/** Una fila de títulos: un catálogo de un complemento (Inicio, Buscar) o una sección de la Biblioteca. */
+/** Una carpeta de una colección (una tarjeta del Inicio, como «Netflix»): se abre con sus catálogos. */
+data class CarpetaCine(
+    val coleccion: String,
+    val id: String,
+    val titulo: String,
+    val portada: String? = null,
+    /** El GIF que se mueve mientras está enfocada. */
+    val gif: String? = null,
+    val emoji: String? = null,
+    val logo: String? = null,
+    val fondo: String? = null,
+    val forma: FormaCarpeta = FormaCarpeta.Poster,
+    val sinTitulo: Boolean = false,
+    /** Color (ARGB) mientras no hay imagen; null: uno estable por id. */
+    val color: Long? = null,
+)
+
+enum class FormaCarpeta { Poster, Apaisada, Cuadrada }
+
+/** Una fila de títulos: un catálogo de un complemento (Inicio, Buscar) o una sección de la Biblioteca; o de [carpetas]. */
 data class FilaCine(
     val clave: String,
     val titulo: String,
@@ -58,9 +74,11 @@ data class FilaCine(
     val subtitulo: String = "",
     /** De qué complemento viene («Cinemeta»). */
     val complemento: String = "",
-    val titulos: List<TituloCine>,
+    val titulos: List<TituloCine> = emptyList(),
     /** Cuántos hay en total (puede ser más de los que trae la fila). */
     val total: Int = titulos.size,
+    /** Si no está vacía, la fila es de una colección: sus carpetas. */
+    val carpetas: List<CarpetaCine> = emptyList(),
 )
 
 /** Lo que va en «Seguir viendo»: dónde te quedaste de una película o un episodio. */
@@ -87,22 +105,20 @@ data class SeguirViendoCine(
     val sinEstrenar: Boolean = false,
 )
 
-/** Inicio de Cine: destacados, seguir viendo y los catálogos de tus complementos. */
+/** Inicio de Cine: seguir viendo, tus colecciones y los catálogos de tus complementos. */
 data class VistaInicioCine(
     val carga: EstadoCarga,
-    val destacados: List<TituloCine> = emptyList(),
     val seguirViendo: List<SeguirViendoCine> = emptyList(),
     val filas: List<FilaCine> = emptyList(),
     /** Qué pasó cuando no hay nada (sin complementos, sin catálogos, error de red…). */
     val mensaje: String? = null,
     /** Sin complementos instalados: la primera vez se ofrece Cinemeta. */
     val ofrecerCinemeta: Boolean = false,
-    /** Los títulos (id) que ya están en tu biblioteca (botón «Biblioteca» del destacado y «Más acciones»). */
-    val bibliotecaIds: Set<String> = emptySet(),
+    /** El título grande de arriba con sus datos («Portada destacada» en Configuración › Cine › Inicio). Sin él, las filas suben. */
+    val conEncabezado: Boolean = true,
+    /** Títulos ya vistos (por [TituloCine.clave]): llevan la palomita. */
+    val vistos: Set<String> = emptySet(),
 )
-
-/** Filtro de Buscar (chips de la ilustración). */
-enum class FiltroBuscarCine(val titulo: String) { Todo("Todo"), Peliculas("Películas"), Series("Series") }
 
 /** Buscar: lo escrito y lo que encontraron los catálogos de búsqueda. */
 data class VistaBuscarCine(
@@ -114,19 +130,50 @@ data class VistaBuscarCine(
     val mensaje: String? = null,
     /** Personas que coinciden (reparto, dirección…); vacío si el motor no las busca. */
     val personas: List<PersonaCine> = emptyList(),
-    /** Los títulos de la persona elegida (A en una persona), si ya se pidieron. */
-    val dePersona: FilaCine? = null,
+)
+
+/** Descubrir (debajo de Buscar cuando no se ha escrito nada): un catálogo de tus complementos con sus filtros. */
+data class VistaDescubrirCine(
+    val carga: EstadoCarga,
+    /** Los «type» que hay («movie», «series»…) y el elegido. */
+    val tipos: List<String> = emptyList(),
+    val tipo: String? = null,
+    /** Los catálogos de ese tipo (clave y nombre) y el elegido. */
+    val catalogos: List<Pair<String, String>> = emptyList(),
+    val catalogo: String? = null,
+    val generos: List<String> = emptyList(),
+    /** null: todos. */
+    val genero: String? = null,
+    /** El catálogo obliga a elegir un género. */
+    val generoObligado: Boolean = false,
+    val titulos: List<TituloCine> = emptyList(),
+    val hayMas: Boolean = false,
+    val mensaje: String? = null,
+)
+
+/** Una página de filas con encabezado: una persona, una productora o cadena, una carpeta o las sugerencias del Calendario. */
+data class VistaPaginaCine(
+    val carga: EstadoCarga,
+    /** Lo de arriba del nombre, chico («Bill Bevilaqua», «Productora»). */
+    val antetitulo: String? = null,
+    val titulo: String = "",
+    /** «Nació el 8 de junio de 1965 (61 años) • Nueva York». */
+    val linea: String? = null,
+    val texto: String? = null,
+    /** La foto de la persona (retrato) o el logo de la productora. */
+    val foto: String? = null,
+    val logo: String? = null,
+    val fondo: String? = null,
+    val filas: List<FilaCine> = emptyList(),
+    val mensaje: String? = null,
 )
 
 /** De dónde sale la Biblioteca: la de este equipo o una lista de Trakt (opcional). */
-enum class OrigenBiblioteca(val titulo: String) { Local("Biblioteca Nuvio"), Trakt("Lista de Trakt") }
+enum class OrigenBiblioteca { Local, Trakt }
 
-/** En qué va cada título de tu biblioteca (chips de la Biblioteca; X lo cambia). */
+/** En qué va cada título de tu biblioteca (se cambia con X). */
 enum class EstadoBiblioteca(val titulo: String) {
-    Viendo("Viendo"), Pendiente("Pendiente de ver"), EnPausa("En pausa"), Completado("Completado"), Abandonado("Abandonado");
-
-    /** El que sigue al cambiarlo con X. */
-    val siguiente: EstadoBiblioteca get() = entries[(ordinal + 1) % entries.size]
+    Viendo("Viendo"), Pendiente("Pendiente de ver"), EnPausa("En pausa"), Completado("Completado"), Abandonado("Abandonado")
 }
 
 data class VistaBibliotecaCine(
@@ -134,16 +181,11 @@ data class VistaBibliotecaCine(
     val origen: OrigenBiblioteca = OrigenBiblioteca.Local,
     /** ¿Hay sesión de Trakt? (si no, la opción de Trakt invita a conectarlo en Configuración › Cine). */
     val traktConectado: Boolean = false,
-    /** Secciones (Películas, Series… o las listas de Trakt: Viendo, Pendiente de ver…), los más recientes primero. */
-    val secciones: List<FilaCine> = emptyList(),
-    val total: Int = secciones.sumOf { it.titulos.size },
     val mensaje: String? = null,
     /** En qué va cada título (por [TituloCine.clave]); el que no está, pendiente de ver. */
     val estados: Map<String, EstadoBiblioteca> = emptyMap(),
-    /** Cuántos hay de cada estado (si no se da, se cuentan los de [estados]). */
-    val cuentas: Map<EstadoBiblioteca, Int>? = null,
-    /** Todos, los añadidos más recientes primero (la cuadrícula). */
-    val titulos: List<TituloCine> = secciones.flatMap { it.titulos }.distinctBy { it.clave },
+    /** Todos, los agregados más recientes primero. */
+    val titulos: List<TituloCine> = emptyList(),
 )
 
 /** Una colección (JSON de Nuvio): carpetas con fuentes de complementos o de TMDB. */
@@ -266,9 +308,17 @@ data class PersonaCine(
     val foto: String? = null,
     /** Color (ARGB) del círculo mientras no hay foto; null: uno estable por nombre. */
     val color: Long? = null,
-    /** Para pedir sus títulos (el id de TMDB, si lo hay). */
+    /** Para abrir su página (el id de TMDB, si lo hay). */
     val id: String? = null,
 )
+
+/** Una productora o una cadena («Paramount+»). [id]: el de TMDB (sin él no se puede abrir). */
+data class CompaniaCine(val nombre: String, val logo: String? = null, val id: Int? = null, val esCadena: Boolean = false)
+
+/** Una advertencia de la guía para padres («Violencia», moderado). */
+data class AvisoPadresCine(val tema: String, val nivel: NivelAviso)
+
+enum class NivelAviso(val titulo: String) { Severo("Severo"), Moderado("Moderado"), Leve("Leve") }
 
 /** Un episodio de una serie. */
 data class EpisodioCine(
@@ -288,15 +338,21 @@ data class EpisodioCine(
     val color: Long? = null,
     /** La miniatura se ve borrosa (no visto, ajuste de Nuvio). */
     val desenfocar: Boolean = false,
+    /** IMDb («8.1»), si se sabe. */
+    val calificacion: String? = null,
 )
 
 /** Todo lo de la ficha de un título. */
 data class FichaCine(
     val titulo: TituloCine,
-    /** «Serie · 2023 · HBO · 2 temporadas». */
-    val linea: String = "",
-    /** («IMDb», «8.6»), («TMDB», «86 %»)… */
-    val calificaciones: List<Pair<String, String>> = emptyList(),
+    /** «Creador: Taylor Sheridan», «Dirección: Denis Villeneuve». */
+    val creditos: String? = null,
+    /** «B-15». */
+    val clasificacion: String? = null,
+    /** «2022-» en una serie; la fecha completa en una película. */
+    val fecha: String? = null,
+    val pais: String? = null,
+    val idioma: String? = null,
     val reparto: List<PersonaCine> = emptyList(),
     val temporadas: List<Int> = emptyList(),
     val episodios: List<EpisodioCine> = emptyList(),
@@ -306,22 +362,16 @@ data class FichaCine(
     /** Dónde te quedaste (botón «Reanudar»). */
     val reanudar: SeguirViendoCine? = null,
     val trailers: List<TrailerCine> = emptyList(),
-    /** Hay tráiler para ver. */
-    val conTrailer: Boolean = trailers.isNotEmpty(),
-    /** De dónde salen las calificaciones de más («MDBList»), si no son solo las del catálogo. */
-    val fuenteCalificaciones: String? = null,
-    /** Cuántos episodios tiene cada temporada, si el catálogo aún no los trae todos (si no, los de [episodios]). */
-    val episodiosEnTemporada: Map<Int, Int> = emptyMap(),
-    /** Cuántas personas hay en el reparto (si la lista trae solo las primeras). */
-    val totalReparto: Int = reparto.size,
-    /** Datos para «Detalles» («Géneros» a «Drama, Acción»…), en orden. */
-    val detalles: List<Pair<String, String>> = emptyList(),
-    val conDetalles: Boolean = true,
+    val cadenas: List<CompaniaCine> = emptyList(),
+    val productoras: List<CompaniaCine> = emptyList(),
+    /** La saga de una película («Dune Collection») y sus títulos. */
+    val saga: String? = null,
+    val deLaSaga: List<TituloCine> = emptyList(),
     val conComentarios: Boolean = true,
 )
 
 /** Un tráiler (o avance) de un título. */
-data class TrailerCine(val nombre: String, val url: String, val tipo: String = "Tráiler")
+data class TrailerCine(val nombre: String, val url: String, val tipo: String = "Tráiler", val miniatura: String? = null)
 
 /** Un comentario de Trakt. */
 data class ComentarioCine(val autor: String, val texto: String, val spoiler: Boolean = false, val calificacion: Int? = null, val meGusta: Int = 0)
@@ -381,6 +431,7 @@ data class VistaFuentesCine(
     /** «Reanudar desde 36 min». */
     val reanudar: String? = null,
     val fondo: String? = null,
+    val logo: String? = null,
     val carga: EstadoCarga,
     val grupos: List<GrupoFuentesCine> = emptyList(),
     /** El grupo elegido (null: todas). */

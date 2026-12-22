@@ -1,226 +1,200 @@
 package com.aio.cine
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.aio.entrada.Boton
-import com.aio.entrada.ManejarEntrada
-import com.aio.entrada.MapaEnfoque
 import com.aio.entrada.TipoEvento
-import com.aio.entrada.accion
 import com.aio.shell.Pista
-import com.aio.ui.AioColores
-import com.aio.ui.AlinearCss
-import com.aio.ui.CajaCss
-import com.aio.ui.ColumnaCss
-import com.aio.ui.FilaCss
-import com.aio.ui.Justificar
-import com.aio.ui.LocalAioTema
+import com.aio.ui.AioIconos
+import com.aio.ui.SonidosNavegacion
 import com.aio.ui.Texto
-import com.aio.ui.pesoCss
-import com.aio.ui.texto
-import kotlin.math.max
 
-/** Clave de la cuadrícula de la Biblioteca en el mapa de enfoque. */
+private const val FilaSecciones = "secciones"
+private const val FilaFiltros = "filtros"
 internal const val FilaBiblioteca = "biblioteca"
 
+/** Un filtro de la fila de chips: lo que dice y el menú que abre. */
+internal class FiltroChip(val texto: String, val menu: () -> OpcionesMenu)
+
 /**
- * Biblioteca de Cine (CineBiblioteca.dc.html): de este equipo o una lista de Trakt; tipo, orden, cuadrícula o filas y
- * los estados (Viendo, Pendiente de ver…). A abre la ficha, X cambia el estado, Vista lleva a los filtros.
+ * La Biblioteca, como en la app de Apple TV: «Guardado» y los chips Ordenar, Grupo, Contenido, Género y Estado sobre la
+ * rejilla de 7 pósteres. Donde allá está «Nube», aquí están la lista de Trakt (si está conectada) y las páginas de tus
+ * colecciones y tus descargas. A abre la ficha y X, más opciones (y cambiar en qué va el título).
  */
 @Composable
-internal fun BibliotecaCine(motor: MotorCine, estado: EstadoCine, mapa: MapaEnfoque) {
-    val v = motor.vistaBiblioteca()
-    val f = estado.biblioteca
-    val acento = LocalAioTema.current.acento
-    val estadoDe = { t: TituloCine -> v.estados[t.clave] ?: EstadoBiblioteca.Pendiente }
-    val tipos = v.titulos.map { it.tipo }.distinct()
-    val lista = v.titulos
-        .filter { f.tipo == null || it.tipo == f.tipo }
-        .filter { f.estado == null || estadoDe(it) == f.estado }
-        .let { l ->
-            when (f.orden) {
-                OrdenBibliotecaCine.Recientes -> l
-                OrdenBibliotecaCine.Nombre -> l.sortedBy { it.nombre.lowercase() }
-                OrdenBibliotecaCine.Anio -> l.sortedByDescending { it.anio?.take(4) ?: "" }
-            }
+internal fun BibliotecaCine(c: ContextoCine, foco: EnfoqueFilas) {
+    val v = c.motor.vistaBiblioteca()
+    val f = c.estado.biblioteca
+    val grupos = remember(v, f.tipo, f.genero, f.estado, f.orden, f.descendente, f.grupo) { f.aplicar(v) }
+    val filtros = filtrosBiblioteca(v, f)
+    val columnas = columnasQueCaben(LocalAnchoCine.current)
+    var menu by remember { mutableStateOf<OpcionesMenu?>(null) }
+    // de dónde sale lo guardado (se queda elegido) y las otras dos páginas (se abren)
+    val secciones = listOfNotNull(
+        SeccionChip("Guardado", v.origen == OrigenBiblioteca.Local) { c.motor.cambiarOrigenBiblioteca(OrigenBiblioteca.Local) },
+        SeccionChip("Trakt", v.origen == OrigenBiblioteca.Trakt) { c.motor.cambiarOrigenBiblioteca(OrigenBiblioteca.Trakt) }.takeIf { v.traktConectado },
+        SeccionChip("Colecciones", false) { c.estado.abrir(PantallaCine.Colecciones) },
+        SeccionChip("Descargas", false) { c.estado.abrir(PantallaCine.Descargas) },
+    )
+    PonerFilas(
+        foco,
+        buildList {
+            add(filaPestanas(c.estado))
+            add(FilaFoco(FilaSecciones, secciones.size))
+            if (v.titulos.isNotEmpty()) add(FilaFoco(FilaFiltros, filtros.size))
+            grupos.forEachIndexed { n, g -> add(FilaFoco("$FilaBiblioteca$n", g.second.size, columnas)) }
+        },
+        inicial = if (v.titulos.isEmpty()) FilaSecciones else "${FilaBiblioteca}0",
+    )
+    fun titulo(fila: String?, i: Int) = fila?.takeIf { it.startsWith(FilaBiblioteca) }?.removePrefix(FilaBiblioteca)?.toIntOrNull()?.let { grupos.getOrNull(it)?.second?.getOrNull(i) }
+    fun elegir(fila: String, i: Int) {
+        when (fila) {
+            FilaPestanas -> elegirPestana(c, foco, i)
+            FilaSecciones -> secciones.getOrNull(i)?.hacer?.invoke()
+            FilaFiltros -> menu = filtros.getOrNull(i)?.menu?.invoke()
+            else -> titulo(fila, i)?.let { c.estado.abrirFicha(it) }
         }
-    val cuentas = v.cuentas ?: EstadoBiblioteca.entries.associateWith { e -> v.titulos.count { estadoDe(it) == e } }
-    // cuántos hay con el filtro (puede ser más de los que trae la lista, si aún se cargan)
-    val totalFiltro = if (f.tipo == null) (f.estado?.let { cuentas[it] } ?: v.total) else lista.size
-    val enfocado = (mapa.enfocado as? EnFila)?.takeIf { it.fila == FilaBiblioteca }?.i
-    ManejarEntrada { e ->
-        if (e.tipo != TipoEvento.Pulsar) return@ManejarEntrada false
+    }
+    ManejarFilas(foco, activa = menu == null, alElegir = ::elegir) { e ->
+        if (e.tipo != TipoEvento.Pulsar) return@ManejarFilas false
+        val fila = foco.fila ?: ""
         when (e.boton) {
-            Boton.X -> {
-                val t = enfocado?.let { lista.getOrNull(it) } ?: return@ManejarEntrada false
-                val nuevo = estadoDe(t).siguiente
-                motor.cambiarEstadoBiblioteca(t, nuevo)
-                estado.aviso = "«${t.nombre}»: ${nuevo.titulo}"
-                true
-            }
-            Boton.Vista -> { mapa.enfocado = "bib:tipo"; true }
+            Boton.X -> titulo(fila, foco.indice(fila))?.let { t -> menu = menuDeBiblioteca(c, t, v); SonidosNavegacion.elegirSuave(); true } ?: false
+            // más abajo en la rejilla, B vuelve a la primera fila; ahí, el menú lateral
+            Boton.B -> if (fila.startsWith(FilaBiblioteca) && (foco.indice(fila) >= columnas || fila != "${FilaBiblioteca}0")) { foco.enfocar("${FilaBiblioteca}0", 0); true } else false
             else -> false
         }
     }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        CajaCss(Modifier.fillMaxSize()) {
-            // columnas de 116 con al menos 18 entre ellas (repeat(10,116px) a 1440)
-            val ancho = maxWidth.value - 64f - 8f
-            val columnas = max(1, ((ancho + 18f) / (116f + 18f)).toInt())
-            ColumnaCss(Modifier.fillMaxSize().padding(start = 32.dp, end = 32.dp, top = 6.dp), separacion = 10.dp) {
-                FilaCss(separacion = 10.dp, envolver = true) {
-                    Segmentado {
-                        ChipCine(AnnotatedString(OrigenBiblioteca.Local.titulo), v.origen == OrigenBiblioteca.Local, "bib:local") { motor.cambiarOrigenBiblioteca(OrigenBiblioteca.Local) }
-                        ChipCine(
-                            if (v.traktConectado) AnnotatedString(OrigenBiblioteca.Trakt.titulo) else buildAnnotatedString {
-                                append(OrigenBiblioteca.Trakt.titulo + " ")
-                                withStyle(SpanStyle(color = AioColores.Apagado)) { append("· opcional") }
-                            },
-                            v.origen == OrigenBiblioteca.Trakt, "bib:trakt",
-                        ) {
-                            if (v.traktConectado) motor.cambiarOrigenBiblioteca(OrigenBiblioteca.Trakt)
-                            else estado.aviso = "Para ver tus listas de Trakt, conéctalo en Configuración › Cine."
-                        }
-                    }
-                    BotonCine((f.tipo?.let { nombreTipo(it) } ?: "Todos los tipos") + " ▾", "bib:tipo") {
-                        val opciones = listOf<String?>(null) + tipos
-                        f.tipo = opciones[(opciones.indexOf(f.tipo) + 1) % opciones.size]
-                    }
-                    BotonCine("Ordenar: ${f.orden.titulo} ▾", "bib:orden") {
-                        f.orden = OrdenBibliotecaCine.entries[(f.orden.ordinal + 1) % OrdenBibliotecaCine.entries.size]
-                    }
-                    Segmentado {
-                        val r = PaddingValues(vertical = 6.dp, horizontal = 10.dp)
-                        ChipCine(AnnotatedString("Cuadrícula"), !f.enFilas, "bib:cuadricula", r) { f.enFilas = false }
-                        ChipCine(AnnotatedString("Filas"), f.enFilas, "bib:filas", r) { f.enFilas = true }
-                    }
-                }
-                FilaCss(separacion = 6.dp, envolver = true) {
-                    ChipCine(AnnotatedString("Todo · ${v.total}"), f.estado == null, "bib:todo", fondoElegido = acento, colorElegido = Color.White) { f.estado = null }
-                    EstadoBiblioteca.entries.forEach { e ->
-                        ChipCine(AnnotatedString("${e.titulo} · ${cuentas[e] ?: 0}"), f.estado == e, "bib:${e.name}", fondoElegido = acento, colorElegido = Color.White) { f.estado = e }
-                    }
-                }
-                FilaCss(Modifier.fillMaxWidth(), justificar = Justificar.Entre) {
-                    val origen = if (v.origen == OrigenBiblioteca.Local) " · guardados en este equipo, sin cuenta" else " · de tu lista de Trakt"
-                    Texto("$totalFiltro títulos$origen", texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
-                    if (enfocado != null && !f.enFilas) Texto(
-                        posicionDe(enfocado / columnas + 1, totalFiltro, "· título ${enfocado + 1} de $totalFiltro").let { a ->
-                            buildAnnotatedString { append("Fila "); append(a) }
-                        },
-                        texto(12.sp, FontWeight.Bold), sinCorte = true,
-                    )
-                }
-                if (lista.isEmpty()) MensajeCine(
-                    when {
-                        v.carga == EstadoCarga.Cargando -> "Cargando tu biblioteca…"
-                        v.titulos.isEmpty() -> v.mensaje ?: "Tu biblioteca está vacía. Agrega títulos desde su ficha o con X en el Inicio."
-                        else -> "No hay títulos con este filtro."
-                    },
-                )
-                else if (f.enFilas) ColumnaCss(Modifier.fillMaxWidth().pesoCss(1f).verticalScroll(rememberScrollState())) {
-                    lista.groupBy { it.tipo }.forEach { (tipo, titulos) ->
-                        EncabezadoFila(nombreTipo(tipo), AnnotatedString("${titulos.size} títulos"))
-                        FilaDesplazable {
-                            titulos.forEach { t ->
-                                val i = lista.indexOf(t)
-                                PortadaBiblioteca(t, i, estadoDe(t), mapa) { estado.abrirFicha(t) }
-                            }
-                        }
-                    }
-                    Box(Modifier.height(60.dp))
-                } else ColumnaCss(
-                    Modifier.fillMaxWidth().pesoCss(1f).verticalScroll(rememberScrollState()).padding(vertical = 6.dp, horizontal = 4.dp),
-                    separacion = 20.dp,
-                ) {
-                    lista.chunked(columnas).forEach { fila ->
-                        FilaCss(Modifier.fillMaxWidth(), justificar = Justificar.Entre, alinear = AlinearCss.Inicio) {
-                            fila.forEach { t -> PortadaBiblioteca(t, lista.indexOf(t), estadoDe(t), mapa) { estado.abrirFicha(t) } }
-                            repeat(columnas - fila.size) { Box(Modifier.size(116.dp, 164.dp)) }
-                        }
-                    }
-                    Box(Modifier.height(48.dp))
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().padding(top = ArribaContenido)) {
+            Texto("Biblioteca", letra(46, FontWeight.Bold), Modifier.padding(start = MargenRejilla), sinCorte = true)
+            Row(Modifier.padding(start = MargenRejilla, top = 22.tv), horizontalArrangement = Arrangement.spacedBy(16.tv)) {
+                secciones.forEachIndexed { i, s -> ChipVidrio(s.texto, foco.esta(FilaSecciones, i), Modifier.controlRaton(foco, FilaSecciones, i) { s.hacer() }, elegido = s.elegido, relleno = 32.tv) }
+            }
+            Guardados(v, grupos, filtros, foco, columnas, ::elegir)
+        }
+        PistasCine(
+            when {
+                foco.fila == FilaPestanas -> listOf(Pista("A", "Entrar"), Pista("LT", "/ RT Pestañas"), Pista("B", "Menú"))
+                foco.fila == FilaSecciones || foco.fila == FilaFiltros -> listOf(Pista("A", "Elegir"), Pista("Y", "Buscar"), Pista("LT", "/ RT Pestañas"), Pista("B", "Menú"))
+                else -> listOf(Pista("A", "Abrir"), Pista("X", "Más opciones"), Pista("Y", "Buscar"), Pista("LT", "/ RT Pestañas"), Pista("B", "Atrás"))
+            },
+        )
+        menu?.let { m -> MenuCine(m) { menu = null } }
+    }
+}
+
+/** Un chip de arriba de la Biblioteca. */
+private class SeccionChip(val texto: String, val elegido: Boolean, val hacer: () -> Unit)
+
+/** Los filtros y la rejilla (una por grupo, con su nombre). */
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.Guardados(
+    v: VistaBibliotecaCine, grupos: List<Pair<String, List<TituloCine>>>, filtros: List<FiltroChip>, foco: EnfoqueFilas, columnas: Int, elegir: (String, Int) -> Unit,
+) {
+    if (v.titulos.isEmpty()) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (v.carga == EstadoCarga.Cargando) Cargando(Modifier.align(Alignment.Center), 60.tv)
+            else AvisoVacio(if (v.origen == OrigenBiblioteca.Trakt) "Tu lista de Trakt está vacía" else "Tu biblioteca está vacía", v.mensaje ?: "Aquí aparecen los títulos que agregas a tu biblioteca desde su ficha.")
+        }
+        return
+    }
+    FilaFiltrosCine(filtros, foco, FilaFiltros, Modifier.padding(start = MargenRejilla, top = 20.tv)) { elegir(FilaFiltros, it) }
+    if (grupos.isEmpty()) { Box(Modifier.weight(1f).fillMaxWidth()) { AvisoVacio("Ningún título coincide", "Cambia los filtros o quítalos.") }; return }
+    if (grupos.size == 1 && grupos[0].first.isEmpty()) {
+        val lista = grupos[0].second
+        RejillaTitulos(lista, foco, "${FilaBiblioteca}0", columnas, Modifier.weight(1f), v.estados) { elegir("${FilaBiblioteca}0", it) }
+    } else {
+        // agrupada: cada grupo es una sección con su propia rejilla
+        val secciones = grupos.mapIndexed { n, (nombre, lista) ->
+            val clave = "$FilaBiblioteca$n"
+            SeccionPagina(clave, if (n == 0) 16.tv else 34.tv) {
+                Column {
+                    Texto(nombre, letra(28, FontWeight.SemiBold), Modifier.padding(start = MargenRejilla), sinCorte = true)
+                    val filas = (lista.size + columnas - 1) / columnas
+                    RejillaTitulos(lista, foco, clave, columnas, Modifier.height(18.dp + (MedidasCine.AltoPoster + MedidasCine.Separacion) * filas), v.estados, aireAbajo = 0.dp) { elegir(clave, it) }
                 }
             }
-            val filas = (totalFiltro + columnas - 1) / columnas
-            CapasCine(
-                listOf(
-                    Pista("A", "Abrir"), Pista("X", "Cambiar estado"), Pista("Y", "Buscar"), Pista("View", "Filtros y orden"),
-                    Pista("LT", "/ RT Pestañas de Cine"), Pista("B", "Atrás"),
-                ),
-                listOfNotNull("Cine", "Biblioteca", f.estado?.titulo ?: "Todo", enfocado?.let { "${it + 1} de $totalFiltro" }),
-                riel = if (!f.enFilas && filas > 1) ((enfocado ?: 0) / columnas + 1) to filas else null,
-                rielArriba = 400.dp,
+        }
+        Box(Modifier.weight(1f)) {
+            val fila = foco.fila?.takeIf { it.startsWith(FilaBiblioteca) }
+            // dentro de un grupo largo, la página sigue a la fila enfocada
+            val extra = fila?.let { (foco.indice(it) / columnas) * (MedidasCine.AltoPoster.value + MedidasCine.Separacion.value) } ?: 0f
+            PaginaSecciones(secciones, fila.takeIf { it != "${FilaBiblioteca}0" || extra > 0f }, margen = 20.tv - extra.dp, seguir = !foco.porRaton)
+        }
+    }
+}
+
+/** Una fila de chips que abren cada uno su menú. */
+@Composable
+internal fun FilaFiltrosCine(filtros: List<FiltroChip>, foco: EnfoqueFilas, fila: String, modifier: Modifier = Modifier, alElegir: (Int) -> Unit) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(16.tv)) {
+        filtros.forEachIndexed { i, x -> ChipVidrio(x.texto, foco.esta(fila, i), Modifier.controlRaton(foco, fila, i) { alElegir(i) }, flecha = true) }
+    }
+}
+
+/** La rejilla de pósteres de Biblioteca, Buscar y Descubrir: la enfocada crece y lleva el contorno. */
+@Composable
+internal fun RejillaTitulos(
+    lista: List<TituloCine>, foco: EnfoqueFilas, fila: String, columnas: Int, modifier: Modifier, estados: Map<String, EstadoBiblioteca> = emptyMap(),
+    aireAbajo: androidx.compose.ui.unit.Dp = 60.dp, alFinal: () -> Unit = {}, alElegir: (Int) -> Unit,
+) {
+    val i = foco.indice(fila).coerceIn(0, (lista.size - 1).coerceAtLeast(0))
+    val enfocada = foco.fila == fila
+    RejillaCine(
+        lista.size, columnas, i, enfocada, MedidasCine.AnchoPoster, MedidasCine.AltoPoster, modifier, aireAbajo = aireAbajo,
+        seguir = !foco.porRaton, clave = { lista[it].clave }, alFinal = alFinal,
+    ) { k ->
+        val t = lista[k]
+        Box(Modifier.controlRaton(foco, fila, k) { alElegir(k) }, propagateMinConstraints = true) {
+            TarjetaTitulo(
+                t.copy(apaisado = false), enfocada && k == i, escala = 1.06f, visto = estados[t.clave] == EstadoBiblioteca.Completado,
+                insignia = when (estados[t.clave]) { EstadoBiblioteca.Viendo -> "Viendo"; EstadoBiblioteca.EnPausa -> "En pausa"; else -> null },
             )
         }
     }
 }
 
-@Composable
-private fun PortadaBiblioteca(t: TituloCine, i: Int, e: EstadoBiblioteca, mapa: MapaEnfoque, alAbrir: () -> Unit) {
-    PortadaTitulo(
-        t, EnFila(FilaBiblioteca, i), mapa,
-        detalle = if (t.esSerie) "Serie" else t.anio?.takeIf { it.isNotBlank() },
-        insignia = if (e == EstadoBiblioteca.Viendo) "Viendo" else null,
-        alAbrir = alAbrir,
+/** Los chips de la Biblioteca. Elegir otra vez el mismo orden le da la vuelta. */
+private fun filtrosBiblioteca(v: VistaBibliotecaCine, f: FiltrosBiblioteca): List<FiltroChip> {
+    fun <T> menu(titulo: String, opciones: List<Pair<T, String>>, elegida: T, poner: (T) -> Unit) =
+        OpcionesMenu(titulo, opciones.map { (x, t) -> OpcionMenu(t, elegida = x == elegida) { poner(x) } })
+    val generos = v.titulos.flatMap { it.generos }.distinct().sorted()
+    val tipos = v.titulos.map { it.tipo }.distinct()
+    val hay = v.titulos.map { v.estados[it.clave] ?: EstadoBiblioteca.Pendiente }.toSet()
+    return listOfNotNull(
+        FiltroChip("Ordenar: ${f.orden.titulo} ${if (f.descendente) "↓" else "↑"}") {
+            menu("Ordenar por", OrdenBibliotecaCine.entries.map { it to it.titulo + if (it == f.orden) (if (f.descendente) "  ↓" else "  ↑") else "" }, f.orden) { o ->
+                if (o == f.orden) f.descendente = !f.descendente else { f.orden = o; f.descendente = o != OrdenBibliotecaCine.Nombre }
+            }
+        },
+        FiltroChip("Grupo: ${f.grupo.titulo}") { menu("Agrupar por", GrupoBibliotecaCine.entries.map { it to it.titulo }, f.grupo) { f.grupo = it } },
+        FiltroChip("Contenido: ${f.tipo?.let(::nombreTipo) ?: "Todo"}") { menu("Contenido", listOf<Pair<String?, String>>(null to "Todo") + tipos.map { it to nombreTipo(it) }, f.tipo) { f.tipo = it } },
+        if (generos.isEmpty()) null else FiltroChip("Género: ${f.genero ?: "Todo"}") { menu("Género", listOf<Pair<String?, String>>(null to "Todo") + generos.map { it to it }, f.genero) { f.genero = it } },
+        if (hay.size < 2 && f.estado == null) null else FiltroChip("Estado: ${f.estado?.titulo ?: "Todo"}") {
+            menu("Estado", listOf<Pair<EstadoBiblioteca?, String>>(null to "Todo") + EstadoBiblioteca.entries.map { it to it.titulo }, f.estado) { f.estado = it }
+        },
     )
 }
 
-/** «Películas», «Series»… para el «type» de Stremio. */
-internal fun nombreTipo(tipo: String): String = when (tipo) {
-    "movie" -> "Películas"
-    "series" -> "Series"
-    "tv" -> "TV"
-    "anime" -> "Anime"
-    "channel" -> "Canales"
-    else -> tipo.replaceFirstChar { it.uppercase() }
-}
-
-/** Grupo de chips sobre fondo #141821 (radio 12, relleno 4, separación 4): Biblioteca/Trakt, Cuadrícula/Filas. */
-@Composable
-internal fun Segmentado(contenido: @Composable () -> Unit) {
-    FilaCss(Modifier.clip(RoundedCornerShape(12.dp)).background(AioColores.Tarjeta).padding(4.dp), separacion = 4.dp, contenido = contenido)
-}
-
-/** «.chip» que se elige con A o clic (texto con partes apagadas si hace falta). */
-@Composable
-internal fun ChipCine(
-    t: AnnotatedString,
-    elegido: Boolean,
-    clave: Any,
-    relleno: PaddingValues = PaddingValues(vertical = 7.dp, horizontal = 13.dp),
-    fondoElegido: Color = AioColores.Texto,
-    colorElegido: Color = AioColores.Fondo,
-    alElegir: () -> Unit,
-) {
-    com.aio.ui.Boton(
-        Modifier.accion(clave, 999.dp, alElegir = alElegir),
-        clase = "chip",
-        fondo = if (elegido) fondoElegido else AioColores.Boton,
-        forma = RoundedCornerShape(999.dp),
-        relleno = relleno,
-    ) {
-        Texto(t, texto(13.sp, if (elegido) FontWeight.Bold else FontWeight.Normal, if (elegido) colorElegido else AioColores.TextoSecundario), sinCorte = true)
-    }
+/** «Más opciones» en la Biblioteca: lo de siempre y en qué va el título. */
+private fun menuDeBiblioteca(c: ContextoCine, t: TituloCine, v: VistaBibliotecaCine): OpcionesMenu {
+    val m = menuDeTitulo(c, t)
+    val actual = v.estados[t.clave] ?: EstadoBiblioteca.Pendiente
+    return OpcionesMenu(m.titulo, m.opciones + EstadoBiblioteca.entries.map { e -> OpcionMenu(e.titulo, AioIconos.Etiqueta, elegida = e == actual) { c.motor.cambiarEstadoBiblioteca(t, e) } }, detalle = "Va en: ${actual.titulo}")
 }

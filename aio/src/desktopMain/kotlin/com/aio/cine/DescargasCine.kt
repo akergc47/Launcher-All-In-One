@@ -26,7 +26,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aio.entrada.Boton
@@ -52,7 +51,7 @@ import com.aio.ui.titulo
 internal data class EnDescarga(val id: String)
 
 /**
- * Descargas de Cine (CineDescargas.dc.html): la lista con su avance y, a la derecha, el espacio que usan y la
+ * Descargas de Cine (se llega desde la Biblioteca): la lista con su avance y, a la derecha, el espacio que usan y la
  * carpeta. A pausa o reanuda (o reproduce una completa), X elimina (pide confirmar con otra X), Y abre la ficha.
  */
 @Composable
@@ -83,7 +82,7 @@ internal fun DescargasCine(motor: MotorCine, estado: EstadoCine, mapa: MapaEnfoq
         FilaCss(Modifier.fillMaxSize().padding(start = 32.dp, end = 32.dp, top = 6.dp), separacion = 24.dp, alinear = AlinearCss.Inicio) {
             ColumnaCss(Modifier.pesoCss(1f).fillMaxHeight(), separacion = 10.dp) {
                 FilaCss(Modifier.fillMaxWidth(), justificar = Justificar.Entre) {
-                    Texto("Descargas", titulo(20.sp, FontWeight.Normal), sinCorte = true)
+                    Texto("Tus descargas", titulo(20.sp, FontWeight.Normal), sinCorte = true)
                     val activas = "${v.activas} activa${if (v.activas == 1) "" else "s"}"
                     if (enfocada != null) Texto(posicionDe(enfocada + 1, v.descargas.size, "de ${v.descargas.size} · $activas"), texto(12.sp, FontWeight.Bold), sinCorte = true)
                     else Texto(AnnotatedString("${v.descargas.size} · $activas"), texto(12.sp, color = AioColores.Apagado), sinCorte = true)
@@ -99,8 +98,7 @@ internal fun DescargasCine(motor: MotorCine, estado: EstadoCine, mapa: MapaEnfoq
             Espacio(v, acento)
         }
         CapasCine(
-            listOf(Pista("A", "Pausar / reanudar"), Pista("X", "Eliminar"), Pista("Y", "Abrir ficha"), Pista("LT", "/ RT Pestañas de Cine"), Pista("B", "Atrás")),
-            listOfNotNull("Cine", "Descargas", enfocada?.let { "${it + 1} de ${v.descargas.size}" }),
+            listOf(Pista("A", "Pausar / reanudar"), Pista("X", "Eliminar"), Pista("Y", "Abrir ficha"), Pista("B", "Atrás")),
         )
     }
 }

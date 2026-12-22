@@ -87,6 +87,8 @@ fun AppAio(
     estado: EstadoAio = remember { EstadoAio().apply { cargar() } },
     juegos: EstadoJuegos = remember { EstadoJuegos() },
     estadoCine: com.aio.cine.EstadoCine = remember { com.aio.cine.EstadoCine() },
+    /** Los estrenos de lo que sigues (la pestaña Calendario de Cine y el aviso del Inicio). */
+    calendario: com.aio.cine.calendario.CalendarioCine? = remember(cine) { cine?.let { calendarioDe(it, estado.persistir) } },
     musica: com.aio.musica.MotorMusica? = null,
     estadoMusica: com.aio.musica.EstadoMusica = remember { com.aio.musica.EstadoMusica() },
     /** Dónde está libmpv (el que trae Cine): lo usa el video de inicio. */
@@ -223,6 +225,18 @@ fun AppAio(
         juegos.biblioteca.orden = motores.preferencias.ordenAlAbrir
         juegos.biblioteca.tamano = motores.preferencias.tamano
     }
+    // el calendario de Cine se pone al día solo, aunque no entres a Cine: el Inicio avisa lo que está por estrenarse
+    LaunchedEffect(calendario) {
+        if (!estado.persistir || calendario == null) return@LaunchedEffect
+        kotlinx.coroutines.delay(15_000)
+        while (true) { calendario.actualizarSiHaceFalta(horas = 6); kotlinx.coroutines.delay(20 * 60_000) }
+    }
+    // al seguir algo nuevo desde su ficha, sus fechas se buscan enseguida
+    LaunchedEffect(calendario, calendario?.seguidos?.agregados) {
+        if (!estado.persistir || calendario == null || calendario.seguidos.agregados.isEmpty()) return@LaunchedEffect
+        kotlinx.coroutines.delay(2_000)
+        calendario.actualizarSiHaceFalta(horas = 6)
+    }
     // la hora y la batería de verdad, abajo del menú lateral
     val formatoHora = estado.generales.formatoHora
     val sistema by produceState(EstadoSistema(null, com.aio.sistema.Hora.texto(formatoHora, java.time.LocalTime.now())), formatoHora) {
@@ -307,6 +321,7 @@ fun AppAio(
             com.aio.teclado.LocalTeclado provides teclado,
             com.aio.ui.GlifosBotones.Local provides control.familiaDeBotones(),
             com.aio.ui.GlifosBotones.Combinacion provides estado.controles.menuRapido,
+            com.aio.cine.calendario.LocalHora24 provides com.aio.sistema.Hora.en24(formatoHora),
         ) {
             ConEstiloBase {
                 // atrás de todo: Guía, Menú (≡) solo o la tecla Inicio abren el menú lateral; B sin nada que regresar también.
@@ -338,7 +353,7 @@ fun AppAio(
                     else -> Box(Modifier.fillMaxSize()) {
                     when (estado.encima) {
                         Encima.Nada -> CajaCss(Modifier.fillMaxSize()) {
-                            SeccionActual(estado, motores, juegos, cine, estadoCine, densidadOriginal, abrirEnlace, musica, estadoMusica)
+                            SeccionActual(estado, motores, juegos, cine, estadoCine, calendario, sistema.hora, densidadOriginal, abrirEnlace, musica, estadoMusica)
                             CapasDeJuegos(estado, motores, juegos, abrirEnlace)
                         }
                         Encima.Configuracion -> PantallaConfiguracion(
@@ -411,6 +426,12 @@ fun AppAio(
     }
 }
 
+/** El calendario de Cine con lo que guarda AIO (en las pruebas, sin guardar nada). */
+private fun calendarioDe(cine: com.aio.cine.MotorCine, guardar: Boolean): com.aio.cine.calendario.CalendarioCine {
+    fun archivo(n: String) = if (guardar) com.aio.datos.Rutas.archivo(n) else null
+    return com.aio.cine.calendario.CalendarioCine(cine.fuentesCalendario, com.aio.cine.calendario.SeguidosCine(archivo("cine-seguidos.json")), archivo("cine-calendario.json"))
+}
+
 @Composable
 private fun SeccionActual(
     estado: EstadoAio,
@@ -418,18 +439,28 @@ private fun SeccionActual(
     juegos: EstadoJuegos,
     cine: com.aio.cine.MotorCine?,
     estadoCine: com.aio.cine.EstadoCine,
+    calendario: com.aio.cine.calendario.CalendarioCine?,
+    hora: String,
     densidadOriginal: Density,
     abrirEnlace: (String) -> Unit,
     musica: com.aio.musica.MotorMusica?,
     estadoMusica: com.aio.musica.EstadoMusica,
 ) {
     when (estado.seccion) {
-        Seccion.Inicio -> InicioVivo(estado, motores, juegos, musica)
+        Seccion.Inicio -> InicioVivo(estado, motores, juegos, musica, calendario) { x ->
+            // la ficha de la serie en Cine, en su episodio; al regresar queda el Calendario (si no había nada abierto)
+            if (estadoCine.pila.isEmpty()) estadoCine.pestana = com.aio.cine.PestanaCine.Calendario
+            estadoCine.abrirFicha(com.aio.cine.calendario.tituloDe(x), x.temporada, x.episodio)
+            estado.seccion = Seccion.Cine
+        }
         Seccion.Juegos -> PantallaJuegos(estado, motores, juegos, abrirEnlace)
         // Cine con el diseño de AIO; lo que dibuja Nuvio (el reproductor) usa la densidad de la ventana
-        Seccion.Cine -> if (cine != null) CompositionLocalProvider(com.aio.cine.LocalDensidadVentana provides densidadOriginal) {
+        Seccion.Cine -> if (cine != null && calendario != null) CompositionLocalProvider(com.aio.cine.LocalDensidadVentana provides densidadOriginal) {
             // B sin nada que regresar: el menú lateral
-            com.aio.cine.SeccionCine(cine, estadoCine, alSalir = { estado.abrirMenuLateral() }, reproductorAfuera = true)
+            com.aio.cine.SeccionCine(
+                cine, estadoCine, calendario, alSalir = { estado.abrirMenuLateral() }, abrirAjustes = { estado.abrirConfiguracionCine(estado.ajustes.paginaCine) },
+                abrirClaves = { estado.abrirConfiguracion(com.aio.configuracion.PaginaAjustes.Claves) }, hora = hora, reproductorAfuera = true,
+            )
         } else Pendiente("Cine no está disponible en esta compilación.")
         Seccion.Musica -> if (musica != null) com.aio.musica.SeccionMusica(
             musica, estadoMusica,

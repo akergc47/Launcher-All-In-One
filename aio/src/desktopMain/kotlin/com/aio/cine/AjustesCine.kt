@@ -130,7 +130,7 @@ data class FilaDato(
     override val icono: ImageVector? = null,
 ) : FilaCineAjuste()
 
-/** Lleva a otra parte: otra [pagina] de Configuración, o (sin ella) la pestaña Complementos de Cine. */
+/** Lleva a otra parte: otra [pagina] de Configuración, o (sin ella) la página Complementos de Cine. */
 data class FilaIr(
     override val clave: String,
     override val titulo: String,
