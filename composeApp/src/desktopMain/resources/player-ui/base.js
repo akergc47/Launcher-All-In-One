@@ -82,6 +82,8 @@ const AIO = (() => {
     completa: '<path d="M4 9V5.500A1.500 1.500 0 0 1 5.500 4H9M15 4h3.500A1.500 1.500 0 0 1 20 5.500V9M20 15v3.500a1.500 1.500 0 0 1-1.500 1.500H15M9 20H5.500A1.500 1.500 0 0 1 4 18.500V15"/>',
     mover: '<path d="M12 3v18M3 12h18M12 3L9.300 5.700M12 3l2.700 2.700M12 21l-2.700-2.700M12 21l2.700-2.700M3 12l2.700-2.700M3 12l2.700 2.700M21 12l-2.700-2.700M21 12l-2.700 2.700"/>',
     altavoz: '<rect x="6" y="2.500" width="12" height="19" rx="2.600"/><circle cx="12" cy="14.500" r="3.400"/><circle cx="12" cy="6.800" r="1.200" fill="currentColor" stroke="none"/>',
+    ls: '<path d="M14 4h6v6M20 4l-7.500 7.500M10 20H4v-6M4 20l7.500-7.500"/>',
+    cast: '<path d="M3 8V6.500A2.500 2.500 0 0 1 5.500 4h13A2.500 2.500 0 0 1 21 6.500v11a2.500 2.500 0 0 1-2.500 2.500H15"/><path d="M3 12a8 8 0 0 1 8 8M3 16a4 4 0 0 1 4 4"/><circle cx="3.600" cy="19.600" r="1" fill="currentColor" stroke="none"/>',
     recargar: '<path d="M20 11.500A8 8 0 1 0 17.600 17.700M20 5v6.500h-6.500"/>', borrar: '<path d="M8.500 5H21v14H8.500L2.500 12zM11.500 9.200l5.600 5.600M17.100 9.200l-5.600 5.600"/>',
   };
   const icono = (n, clase = "") => `<svg class="ic ${clase}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round">${Trazos[n] || ""}</svg>`;

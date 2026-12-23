@@ -76,6 +76,10 @@ class MotorMusicaReal(
     private val reproductor: Reproductor,
     private val carpetaDatos: File = File(Rutas.datos, "musica"),
     private val enLinea: Boolean = true,
+    /** De dónde salen las recomendaciones del Inicio; null (pruebas sin internet): no hay. */
+    fuenteRecomendaciones: FuenteRecomendaciones? = if (enLinea) FuentePublica else null,
+    /** Busca una canción en YouTube Music (para las de las recomendaciones). */
+    private val buscarCancion: (String) -> List<CancionMusica> = YouTubeMusica::buscarCanciones,
 ) : MotorMusica {
     private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val almacen = AlmacenMusica(carpetaDatos)
@@ -112,6 +116,47 @@ class MotorMusicaReal(
     /** Ya se avisó a las reglas que suena tu música (para no avisar dos veces). */
     private var avisadoSonando = false
     private var reintentado: String? = null
+
+    // las recomendaciones del Inicio: se ven las guardadas y se cambian al volver a abrir Música
+    private val recomendaciones = fuenteRecomendaciones?.let { Recomendaciones(carpetaDatos, it) }
+    private var sugeridas by mutableStateOf(recomendaciones?.cargar() ?: RecomendacionesGuardadas())
+    private var actualizandoSugeridas by mutableStateOf(false)
+    private var falloSugeridas by mutableStateOf(false)
+    /** Cuántas veces se han pedido desde que se abrió AIO. */
+    private var vueltaSugeridas = 0
+
+    override fun alAbrirMusica() {
+        val r = recomendaciones ?: return
+        if (actualizandoSugeridas) return
+        val perfil = PerfilMusica.de(datos)
+        val ahora = System.currentTimeMillis()
+        if (vueltaSugeridas > 0 && !falloSugeridas && perfil.firma == sugeridas.firma && ahora - sugeridas.fecha in 0 until Recomendaciones.VigenciaMs) return
+        // con el día adelante, para que al abrir AIO otra vez no salgan los mismos artistas
+        val vuelta = (ahora / 86_400_000L).toInt() * 7 + vueltaSugeridas++
+        actualizandoSugeridas = true
+        alcance.launch {
+            val antes = sugeridas.estantes
+            val nuevas = runCatching {
+                // sin nada guardado se muestran conforme llegan; si ya hay, cambian juntas al final para no mover lo que ves
+                r.armar(perfil, vuelta, antes) { l -> if (antes.isEmpty()) sugeridas = sugeridas.copy(estantes = l) }
+            }.getOrNull()
+            withContext(Dispatchers.Main) {
+                falloSugeridas = nuevas == null
+                if (nuevas != null) { sugeridas = RecomendacionesGuardadas(System.currentTimeMillis(), perfil.firma, nuevas); alcance.launch { r.guardar(sugeridas) } }
+                actualizandoSugeridas = false
+            }
+        }
+    }
+
+    /** El video de [c] en YouTube Music. Una canción de las recomendaciones se busca por su título y su artista la primera vez. */
+    private fun videoDe(c: CancionMusica): String {
+        (c.videoId ?: datos.canciones[c.id]?.cancion?.video)?.let { return it }
+        val (hallada, _) = ImportarPlaylist.emparejar(PistaExterna(c.titulo, c.artista, c.duracionSeg), buscarCancion)
+        val v = hallada?.takeIf { ImportarPlaylist.puntaje(PistaExterna(c.titulo, c.artista, c.duracionSeg), it) >= 3.0 }?.videoId
+            ?: throw IllegalStateException("No se encontró esta canción en YouTube Music.")
+        recordar(c.copy(video = v))
+        return v
+    }
 
     val carpetaMusica: File get() = File(datos.ajustes.carpeta.ifBlank { File(System.getProperty("user.home"), "Music${File.separator}AIO").path })
     private val carpetaLetras get() = File(carpetaDatos, "letras")
@@ -174,7 +219,7 @@ class MotorMusicaReal(
             letraGuardada = c.letraGuardada || g?.letraArchivo != null,
             portada = g?.portadaArchivo?.takeIf { File(it).isFile } ?: c.portada ?: g?.cancion?.portada,
             album = c.album ?: g?.cancion?.album, albumId = c.albumId ?: g?.cancion?.albumId,
-            genero = c.genero ?: g?.cancion?.genero,
+            genero = c.genero ?: g?.cancion?.genero, video = c.video ?: g?.cancion?.video,
         )
     }
 
@@ -190,7 +235,7 @@ class MotorMusicaReal(
         artistas = nuevo.artistas.ifEmpty { viejo.artistas }.let { a -> if (a.any { it.id != null }) a else viejo.artistas.ifEmpty { a } },
         album = nuevo.album ?: viejo.album, albumId = nuevo.albumId ?: viejo.albumId,
         duracionSeg = if (nuevo.duracionSeg > 0) nuevo.duracionSeg else viejo.duracionSeg,
-        portada = viejo.portada ?: nuevo.portada, anio = nuevo.anio ?: viejo.anio, genero = nuevo.genero ?: viejo.genero,
+        portada = viejo.portada ?: nuevo.portada, anio = nuevo.anio ?: viejo.anio, genero = nuevo.genero ?: viejo.genero, video = nuevo.video ?: viejo.video,
         descarga = EstadoDescarga.No,
     )
 
@@ -270,10 +315,12 @@ class MotorMusicaReal(
     private fun audioDe(c: CancionMusica, otraVez: Boolean = false): AudioResuelto {
         val clave = c.id + ":" + datos.ajustes.calidad
         if (!otraVez) audios[clave]?.let { (a, t) -> if (System.currentTimeMillis() - t < 4 * 3600_000L) return a }
-        val a = YouTubeMusica.resolverAudio(c.id.removePrefix("yt:"), datos.ajustes.calidad)
+        val a = YouTubeMusica.resolverAudio(videoDe(c), datos.ajustes.calidad)
         audios[clave] = a to System.currentTimeMillis()
         // lo que trae la página (duración, género) completa lo que se sabía
-        recordar(mezclar(c, a.cancion.copy(portada = c.portada ?: a.cancion.portada)))
+        // (una de las recomendaciones conserva su título y sus artistas: los del video suelen traer de más)
+        val delVideo = if (c.id.startsWith("yt:")) a.cancion else a.cancion.copy(titulo = c.titulo, artistas = c.artistas)
+        recordar(mezclar(c, delVideo.copy(portada = c.portada ?: a.cancion.portada)))
         return a
     }
 
@@ -446,7 +493,7 @@ class MotorMusicaReal(
 
     private fun archivoLetraPara(c: CancionMusica): File {
         datos.canciones[c.id]?.archivo?.let { return ArchivosMusica.letraJunto(File(it)) }
-        val nombre = if (c.origen == OrigenCancion.MiPc) "pc-" + Integer.toHexString(c.id.hashCode()) else c.id.removePrefix("yt:")
+        val nombre = if (c.origen == OrigenCancion.MiPc) "pc-" + Integer.toHexString(c.id.hashCode()) else c.id.removePrefix("yt:").replace(':', '-')
         return File(carpetaLetras, ArchivosMusica.nombreSeguro("$nombre.lrc"))
     }
 
@@ -527,7 +574,13 @@ class MotorMusicaReal(
     @Composable override fun vistaInicio(): VistaInicioMusica {
         val d = datos
         val pcs = archivosPc
-        return remember(d, pcs) { construirInicio(d, pcs) }
+        val base = remember(d, pcs) { construirInicio(d, pcs) }
+        val s = sugeridas
+        val fallo = falloSugeridas
+        return base.copy(
+            estantes = remember(s, d) { s.estantes.map { e -> e.copy(canciones = e.canciones.map(::conEstado)) } }, actualizando = actualizandoSugeridas,
+            avisoEstantes = if (!fallo) null else if (s.estantes.isEmpty()) "Sin internet: las recomendaciones salen al volver a abrir Música" else "Sin internet · son las de ${haceCuanto(System.currentTimeMillis() - s.fecha)}",
+        )
     }
 
     private fun construirInicio(d: DatosMusica, pcs: List<ArchivoPc>): VistaInicioMusica {
@@ -538,9 +591,8 @@ class MotorMusicaReal(
             .groupBy { it.cancion.artistas.firstOrNull()?.nombre ?: "" }.filterKeys { it.isNotBlank() }
             .map { (n, l) -> Triple(n, l.sumOf { it.reproducciones }, l.maxBy { it.reproducciones }) }
             .sortedByDescending { it.second }
-        val mixes = porArtista.take(6).map { (n, _, top) ->
-            val ref = RefColeccion(TipoColeccion.PlaylistInternet, "RDAMVM" + top.cancion.id.removePrefix("yt:"), "Mix de $n")
-            TarjetaMusica(ref, "Mix de $n", "$n y más", top.portadaArchivo ?: top.cancion.portada)
+        val mixes = porArtista.take(6).mapNotNull { (n, _, top) ->
+            top.cancion.videoId?.let { TarjetaMusica(RefColeccion(TipoColeccion.PlaylistInternet, "RDAMVM$it", "Mix de $n"), "Mix de $n", "$n y más", top.portadaArchivo ?: top.cancion.portada) }
         }
         val recientes = d.listasRecientes.take(8).map { tarjetaDe(it) }
         val meGusta = TarjetaMusica(RefColeccion.MeGusta, "Canciones que te gustan", "${d.meGusta.size} canciones", descargada = d.meGusta.any { d.canciones[it]?.archivo != null })
@@ -733,6 +785,8 @@ class MotorMusicaReal(
         val q = texto.trim()
         val buscado = if (filtro == FiltroBuscarMusica.Letras) FiltroBuscarMusica.Letras else FiltroBuscarMusica.Todo
         val clave = "$q|$buscado"
+        // te quedaste viendo los resultados: cuenta como búsqueda (para las recientes y las recomendaciones), aunque no pongas nada
+        LaunchedEffect(q) { if (q.length >= 3) { delay(4_000); guardarBusqueda(q) } }
         LaunchedEffect(clave) {
             if (q.isNotEmpty() && busquedas[clave]?.carga != CargaMusica.Lista) buscarAhora(q, buscado, clave)
         }
@@ -801,7 +855,8 @@ class MotorMusicaReal(
     override fun guardarBusqueda(texto: String) {
         val t = texto.trim()
         if (t.isEmpty()) return
-        cambiar { d -> d.copy(busquedas = (listOf(t) + d.busquedas.filterNot { it.equals(t, true) }).take(10)) }
+        // «que» y luego «queen» es la misma búsqueda, a medio escribir
+        cambiar { d -> d.copy(busquedas = (listOf(t) + d.busquedas.filterNot { it.equals(t, true) }.let { l -> if (l.firstOrNull()?.let { a -> t.startsWith(a, true) } == true) l.drop(1) else l }).take(10)) }
     }
 
     @Composable override fun vistaLetras(): VistaLetrasMusica {
@@ -873,10 +928,10 @@ class MotorMusicaReal(
     override fun misPlaylists(): List<TarjetaMusica> = datos.playlists.sortedByDescending { it.creada }.map { tarjetaPlaylist(it) }
 
     override fun enlace(cancion: CancionMusica): String? =
-        if (cancion.origen == OrigenCancion.YouTube) YouTubeMusica.enlaceCancion(cancion.id.removePrefix("yt:")) else null
+        (cancion.videoId ?: datos.canciones[cancion.id]?.cancion?.video)?.let(YouTubeMusica::enlaceCancion)
 
     private fun similaresA(c: CancionMusica): List<CancionMusica> {
-        val id = if (c.origen == OrigenCancion.YouTube) c.id.removePrefix("yt:")
+        val id = if (c.origen == OrigenCancion.YouTube) videoDe(c)
         else YouTubeMusica.buscarCanciones("${c.titulo} ${c.artista}").firstOrNull()?.id?.removePrefix("yt:") ?: return emptyList()
         return YouTubeMusica.mix(id).filter { it.id != c.id }
     }
@@ -1234,4 +1289,12 @@ class MotorMusicaReal(
 
     /** Para las pruebas: escribe ya lo pendiente. */
     internal fun guardarYa() { guardado?.cancel(); almacen.guardar(datos) }
+}
+
+/** «hace 3 h», «hace 2 días». */
+internal fun haceCuanto(ms: Long): String = when {
+    ms < 3_600_000L -> "hace un momento"
+    ms < 86_400_000L -> "hace ${ms / 3_600_000L} h"
+    ms < 2 * 86_400_000L -> "ayer"
+    else -> "hace ${ms / 86_400_000L} días"
 }

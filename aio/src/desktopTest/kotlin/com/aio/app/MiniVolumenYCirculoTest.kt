@@ -190,7 +190,7 @@ class MiniVolumenYCirculoTest {
             cuadros()
             val txt = registro.todas().last { it.tipo == "txt" && it.valor == "Mini reproductor" }
             assertTrue(txt.x > 1300f && txt.x + txt.ancho <= 1420f + 1f, "a 20 de la derecha: ${txt.x} + ${txt.ancho}")
-            assertTrue(txt.y + txt.alto in alto - 32f..alto - 20f + 1f, "a 20 de abajo: ${txt.y} + ${txt.alto}")
+            assertTrue(txt.y + txt.alto in alto - 76f..alto - 64f + 1f, "arriba de las indicaciones de botones: ${txt.y} + ${txt.alto}")
             captura("App_CirculoMantener$sufijo")
             evento(Boton.L3, TipoEvento.Soltar)
         }

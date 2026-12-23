@@ -31,12 +31,14 @@ internal class EscenaCine(
     grande: TrailerGrande? = null,
 ) : AutoCloseable {
     val d = Despachador()
+    /** Con [volumenTrailer] en 0 (tu música), pedir el sonido lo pone en 50. */
+    val sonido = SonidoTrailerCine(volumenTrailer, { 50 })
     var salidas = 0
     var ajustes = 0
     /** El tiempo de la escena (ns): nunca regresa. */
     var t = 0L
     val escena = ImageComposeScene(ancho, alto, Density(1f)) {
-        CompositionLocalProvider(LocalDespachador provides d, LocalVistaPreviaCine provides vistaPrevia, LocalVolumenTrailer provides volumenTrailer, LocalTrailerGrande provides grande) {
+        CompositionLocalProvider(LocalDespachador provides d, LocalVistaPreviaCine provides vistaPrevia, LocalSonidoTrailer provides sonido, LocalTrailerGrande provides grande) {
             ConEstiloBase { SeccionCine(motor, estado, calendario, alSalir = { salidas++ }, abrirAjustes = { ajustes++ }, hora = "7:24 p. m."); grande?.let { CapaTrailerGrande(it) } }
         }
     }

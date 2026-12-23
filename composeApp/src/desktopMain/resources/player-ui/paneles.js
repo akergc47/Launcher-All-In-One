@@ -236,7 +236,7 @@ const Paneles = (() => {
   };
   const masLateral = () => { if (panel && panel.vistas && panel.limite < panel.vistas.length) { panel.limite += DePaso; pintarLateral(); } };
   const abrirLateral = que => {
-    cerrarMenu(false);
+    cerrarMenu(false); PanelPantallas.cerrar(false);
     panel = { que, filtro: "", limite: DePaso, temporada: null, movido: false };
     Hud.mostrar(Hud.orden().includes(que) ? que : null); Hud.retener(true);
     AIO.raiz.classList.add("con-lateral");

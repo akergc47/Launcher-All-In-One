@@ -14,6 +14,7 @@ import com.aio.musica.CoincidenciaLetra
 import com.aio.musica.ElementoLiberable
 import com.aio.musica.EspacioMusica
 import com.aio.musica.EstadoDescarga
+import com.aio.musica.EstanteMusica
 import com.aio.musica.EstadoSonido
 import com.aio.musica.FiltroBiblioteca
 import com.aio.musica.FiltroBuscarMusica
@@ -96,8 +97,20 @@ object MuestraMusica {
         TarjetaMusica(RefColeccion.EnMiPc, "En mi PC", "Carpeta · 812 archivos", color = VerdePc),
     )
 
+    private fun recomendada(n: Int, titulo: String, artista: String, color: Long) = CancionMusica("dz:$n", titulo, listOf(ArtistaRef(artista)), color = color, duracionSeg = 180 + n)
+    private val recomendadas = listOf(
+        recomendada(1, "Faro", "Mar Azul", Azul), recomendada(2, "Kilómetro cero", "Los Satélites", Verde), recomendada(3, "Apagadas", "Nova Ríos", Vino), recomendada(4, "Última función", "Delta Norte", Cafe),
+        recomendada(5, "Cartas de sal", "Mar Azul", Morado), recomendada(6, "Neón", "Aurora Gris", Rojo), recomendada(7, "Las tres y media", "Los Satélites", Azul), recomendada(8, "Volver", "Nova Ríos", Verde),
+    )
+
     val inicio = VistaInicioMusica(
         saludo = "Buenas noches",
+        estantes = listOf(
+            EstanteMusica("para-ti", "Recomendado para ti", "Porque escuchas a Nova Ríos, Mar Azul y Los Satélites", recomendadas),
+            EstanteMusica("mes", "Música popular este mes", "Lo más escuchado en México · Apple Music", recomendadas.reversed().map { it.copy(id = it.id + "m") }),
+            EstanteMusica("anio", "Top éxitos del año", "2026 · de la playlist «Éxitos 2026» de Deezer", recomendadas.shuffled(kotlin.random.Random(3)).map { it.copy(id = it.id + "a") }),
+            EstanteMusica("estrenos", "Nuevos lanzamientos", "De Nova Ríos y lo más reciente en México", recomendadas.shuffled(kotlin.random.Random(5)).map { it.copy(id = it.id + "e") }),
+        ),
         accesos = listOf(
             TarjetaMusica(RefColeccion.MeGusta, "Canciones que te gustan", "", color = Morado),
             TarjetaMusica(RefColeccion.Descargas, "Descargas", "", color = Vino),

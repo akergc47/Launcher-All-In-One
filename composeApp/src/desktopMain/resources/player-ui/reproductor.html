@@ -9,6 +9,7 @@
   ajustes.js     Ajustes a pantalla completa (···) y las ventanas de diálogo
   inferior.js    el panel de abajo: Capítulos, Sincronizar e Info
   ventanita.js   la imagen en imagen
+  pantallas.js   Enviar a pantalla (VLC en el Apple TV, teles DLNA) y las indicaciones de botones
   entrada.js     el control, el teclado y el mouse
 -->
 <head>
@@ -30,6 +31,7 @@
     <button class="siguiente" id="siguiente" type="button" tabindex="-1"></button>
     <section class="inferior" id="inferior" aria-label="Capítulos e información"></section>
     <section class="lateral" id="lateral"></section>
+    <section class="lateral pantallas" id="pantallas" aria-label="Enviar a pantalla"></section>
     <section class="flotante" id="flotante"></section>
     <section class="ajustes" id="ajustes" aria-label="Ajustes del reproductor"></section>
     <section class="datos" id="datos"></section>
@@ -39,6 +41,7 @@
     <div class="aviso" id="aviso" aria-live="polite"></div>
     <section class="ventanita" id="ventanita"></section>
     <div class="mantener" id="mantener"></div>
+    <div class="leyendas" id="leyendas"></div>
   </div>
   <script src="base.js"></script>
   <script src="hud.js"></script>
@@ -46,6 +49,7 @@
   <script src="ajustes.js"></script>
   <script src="inferior.js"></script>
   <script src="ventanita.js"></script>
+  <script src="pantallas.js"></script>
   <script src="entrada.js"></script>
 </body>
 </html>

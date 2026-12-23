@@ -115,9 +115,17 @@ fun TecladoPantalla(
             val arriba = t.arriba(altoPx)
             // lo de atrás se oscurece un poco; un toque ahí cierra el teclado (o pasa a otro campo)
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
+            // las indicaciones, donde van siempre; tapan las de la pantalla de atrás
+            BarraBotones(
+                listOf(
+                    Pista("X", "Borrar"), Pista("Y", "Espacio"), Pista("LT", "Mayúsculas"), Pista("RT", "Símbolos"),
+                    Pista("LB · RB", "Mover cursor"), Pista("Vista", objetivo.etiquetaListo), Pista("B", "Cerrar"),
+                ),
+                Modifier.align(Alignment.BottomCenter).background(AioColores.Fondo), conMenu = false,
+            )
             val forma = if (arriba) RoundedCornerShape(0.dp, 0.dp, 22.dp, 22.dp) else RoundedCornerShape(22.dp, 22.dp, 0.dp, 0.dp)
             ColumnaCss(
-                Modifier.align(if (arriba) Alignment.TopCenter else Alignment.BottomCenter)
+                Modifier.align(if (arriba) Alignment.TopCenter else Alignment.BottomCenter).padding(bottom = if (arriba) 0.dp else com.aio.shell.AltoBarraBotones)
                     // antes de la entrada: donde se va a quedar
                     .onGloballyPositioned { t.zonaTeclado = it.boundsInWindow() }
                     .graphicsLayer { translationY = (1f - entrada.value) * 40.dp.toPx() * (if (arriba) -1 else 1); alpha = entrada.value }
@@ -150,14 +158,6 @@ fun TecladoPantalla(
                     TeclaGrande("der", "→", 1f, FondoEspecial, 18.sp) { t.moverCursor(1) }
                     TeclaGrande("ocultar", "Ocultar", 1.6f, FondoEspecial, 14.sp) { t.cerrar(true) }
                 }
-                BarraBotones(
-                    listOf(
-                        Pista("X", "Borrar"), Pista("Y", "Espacio"), Pista("LT", "Mayúsculas"), Pista("RT", "Símbolos"),
-                        Pista("LB · RB", "Mover cursor"), Pista("Vista", objetivo.etiquetaListo), Pista("B", "Cerrar"),
-                    ),
-                    Modifier.width(964.dp), alto = 34.dp, relleno = androidx.compose.foundation.layout.PaddingValues(0.dp),
-                    justificar = Justificar.Centro, separacion = 26.dp, llenar = false,
-                )
             }
         }
     }

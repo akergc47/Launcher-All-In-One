@@ -454,7 +454,6 @@ class MotorCineMuestra(
     /** La navegación que le dio Cine al reproductor abierto (las pruebas simulan con ella lo que haría el motor de verdad). */
     fun navegacionDelReproductor(): NavegacionCine? = navegacionReproductor
     var enPip by mutableStateOf(false)
-        private set
     /** Lo último que AIO pidió dibujar como «mantener» sobre el video (null: nada). */
     var mantenidoIndicado: com.aio.entrada.Mantenido? = null
         private set
@@ -469,6 +468,9 @@ class MotorCineMuestra(
     }
 
     override val enImagenEnImagen: Boolean get() = enPip
+    /** La película de la ventanita está en pausa (lo ponen las pruebas). */
+    @Volatile var ventanitaEnPausa = false
+    override val corriendoEnVentanita: Boolean get() = enPip && !ventanitaEnPausa
     override val admiteImagenEnImagen: Boolean get() = true
     override fun alternarImagenEnImagen(): Boolean {
         val n = navegacionReproductor ?: return false

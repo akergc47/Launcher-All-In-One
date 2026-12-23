@@ -46,6 +46,12 @@ class MapaEnfoque {
      */
     var permite: ((desde: Any, boton: Boton, hacia: Any) -> Boolean)? = null
 
+    /**
+     * Lo que está fijo abajo, encima de lo que se desplaza (el reproductor de Música): con ↓ se llega a él solo cuando ya no
+     * queda nada más abajo, aunque lo que sigue esté por desplazar. null: no hay.
+     */
+    var fijoAbajo: ((Any) -> Boolean)? = null
+
     /** ¿Hay algo que enfocar? */
     val vacio: Boolean get() = lugares.isEmpty()
 
@@ -86,6 +92,9 @@ class MapaEnfoque {
         val c = r.center
         var mejor: Any? = null
         var mejorPuntos = Float.MAX_VALUE
+        var fijo: Any? = null
+        var fijoPuntos = Float.MAX_VALUE
+        val alPiso = b == Boton.Abajo && fijoAbajo?.invoke(enfocado!!) == false
         for ((k, l) in lugares) {
             if (k == enfocado || permite?.invoke(enfocado!!, b, k) == false) continue
             val o = l.rect
@@ -98,11 +107,16 @@ class MapaEnfoque {
                 Boton.Arriba -> (r.top - o.bottom + 1f) to abs(oc.x - c.x)
                 else -> return false
             }
+            if (alPiso && fijoAbajo?.invoke(k) == true) {
+                val p = maxOf(avance, 1f) + 2f * desvio
+                if (p < fijoPuntos) { fijoPuntos = p; fijo = k }
+                continue
+            }
             if (avance <= 0f) continue
             val puntos = avance + 2f * desvio
             if (puntos < mejorPuntos) { mejorPuntos = puntos; mejor = k }
         }
-        enfocado = mejor ?: return false
+        enfocado = mejor ?: fijo ?: return false
         return true
     }
 

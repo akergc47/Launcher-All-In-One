@@ -92,7 +92,7 @@ class AlmacenMusica(val carpeta: File) {
             put("artistas", JSONArray(c.artistas.map { a -> JSONObject().put("nombre", a.nombre).put("id", a.id ?: JSONObject.NULL) }))
             c.album?.let { put("album", it) }; c.albumId?.let { put("albumId", it) }
             put("duracion", c.duracionSeg); c.portada?.let { put("portada", it) }
-            put("origen", c.origen.name); c.anio?.let { put("anio", it) }; c.genero?.let { put("genero", it) }
+            put("origen", c.origen.name); c.anio?.let { put("anio", it) }; c.genero?.let { put("genero", it) }; c.video?.let { put("video", it) }
         }
 
         fun cancionDe(o: JSONObject): CancionMusica = CancionMusica(
@@ -103,7 +103,7 @@ class AlmacenMusica(val carpeta: File) {
             album = o.optString("album").ifEmpty { null }, albumId = o.optString("albumId").ifEmpty { null },
             duracionSeg = o.optInt("duracion"), portada = o.optString("portada").ifEmpty { null },
             origen = runCatching { OrigenCancion.valueOf(o.optString("origen")) }.getOrDefault(OrigenCancion.YouTube),
-            anio = o.optString("anio").ifEmpty { null }, genero = o.optString("genero").ifEmpty { null },
+            anio = o.optString("anio").ifEmpty { null }, genero = o.optString("genero").ifEmpty { null }, video = o.optString("video").ifEmpty { null },
         )
 
         private fun refJson(r: RefColeccion) = JSONObject().put("tipo", r.tipo.name).put("id", r.id).put("titulo", r.titulo)

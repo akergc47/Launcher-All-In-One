@@ -88,6 +88,10 @@ class Pagina:
           const f = document.querySelector(`${c} .foco`); return f ? f.dataset.f || f.dataset.v : null; })()""")
 
 
+    def foco_en(self, caja):
+        return self.val(f"(document.querySelector('{caja} .foco') || {{ dataset: {{}} }}).dataset.f || null")
+
+
 PRUEBAS = []
 
 
@@ -481,7 +485,7 @@ def el_volumen_del_control_sale_arriba_a_la_derecha(p):
 def el_circulo_de_mantener_va_abajo_a_la_derecha(p):
     p.js("window.aioMensaje({ t: 'mantener', id: 9, etiqueta: 'Imagen en imagen', ms: 600, lleva: 0 })"); p.espera(200)
     c = p.val("(() => { const r = document.getElementById('mantener').getBoundingClientRect(); return [(innerWidth - r.right) / innerWidth, (innerHeight - r.bottom) / innerHeight, r.left / innerWidth]; })()")
-    cierto(abs(c[0] - 20 / 1440) < .001 and abs(c[1] - 20 / 810) < .002 and c[2] > .85, f'a 20 de los dos bordes, como en el video de inicio: {c}')
+    cierto(abs(c[0] - 20 / 1440) < .001 and abs(c[1] - 64 / 810) < .002 and c[2] > .85, f'a 20 de la derecha y arriba de las indicaciones de botones: {c}')
 
 
 @prueba
@@ -498,6 +502,70 @@ def mouse(p):
 
 # ───────────── Las capturas ─────────────
 
+# ───────────── Lossless Scaling, Enviar a pantalla y las indicaciones de botones ─────────────
+
+CAST = "window.aioMensaje({ t: 'cast', fase: 'apagado', buscando: false, pantallas: [{ id: 'uuid:tele', nombre: 'Tele de la sala', modelo: 'Samsung QN55' }], desde: false, lado: 0, qr: '', anuncia: false, aqui: 0, pausa: false });"
+QR = "M0 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM9 9h4v2h-4zM15 4h3v6h-3zM3 14h9v2h-9zM14 14h7v7h-7z"
+VLC = f"window.aioMensaje({{ t: 'cast', fase: 'compartiendo', pantallas: [], enlace: 'http://192.168.1.20:8765/k7f2m', desde: true, lado: 21, qr: '{QR}', anuncia: true, aqui: 2470000, pausa: false }});"
+
+
+@prueba
+def lossless_se_prende_y_se_apaga_desde_su_boton(p):
+    p.js("Hud.mostrar('ls')"); p.eventos()
+    p.boton('A')
+    igual([x for x in p.eventos() if 'Lossless' in x], ['aioLossless:0'], 'A lo pide')
+    letrero = "document.querySelector('.botones [data-f=ls]').title"
+    clase = "document.querySelector('.botones [data-f=ls]').className"
+    igual(p.val(letrero), 'Activar Lossless Scaling')
+    p.js("mandar({ aio: { lossless: { activo: true, abriendo: false, disponible: 'abierto' } } })")
+    igual(p.val(letrero), 'Desactivar Lossless Scaling'); cierto('activo' in p.val(clase), 'se ve prendido'); cierto('foco' in p.val(clase), 'y sigue enfocado')
+    p.js("mandar({ aio: { lossless: { activo: false, abriendo: false, disponible: 'no' } } })")
+    igual(p.val(letrero), 'Lossless Scaling no está instalado'); cierto('no-disponible' in p.val(clase), 'apagado')
+    # con el mouse o el dedo, y fuera de Windows no sale
+    p.p.click('.botones [data-f=ls]'); cierto('aioLossless:0' in p.eventos(), 'clic')
+    p.js("mandar({ aio: { lossless: null } })"); cierto(not p.val("!!document.querySelector('.botones [data-f=ls]')"), 'sin Windows no hay botón')
+
+
+@prueba
+def enviar_a_pantalla_con_el_control(p):
+    p.js("Hud.mostrar('cast')"); p.eventos()
+    p.boton('A'); igual(p.encima(), 'pantallas'); cierto('aioCastAbrir:0' in p.eventos(), 'busca al abrir'); igual(p.foco_en('#pantallas'), 'vlc', 'VLC primero')
+    p.js(CAST); p.boton('Abajo'); igual(p.foco_en('#pantallas'), 'p:uuid:tele'); p.eventos()
+    p.boton('A'); cierto('aioCastA|uuid:tele:0' in p.eventos(), 'le manda la película')
+    p.boton('Arriba', 'A'); cierto('aioCastVlc:0' in p.eventos(), 'o la comparte para VLC')
+    p.js(VLC); p.espera(30)
+    t = p.val("document.querySelector('#pantallas').innerText")
+    for x in ('Red local', 'http://192.168.1.20:8765/k7f2m', '41:10', '.m3u', 'redes privadas'): cierto(x in t, f'dice {x}')
+    igual(p.foco_en('#pantallas'), 'copiar')
+    # B cierra el panel pero la sigue compartiendo: el botón queda marcado
+    p.eventos(); p.b(); igual(p.encima(), 'pelicula'); cierto(not any('CastFin' in x for x in p.eventos()), 'no deja de compartir'); igual(p.foco(), 'cast')
+    p.js("mandar()"); cierto('activo' in p.val("document.querySelector('.botones [data-f=cast]').className"), 'marcado')
+    p.boton('A')
+    p.js("window.aioMensaje({ t: 'cast', fase: 'viendo', pantallas: [], destino: 'Tele de la sala', alla: 2475000, aqui: 2470000, pausa: false })"); p.espera(30); p.eventos()
+    igual(p.foco_en('#pantallas'), 'atras'); p.boton('A', 'Derecha', 'A', 'Derecha', 'A')
+    igual([x for x in p.eventos() if 'Cast' in x], ['aioCastSaltar:-30000', 'aioCastPausa:0', 'aioCastSaltar:30000'], 'la maneja desde aquí')
+    p.boton('Abajo'); p.js("document.querySelector('#pantallas [data-f=seguir]').click()"); cierto('aioCastFin:1' in p.eventos(), 'sigue aquí'); igual(p.encima(), 'pelicula')
+
+
+@prueba
+def las_indicaciones_van_abajo_a_la_derecha(p):
+    def lugar():
+        p.espera(60)
+        return p.val("(() => { const c = document.querySelector('#leyendas'), r = c.getBoundingClientRect(); return [c.classList.contains('visible'), Math.round(1920 - r.right), Math.round(1080 - (r.top + r.bottom) / 2), c.innerText.replace(/\\s+/g, ' ')]; })()")
+    abrir = {
+        'controles': "Hud.mostrar('barra')", 'audio': "Hud.mostrar(); Paneles.abrirMenu('audio')", 'fuentes': "Paneles.cerrarMenu(false); Paneles.abrirFuentes()", 'cast': "Paneles.cerrarLateral(); PanelPantallas.abrir()",
+        'ajustes': "PanelAjustes.abrir('subtitulos')", 'capitulos': "PanelAjustes.cerrar(); PanelInferior.abrir('capitulos')",
+    }
+    for n, js in abrir.items():
+        p.js(js); v, d, a, t = lugar()
+        cierto(v, f'{n}: se ven'); cierto(abs(d - 64) <= 1 and abs(a - 37) <= 1, f'{n}: donde en toda AIO ({d}, {a})'); cierto('B' in t, f'{n}: dice B ({t})')
+    # con el control, sus botones; con el teclado, las teclas
+    p.js("PanelInferior.cerrar(false); Hud.mostrar('barra')"); p.js("mandar({ aio: { glifos: { A: '✕', B: '○' } } })"); p.fase('X', 'soltar')
+    cierto('✕' in lugar()[3] and '○' in lugar()[3], 'los de PlayStation')
+    p.p.keyboard.press('ArrowRight'); cierto('Enter' in lugar()[3] and 'Esc' in lugar()[3], 'las teclas')
+    p.js("Hud.esconder()"); cierto(not lugar()[0], 'con la película sola no estorban')
+
+
 FOTOS = {
     'Carga': "mandar({ showOpeningOverlay: true, isLoadingAddonSubtitles: true, openingArtwork: window.__fondo })",
     'Controles': "mandar({ showParentalGuide: true }); Hud.mostrar('mas')",
@@ -508,6 +576,10 @@ FOTOS = {
     'Subtitulos': "Hud.mostrar(); Paneles.abrirMenu('subtitulos')",
     'SubtitulosIdioma': "Hud.mostrar(); Paneles.abrirMenu('subtitulos'); document.querySelector('[data-f=\"i:es\"]').click()",
     'Audio': "Hud.mostrar(); Paneles.abrirMenu('audio')",
+    'Lossless': "mandar({ aio: { lossless: { activo: true, abriendo: false, disponible: 'abierto' } } }); Hud.mostrar('cast')",
+    'EnviarAPantalla': "Hud.mostrar('cast'); PanelPantallas.abrir(); " + CAST,
+    'EnviarVlc': "Hud.mostrar('cast'); PanelPantallas.abrir(); " + VLC,
+    'EnviarViendo': "Hud.mostrar('cast'); PanelPantallas.abrir(); window.aioMensaje({ t: 'cast', fase: 'viendo', pantallas: [], destino: 'Tele de la sala', alla: 2475000, aqui: 2470000, pausa: false })",
     'Velocidad': "Hud.mostrar(); Paneles.abrirMenu('velocidad')",
     'AjustesSubtitulos': "PanelAjustes.abrir('subtitulos')",
     'AjustesAudio': "PanelAjustes.abrir('audio')",

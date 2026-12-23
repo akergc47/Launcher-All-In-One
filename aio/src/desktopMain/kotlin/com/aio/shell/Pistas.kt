@@ -1,30 +1,53 @@
 package com.aio.shell
 
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aio.entrada.FamiliaControl
 import com.aio.ui.AioColores
+import com.aio.ui.CajaCss
 import com.aio.ui.FilaCss
 import com.aio.ui.GlifosBotones
-import com.aio.ui.pesoCss
-import com.aio.ui.Justificar
 import com.aio.ui.Kbd
 import com.aio.ui.Texto
+import com.aio.ui.absolutoCss
+import com.aio.ui.medida
 import com.aio.ui.texto
+import kotlin.math.roundToInt
 
 /**
  * Una indicación de abajo: el botón (con el nombre de Xbox: «A», «LB · RB», «↑ ↓», «Mantener L3») y lo que hace.
  * [destacada]: en negritas, lo propio de lo que está enfocado.
  */
 data class Pista(val boton: String, val accion: String, val destacada: Boolean = false)
+
+/** Es la del menú de inicio. */
+internal val Pista.esMenu: Boolean get() = boton.startsWith("≡")
+
+private const val TextoMenuInicio = "Menú inicio"
+
+/**
+ * [pistas] con el menú de inicio, siempre en el mismo orden: lo propio de la pantalla, el menú y, al final, B. Donde B
+ * también abre el menú (la raíz de una sección: sin pista de B, o «B Menú»), los dos botones van juntos.
+ */
+internal fun conMenuInicio(pistas: List<Pista>): List<Pista> {
+    val propias = pistas.filter { it.boton != "B" && !it.esMenu }
+    val b = pistas.lastOrNull { it.boton == "B" }?.takeIf { it.accion != "Menú" }
+    return if (b == null) propias + Pista("≡ · B", TextoMenuInicio) else propias + Pista("≡", TextoMenuInicio) + b
+}
 
 /** Pistas del Inicio con el enfoque en el carrusel, en la fila de botones del juego y en la serie por estrenarse. */
 val PistasInicio = listOf(
@@ -46,51 +69,39 @@ val PistasBiblioteca = listOf(
 val PistasEstadisticas = listOf(Pista("A", "Elegir"), Pista("LT · RT", "Pestañas"))
 
 /**
- * Las pistas de siempre, solo para las pantallas de Cine (su diseño no cambia); lo demás usa [BarraBotones].
- * Fila de pistas: 12 px, #C9D0DD, 18 entre pistas, 6 entre botón y texto, relleno 10×32, pasa a otra línea si no cabe.
+ * Las pistas de Cine (su diseño no cambia); lo demás usa [BarraBotones]. 12 px, #C9D0DD, 18 entre pistas y 6 entre botón y texto, en
+ * el mismo lugar que las de toda AIO: abajo a la derecha. Si no caben se encogen, nunca pasan a otra línea.
  */
 @Composable
-fun FilaPistas(
-    pistas: List<Pista>,
-    modifier: Modifier = Modifier,
-    llenar: Boolean = true,
-    color: Color = AioColores.TextoSecundario,
-    relleno: PaddingValues = PaddingValues(vertical = 10.dp, horizontal = 32.dp),
-    /** justify-content (centradas en las páginas de un juego). */
-    justificar: Justificar = Justificar.Inicio,
-    /** Entre pistas: 18. */
-    separacion: androidx.compose.ui.unit.Dp = 18.dp,
-    /** Algo al final de la fila, empujado a la derecha (un span con flex:1 antes). */
-    final: (@Composable () -> Unit)? = null,
-    /**
-     * Una fila pegada a la izquierda empieza después del acceso al menú lateral (abajo a la izquierda en toda la app)
-     * para no quedar debajo de él. false: la fila no está abajo a la izquierda.
-     */
-    reservarMenu: Boolean = true,
-) {
-    val reserva = LocalReservaMenu.current
-    val margen = if (reservarMenu && justificar == Justificar.Inicio && reserva > 0.dp) {
-        val dir = androidx.compose.ui.unit.LayoutDirection.Ltr
-        PaddingValues(
-            start = maxOf(relleno.calculateStartPadding(dir), reserva), top = relleno.calculateTopPadding(),
-            end = relleno.calculateEndPadding(dir), bottom = relleno.calculateBottomPadding(),
-        )
-    } else relleno
-    FilaCss(
-        modifier.let { if (llenar) it.fillMaxWidth() else it }.padding(margen),
-        separacion = separacion,
-        envolver = true,
-        justificar = justificar,
-    ) {
-        pistas.forEach { p ->
-            FilaCss(separacion = 6.dp) {
-                Kbd(p.boton)
-                Texto(GlifosBotones.texto(p.accion, GlifosBotones.Local.current), texto(12.sp, color = color), sinCorte = true)
+fun FilaPistas(pistas: List<Pista>, modifier: Modifier = Modifier, color: Color = AioColores.TextoSecundario, /** false: aquí el menú de inicio no abre. */ conMenu: Boolean = true) {
+    val menu = LocalMenuInicio.current.takeIf { conMenu }
+    val todas = remember(pistas, menu != null) { if (menu != null) conMenuInicio(pistas) else pistas.sortedBy { it.boton == "B" } }
+    val familia = GlifosBotones.Local.current
+    val teclado = conTeclas()
+    Box(modifier.fillMaxWidth().height(AltoBarraBotones).padding(horizontal = MargenLeyendas), contentAlignment = Alignment.CenterEnd) {
+        Layout(
+            content = {
+                FilaCss(separacion = 18.dp) {
+                    todas.forEach { p ->
+                        FilaCss(if (p.esMenu && menu != null) Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = menu.alAbrir) else Modifier, separacion = 6.dp) {
+                            p.boton.split(" · ").forEach { b ->
+                                CajaCss {
+                                    Kbd(if (b != "≡") b else if (teclado) "Inicio" else if (familia == FamiliaControl.Xbox) "≡" else "Menú")
+                                    if (b == "≡" && menu?.sinLeer == true) com.aio.avisos.PuntoSinLeer(Modifier.absolutoCss(arriba = (-3).dp, derecha = (-3).dp))
+                                }
+                            }
+                            Texto(GlifosBotones.texto(p.accion, familia), texto(12.sp, color = color), sinCorte = true)
+                        }
+                    }
+                }
+            },
+            modifier = Modifier.medida("caja", MarcaLeyendas),
+        ) { medibles, limites ->
+            val f = medibles.first().measure(Constraints())
+            val e = if (limites.hasBoundedWidth && f.width > limites.maxWidth) limites.maxWidth.toFloat() / f.width else 1f
+            layout((f.width * e).roundToInt(), f.height) {
+                f.placeWithLayer(0, 0) { scaleX = e; scaleY = e; transformOrigin = TransformOrigin(0f, 0.5f) }
             }
-        }
-        if (final != null) {
-            Spacer(Modifier.pesoCss())
-            final()
         }
     }
 }

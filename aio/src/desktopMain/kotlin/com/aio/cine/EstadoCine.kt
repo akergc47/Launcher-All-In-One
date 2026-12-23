@@ -28,6 +28,9 @@ class EstadoCine {
     /** Todo, Series o Películas en el Calendario, y el mes y el día en que está. */
     val calendario = EstadoCalendario()
 
+    /** Lo que hace L3 (o M) sin mantenerlo: el sonido del tráiler de la tarjeta abierta; null: nada. Mantenido abre el mini reproductor. */
+    var alTocarL3: (() -> Unit)? = null
+
     private val enfoques = HashMap<Any, EnfoqueFilas>()
     /** Lo último enfocado en las páginas de lista (Colecciones, Descargas, Complementos), que usan el mapa de enfoque de AIO. */
     internal val enfocados = HashMap<PantallaCine, Any>()

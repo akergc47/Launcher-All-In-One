@@ -84,6 +84,8 @@ internal fun AtajosMantenidos(
                         avisos.mandar("Música no tiene nada cargado", "Ponle una canción desde Música")
                     }
                 },
+                // sin mantener: el sonido del tráiler de la tarjeta abierta de Cine
+                alToque = { if (estado.encima == Encima.Nada && estado.seccion == Seccion.Cine && !estado.menuPrincipal && !estadoMusica.miniAbierto) estadoCine.alTocarL3?.invoke() },
                 // en la película a pantalla completa el mini (que dibuja Compose) quedaría debajo del video
                 habilitada = { musica != null && libre() && !viendoPelicula(estado, estadoCine) },
             ),

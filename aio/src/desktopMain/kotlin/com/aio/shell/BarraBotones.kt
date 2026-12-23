@@ -7,12 +7,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -36,7 +34,6 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aio.entrada.Aparato
@@ -47,7 +44,6 @@ import com.aio.entrada.FamiliaControl
 import com.aio.entrada.LocalDespachador
 import com.aio.ui.AioColores
 import com.aio.ui.GlifosBotones
-import com.aio.ui.Justificar
 import com.aio.ui.Texto
 import com.aio.ui.medida
 import com.aio.ui.texto
@@ -62,12 +58,18 @@ import kotlin.math.roundToInt
  *
  * Solo Cine conserva las de antes ([FilaPistas] y Kbd): su diseño no cambia.
  *
+ * En TODAS las pantallas van en el mismo lugar: abajo a la derecha, terminan a [MargenLeyendas] del borde y su centro queda a
+ * [CentroLeyendas] del de abajo. Al final siempre están el menú de inicio y, lo último, B ([conMenuInicio]).
+ *
  * Las medidas de la propuesta son de 1920 px; AIO se dibuja a 1440: ¾.
  */
 
-/** Alto de la barra en las pantallas de AIO y en Configuración (la de la propuesta, con más aire). */
-val AltoBarraBotones: Dp = 48.dp
-val AltoBarraAjustes: Dp = 72.dp
+/** Dónde van las indicaciones, desde la esquina de abajo a la derecha: el final de la última y el centro de todas. */
+val MargenLeyendas: Dp = 48.dp
+val CentroLeyendas: Dp = 28.dp
+
+/** Alto de la barra de botones, la misma en toda AIO. */
+val AltoBarraBotones: Dp = CentroLeyendas * 2
 
 /** Lo que mide un círculo de botón. */
 private val LadoGlifo = 24.dp
@@ -250,73 +252,70 @@ fun Indicacion(p: Pista, color: Color = ColorTextoBarra, destacada: Boolean = fa
 }
 
 /**
- * La barra de indicaciones. Las separa 33 dp; si no caben se juntan (hasta 14) y, si ni así, se encoge entera: nunca se
- * corta ni pasa a otra línea. [final]: algo al extremo derecho. [reservarMenu]: deja lugar al acceso al menú lateral (abajo
- * a la izquierda en toda la app); false si la barra no está abajo a la izquierda.
+ * La barra de indicaciones, abajo a la derecha. Las separan 27 dp; si no caben se juntan (hasta 14) y, si ni así, se encoge
+ * entera: nunca se corta ni pasa a otra línea. [alto]: lo que ocupa abajo en su pantalla; las indicaciones quedan igual.
  */
 @Composable
 fun BarraBotones(
     pistas: List<Pista>,
     modifier: Modifier = Modifier,
-    llenar: Boolean = true,
     color: Color = ColorTextoBarra,
     alto: Dp = AltoBarraBotones,
-    relleno: PaddingValues = PaddingValues(horizontal = 32.dp),
-    justificar: Justificar = Justificar.Inicio,
-    separacion: Dp = 33.dp,
-    final: (@Composable () -> Unit)? = null,
-    reservarMenu: Boolean = true,
     /** La línea de 1 px de arriba (la de la propuesta). */
     linea: Boolean = false,
     /** Un clic en una indicación de un solo botón («B Regresar») hace lo mismo que ese botón. */
     conRaton: Boolean = false,
+    /** false: aquí el menú de inicio no abre (el asistente, el teclado en pantalla). */
+    conMenu: Boolean = true,
+    /** Para lo que no llega a los bordes de la pantalla (el teclado en pantalla): cuánto deja a la derecha. */
+    margen: Dp = MargenLeyendas,
 ) {
     val despachador = LocalDespachador.current.takeIf { conRaton }
-    val reserva = if (reservarMenu && justificar == Justificar.Inicio && LocalReservaMenu.current > 0.dp) AnchoAccesoMenu + 16.dp else 0.dp
-    val inicio = relleno.calculateStartPadding(LayoutDirection.Ltr) + reserva
+    val menu = LocalMenuInicio.current.takeIf { conMenu }
+    val todas = remember(pistas, menu != null) { if (menu != null) conMenuInicio(pistas) else pistas.sortedBy { it.boton == "B" } }
     Box(
-        modifier.let { if (llenar) it.fillMaxWidth() else it }.height(alto)
+        modifier.fillMaxWidth().height(alto)
             .let { m -> if (linea) m.drawBehind { drawRect(Color(0xFF1B2030), size = Size(size.width, 1.dp.toPx())) } else m }
-            .padding(start = inicio, end = relleno.calculateEndPadding(LayoutDirection.Ltr)),
+            .padding(end = margen),
+        contentAlignment = Alignment.BottomEnd,
     ) {
         Layout(
             content = {
-                pistas.forEach { p ->
+                todas.forEach { p ->
                     val b = botonDe(p.boton)
-                    if (despachador == null || b == null) Indicacion(p, color)
-                    else Box(Modifier.clickable(remember { MutableInteractionSource() }, null) { for (t in listOf(TipoEvento.Pulsar, TipoEvento.Soltar)) despachador.enviar(EventoEntrada(b, t, Aparato.Teclado)) }) { Indicacion(p, color) }
+                    when {
+                        menu != null && p.esMenu -> Box(Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = menu.alAbrir)) {
+                            Indicacion(p, color)
+                            if (menu.sinLeer) com.aio.avisos.PuntoSinLeer(Modifier.align(Alignment.TopStart).offset((-4).dp, (-2).dp))
+                        }
+                        despachador == null || b == null -> Indicacion(p, color)
+                        else -> Box(Modifier.clickable(remember { MutableInteractionSource() }, null) { for (t in listOf(TipoEvento.Pulsar, TipoEvento.Soltar)) despachador.enviar(EventoEntrada(b, t, Aparato.Teclado)) }) { Indicacion(p, color) }
+                    }
                 }
-                final?.invoke()
             },
-            modifier = (if (llenar) Modifier.fillMaxWidth() else Modifier).align(Alignment.CenterStart),
+            modifier = Modifier.medida("caja", MarcaLeyendas).height(minOf(alto, AltoBarraBotones)),
         ) { medibles, limites ->
             val hijos = medibles.map { it.measure(Constraints()) }
-            val filas = if (final != null) hijos.dropLast(1) else hijos
-            val ultimo = if (final != null) hijos.last() else null
-            val huecos = (filas.size - 1).coerceAtLeast(0)
-            val minimo = 14.dp.roundToPx()
+            val huecos = (hijos.size - 1).coerceAtLeast(0)
             val ancho = if (limites.hasBoundedWidth) limites.maxWidth else Int.MAX_VALUE / 4
-            val suma = filas.sumOf { it.width }
-            var libre = ancho - (ultimo?.let { it.width + 24.dp.roundToPx() } ?: 0)
-            // sin lugar para lo de la derecha, se quita antes que encoger los botones
-            val conUltimo = ultimo != null && suma + huecos * minimo <= libre
-            if (!conUltimo) libre = ancho
-            val hueco = if (huecos == 0) 0 else ((libre - suma) / huecos).coerceIn(minimo, separacion.roundToPx())
+            val suma = hijos.sumOf { it.width }
+            val hueco = if (huecos == 0) 0 else ((ancho - suma) / huecos).coerceIn(14.dp.roundToPx(), 27.dp.roundToPx())
             val largo = suma + huecos * hueco
-            val escala = if (largo > libre && largo > 0) libre.toFloat() / largo else 1f
-            val alto = hijos.maxOfOrNull { it.height } ?: 0
+            val escala = if (largo > ancho && largo > 0) ancho.toFloat() / largo else 1f
             val real = (largo * escala).roundToInt()
-            layout(if (llenar) ancho else real, alto) {
-                var x = when (justificar) { Justificar.Centro -> (ancho - real) / 2f; Justificar.Fin -> (ancho - real).toFloat(); else -> 0f }
-                if (!llenar) x = 0f
-                for (h in filas) {
-                    val px = x.roundToInt()
-                    if (escala == 1f) h.place(px, (alto - h.height) / 2)
-                    else h.placeWithLayer(px, (alto - h.height) / 2) { scaleX = escala; scaleY = escala; transformOrigin = TransformOrigin(0f, 0.5f) }
+            val altoFila = limites.maxHeight
+            layout(real, altoFila) {
+                var x = 0f
+                for (h in hijos) {
+                    val y = (altoFila - h.height) / 2
+                    if (escala == 1f) h.place(x.roundToInt(), y)
+                    else h.placeWithLayer(x.roundToInt(), y) { scaleX = escala; scaleY = escala; transformOrigin = TransformOrigin(0f, 0.5f) }
                     x += (h.width + hueco) * escala
                 }
-                if (conUltimo && ultimo != null) ultimo.place(ancho - ultimo.width, (alto - ultimo.height) / 2)
             }
         }
     }
 }
+
+/** El nombre con que las pruebas miden dónde quedaron las indicaciones (las de Cine también). */
+internal const val MarcaLeyendas = "leyendas"

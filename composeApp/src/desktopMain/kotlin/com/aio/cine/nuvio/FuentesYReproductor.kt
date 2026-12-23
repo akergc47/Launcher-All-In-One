@@ -289,7 +289,7 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
         val ajustes by remember { PlayerSettingsRepository.ensureLoaded(); PlayerSettingsRepository.uiState }.collectAsState()
         val alcance = rememberCoroutineScope()
         val s = motor.servicios
-        val mejoras = remember(clave) { MejorasReproductor(alcance, s.preferenciasReproductor, s.aviso) { com.nuvio.app.rutaLibmpvAio() } }
+        val mejoras = remember(clave) { MejorasReproductor(alcance, s.preferenciasReproductor, s.aviso, { com.nuvio.app.rutaLibmpvAio() }, s.atajoLossless, lossless) }
         DisposableEffect(clave) {
             ReproductorAio.imagenEnImagenPosible = motor.admiteImagenEnImagen
             ReproductorAio.mantener = null
@@ -322,6 +322,7 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
             if (!ReproductorAio.hayImagen()) return@LaunchedEffect
             kotlinx.coroutines.delay(1_500)
             lossless.encender(s.atajoLossless())?.let(s.aviso)
+            ReproductorAio.refrescar()
         }
         // la imagen en imagen de Nuvio entra o sale (R3, P, o la X de su ventana): AIO lo sabe para mover el reproductor
         LaunchedEffect(clave) {

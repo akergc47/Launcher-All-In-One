@@ -39,9 +39,9 @@ import kotlin.math.roundToInt
  * se abre en pausa; empieza a correr justo cuando la tarjeta se abre. Si para entonces no está listo, se queda la imagen y
  * entra con un fundido cuando lo esté; si no hay o falla, la imagen y nada más.
  *
- * Se oye (Configuración › Cine › Tráileres y avisos), pero cede: si está sonando tu música, si hay una película en la
- * ventanita o si AIO no está al frente, va sin sonido. Al perder el enfoque el sonido se apaga con un fundido corto y el
- * siguiente no empieza hasta que terminó: nunca se oyen dos.
+ * Se oye (Configuración › Cine › Tráileres y avisos), pero cede: si está sonando tu música o si AIO no está al frente, va sin
+ * sonido. Al perder el enfoque el sonido se apaga con un fundido corto y el siguiente no empieza hasta que terminó: nunca se
+ * oyen dos. Con una película corriendo en la ventanita no se reproduce ninguno; al pausarla, sí, con sonido.
  */
 
 /** Lo que se reproduce en la tarjeta. [audio]: el sonido, si viene aparte. [subtitulos]: si no se encontró en tu idioma. */
@@ -115,6 +115,29 @@ class VideoTarjetaMpv(rutaLibmpv: () -> String?, opciones: Map<String, String> =
     override fun cerrar() = video.cerrar()
 }
 
+/**
+ * El sonido de los tráileres de las tarjetas de Cine. De fábrica manda el ajuste de Configuración ([deFabrica]); L3, M o el botón
+ * de la tarjeta lo quitan o lo ponen solo por esta sesión, para el que se ve y los que siguen: el ajuste no cambia.
+ */
+@Stable
+class SonidoTrailerCine(
+    /** El volumen de ahora según Configuración; 0 también si suena tu música. */
+    private val deFabrica: () -> Int = { 0 },
+    /** El volumen si lo pediste tú: aunque en Configuración estén sin sonido o suene tu música (que se pausa mientras tanto). */
+    private val pedido: () -> Int = deFabrica,
+) {
+    /** Lo que elegiste en esta sesión; null: lo de Configuración. */
+    var elegido by mutableStateOf<Boolean?>(null)
+        private set
+
+    fun nivel(): Int = when (elegido) { null -> deFabrica(); true -> pedido(); false -> 0 }
+
+    fun poner(si: Boolean) { elegido = if (!si) false else if (deFabrica() > 0) null else true }
+
+    /** Cambió el ajuste de Configuración: manda él. */
+    fun olvidar() { elegido = null }
+}
+
 /** El tráiler de la tarjeta enfocada. [alfa]: 0 la imagen, 1 el video. */
 @Stable
 internal class TrailerEnTarjeta {
@@ -126,6 +149,12 @@ internal class TrailerEnTarjeta {
     var sinTrailer by mutableStateOf<String?>(null)
     /** «Pantalla completa» en la tarjeta abierta. */
     var alAgrandar: (TituloCine) -> Unit = {}
+    /** Hay una película corriendo en la ventanita: no se reproduce ninguno hasta que la pauses. */
+    var detenido by mutableStateOf(false)
+    /** Se oye el que se ve (o se oirá, si apenas se está abriendo). */
+    var suena by mutableStateOf(false)
+    /** Quita o pone el sonido, de este y de los que siguen. */
+    var alCambiarSonido: () -> Unit = {}
 }
 
 internal val LocalTrailerTarjeta = staticCompositionLocalOf<TrailerEnTarjeta?> { null }
@@ -133,6 +162,8 @@ internal val LocalTrailerTarjeta = staticCompositionLocalOf<TrailerEnTarjeta?> {
 /** Cuánto dura el tráiler corto, y cuánto se espera quieto en un título antes de buscarlo (al pasar rápido no se busca nada). */
 internal const val TrailerCortoMs = 40_000L
 internal const val BuscarTrailerMs = 700L
+/** Cada cuánto se ve si la película de la ventanita está en pausa. */
+private const val VerVentanitaMs = 200L
 
 /** Uno a la vez: el que sigue espera a que el de antes se haya cerrado. */
 internal val unVideoALaVez = Mutex()
@@ -142,10 +173,15 @@ internal val unVideoALaVez = Mutex()
  * pantalla) se detiene y se cierra.
  */
 @Composable
-internal fun rememberTrailerTarjeta(motor: MotorCine, titulo: TituloCine?, abierta: Boolean, volumen: () -> Int = { 0 }): TrailerEnTarjeta {
-    val t = remember { TrailerEnTarjeta() }
+internal fun rememberTrailerTarjeta(motor: MotorCine, titulo: TituloCine?, abierta: Boolean): TrailerEnTarjeta {
+    val sonidoCine = LocalSonidoTrailer.current
+    // mientras no se sepa si la película de la ventanita está en pausa, se cuenta como corriendo
+    val t = remember { TrailerEnTarjeta().apply { detenido = motor.enImagenEnImagen; suena = sonidoCine.nivel() > 0 } }
+    LaunchedEffect(motor) { while (true) { t.detenido = withContext(Dispatchers.IO) { motor.corriendoEnVentanita }; delay(VerVentanitaMs) } }
+    t.alCambiarSonido = { sonidoCine.poner(!t.suena); t.suena = sonidoCine.nivel() > 0 }
     val ya by rememberUpdatedState(abierta)
-    val nivel by rememberUpdatedState(volumen)
+    val detenido = t.detenido
+    fun nivel() = sonidoCine.nivel()
     val d = LocalDensity.current
     val ancho = with(d) { MedidasCine.AnchoFondo.roundToPx() }.coerceAtMost(1280)
     val alto = with(d) { MedidasCine.AltoPoster.roundToPx() }.let { h -> (h * (ancho / with(d) { MedidasCine.AnchoFondo.toPx() })).roundToInt() }
@@ -153,8 +189,10 @@ internal fun rememberTrailerTarjeta(motor: MotorCine, titulo: TituloCine?, abier
     val grande = LocalTrailerGrande.current
     // a pantalla completa con el de esta tarjeta ya terminado (o aún sin abrir): se abre otra vez
     val intento = grande?.intento ?: 0
-    LaunchedEffect(motor, clave, intento) {
+    LaunchedEffect(motor, clave, intento, detenido) {
         if (titulo == null || clave == null) return@LaunchedEffect
+        // sigue la película de la ventanita: el tráiler se calla y se cierra (lo hace el finally del que corría)
+        if (detenido) { if (grande?.esta(clave) == true) grande.cerrar(); return@LaunchedEffect }
         fun enGrande() = grande?.esta(clave) == true
         fun nada() { t.sinTrailer = clave; grande?.noHay(clave) }
         if (!enGrande()) delay(BuscarTrailerMs)
@@ -168,6 +206,8 @@ internal fun rememberTrailerTarjeta(motor: MotorCine, titulo: TituloCine?, abier
             v = motor.videoDeTarjeta() ?: return@LaunchedEffect nada()
             val video = v
             var conSonido = nivel() > 0 || enGrande()
+            // a pantalla completa, o si pediste su sonido con tu música puesta: la música se pausa mientras tanto
+            fun pausaLoDemas() = enGrande() || sonidoCine.elegido == true
             if (!withContext(Dispatchers.IO) { video.abrir(corto, ancho, alto, conSonido) }) return@LaunchedEffect nada()
             // en pausa hasta que la tarjeta se abre
             snapshotFlow { ya }.first { it }
@@ -186,14 +226,15 @@ internal fun rememberTrailerTarjeta(motor: MotorCine, titulo: TituloCine?, abier
                 val sonido = launch {
                     while (true) {
                         val g = enGrande()
-                        if (g && !pausando) {
-                            pausando = true; grande!!.alEmpezar()
-                            if (!conSonido) { conSonido = true; launch(Dispatchers.IO) { video.ponerAudio(corto) } }
-                        }
-                        if (!g && pausando) {
+                        val pausa = pausaLoDemas()
+                        if (pausa && !pausando) { pausando = true; grande?.alEmpezar?.invoke() }
+                        // se abrió callado: su sonido se pide hasta ahora
+                        if (!conSonido && (g || nivel() > 0)) { conSonido = true; launch(Dispatchers.IO) { video.ponerAudio(corto) } }
+                        t.suena = nivel() > 0
+                        if (!pausa && pausando) {
                             // si va a seguir tu música, el tráiler se calla antes: nunca se oyen los dos
-                            if (grande!!.pausoAlgo()) { suena = 0; video.volumen(0) }
-                            pausando = false; grande.alTerminar()
+                            if (grande?.pausoAlgo?.invoke() == true) { suena = 0; video.volumen(0) }
+                            pausando = false; grande?.alTerminar?.invoke()
                         }
                         val quiere = when {
                             video.acabado || !conSonido -> 0
@@ -213,7 +254,7 @@ internal fun rememberTrailerTarjeta(motor: MotorCine, titulo: TituloCine?, abier
             }
         } finally {
             grande?.termino(clave)
-            if (pausando) grande?.alTerminar?.invoke()
+            if (pausando) { if (grande?.pausoAlgo?.invoke() == true && suena > 0) { suena = 0; v?.volumen(0) }; grande?.alTerminar?.invoke() }
             t.clave = null
             t.video = null
             val cerrar = v
@@ -263,7 +304,7 @@ fun gruposDeVistaPrevia(s: ServiciosCine, idioma: String?): List<GrupoCineAjuste
             "Tráileres y avisos",
             listOf(
                 FilaInterruptor("vista:previa", "Vista previa al enfocar", "Al detenerte 3 s en un póster del Inicio, se abre a lo ancho con su tráiler", vista, cambiar = s.ponerVistaPrevia),
-                FilaInterruptor("trailer:sonido", "Sonido de los tráileres", "Si está sonando tu música, el tráiler va sin sonido para no interrumpirla", p.datos.sonidoTrailers, vista) { on -> p.cambiar { it.copy(sonidoTrailers = on) } },
+                FilaInterruptor("trailer:sonido", "Sonido de los tráileres", "Si está sonando tu música, va sin sonido. En la tarjeta, L3 (M en el teclado) lo quita o lo pone solo por esta vez", p.datos.sonidoTrailers, vista) { on -> p.cambiar { it.copy(sonidoTrailers = on) } },
                 FilaBarra("trailer:volumen", "Volumen de los tráileres", "Aparte del volumen de las películas", p.datos.volumenTrailers, 5, 100, 5, vista && p.datos.sonidoTrailers) { v -> p.cambiar { it.copy(volumenTrailers = v) } },
             ),
             "$lengua El idioma es el de «Idioma de audio preferido». El tráiler dura hasta 40 segundos; si el título no tiene, se queda su imagen.",

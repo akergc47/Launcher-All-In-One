@@ -1,5 +1,10 @@
 package com.aio.cine.nuvio
 
+import com.aio.cine.pantallas.EnviarAPantalla
+import com.aio.cine.pantallas.FlujoCompartido
+import com.aio.cine.pantallas.ReproductorLocal
+import com.aio.cine.pantallas.SubtituloCompartido
+import com.aio.cine.pantallas.VistaEnvio
 import com.aio.cine.reproductor.AspectoVideo
 import com.aio.cine.reproductor.DatosReproductor
 import com.aio.cine.reproductor.EstiloSubtitulos
@@ -7,6 +12,9 @@ import com.aio.cine.reproductor.FiltrosSonido
 import com.aio.cine.reproductor.LugarSecundario
 import com.aio.cine.reproductor.PreferenciasReproductor
 import com.aio.cine.reproductor.RecorteAutomatico
+import com.aio.reproduccion.DisponibleLossless
+import com.aio.reproduccion.LosslessCine
+import com.aio.reproduccion.LosslessScaling
 import com.aio.sistema.FrecuenciaPantalla
 import com.aio.video.CuadrosVideo
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
@@ -74,6 +82,9 @@ internal class MejorasReproductor(
     private val preferencias: PreferenciasReproductor,
     private val aviso: (String) -> Unit,
     rutaLibreria: () -> String?,
+    /** El atajo de Lossless Scaling (Configuración › Juegos › Mientras juegas). */
+    private val atajoLossless: () -> String = { "ctrl+alt+s" },
+    private val lossless: LosslessCine? = null,
 ) {
     /** mpv puede tardar en contestar: nunca en el hilo de la interfaz, y en orden. */
     private val mpv: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
@@ -105,6 +116,54 @@ internal class MejorasReproductor(
 
     private class AudioExterno(val nombre: String, val estado: String)
     private class Secundario(val interno: Int?, val url: String?, val idioma: String, val titulo: String)
+
+    // ───── Lossless Scaling y Enviar a pantalla ─────
+    /** Uno por película: el botón solo sale en Windows. */
+    private var trabajoLossless: Job? = null
+    private val envio = EnviarAPantalla(alcance, object : ReproductorLocal {
+        override fun flujo(): FlujoCompartido? {
+            val c = control ?: return null
+            val (url, cabeceras) = c.fuenteAio ?: return null
+            val v = c.snapshot().takeIf { it.durationMs > 0 } ?: return null
+            val s = c.controlesAio.subtitleOptionItems.firstOrNull { it.isSelected && it.kind == "addon" && it.url.isNotBlank() }
+            val titulo = listOf(c.controlesAio.title, c.controlesAio.episodeText).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "Película" }
+            return FlujoCompartido(
+                titulo, url, cabeceras.mapNotNull { l -> l.indexOf(':').takeIf { it > 0 }?.let { l.take(it).trim() to l.drop(it + 1).trim() } }.toMap(),
+                v.durationMs, v.positionMs, s?.let { SubtituloCompartido(it.url, it.languageKey) },
+            )
+        }
+        override fun pausar() { control?.pause() }
+        override fun seguir(ms: Long?) { control?.let { c -> ms?.let(c::seekTo); c.play() } }
+    }, alCambiar = { v -> ReproductorAio.mensaje(mensajeEnvio(v)) })
+
+    private fun vigilarLossless() {
+        val l = lossless ?: return
+        if (!LosslessScaling.compatible) return
+        trabajoLossless?.cancel()
+        trabajoLossless = alcance.launch {
+            // buscar el programa mira muchas carpetas: una vez por película
+            val instalado = withContext(Dispatchers.IO) { runCatching { LosslessScaling.instalado() }.getOrDefault(false) }
+            while (isActive) {
+                val abierto = withContext(Dispatchers.IO) { LosslessScaling.abierto() }
+                val antes = l.disponible to l.activo
+                l.revisar(if (abierto) DisponibleLossless.Abierto else if (instalado) DisponibleLossless.Cerrado else DisponibleLossless.NoInstalado)
+                if (antes != l.disponible to l.activo) ReproductorAio.refrescar()
+                delay(4_000)
+            }
+        }
+    }
+
+    private fun alternarLossless() {
+        val l = lossless ?: return
+        alcance.launch {
+            // «Abriendo…» se ve mientras tanto
+            val vista = launch { delay(150); ReproductorAio.refrescar() }
+            val error = l.alternar(atajoLossless())
+            vista.cancel()
+            avisar(error ?: if (l.activo) "Lossless Scaling activado" else if (l.abriendo) "Lossless Scaling se está abriendo…" else "Lossless Scaling desactivado")
+            ReproductorAio.refrescar()
+        }
+    }
 
     private fun enMpv(f: (com.nuvio.app.features.player.desktop.NativePlayerController) -> Unit) {
         val c = control ?: return
@@ -140,6 +199,8 @@ internal class MejorasReproductor(
         }
         aplicarSonido()
         aplicarRetardo()
+        if (trabajoLossless == null) vigilarLossless()
+        if (nueva && envio.activo) alcance.launch { var i = 0; while (isActive && !ReproductorAio.hayImagen() && i++ < 120) delay(500); envio.cambioLaPelicula() }
         alcance.launch {
             // la película ya abrió: las salidas de audio, el recorte, el monitor y el subtítulo secundario
             var intentos = 0
@@ -156,6 +217,8 @@ internal class MejorasReproductor(
 
     fun cerrar() {
         trabajoInfo?.cancel()
+        trabajoLossless?.cancel()
+        envio.cerrar()
         cuadros.cerrar()
         esperando.clear()
         // el monitor vuelve a su frecuencia; el cambio tarda un instante: no en el hilo de la interfaz
@@ -182,6 +245,15 @@ internal class MejorasReproductor(
             "mpvReply", "mpvReplyError" -> esperando.remove(n)?.invoke(tipo == "mpvReply")
             "aioSonido" -> when (n) { 1 -> com.aio.ui.SonidosNavegacion.elegir(); 2 -> com.aio.ui.SonidosNavegacion.atras(); else -> com.aio.ui.SonidosNavegacion.mover() }
             "aioControles" -> subirSubtitulos(n)
+            "aioLossless" -> alternarLossless()
+            "aioCastAbrir" -> { ReproductorAio.mensaje(mensajeEnvio(envio.vista)); if (!envio.activo) envio.abrir() }
+            "aioCastBuscar" -> envio.abrir()
+            "aioCastVlc" -> envio.compartir()
+            "aioCastA" -> envio.enviarA(texto)
+            "aioCastPausa" -> envio.alternarPausa()
+            "aioCastSaltar" -> envio.saltar(valor.toLong())
+            "aioCastFin" -> envio.terminar(seguirAqui = si)
+            "aioCastCopiar" -> envio.vista.enlace?.let { runCatching { java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(java.awt.datatransfer.StringSelection(it), null) } }
             "aioFondo" -> capturarFondo()
             "aioVista" -> if (d.vistaPrevia) cuadros.pedir("vista", valor.toLong(), 0) { f -> llego("vista", valor.toLong(), f) }
             "aioVistaFin" -> cuadros.olvidar("vista")
@@ -540,6 +612,10 @@ internal class MejorasReproductor(
             putJsonArray("botones") { d.visibles.forEach { add(JsonPrimitive(it.id)) } }
         }
         put("miniaturas", miniaturas)
+        put("cast", true)
+        val familia = com.aio.ui.GlifosBotones.actual
+        putJsonObject("glifos") { for (b in listOf("A", "B", "X", "Y", "LB", "RB", "LT", "RT")) put(b, com.aio.ui.GlifosBotones.etiqueta(b, familia)) }
+        if (lossless != null && LosslessScaling.compatible) putJsonObject("lossless") { put("activo", lossless.activo); put("abriendo", lossless.abriendo); put("disponible", lossless.disponible.id) }
         put("aspecto", aspecto(PlayerSettingsRepository.uiState.value.resizeMode, d.recorteAutomatico).indice)
         put("retardo", retardo); put("ganancia", d.ganancia); put("suave", d.suave); put("dialogo", d.dialogo)
         putJsonArray("salidas") { salidas.forEach { add(JsonPrimitive(it.second)) } }
@@ -557,6 +633,18 @@ internal class MejorasReproductor(
     }
 
     private companion object { const val TituloSecundario = "aio-secundario" }
+}
+
+/** Lo que lee la página (pantallas.js) de «Enviar a pantalla». */
+internal fun mensajeEnvio(v: VistaEnvio) = buildJsonObject {
+    put("t", "cast"); put("fase", v.fase.id); put("buscando", v.buscando)
+    putJsonArray("pantallas") { v.pantallas.forEach { p -> addJsonObject { put("id", p.id); put("nombre", p.nombre); put("modelo", p.modelo) } } }
+    v.destino?.let { put("destino", it.nombre) }
+    v.quien?.let { put("quien", it) }
+    v.enlace?.let { put("enlace", it) }
+    put("desde", v.enlaceDesdeAqui != null); put("qr", v.qr.orEmpty()); put("lado", v.ladoQr); put("anuncia", v.seAnuncia)
+    put("aqui", v.posicionMs); v.posicionAlla?.let { put("alla", it) }; put("pausa", v.enPausaAlla)
+    v.error?.let { put("error", it) }
 }
 
 /** El estilo de los subtítulos de Nuvio, como los que AIO guarda con nombre. */

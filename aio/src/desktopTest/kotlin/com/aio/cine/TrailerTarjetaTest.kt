@@ -107,6 +107,63 @@ class TrailerTarjetaTest {
         }
     }
 
+    /** Una película corriendo en la ventanita: ningún tráiler. Al pausarla, sí, y con sonido; al seguirla, se detiene. */
+    @Test fun conUnaPeliculaEnLaVentanitaNoHayTrailers() {
+        val videos = java.util.Collections.synchronizedList(mutableListOf<Falso>())
+        val motor = MotorCineMuestra().apply { trailer = { "v:${it.id}" }; video = { Falso().also(videos::add) } }
+        val g = TrailerGrande({ 70 })
+        conCine(motor, volumenTrailer = { 50 }, grande = g) {
+            motor.enPip = true; esperar(300)
+            assertTrue(motor.corriendoEnVentanita)
+            aUnPoster(); esperar(4_600)
+            assertEquals(0, videos.size, "ni se abre")
+            boton(Boton.Vista); assertFalse(g.abierto, "tampoco a pantalla completa")
+            guardar(File("build/aio-capturas/CineTarjetaConVentanita.png"))
+            // la pausas para navegar: empieza el de la tarjeta que ya estaba abierta
+            motor.ventanitaEnPausa = true; esperar(2_600)
+            assertEquals(1, videos.size); assertTrue(videos[0].corrioEn > 0); assertEquals(50, videos[0].volumenes.last(), "con sonido")
+            boton(Boton.Derecha); esperar(4_600)
+            assertEquals(2, videos.size); assertTrue(videos[1].corrioEn > 0, "y los que siguen")
+            // sigue la película: se detiene, también a pantalla completa
+            boton(Boton.Vista); assertTrue(g.abierto)
+            motor.ventanitaEnPausa = false; esperar(1_000)
+            assertTrue(videos[1].cerrado); assertEquals(0, videos[1].volumenes.last()); assertFalse(g.abierto)
+            esperar(1_500); assertEquals(2, videos.size)
+        }
+        assertEquals(1, maximo.get())
+    }
+
+    /** L3 (o el botón de la tarjeta) quita y pone el sonido, y lo recuerda para los que siguen. */
+    @Test fun quitarYPonerElSonido() {
+        val videos = java.util.Collections.synchronizedList(mutableListOf<Falso>()); val pasos = mutableListOf<String>()
+        var fabrica = 50
+        val motor = MotorCineMuestra().apply { trailer = { "v:${it.id}" }; video = { Falso().also(videos::add) } }
+        val g = TrailerGrande({ 70 }, alEmpezar = { pasos += "empieza" }, alTerminar = { pasos += "termina" }, pausoAlgo = { true })
+        conCine(motor, volumenTrailer = { fabrica }, grande = g) {
+            aUnPoster(); esperar(4_600)
+            assertEquals(50, videos[0].volumenes.last())
+            guardar(File("build/aio-capturas/CineTarjetaSonido.png"))
+            boton(Boton.L3); esperar(700)
+            assertEquals(0, videos[0].volumenes.last(), "callado")
+            assertFalse(videos[0].cerrado, "pero sigue")
+            guardar(File("build/aio-capturas/CineTarjetaSinSonido.png"))
+            // a pantalla completa empieza igual; ahí X lo pone y vale también al volver
+            boton(Boton.Vista); esperar(500); assertTrue(g.callado); assertEquals(0, videos[0].volumenes.last())
+            boton(Boton.B); esperar(200)
+            boton(Boton.Derecha); esperar(4_800)
+            assertFalse(videos[1].conAudio, "el siguiente también, y ni se pide su sonido")
+            boton(Boton.L3); esperar(900)
+            assertTrue(videos[1].audioPuesto); assertEquals(50, videos[1].volumenes.last())
+            assertNull(sonido.elegido, "otra vez como en Configuración"); assertEquals(listOf("empieza", "termina"), pasos)
+            // con tu música puesta va callado; si lo pides, la música se pausa mientras se oye
+            fabrica = 0; esperar(700); assertEquals(0, videos[1].volumenes.last())
+            boton(Boton.L3); esperar(900)
+            assertEquals(50, videos[1].volumenes.last()); assertEquals(listOf("empieza", "termina", "empieza"), pasos)
+            boton(Boton.Derecha); esperar(400)
+            assertEquals("termina", pasos.last(), "al irse, sigue la música")
+        }
+    }
+
     @Test fun sinTrailerNoSeOfreceLaPantallaCompleta() {
         val g = TrailerGrande()
         conCine(MotorCineMuestra().apply { trailer = { null }; video = { Falso() } }, grande = g) {

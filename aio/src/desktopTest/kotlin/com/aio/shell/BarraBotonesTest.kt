@@ -57,6 +57,16 @@ class BarraBotonesTest {
         }
     }
 
+    /** En todas las pantallas el mismo orden: lo propio, el menú de inicio y, al final, B. */
+    @Test fun siempreEstanElMenuDeInicioYB() {
+        fun v(vararg p: Pista) = conMenuInicio(p.toList()).map { it.boton + " " + it.accion }
+        assertEquals(listOf("A Elegir", "≡ Menú inicio", "B Atrás"), v(Pista("B", "Atrás"), Pista("A", "Elegir")))
+        // en la raíz de una sección B también abre el menú: un solo letrero con los dos
+        assertEquals(listOf("A Elegir", "≡ · B Menú inicio"), v(Pista("A", "Elegir")))
+        assertEquals(listOf("A Elegir", "≡ · B Menú inicio"), v(Pista("A", "Elegir"), Pista("B", "Menú")))
+        assertEquals(listOf(ParteIndicacion.BotonDe("Menú"), ParteIndicacion.BotonDe("B")), partesDe("≡ · B"))
+    }
+
     @Test fun nuncaSeSaleDeLaVentana() = enHiloUi {
         val pistas = List(9) { Pista("Mantener L3", "Una indicación más bien larga $it") }
         for (ancho in listOf(1440, 900)) {

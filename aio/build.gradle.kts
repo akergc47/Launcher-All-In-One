@@ -29,6 +29,8 @@ kotlin {
                 implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.1")
                 // Música › En mi PC: etiquetas de MP3, FLAC, OGG/Opus, M4A, WMA… (LGPL-2.1)
                 implementation("net.jthink:jaudiotagger:3.0.1")
+                // el código QR de «Enviar a pantalla» (Apache-2.0)
+                implementation("com.google.zxing:core:3.5.3")
             }
         }
         val desktopTest by getting {

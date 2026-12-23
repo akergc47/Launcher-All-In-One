@@ -23,6 +23,8 @@ class RegistroMedidas {
         medidas[clave] = medida
     }
 
+    fun quitar(clave: Any) { medidas.remove(clave) }
+
     fun todas(): List<Medida> = medidas.values.toList()
 
     fun json(): String = todas().joinToString(",\n", "[\n", "\n]") { m ->
@@ -39,6 +41,8 @@ val LocalRegistroMedidas = staticCompositionLocalOf<RegistroMedidas?> { null }
 fun Modifier.medida(tipo: String, valor: String, base: (() -> Float)? = null): Modifier {
     val registro = LocalRegistroMedidas.current ?: return this
     val clave = remember { Any() }
+    // lo que se quita de la pantalla deja de contar
+    androidx.compose.runtime.DisposableEffect(registro) { onDispose { registro.quitar(clave) } }
     return this.onGloballyPositioned { c ->
         // sin recortar (como getBoundingClientRect): lo que queda fuera de un contenedor que recorta también cuenta
         // con giro, la caja que envuelve las cuatro esquinas (como getBoundingClientRect)

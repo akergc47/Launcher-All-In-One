@@ -99,10 +99,12 @@ class TrailerGrande(
     val abierto: Boolean get() = clave != null
     fun esta(c: String?): Boolean = c != null && clave == c
 
-    /** Abre el de [clave]; [corriendo]: el video que ya se ve en su portada (null: hay que buscarlo). */
-    internal fun abrir(clave: String, titulo: String, fondo: String?, comoCine: Boolean, corriendo: VideoTarjeta?) {
+    /** Abre el de [clave]; [corriendo]: el video que ya se ve en su portada (null: hay que buscarlo).
+     * [callado]: empieza sin sonido porque se lo quitaste en la portada; [alCallar]: lo quitaste o lo pusiste aquí. */
+    internal fun abrir(clave: String, titulo: String, fondo: String?, comoCine: Boolean, corriendo: VideoTarjeta?, callado: Boolean = false, alCallar: (Boolean) -> Unit = {}) {
+        this.alCallar = alCallar
         this.titulo = titulo; this.fondo = fondo; this.comoCine = comoCine
-        pausado = false; callado = false
+        pausado = false; this.callado = callado
         fase = FaseTrailerGrande.Buscando
         this.clave = clave
         if (corriendo != null) poner(clave, corriendo) else intento++
@@ -132,7 +134,8 @@ class TrailerGrande(
 
     fun alternarPausa() { val v = video ?: return; pausado = !pausado; if (pausado) v.pausar() else v.correr() }
     fun saltar(segundos: Int) { video?.saltar(segundos * 1000L) }
-    fun alternarSonido() { callado = !callado }
+    fun alternarSonido() { callado = !callado; alCallar(callado) }
+    private var alCallar: (Boolean) -> Unit = {}
 
     internal fun volumen() = if (callado) 0 else nivel()
 
@@ -220,8 +223,8 @@ internal fun CapaTrailerGrande(g: TrailerGrande) {
                 }
                 val pistas = if (g.fase == FaseTrailerGrande.Viendo) listOf(Pista("A", if (g.pausado) "Seguir" else "Pausar"), Pista("← →", "10 segundos"), Pista("↑ ↓", "Volumen ${if (g.callado) 0 else g.nivel()}"), Pista("X", if (g.callado) "Activar sonido" else "Quitar sonido"), Pista("B", "Volver"))
                 else listOf(Pista("B", "Volver"))
-                if (g.comoCine) FilaPistas(pistas, reservarMenu = false, relleno = androidx.compose.foundation.layout.PaddingValues(horizontal = 64.tv, vertical = 20.tv))
-                else BarraBotones(pistas, alto = 96.tv, relleno = androidx.compose.foundation.layout.PaddingValues(horizontal = 64.tv), reservarMenu = false)
+                if (g.comoCine) FilaPistas(pistas, conMenu = false)
+                else BarraBotones(pistas, conMenu = false)
             }
         }
     }
@@ -250,5 +253,18 @@ internal fun BotonPantallaCompleta(comoCine: Boolean, modifier: Modifier = Modif
         if (comoCine) Kbd("Vista") else GlifoBoton("Vista", lado = 26.tv)
         AioIcono(AioIconos.PantallaCompleta, Color.White, 18.tv)
         Texto("Pantalla completa", letra(17, FontWeight.SemiBold), sinCorte = true)
+    }
+}
+
+/** El sonido del tráiler de una tarjeta de Cine: L3 en el control (sin mantenerlo), M en el teclado, un clic o un toque. */
+@Composable
+internal fun BotonSonidoTrailer(suena: Boolean, modifier: Modifier = Modifier, alElegir: () -> Unit) {
+    Row(
+        modifier.height(40.tv).clip(CircleShape).background(Color.Black.copy(alpha = 0.62f)).clickable(remember { MutableInteractionSource() }, null, onClick = alElegir).padding(start = 8.tv, end = 16.tv),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.tv),
+    ) {
+        Kbd("L3")
+        AioIcono(if (suena) AioIconos.Volumen else IconosCine.SinSonido, Color.White, 18.tv)
+        Texto(if (suena) "Quitar sonido" else "Activar sonido", letra(17, FontWeight.SemiBold), sinCorte = true)
     }
 }

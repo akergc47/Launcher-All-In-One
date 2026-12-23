@@ -207,7 +207,7 @@ internal fun VerMasDescubrir(
                     estado.comparando -> listOf(PistaMoverse, Pista("A", if (lado.fila == FilaVerJuego) "Ver juego" else "Abrir la tienda"), Pista("B", "Volver a los juegos"))
                     else -> listOf(PistaMoverse, Pista("A", if (enTarjeta) "Ver juego" else "Elegir"), Pista("X", "Comparar"), Pista("Y", "Buscar"), Pista("LB · RB", "Categoría"), Pista("LT · RT", "Pestañas"), Pista("B", "Atrás"))
                 },
-                alto = AltoBarraDescubrir, linea = true, separacion = 40.tv, relleno = PaddingValues(horizontal = 64.tv),
+                linea = true,
             )
         }
         CompositionLocalProvider(LocalMapaEnfoque provides mapaPanel) { MenusVerMas(estado, catalogo, fuentesDisponibles, todas.size, hoy) }

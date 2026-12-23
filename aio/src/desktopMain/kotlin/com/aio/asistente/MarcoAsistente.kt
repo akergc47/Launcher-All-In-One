@@ -49,7 +49,7 @@ private val PistasPaso = listOf(Pista("↑ ↓ ← →", "Moverse"), Pista("A", 
 private fun ConBarra(pistas: List<Pista>, modifier: Modifier, contenido: @Composable () -> Unit) {
     androidx.compose.foundation.layout.Column(modifier.fillMaxSize().background(AioColores.Fondo)) {
         FilaCss(Modifier.weight(1f).fillMaxWidth(), alinear = AlinearCss.Estirar, contenido = contenido)
-        com.aio.shell.BarraBotones(pistas, linea = true, reservarMenu = false, relleno = PaddingValues(horizontal = 34.dp))
+        com.aio.shell.BarraBotones(pistas, linea = true, conMenu = false)
     }
 }
 

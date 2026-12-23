@@ -24,7 +24,7 @@ const Ventanita = (() => {
   };
   al("ventanita", dentro => {
     window.clearTimeout(relojPista);
-    if (dentro) { esquina = 3; Hud.esconder(); PanelAjustes.cerrar(false); PanelInferior.cerrar(false); Paneles.cerrarMenu(false); Paneles.cerrarLateral(false); Hud.esconder(); caja.classList.add("con-pista"); relojPista = window.setTimeout(() => caja.classList.remove("con-pista"), 6000); } else { cerrar(); caja.classList.remove("con-pista"); Hud.mostrar("barra"); }
+    if (dentro) { esquina = 3; Hud.esconder(); PanelAjustes.cerrar(false); PanelInferior.cerrar(false); Paneles.cerrarMenu(false); Paneles.cerrarLateral(false); PanelPantallas.cerrar(false); Hud.esconder(); caja.classList.add("con-pista"); relojPista = window.setTimeout(() => caja.classList.remove("con-pista"), 6000); } else { cerrar(); caja.classList.remove("con-pista"); Hud.mostrar("barra"); }
   });
   al("avance", repintar);
 

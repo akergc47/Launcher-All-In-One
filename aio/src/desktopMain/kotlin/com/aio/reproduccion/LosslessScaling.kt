@@ -6,6 +6,8 @@ import com.aio.juegos.motor.HotkeySender
 import com.aio.juegos.motor.ProcessRunner
 import com.aio.juegos.motor.ResultadoLossless
 import com.aio.juegos.motor.WinEnv
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -64,6 +66,12 @@ object LosslessScaling {
         return null
     }
 
+    /** ¿Se encontró en esta PC? Mira muchas carpetas: fuera de la interfaz. */
+    fun instalado(): Boolean = compatible && buscar().exe != null
+
+    /** ¿Está abierto LosslessScaling.exe? Recorre los programas abiertos: fuera de la interfaz. */
+    fun abierto(): Boolean = compatible && ExternalApps.isRunning(ExternalApps.lossless)
+
     /** Manda [atajo] («ctrl+alt+s») a la ventana de enfrente; false si no se pudo. */
     fun enviarAtajo(atajo: String): Boolean = HotkeySender.send(atajo)
 
@@ -74,9 +82,23 @@ object LosslessScaling {
     }
 }
 
+/** Lo que se puede hacer con el botón de Lossless Scaling del reproductor. */
+enum class DisponibleLossless(val id: String) {
+    /** Está abierto: el botón manda el atajo. */
+    Abierto("abierto"),
+    /** Está en esta PC pero cerrado: el botón lo abre primero. */
+    Cerrado("cerrado"),
+    /** No se encontró su ejecutable: el botón solo dice dónde se buscó. */
+    NoInstalado("no"),
+}
+
 /**
  * 60 FPS con Lossless Scaling en el reproductor de Cine: se prende al empezar la película (Configuración › Cine › 60 FPS ›
  * «Activar al empezar una película o serie») y, al salir del reproductor, se apaga.
+ *
+ * Lossless Scaling no dice si su efecto está puesto: [activo] es la cuenta de AIO (los atajos que mandó en esta película). Empieza
+ * apagado con cada película y, si lo cambias tú con tu teclado, AIO no se entera: el botón manda el atajo igual y su letrero se
+ * empareja con otro toque.
  *
  * [asegurar] y [enviar] son los de [LosslessScaling] (en las pruebas, otros).
  */
@@ -85,13 +107,37 @@ class LosslessCine(
     private val enviar: (String) -> Boolean = { LosslessScaling.enviarAtajo(it) },
 ) {
     /** AIO mandó el atajo: el efecto corre sobre la película. */
-    var activo = false
+    var activo by androidx.compose.runtime.mutableStateOf(false)
         private set
+    /** Se está abriendo Lossless Scaling (tarda unos segundos): otro toque no hace nada. */
+    var abriendo by androidx.compose.runtime.mutableStateOf(false)
+        private set
+    /** Lo que dice el botón (lo pone [revisar]). */
+    var disponible by androidx.compose.runtime.mutableStateOf(DisponibleLossless.Cerrado)
+        private set
+
+    /** Lo que se vio de Lossless Scaling: si se cerró, su efecto también se fue. */
+    fun revisar(d: DisponibleLossless) {
+        disponible = d
+        if (d != DisponibleLossless.Abierto && !abriendo) activo = false
+    }
+
+    /** El botón del reproductor: lo prende o lo apaga. null si salió bien; si no, qué pasó. */
+    suspend fun alternar(atajo: String): String? {
+        if (abriendo) return null
+        if (!activo) return encender(atajo)
+        if (!enviar(atajo)) return LosslessScaling.SinAtajo
+        activo = false
+        return null
+    }
 
     /** Abre Lossless Scaling si hace falta y le manda [atajo]. null si salió bien (o ya estaba prendido); si no, qué pasó. */
     suspend fun encender(atajo: String): String? {
         if (activo) return null
-        asegurar()?.let { return it }
+        if (abriendo) return null
+        abriendo = true
+        try { asegurar()?.let { return it } } finally { abriendo = false }
+        disponible = DisponibleLossless.Abierto
         if (!enviar(atajo)) return LosslessScaling.SinAtajo
         activo = true
         return null

@@ -14,7 +14,9 @@ import com.aio.datos.MuestraMusica
 import com.aio.musica.motor.AlmacenMusica
 import com.aio.musica.motor.ArchivosMusica
 import com.aio.musica.motor.ClienteLrclib
+import com.aio.musica.motor.CancionGuardada
 import com.aio.musica.motor.DatosMusica
+import com.aio.musica.motor.Escucha
 import com.aio.musica.motor.ImportarPlaylist
 import com.aio.musica.motor.MotorMusicaReal
 import com.aio.musica.motor.OyenteReproductor
@@ -254,6 +256,82 @@ class MusicaTest {
         assertTrue(File(mia, "Nova Ríos - Madrugada.mp3").isFile && File(mia, "Nova Ríos - Madrugada.lrc").isFile)
         m.cerrar(); otra.cerrar()
         datos.deleteRecursively(); mia.deleteRecursively()
+    }
+
+    // ───────────── Recomendaciones ─────────────
+
+    /** Listas de mentira; [sinRed]: todo falla. */
+    private class FuenteFalsa : com.aio.musica.motor.FuenteRecomendaciones {
+        @Volatile var sinRed = false
+        val pedidos: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
+        private fun pedir(q: String) { pedidos += q; if (sinRed) throw java.io.IOException("sin internet") }
+        private fun c(id: String, titulo: String, artista: String) = CancionMusica(id, titulo, listOf(ArtistaRef(artista)))
+        override fun populares() = pedir("populares").let { List(30) { com.aio.musica.motor.CancionNueva(c("am:$it", "Popular $it", "Artista $it"), java.time.LocalDate.now().minusDays(it * 10L)) } }
+        override fun exitosDe(anio: Int, cual: Int) = pedir("exitos $anio").let { "Éxitos $anio" to List(25) { c("dz:9$it", "Éxito $it", "Otro $it") } }
+        override fun artista(nombre: String): com.aio.musica.motor.ArtistaPublico? { pedir("artista $nombre"); return if (nombre == "nadie") null else com.aio.musica.motor.ArtistaPublico(nombre.hashCode().toLong(), nombre) }
+        override fun parecidas(artistaId: Long) = pedir("parecidas").let { List(25) { c("dz:$artistaId$it", "Parecida $artistaId $it", "Parecido $it") } }
+        override fun estrenosDe(a: com.aio.musica.motor.ArtistaPublico, desde: java.time.LocalDate) = listOf(com.aio.musica.motor.CancionNueva(c("dz:n${a.id}", "Lo nuevo de ${a.nombre}", a.nombre), java.time.LocalDate.now()))
+        override fun popularesDeSuGenero(artistaId: Long) = "Regional" to List(8) { c("dz:g$it", "Del género $it", "Género $it") }
+    }
+
+    @Test fun lasRecomendacionesCambianConLoQueEscuchasYBuscas() {
+        val datos = Files.createTempDirectory("aio-musica-rec").toFile()
+        val fuente = FuenteFalsa()
+        val cancionYt = CancionMusica("yt:abc123", "Popular 0", listOf(ArtistaRef("Artista 0")))
+        val busquedas = mutableListOf<String>()
+        fun motor() = MotorMusicaReal(ReproductorFalso(), datos, enLinea = false, fuenteRecomendaciones = fuente, buscarCancion = { q -> busquedas += q; listOf(cancionYt) })
+        fun MotorMusicaReal.filas(): Map<String, EstanteMusica> = verInicio(this).estantes.associateBy { it.titulo }
+        val m = motor()
+        assertTrue(m.filas().isEmpty())
+        // sin haber oído nada: lo popular, lo del año y lo nuevo
+        m.alAbrirMusica()
+        esperar { m.filas().size == 3 && !verInicio(m).actualizando }
+        assertEquals(listOf("Música popular este mes", "Top éxitos del año", "Nuevos lanzamientos"), m.filas().keys.toList())
+        assertTrue(m.filas().getValue("Nuevos lanzamientos").canciones.size < 20, "solo lo de los últimos meses")
+        // volver a abrirla enseguida no pide nada
+        val antes = fuente.pedidos.size
+        m.alAbrirMusica(); Thread.sleep(200)
+        assertEquals(antes, fuente.pedidos.size)
+        // al ponerla se busca en YouTube Music (aquí sin conexión no suena, pero sí queda oída) y al buscar cambia lo de arriba
+        m.guardarBusqueda("que"); m.guardarBusqueda("Queen")
+        m.alAbrirMusica()
+        esperar { "Porque buscaste «Queen»" in m.filas() && !verInicio(m).actualizando }
+        assertTrue(m.filas().keys.none { "que»" in it }, "lo escrito a medias no cuenta")
+        // sin internet se quedan las de antes, también al volver a abrir AIO, y lo dice
+        esperar { File(datos, "recomendaciones.json").isFile }
+        fuente.sinRed = true
+        m.guardarYa()
+        val otra = motor()
+        assertEquals(m.filas().keys, otra.filas().keys, "al abrir AIO salen al momento")
+        otra.alAbrirMusica()
+        esperar { verInicio(otra).avisoEstantes != null }
+        assertEquals(m.filas(), otra.filas())
+        m.cerrar(); otra.cerrar(); datos.deleteRecursively()
+    }
+
+    @Test fun elPerfilPesaMasLoDeAhora() {
+        val ahora = 1_800_000_000_000L; val dia = 86_400_000L
+        fun c(id: String, a: String) = id to CancionGuardada(CancionMusica(id, "T$id", listOf(ArtistaRef(a))))
+        val d = DatosMusica(
+            canciones = mapOf(c("yt:1", "Viejo"), c("yt:2", "Nuevo"), c("yt:3", "Gusta")),
+            historial = List(3) { Escucha("yt:2", ahora - it * dia) } + List(8) { Escucha("yt:1", ahora - 60 * dia) }, meGusta = listOf("yt:3"), busquedas = listOf("x"),
+        )
+        val p = com.aio.musica.motor.PerfilMusica.de(d, ahora)
+        assertEquals(listOf("Nuevo", "Gusta", "Viejo"), p.artistas)
+        assertEquals("Nuevo", p.ultimoArtista)
+        // la lista del año: que diga ese año y solo ese
+        val f = com.aio.musica.motor.FuentePublica
+        assertTrue(f.sirveParaElAnio("Top Éxitos 2026", 100, 2026))
+        fun lista(n: Int, artistas: Int) = List(n) { CancionMusica("dz:$it", "$it", listOf(ArtistaRef("A${it % artistas}"))) }
+        assertNull(f.variadas(lista(60, 3)), "la de alguien promoviendo lo suyo"); assertEquals(40, f.variadas(lista(60, 20))!!.size)
+        assertFalse(f.sirveParaElAnio("Éxitos 2025-2026", 100, 2026)); assertFalse(f.sirveParaElAnio("Éxitos 2024", 100, 2026)); assertFalse(f.sirveParaElAnio("Mi lista 2026", 100, 2026))
+    }
+
+    /** Lo que lee la pantalla del Inicio. */
+    private fun verInicio(m: MotorMusicaReal): VistaInicioMusica {
+        var v: VistaInicioMusica? = null
+        enHiloUi { val e = ImageComposeScene(10, 10) { v = m.vistaInicio() }; e.render(0).close(); e.close() }
+        return v!!
     }
 
     // ───────────── Reglas ─────────────

@@ -101,7 +101,7 @@ fun LosslessJuego(
     alListo: () -> Unit = {},
 ) {
     val acento = LocalAioTema.current.acento
-    BoxWithConstraints(modifier.fillMaxSize().background(AioColores.Fondo)) {
+    androidx.compose.foundation.layout.Column(modifier.fillMaxSize().background(AioColores.Fondo)) { BoxWithConstraints(Modifier.weight(1f)) {
         val alto = maxHeight
         ColumnaCss(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).altoAlMenos(alto).padding(vertical = 24.dp, horizontal = 32.dp),
@@ -150,8 +150,9 @@ fun LosslessJuego(
                     Boton(Modifier.accion("listoLossless", 12.dp, alElegir = alListo), fondo = acento) { Texto("Listo", texto(14.sp, FontWeight.Bold), sinCorte = true) }
                 }
             }
-            BarraBotones(listOf(Pista("A", "Elegir"), Pista("B", "Atrás")), relleno = PaddingValues(0.dp))
         }
+    }
+        BarraBotones(listOf(Pista("A", "Elegir"), Pista("B", "Atrás")))
     }
 }
 

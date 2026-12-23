@@ -30,7 +30,7 @@ import kotlin.test.assertTrue
 
 /**
  * El menú lateral (sin barra arriba): Guía, Menú y la tecla Inicio lo abren; LB/RB ya no cambian de sección (ni de pestaña en Cine y Música); B en la raíz de una sección abre el menú;
- * desde el menú se va a cada parte; y el acceso de abajo a la izquierda lo abre con un clic.
+ * desde el menú se va a cada parte; y su indicación, abajo a la derecha, lo abre con un clic.
  */
 class NavegacionLateralTest {
     private class Prueba(val e: ImageComposeScene, val d: Despachador, val estado: EstadoAio, val juegos: EstadoJuegos, val cine: EstadoCine, val musica: EstadoMusica) {
@@ -224,9 +224,10 @@ class NavegacionLateralTest {
         assertFalse(estado.menuPrincipal)
     }
 
-    @Test fun elAccesoDeAbajoALaIzquierdaAbreElMenuConUnClic() = probar {
-        clic(48f, 789f)
-        assertTrue(estado.menuPrincipal, "un clic en «≡ Menú» abre el menú lateral")
+    @Test fun laIndicacionDelMenuDeInicioLoAbreConUnClic() = probar {
+        // abajo a la derecha, la última
+        clic(1370f, 782f)
+        assertTrue(estado.menuPrincipal, "un clic en «≡ Menú inicio» abre el menú lateral")
         clic(1000f, 400f)
         assertFalse(estado.menuPrincipal, "un clic fuera lo cierra")
     }

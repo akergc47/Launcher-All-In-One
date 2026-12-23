@@ -203,6 +203,9 @@ interface MotorCine {
     /** ¿El reproductor está en imagen en imagen? (reglas de reproducción: tu música pausa Cine). */
     val enImagenEnImagen: Boolean get() = false
 
+    /** ¿Hay una película en la ventanita y está corriendo? Mientras tanto los tráileres de Cine no se reproducen. Puede tardar: fuera de la interfaz. */
+    val corriendoEnVentanita: Boolean get() = false
+
     /**
      * ¿Este motor sabe pasar el reproductor a imagen en imagen? Si no, R3 y P no hacen nada en Cine y AIO no pone ninguna
      * pista que lo prometa.

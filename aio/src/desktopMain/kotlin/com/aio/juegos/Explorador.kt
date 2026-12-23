@@ -143,7 +143,7 @@ internal fun ExploradorArchivos(e: EstadoExplorador, alCerrar: () -> Unit, /** L
         true
     }
     Box(Modifier.fillMaxSize().background(Color(0xFF08090E).copy(alpha = 0.8f)).tapaElRaton(), contentAlignment = Alignment.Center) {
-        Column(Modifier.width(860.dp).height(640.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF131723)).padding(start = 26.dp, end = 26.dp, top = 22.dp)) {
+        Column(Modifier.width(860.dp).height(600.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF131723)).padding(start = 26.dp, end = 26.dp, top = 22.dp, bottom = 18.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Texto(e.que.titulo, titulo(24.sp), sinCorte = true)
                 Spacer(Modifier.weight(1f))
@@ -174,14 +174,15 @@ internal fun ExploradorArchivos(e: EstadoExplorador, alCerrar: () -> Unit, /** L
                     }
                 }
             }
-            BarraBotones(
-                listOfNotNull(
-                    Pista("↑ ↓", "Moverse"), Pista("A", if (e.entradas?.getOrNull(e.indice)?.esCarpeta == false) "Elegir este" else "Abrir"),
-                    Pista("Y", "Elegir esta carpeta").takeIf { deCarpetas && e.carpeta != null }, Pista("B", if (e.carpeta == null) "Cerrar" else "Subir"), Pista("X", "Cerrar").takeIf { e.carpeta != null },
-                ),
-                relleno = androidx.compose.foundation.layout.PaddingValues(0.dp), reservarMenu = false,
-            )
         }
+        // las indicaciones, donde van siempre; tapan las de la página
+        BarraBotones(
+            listOfNotNull(
+                Pista("↑ ↓", "Moverse"), Pista("A", if (e.entradas?.getOrNull(e.indice)?.esCarpeta == false) "Elegir este" else "Abrir"),
+                Pista("Y", "Elegir esta carpeta").takeIf { deCarpetas && e.carpeta != null }, Pista("B", if (e.carpeta == null) "Cerrar" else "Subir"), Pista("X", "Cerrar").takeIf { e.carpeta != null },
+            ),
+            Modifier.align(Alignment.BottomCenter).background(AioColores.Fondo),
+        )
     }
 }
 

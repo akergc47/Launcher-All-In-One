@@ -230,8 +230,7 @@ internal fun PantallaDescubrir(
             pausado?.let { AvisoPausado(it, Modifier.align(Alignment.TopEnd).padding(top = 22.tv, end = 64.tv)) }
         }
         BarraBotones(
-            pistasDescubrir(foco.fila, trailers, conTrailer = abiertaAhora != null || trailerDestacado), alto = AltoBarraDescubrir, linea = true, separacion = 40.tv,
-            relleno = androidx.compose.foundation.layout.PaddingValues(horizontal = 64.tv),
+            pistasDescubrir(foco.fila, trailers, conTrailer = abiertaAhora != null || trailerDestacado), linea = true,
         )
     }
 }

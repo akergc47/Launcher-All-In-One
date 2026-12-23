@@ -55,6 +55,32 @@ class MusicaRedTest {
         assertTrue(mix.isNotEmpty())
     }
 
+    /** Las recomendaciones con las listas de verdad (Apple Music y Deezer), de alguien que oye a tres artistas. */
+    @Test fun recomendacionesDeVerdad() {
+        if (!conRed) return
+        val datos = java.nio.file.Files.createTempDirectory("aio-rec").toFile()
+        fun g(id: String, a: String) = id to com.aio.musica.motor.CancionGuardada(CancionMusica(id, "x$id", listOf(ArtistaRef(a))), reproducciones = 2)
+        com.aio.musica.motor.AlmacenMusica(datos).guardar(com.aio.musica.motor.DatosMusica(
+            canciones = mapOf(g("yt:1", "Junior H"), g("yt:2", "Peso Pluma"), g("yt:3", "Café Tacvba")),
+            historial = listOf("yt:1", "yt:2", "yt:1", "yt:3").map { com.aio.musica.motor.Escucha(it, System.currentTimeMillis()) }, busquedas = listOf("Natanael Cano"),
+        ))
+        val m = com.aio.musica.motor.MotorMusicaReal(com.aio.musica.motor.ReproductorMpv({ null }), datos)
+        com.aio.prueba.enHiloUi {
+            val e = androidx.compose.ui.ImageComposeScene(1440, 1800, androidx.compose.ui.unit.Density(1f)) { com.aio.ui.ConEstiloBase { SeccionMusica(m, androidx.compose.runtime.remember { EstadoMusica() }) } }
+            var t = 0L
+            val fin = System.currentTimeMillis() + 60_000
+            var v: VistaInicioMusica? = null
+            val lee = androidx.compose.ui.ImageComposeScene(8, 8) { v = m.vistaInicio() }
+            while (System.currentTimeMillis() < fin && (v == null || v!!.actualizando || v!!.estantes.isEmpty())) { t += 16_000_000; e.render(t).close(); lee.render(t).close(); Thread.sleep(50) }
+            repeat(200) { t += 16_000_000; e.render(t).close(); Thread.sleep(25) }
+            v!!.estantes.forEach { x -> println("== ${x.titulo} · ${x.detalle} (${x.canciones.size})"); x.canciones.take(5).forEach { println("   ${it.artista} — ${it.titulo} ${it.anio.orEmpty()}") } }
+            java.io.File(System.getProperty("aio.capturas") ?: "build/aio-capturas").apply { mkdirs() }.let { d -> java.io.File(d, "Red_MusicaInicio.png").writeBytes(e.render(t).encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)!!.bytes) }
+            lee.close(); e.close()
+            assertTrue(v!!.estantes.size >= 5, "${v!!.estantes.map { it.titulo }}")
+        }
+        m.cerrar(); datos.deleteRecursively()
+    }
+
     @Test fun traeLaLetraSincronizadaDeLrclib() {
         if (!conRed) return
         val l = ClienteLrclib.buscar("Bohemian Rhapsody", "Queen", null, 355)

@@ -123,7 +123,7 @@ const PanelAjustes = (() => {
 
   const abrir = (k = pestana) => {
     if (!Hud.listo()) return;
-    Paneles.cerrarMenu(false); Paneles.cerrarLateral(false);
+    Paneles.cerrarMenu(false); Paneles.cerrarLateral(false); PanelPantallas.cerrar(false);
     abierta = true; pestana = k; idiomaElegido = null; hueco = "principal"; eligiendoLetra = false; caja.__html = null; caja.dataset.pagina = "";
     foco = new Enfoque(caja, { alEnfocar: e => {
       // al pasar por un idioma, la columna de en medio cambia con él

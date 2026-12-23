@@ -224,11 +224,11 @@ fun MenuPrincipal(
                 }
             }
             BarraBotones(
-                listOfNotNull(Pista("A", "Elegir"), sub?.firstOrNull { it.enX }?.let { Pista("X", it.nombre) }, Pista("B", if (sub != null) "Regresar" else "Cerrar menú"), Pista("Menú", "Abrir / cerrar")),
+                listOfNotNull(Pista("A", "Elegir"), sub?.firstOrNull { it.enX }?.let { Pista("X", it.nombre) }, Pista("≡", "Cerrar menú"), Pista("B", if (sub != null) "Regresar" else "Cerrar menú")),
                 Modifier.absolutoCss(izquierda = 340.dp, derecha = 0.dp, abajo = 0.dp).graphicsLayer { alpha = entrada.value }
                     // tapa la barra de la pantalla de atrás: solo se leen los botones del menú
                     .background(AioColores.Fondo),
-                reservarMenu = false,
+                conMenu = false,
             )
         }
     }

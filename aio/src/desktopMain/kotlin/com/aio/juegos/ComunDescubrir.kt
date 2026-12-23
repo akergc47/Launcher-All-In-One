@@ -46,7 +46,6 @@ internal val TintaVerde = Color(0xFF10200A)
 internal val Lila = Color(0xFF8F74FF)
 
 /** El alto de la barra de botones de Descubrir y «Ver más» (88 en el diseño) y de las páginas con los botones a la derecha. */
-internal val AltoBarraDescubrir: Dp = 88.tv
 internal val AltoBarraPagina: Dp = 108.tv
 
 /** La cruceta con lo que se puede mover y «Moverse», la primera de todas estas barras. */

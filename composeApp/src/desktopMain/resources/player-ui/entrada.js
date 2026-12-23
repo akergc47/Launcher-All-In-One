@@ -11,7 +11,7 @@ const Entrada = (() => {
   const largoMs = () => Math.max(pasoMs() * 4, 60000);
 
   /** Lo que está encima de todo, de arriba a abajo. */
-  const encima = () => estado.isInPip ? "ventanita" : PanelAjustes.Dialogo.abierto ? "dialogo" : estado.playbackErrorMessage && !Paneles.lateralAbierto ? "fallo" : PanelAjustes.abierta ? "ajustes" : Paneles.menuAbierto ? "menu" : Paneles.lateralAbierto ? "lateral" : PanelInferior.abierto ? "inferior" : estado.showOpeningOverlay ? "carga" : "pelicula";
+  const encima = () => estado.isInPip ? "ventanita" : PanelAjustes.Dialogo.abierto ? "dialogo" : estado.playbackErrorMessage && !Paneles.lateralAbierto ? "fallo" : PanelAjustes.abierta ? "ajustes" : Paneles.menuAbierto ? "menu" : Paneles.lateralAbierto ? "lateral" : PanelPantallas.abierto ? "pantallas" : PanelInferior.abierto ? "inferior" : estado.showOpeningOverlay ? "carga" : "pelicula";
 
   // ───── Mantener A (o Espacio, o el botón del mouse): más rápido mientras se presiona ─────
   const rapido = {
@@ -76,6 +76,7 @@ const Entrada = (() => {
       case "ajustes": PanelAjustes.boton(b); break;
       case "menu": Paneles.botonMenu(b); break;
       case "lateral": Paneles.botonLateral(b); break;
+      case "pantallas": PanelPantallas.boton(b); break;
       case "inferior": PanelInferior.boton(b); break;
     }
   };
@@ -87,6 +88,7 @@ const Entrada = (() => {
       case "ajustes": PanelAjustes.atras(); break;
       case "menu": Paneles.atrasMenu(); break;
       case "lateral": Paneles.atrasLateral(); break;
+      case "pantallas": PanelPantallas.atras(); break;
       case "inferior": PanelInferior.atras(); break;
       case "pelicula":
         if (Hud.salto.cancelar()) return;

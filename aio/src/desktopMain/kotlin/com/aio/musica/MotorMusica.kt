@@ -15,6 +15,12 @@ interface MotorMusica {
 
     @Composable fun vistaInicio(): VistaInicioMusica
 
+    /**
+     * Se abrió la pantalla de Música: las recomendaciones del Inicio se ponen al día en segundo plano (la primera vez desde que
+     * se abrió AIO siempre; después, si pasó un rato o si escuchaste o buscaste otra cosa). Mientras la ves no cambian solas.
+     */
+    fun alAbrirMusica() = Unit
+
     /** «Tu biblioteca» (la columna de la izquierda); [filtro] null: todo. */
     @Composable fun vistaBiblioteca(filtro: FiltroBiblioteca? = null): VistaBibliotecaMusica
 

@@ -84,7 +84,6 @@ import com.aio.entrada.Aparato
 import com.aio.entrada.LocalDespachador
 import com.aio.entrada.marcarCampoDeTexto
 import com.aio.juegos.CampoTexto
-import com.aio.shell.AltoBarraAjustes
 import com.aio.shell.BarraBotones
 import com.aio.shell.BotonesDe
 import com.aio.shell.GlifoBoton
@@ -169,7 +168,7 @@ fun PantallaAjustes(nav: NavegacionAjustes, modifier: Modifier = Modifier, solta
 /** La barra de abajo (aparte: cambia con cada movimiento y lo demás no). */
 @Composable
 private fun Barra(nav: NavegacionAjustes) = BarraBotones(
-    pistasDe(nav, com.aio.shell.conTeclas()), alto = AltoBarraAjustes, linea = true, relleno = PaddingValues(horizontal = 64.n),
+    pistasDe(nav, com.aio.shell.conTeclas()), linea = true,
 )
 
 /** Lo que dice la barra de abajo según lo enfocado. */

@@ -106,8 +106,8 @@ fun AppAio(
     // la biblioteca de juegos y sus descargas (en las pruebas, en una carpeta temporal y sin buscar en las tiendas)
     val motores = remember { estado.motoresDePrueba ?: MotoresJuegos.crear(estado.persistir) }
     DisposableEffect(motores) { motores.iniciar(); onDispose { motores.detener() } }
-    // sonidos al navegar: «Cristal», con el volumen de Configuración › Juegos; si la carpeta de sonidos tiene mover,
-    // elegir o atras (.wav u .ogg), suenan esos
+    // el clic al navegar, con el volumen de Configuración; si la carpeta de sonidos tiene mover, elegir o atras (.wav u .ogg),
+    // suenan esos
     DisposableEffect(motores) {
         if (estado.persistir) com.aio.ui.SonidosNavegacion.ajustes = {
             com.aio.ui.SonidosNavegacion.Ajustes(volumen = motores.preferencias.sonidosVolumen, misArchivos = motores.carpetaSonidos.toFile())
@@ -154,13 +154,23 @@ fun AppAio(
     }
     // lo que recuerda el reproductor de Cine y Nuvio no tiene (cine-reproductor.json)
     val preferenciasReproductor = remember { com.aio.cine.reproductor.PreferenciasReproductor(if (estado.persistir) com.aio.datos.Rutas.archivo("cine-reproductor.json") else null) }
-    // el tráiler del Inicio de Cine se calla si suena tu música, si hay una película en la ventanita o si AIO no está al frente
-    val volumenTrailer = remember(cine, musica, preferenciasReproductor) {
-        {
+    // el tráiler del Inicio de Cine se calla si suena tu música o si AIO no está al frente; con una película corriendo en la
+    // ventanita ni se reproduce. Si pides su sonido en la tarjeta, tu música se pausa mientras tanto
+    val sonidoTrailer = remember(musica, preferenciasReproductor, reglas) {
+        fun nivel(aunque: Boolean): Int {
             val d = preferenciasReproductor.datos
-            if (!d.sonidoTrailers || musica?.ahora?.sonando == true || cine?.enImagenEnImagen == true || !despachador.paraAio()) 0 else d.volumenTrailers
+            val suenaMusica = musica?.ahora?.sonando == true
+            return when {
+                !despachador.paraAio() -> 0
+                // la pusiste a la mitad del tráiler: manda ella
+                aunque -> if (suenaMusica && reglas.enTrailer && "Música" !in reglas.pausadoPorTrailer) 0 else d.volumenTrailers
+                !d.sonidoTrailers || suenaMusica -> 0
+                else -> d.volumenTrailers
+            }
         }
+        com.aio.cine.SonidoTrailerCine({ nivel(false) }, { nivel(true) })
     }
+    LaunchedEffect(preferenciasReproductor.datos.sonidoTrailers) { sonidoTrailer.olvidar() }
     // el tráiler a pantalla completa, de Cine o de un juego: siempre con sonido
     val trailerGrande = remember(reglas, preferenciasReproductor) {
         com.aio.cine.TrailerGrande(
@@ -300,6 +310,10 @@ fun AppAio(
             escalaDeDiseno(with(densidadOriginal) { maxWidth.toPx() }, with(densidadOriginal) { maxHeight.toPx() }),
             if (estado.generales.textoGrande) 1.15f else 1f,
         )
+        val sinLeer = avisos.sinLeer > 0
+        val familia = control.familiaDeBotones()
+        androidx.compose.runtime.SideEffect { com.aio.ui.GlifosBotones.actual = familia }
+        val menuInicio = remember(sinLeer) { com.aio.shell.MenuInicio(sinLeer) { estado.abrirMenuLateral() } }
         CompositionLocalProvider(
             LocalDensity provides escala,
             LocalAioTema provides AioTema(estado.acento),
@@ -308,14 +322,14 @@ fun AppAio(
             com.aio.avisos.LocalAvisos provides avisos,
             com.aio.actualizar.LocalActualizador provides actualizador,
             LocalCerrarAio provides cerrarParaActualizar(alCerrarAio),
-            // las filas de pistas pegadas a la izquierda dejan lugar al acceso al menú lateral
-            com.aio.shell.LocalReservaMenu provides com.aio.shell.ReservaAccesoMenu,
+            // la indicación del menú de inicio en todas las pantallas (menos donde no se puede abrir)
+            com.aio.shell.LocalMenuInicio provides menuInicio.takeIf { !estado.asistente && reproduccion == null },
             com.aio.entrada.LocalControlesAio provides control,
             com.aio.teclado.LocalTeclado provides teclado,
-            com.aio.ui.GlifosBotones.Local provides control.familiaDeBotones(),
+            com.aio.ui.GlifosBotones.Local provides familia,
             com.aio.cine.calendario.LocalHora24 provides com.aio.sistema.Hora.en24(formatoHora),
             com.aio.cine.LocalVistaPreviaCine provides estado.generales.cineVistaPrevia,
-            com.aio.cine.LocalVolumenTrailer provides volumenTrailer,
+            com.aio.cine.LocalSonidoTrailer provides sonidoTrailer,
             LocalTrailersJuegos provides trailersJuegos,
             com.aio.cine.LocalTrailerGrande provides trailerGrande,
             LocalPausadoPorTrailer provides { reglas.pausadoPorTrailer },
@@ -363,19 +377,7 @@ fun AppAio(
                     // el mini reproductor de Música: arriba a la derecha de toda la app (asomado, o desplegado con L3 o M)
                     if (musica != null) MiniDeToda(estado, musica, estadoMusica, estadoCine, juegos, despachador, control, reglas)
                     BarraVolumen(volumen, estadoMusica, Modifier.align(Alignment.TopEnd))
-                    // encima de todo: el acceso al menú lateral y el menú lateral (con las notificaciones)
-                    // el acceso de abajo a la izquierda (no sobre una película a pantalla completa ni sobre la animación de un juego)
-                    val viendoCine = estado.encima == Encima.Nada && estado.seccion == Seccion.Cine && estadoCine.arriba is com.aio.cine.PantallaCine.Reproductor
-                    if (!estado.menuPrincipal && !viendoCine && juegos.iniciandoConStart == null) {
-                        com.aio.shell.AccesoMenu(
-                            control.familiaDeBotones(), conTeclado = despachador.aparato == com.aio.entrada.Aparato.Teclado,
-                            sinLeer = avisos.sinLeer > 0,
-                            modifier = Modifier.align(Alignment.BottomStart),
-                            comoCine = estado.encima == Encima.Nada && estado.seccion == Seccion.Cine,
-                            alto = altoDeLaBarra(estado, juegos),
-                            alAbrir = { estado.abrirMenuLateral() },
-                        )
-                    }
+                    // encima de todo: el menú lateral (con las notificaciones)
                     if (estado.menuPrincipal) MenuPrincipalVivo(
                         estado, motores, juegos, avisos, hayMusica = musica != null, hayCine = cine != null,
                         sistema = sistemaMenu, estadoSistema = sistema,
@@ -417,16 +419,6 @@ private fun androidx.compose.foundation.layout.BoxScope.MiniDeToda(
     }
     if (!seAsomaElMini(estado, estadoMusica, estadoCine, juegos)) return
     com.aio.musica.EtiquetaMini(musica, Modifier.align(Alignment.TopEnd)) { estadoMusica.abrirMini(true) }
-}
-
-/** El alto de la barra de botones de lo que se ve: el acceso al menú queda centrado en ella. */
-private fun altoDeLaBarra(estado: EstadoAio, juegos: EstadoJuegos): androidx.compose.ui.unit.Dp = when {
-    estado.encima == Encima.Configuracion -> com.aio.shell.AltoBarraAjustes
-    juegos.ficha != null -> com.aio.juegos.AltoBarraPagina
-    juegos.fuentesDe != null -> com.aio.shell.AltoBarraBotones
-    juegos.descarga != null -> com.aio.juegos.AltoBarraPagina
-    estado.encima == Encima.Nada && estado.seccion == Seccion.Juegos && juegos.pestana == PestanaJuegos.Descubrir -> com.aio.juegos.AltoBarraDescubrir
-    else -> com.aio.shell.AltoBarraBotones
 }
 
 /** ¿Va la etiqueta del mini reproductor? (si además hay una canción cargada). */
@@ -512,12 +504,15 @@ private fun PantallaAnimacionInicio(estado: EstadoAio, motores: MotoresJuegos) {
     }
     val p = motores.preferencias
     CompositionLocalProvider(LocalMapaEnfoque provides mapa) {
-        com.aio.juegos.PaginaAnimacionInicio(
-            elegida = p.animacionInicio,
-            modifier = Modifier.fillMaxSize(),
-            volumen = p.sonidosVolumen / 100f,
-            alElegir = { p.animacionInicio = it },
-        )
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+            com.aio.juegos.PaginaAnimacionInicio(
+                elegida = p.animacionInicio,
+                modifier = Modifier.weight(1f),
+                volumen = p.sonidosVolumen / 100f,
+                alElegir = { p.animacionInicio = it },
+            )
+            com.aio.shell.BarraBotones(listOf(com.aio.shell.Pista("↑ ↓ ← →", "Moverse"), com.aio.shell.Pista("A", "Elegir"), com.aio.shell.Pista("B", "Regresar")))
+        }
     }
 }
 

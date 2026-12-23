@@ -6,29 +6,45 @@ import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioInputStream
 import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.Clip
-import kotlin.math.PI
-import kotlin.math.exp
-import kotlin.math.sin
 
 /**
- * Los sonidos al navegar, los mismos en toda AIO (los que estrenó Cine): al mover el enfoque, un clic corto y agudo
- * («Cristal»); al elegir (A) y al regresar (B), dos más suaves y graves, para que lo que se oiga sea el clic al moverse,
- * como en la app de Apple TV. Están hechos aquí mismo; si la carpeta Sonidos tiene mover, elegir o atras (en .wav u .ogg),
- * suenan esos. El volumen es el de Configuración.
+ * El sonido de AIO al navegar: un clic seco de 50 ms, el mismo en toda la app (al mover el enfoque, al elegir y al regresar, y
+ * también en el reproductor de Cine y en lo que dibuja Nuvio). Es `aio/sonidos/navegar.wav`, sacado de la grabación del usuario.
+ * Si la carpeta Sonidos tiene mover, elegir o atras (en .wav u .ogg), suenan esos. El volumen es el de Configuración.
+ *
+ * Está cargado en memoria y suena desde su propio hilo: nunca detiene la interfaz. Al moverse rápido suena a lo más un clic
+ * cada [CadaMs] ms; los de más se pierden en lugar de amontonarse.
  */
 object SonidosNavegacion {
-    enum class Momento(val archivo: String, val tono: Double, val suave: Boolean = false) {
-        Mover("mover", 1.0), Elegir("elegir", 1.0, suave = true), Atras("atras", 0.75, suave = true),
-    }
+    enum class Momento(val archivo: String) { Mover("mover"), Elegir("elegir"), Atras("atras") }
 
     /** Lo que decide qué suena (lo pone la app; null: no suena nada, como en las pruebas). */
     class Ajustes(val volumen: Int, val misArchivos: File?)
 
     @Volatile var ajustes: (() -> Ajustes)? = null
 
-    private const val Muestras = 44_100f
-    private val formato = AudioFormat(Muestras, 16, 1, true, false)
-    private val clips = HashMap<String, Clip>()
+    /** El clic de fábrica, dentro de la app. */
+    internal const val Recurso = "/aio/sonidos/navegar.wav"
+    internal const val CadaMs = 40L
+    /** Cuántas copias de cada sonido se tienen abiertas: a un clic cada 40 ms, el anterior siempre termina sin cortarse. */
+    private const val Copias = 3
+
+    /** Un sonido ya abierto, en varias copias que se turnan. */
+    private class Voces(val clips: List<Clip>) {
+        private var turno = 0
+        fun sonar() {
+            val c = clips[turno]
+            turno = (turno + 1) % clips.size
+            // detenerlo y vaciarlo antes de volver al principio: si no, en Windows a veces no vuelve a sonar
+            c.stop()
+            c.flush()
+            c.framePosition = 0
+            c.start()
+        }
+        fun cerrar() = clips.forEach { it.close() }
+    }
+
+    private val voces = LinkedHashMap<String, Voces>()
     private val hilo = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "sonidos-navegacion").apply { isDaemon = true } }
 
     fun mover() = sonar(Momento.Mover)
@@ -42,6 +58,16 @@ object SonidosNavegacion {
     @Volatile var ultimo: Momento? = null
         private set
 
+    /** Deja pasar un clic cada [CadaMs] ms. */
+    internal class Ritmo(private val cadaMs: Long = CadaMs) {
+        private val anterior = java.util.concurrent.atomic.AtomicLong(Long.MIN_VALUE)
+        fun toca(ahoraMs: Long): Boolean {
+            val a = anterior.get()
+            return (a == Long.MIN_VALUE || ahoraMs - a >= cadaMs) && anterior.compareAndSet(a, ahoraMs)
+        }
+    }
+    private val ritmo = Ritmo()
+
     /**
      * Deja abiertos los sonidos con el volumen de ahora (lo llama la app al arrancar): el primer movimiento suena
      * al momento, sin esperar a que Windows abra la salida de audio.
@@ -49,40 +75,40 @@ object SonidosNavegacion {
     fun precargar() {
         val a = runCatching { ajustes?.invoke() }.getOrNull() ?: return
         if (a.volumen <= 0) return
-        hilo.execute { Momento.entries.forEach { m -> runCatching { clipDe(m, a) } } }
+        hilo.execute { Momento.entries.forEach { m -> runCatching { vocesDe(m, a) } } }
     }
 
-    private fun clipDe(m: Momento, a: Ajustes): Clip {
+    private fun vocesDe(m: Momento, a: Ajustes): Voces {
         val propio = a.misArchivos?.let { dir -> listOf("wav", "ogg").map { File(dir, "${m.archivo}.$it") }.firstOrNull { it.isFile } }
-        val clave = if (propio != null) "archivo:${propio.absolutePath}:${propio.lastModified()}:${a.volumen}" else "cristal:${m.name}:${a.volumen}"
-        val clip = clips.getOrPut(clave) {
-            val audio = if (propio != null) leerArchivo(propio, a.volumen)
-            else Audio(formato, if (m.suave) suave(m.tono, a.volumen) else cristal(m.tono, a.volumen))
+        val clave = if (propio != null) "archivo:${propio.absolutePath}:${propio.lastModified()}:${a.volumen}" else "navegar:${a.volumen}"
+        voces[clave]?.let { return it }
+        val audio = if (propio != null) leerArchivo(propio, a.volumen) else deFabrica(a.volumen)
+        val nuevas = Voces(List(Copias) {
             AudioSystem.getClip().apply {
                 open(AudioInputStream(ByteArrayInputStream(audio.pcm), audio.formato, audio.pcm.size.toLong() / audio.formato.frameSize))
             }
-        }
-        if (clips.size > 24) clips.entries.firstOrNull { it.key != clave }?.let { (k, c) -> c.close(); clips.remove(k) }
-        return clip
+        })
+        voces[clave] = nuevas
+        // al cambiar el volumen quedan los de antes
+        while (voces.size > 6) { val vieja = voces.keys.first(); voces.remove(vieja)?.cerrar() }
+        return nuevas
     }
 
     private fun sonar(m: Momento) {
         pedidos++
         ultimo = m
         val a = runCatching { ajustes?.invoke() }.getOrNull() ?: return
-        if (a.volumen <= 0) return
-        hilo.execute {
-            runCatching {
-                val clip = clipDe(m, a)
-                // detenerlo y vaciarlo antes de volver al principio: si no, en Windows a veces no vuelve a sonar al
-                // moverse rápido (el clip anterior sigue «terminando»)
-                clip.stop()
-                clip.flush()
-                clip.framePosition = 0
-                clip.start()
-            }
-        }
+        if (a.volumen <= 0 || !ritmo.toca(System.nanoTime() / 1_000_000)) return
+        hilo.execute { runCatching { vocesDe(m, a).sonar() } }
     }
+
+    private val original: Audio by lazy {
+        AudioSystem.getAudioInputStream(ByteArrayInputStream(SonidosNavegacion::class.java.getResourceAsStream(Recurso)!!.use { it.readBytes() }))
+            .use { Audio(it.format, it.readAllBytes()) }
+    }
+
+    /** El clic de AIO al volumen [volumen]. */
+    internal fun deFabrica(volumen: Int): Audio = Audio(original.formato, conVolumen(original.pcm, volumen / 100.0))
 
     /** Sonido ya leído: su formato (PCM de 16 bits) y sus muestras. */
     internal class Audio(val formato: AudioFormat, val pcm: ByteArray)
@@ -115,28 +141,6 @@ object SonidosNavegacion {
             i += 2
         }
         return salida
-    }
-
-    /** «Cristal»: dos tonos agudos que se apagan rápido (16 bits, mono). 3 ms de entrada y salida suaves (sin chasquidos). */
-    internal fun cristal(tono: Double, volumen: Int): ByteArray = sintetizar(0.12, 0.003, volumen, 0.5) { t ->
-        (0.7 * sin(2 * PI * 1760.0 * tono * t) + 0.3 * sin(2 * PI * 2640.0 * tono * t)) * exp(-t * 38)
-    }
-
-    /** El de elegir y regresar: un tono grave y redondo, a la mitad de fuerza y con la entrada más lenta. */
-    internal fun suave(tono: Double, volumen: Int): ByteArray = sintetizar(0.11, 0.008, volumen, 0.26) { t ->
-        (0.85 * sin(2 * PI * 740.0 * tono * t) + 0.15 * sin(2 * PI * 1110.0 * tono * t)) * exp(-t * 30)
-    }
-
-    /** [onda] por [segundos] s (16 bits, mono), con [borde] s de entrada y salida suaves y a [fuerza] del máximo. */
-    private inline fun sintetizar(segundos: Double, borde: Double, volumen: Int, fuerza: Double, onda: (Double) -> Double): ByteArray {
-        val n = (segundos * Muestras).toInt()
-        val b = ByteArray(n * 2)
-        for (i in 0 until n) {
-            val t = i / Muestras.toDouble()
-            val s = (onda(t) * minOf(1.0, t / borde, (segundos - t) / borde) * (volumen / 100.0) * fuerza * 32767).toInt().coerceIn(-32768, 32767)
-            b[2 * i] = (s and 0xFF).toByte(); b[2 * i + 1] = (s shr 8).toByte()
-        }
-        return b
     }
 }
 

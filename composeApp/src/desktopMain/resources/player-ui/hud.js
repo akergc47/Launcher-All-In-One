@@ -29,6 +29,8 @@ const Hud = (() => {
     subtitulos: { nombre: "Subtítulos", icono: "subtitulos", hay: () => true, hacer: () => Paneles.abrirMenu("subtitulos") },
     audio: { nombre: "Audio", icono: "audio", hay: () => true, hacer: () => Paneles.abrirMenu("audio") },
     velocidad: { nombre: "Velocidad", icono: "velocidad", hay: () => true, hacer: () => Paneles.abrirMenu("velocidad") },
+    ls: { get nombre() { const l = AIO.aio.lossless || {}; return l.abriendo ? "Abriendo Lossless Scaling…" : l.disponible === "no" ? "Lossless Scaling no está instalado" : l.activo ? "Desactivar Lossless Scaling" : l.disponible === "cerrado" ? "Abrir y activar Lossless Scaling" : "Activar Lossless Scaling"; }, icono: "ls", hay: () => !!AIO.aio.lossless, clase: () => { const l = AIO.aio.lossless || {}; return l.abriendo ? "abriendo" : l.activo ? "activo" : l.disponible === "no" ? "no-disponible" : ""; }, hacer: () => enviar("aioLossless") },
+    cast: { nombre: "Enviar a pantalla", icono: "cast", clase: () => PanelPantallas.fase !== "apagado" ? "activo" : "", hay: () => !!AIO.aio.cast, hacer: () => PanelPantallas.abrir() },
     mas: { nombre: "Ajustes", icono: "mas", hay: () => true, hacer: () => PanelAjustes.abrir() },
   };
   const orden = () => [...ajustes().botones.filter(b => b !== "mas" && Botones[b] && Botones[b].hay()), "mas"];
@@ -201,7 +203,7 @@ const Hud = (() => {
     partes.titulo.textContent = estado.title || "";
     partes.sub.textContent = ep; partes.sub.hidden = !ep;
     const l = orden();
-    if (pintar(partes.botones, l.map(b => `<button type="button" tabindex="-1" data-f="${b}" title="${Botones[b].nombre}" aria-label="${Botones[b].nombre}">${icono(Botones[b].icono)}</button>`).join("")) && Botones[foco] && !l.includes(foco)) foco = "barra";
+    if (pintar(partes.botones, l.map(b => `<button type="button" tabindex="-1" data-f="${b}" class="${(Botones[b].clase || (() => ""))()}" title="${Botones[b].nombre}" aria-label="${Botones[b].nombre}">${icono(Botones[b].icono)}</button>`).join("")) && Botones[foco] && !l.includes(foco)) foco = "barra";
     pintarFoco();
   };
 

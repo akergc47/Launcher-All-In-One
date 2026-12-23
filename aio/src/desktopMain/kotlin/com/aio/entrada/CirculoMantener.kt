@@ -39,7 +39,7 @@ import com.aio.ui.texto
  * medidas encima del video (la ventana nativa del video tapa lo que dibuja Compose).
  */
 object MedidasCirculo {
-    /** Distancia al borde de abajo y al de la derecha, en dp (la misma del video de inicio). */
+    /** Distancia al borde de la derecha, en dp (la misma del video de inicio). Abajo quedan las indicaciones de botones. */
     const val Borde = 20
     /** Diámetro del círculo, en dp. */
     const val Diametro = 44
@@ -57,7 +57,7 @@ object MedidasCirculo {
 @Composable
 fun CirculoMantener(m: Mantenido, progreso: Float, modifier: Modifier = Modifier, margenDerecho: Dp = 0.dp) {
     val acento = LocalAioTema.current.acento
-    Box(modifier.fillMaxSize().padding(end = MedidasCirculo.Borde.dp + margenDerecho, bottom = MedidasCirculo.Borde.dp), contentAlignment = Alignment.BottomEnd) {
+    Box(modifier.fillMaxSize().padding(end = MedidasCirculo.Borde.dp + margenDerecho, bottom = com.aio.shell.AltoBarraBotones + 8.dp), contentAlignment = Alignment.BottomEnd) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(MedidasCirculo.Diametro.dp).clip(CircleShape).background(Color.Black.copy(alpha = MedidasCirculo.FondoAlfa)), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.size((MedidasCirculo.Diametro - 2 * 5).dp)) {

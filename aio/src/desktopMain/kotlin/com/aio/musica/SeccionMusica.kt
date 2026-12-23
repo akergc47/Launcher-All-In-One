@@ -75,8 +75,15 @@ fun SeccionMusica(
             if (inicial) enfocado = enfoqueInicial
             // ←/→ en el reproductor de abajo se quedan en él (detrás hay contenido desplazado a la misma altura)
             permite = { desde, b, hacia ->
-                !(desde.toString().startsWith("rep:") && (b == Boton.Izquierda || b == Boton.Derecha)) || hacia.toString().startsWith("rep:")
+                val d = desde.toString(); val h = hacia.toString()
+                when {
+                    d.startsWith("rep:") && (b == Boton.Izquierda || b == Boton.Derecha) -> h.startsWith("rep:")
+                    // ↓ en la barra lateral recorre la barra y termina en el reproductor, no en lo que está por desplazar a su derecha
+                    d.startsWith("lado:") && b == Boton.Abajo -> h.startsWith("lado:") || h == ClaveCampoMusica || h.startsWith("rep:")
+                    else -> true
+                }
             }
+            fijoAbajo = { it.toString().startsWith("rep:") }
         }
     }
     val objetivos = remember(mapa) { HashMap<Any, ObjetivoMenu>() }
@@ -89,6 +96,8 @@ fun SeccionMusica(
         estado.menuCrear || estado.filtrar != null || estado.reproduciendo
 
     AnotarMapa(estado, mapa)
+    // las recomendaciones del Inicio se ponen al día al abrir Música (y al volver a abrirla)
+    LaunchedEffect(motor) { motor.alAbrirMusica() }
     // al llegar a otra pantalla: el enfoque vuelve a donde estaba (al regresar) o, con el control, a su primer control
     LaunchedEffect(vista) {
         withFrameNanos { }

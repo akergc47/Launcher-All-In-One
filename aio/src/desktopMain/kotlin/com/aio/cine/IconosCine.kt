@@ -59,6 +59,14 @@ internal object IconosCine {
         }
     }
 
+    /** La bocina tachada. */
+    val SinSonido: ImageVector by lazy {
+        icono("cine-sin-sonido") {
+            trazo("M11 5L6 9H2v6h4l5 4V5z", relleno = false, linea = true)
+            trazo("M16 9.5l5 5M21 9.5l-5 5", relleno = false, linea = true)
+        }
+    }
+
     /** La flecha hacia abajo de los menús. */
     val Desplegar: ImageVector by lazy { icono("cine-desplegar") { trazo("M6 9l6 6 6-6", relleno = false, linea = true) } }
 

@@ -32,7 +32,13 @@ import com.aio.musica.DestinoMusica
 import com.aio.musica.EstadoMusica
 import com.aio.musica.EstiloMusica
 import com.aio.prueba.enHiloUi
+import com.aio.shell.CentroLeyendas
+import com.aio.shell.MarcaLeyendas
+import com.aio.shell.MargenLeyendas
 import com.aio.shell.Seccion
+import com.aio.ui.LocalRegistroMedidas
+import com.aio.ui.RegistroMedidas
+import androidx.compose.runtime.CompositionLocalProvider
 import com.aio.ui.SonidosNavegacion
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -54,9 +60,11 @@ class TecladoEnTodaLaAppTest {
 
     private class Prueba(
         val e: ImageComposeScene, val d: Despachador, val estado: EstadoAio, val juegos: EstadoJuegos, val cine: EstadoCine, val motorCine: MotorCineMuestra,
-        val musica: MotorMusicaMuestra, val estadoMusica: EstadoMusica, val motores: MotoresJuegos, val focos: () -> FocusManager,
+        val musica: MotorMusicaMuestra, val estadoMusica: EstadoMusica, val motores: MotoresJuegos, val registro: RegistroMedidas, val focos: () -> FocusManager,
     ) {
         var t = 0L
+        val vistas = mutableListOf<String>()
+
         fun cuadros(n: Int = 3) = repeat(n) { t += 16_666_667L; e.render(t).close() }
         fun tecla(k: Key) {
             e.sendKeyEvent(KeyEvent(k, KeyEventType.KeyDown)); e.sendKeyEvent(KeyEvent(k, KeyEventType.KeyUp)); cuadros()
@@ -101,7 +109,27 @@ class TecladoEnTodaLaAppTest {
             cuadros()
         }
 
+        /**
+         * Las indicaciones de botones, en el mismo lugar en todas las pantallas: abajo a la derecha. También las de lo que quede
+         * detrás (un panel, el menú lateral): así ninguna se asoma en otra parte. Y siempre está la del menú de inicio.
+         */
+        fun leyendasEnSuLugar(pantalla: String) {
+            val l = registro.todas().filter { it.tipo == "caja" && it.valor == MarcaLeyendas && it.ancho > 1f }
+            assertTrue(l.isNotEmpty(), "$pantalla: sin indicaciones de botones")
+            for (m in l) {
+                assertEquals((1440 - MargenLeyendas.value) * Escala, m.x + m.ancho, 1.5f, "$pantalla: dónde terminan")
+                assertEquals((810 - CentroLeyendas.value) * Escala, m.y + m.alto / 2, 1.5f, "$pantalla: a qué altura van")
+                assertTrue(m.x >= 0, "$pantalla: se salen por la izquierda")
+            }
+            val textos = registro.todas().filter { it.tipo == "txt" && kotlin.math.abs(it.y + it.alto / 2 - (810 - CentroLeyendas.value) * Escala) < 8 && it.x > 1440 * Escala * 0.3f }.map { it.valor }
+            // el teclado en pantalla tapa todo: ahí el menú no abre
+            assertTrue(d.escribiendo || textos.any { it.contains("Menú inicio") || it == "Cerrar menú" }, "$pantalla: falta el menú de inicio en $textos")
+            vistas += pantalla
+        }
+
         fun revisar(pantalla: String, conMovimiento: Boolean = true, abrir: Prueba.() -> Unit) {
+            limpiar(); abrir(); cuadros(6)
+            leyendasEnSuLugar(pantalla)
             // 1: se llegó con el teclado. 2: nadie tiene el foco (lo tocado con el mouse se quitó). 3: lo tiene otro control
             for (como in listOf("tal cual", "sin foco", "con el foco en otro control")) {
                 limpiar()
@@ -125,14 +153,15 @@ class TecladoEnTodaLaAppTest {
         val musica = MotorMusicaMuestra().apply { cambiarAjustes { it.copy(estilo = estilo) } }
         val estadoMusica = EstadoMusica(); val d = Despachador()
         var focos: FocusManager? = null
+        val registro = RegistroMedidas()
         val e = ImageComposeScene((1440 * Escala).toInt(), (810 * Escala).toInt(), Density(1f)) {
             focos = LocalFocusManager.current
-            AppAio(
+            CompositionLocalProvider(LocalRegistroMedidas provides registro) { AppAio(
                 cine = motorCine, abrirEnlace = {}, estado = estado, juegos = juegos, estadoCine = cine, musica = musica, estadoMusica = estadoMusica, despachador = d,
-            )
+            ) }
         }
         try {
-            Prueba(e, d, estado, juegos, cine, motorCine, musica, estadoMusica, motores) { focos!! }.run {
+            Prueba(e, d, estado, juegos, cine, motorCine, musica, estadoMusica, motores, registro) { focos!! }.run {
                 cuadros()
                 if (conJuegos) {
                     var i = 0
@@ -237,8 +266,9 @@ class TecladoEnTodaLaAppTest {
     }
 
     @Test fun enterEligeLoEnfocadoYNoLoQueSeTocoConElMouse() = probar {
-        // un clic en «≡ Menú» le da el foco de Compose a ese texto; Enter no debe volver a tocarlo
-        clic(48f, 789f)
+        // un clic en «≡ Menú inicio» le da el foco de Compose a ese texto; Enter no debe volver a tocarlo
+        val menu = registro.todas().first { it.tipo == "txt" && it.valor == "Menú inicio" }
+        clic((menu.x + menu.ancho / 2) / Escala, (menu.y + menu.alto / 2) / Escala)
         assertTrue(estado.menuPrincipal)
         tecla(Key.Escape)
         assertFalse(estado.menuPrincipal)

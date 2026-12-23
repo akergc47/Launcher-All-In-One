@@ -16,7 +16,8 @@ data class ArtistaRef(val nombre: String, val id: String? = null)
 enum class EstadoDescarga { No, EnCola, Bajando, Descargada, Error }
 
 /**
- * Una canción. [id] es único en AIO: «yt:<videoId>» (YouTube Music) o «pc:<ruta>» (un archivo de tu PC).
+ * Una canción. [id] es único en AIO: «yt:<videoId>» (YouTube Music), «pc:<ruta>» (un archivo de tu PC) o, si salió de las
+ * recomendaciones, «am:<id>» (Apple Music) y «dz:<id>» (Deezer): esas se buscan en YouTube Music al ponerlas ([video]).
  * [portada]: dirección (https://…) o ruta de archivo; null si no hay. [color]: ARGB para el fondo cuando no hay portada
  * (lo pone la muestra; el motor real lo deja en null y la pantalla saca uno estable del id).
  */
@@ -36,9 +37,13 @@ data class CancionMusica(
     val anio: String? = null,
     val genero: String? = null,
     val color: Long? = null,
+    /** El video de YouTube Music de una canción de las recomendaciones; null: todavía no se busca. */
+    val video: String? = null,
     /** Cuánto lleva la descarga (0..100); solo cuenta con [EstadoDescarga.Bajando]. */
     val progreso: Int = 0,
 ) {
+    /** Su id en YouTube Music; null: es de tu PC o todavía no se busca. */
+    val videoId: String? get() = if (id.startsWith("yt:")) id.removePrefix("yt:") else video
     /** «Los Satélites, Mar Azul». */
     val artista: String get() = artistas.joinToString(", ") { it.nombre }
     val descargada: Boolean get() = descarga == EstadoDescarga.Descargada || origen == OrigenCancion.MiPc
@@ -107,6 +112,9 @@ enum class FiltroBiblioteca(val titulo: String) {
 /** «Tu biblioteca»: Me gusta, Descargas, tus playlists, álbumes y artistas guardados, En mi PC. */
 data class VistaBibliotecaMusica(val tarjetas: List<TarjetaMusica>)
 
+/** Una fila de recomendaciones del principio de Música. [detalle]: de dónde sale («Lo más escuchado en México · Apple Music»). */
+data class EstanteMusica(val clave: String, val titulo: String, val detalle: String, val canciones: List<CancionMusica>)
+
 /**
  * El Inicio de Música: «Buenas noches» con los accesos rápidos, «Hecho para ti» (mixes de tus artistas),
  * «Escuchado recientemente», y en Big Picture «Sigue escuchando» y «Tus artistas».
@@ -119,6 +127,12 @@ data class VistaInicioMusica(
     val recientes: List<TarjetaMusica>,
     val sigueEscuchando: List<TarjetaMusica>,
     val tusArtistas: List<TarjetaMusica>,
+    /** Las recomendaciones, siempre hasta arriba: cambian con lo que escuchas y buscas al volver a abrir Música. */
+    val estantes: List<EstanteMusica> = emptyList(),
+    /** Se están poniendo al día. */
+    val actualizando: Boolean = false,
+    /** Por qué no son de ahora («Sin internet · son las de hace 3 h»); null: están al día. */
+    val avisoEstantes: String? = null,
     /** Sin nada escuchado ni guardado aún (la pantalla invita a buscar). */
     val vacio: Boolean = false,
 )

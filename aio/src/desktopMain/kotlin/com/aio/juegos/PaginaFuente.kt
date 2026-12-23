@@ -167,7 +167,7 @@ internal fun PaginaFuente(
         if (d.id.isNotEmpty()) CuadroMiniTrailer(d, trailers, Modifier.align(Alignment.TopEnd).padding(end = 84.tv, top = 130.tv), acciones.alPantallaCompleta, acciones.alTrailer)
         pausado?.let { AvisoPausado(it, Modifier.align(Alignment.TopEnd).padding(top = 48.tv, end = 84.tv)) }
         val mapa = LocalMapaEnfoque.current
-        BarraPagina(listOfNotNull(PistaMoverse, Pista("A", queHaceA(mapa?.enfocado as? String)), Pista("X", "Fuentes"), Pista("Vista", "Tráiler completo").takeIf { trailers != null && trailers.clave == d.id }, Pista("≡", "Menú inicio"), Pista("B", "Descubrir")), Modifier.align(Alignment.BottomEnd))
+        BarraPagina(listOfNotNull(PistaMoverse, Pista("A", queHaceA(mapa?.enfocado as? String)), Pista("X", "Fuentes"), Pista("Vista", "Tráiler completo").takeIf { trailers != null && trailers.clave == d.id }, Pista("B", "Descubrir")), Modifier.align(Alignment.BottomEnd))
         if (estado.panel != PanelFuente.Ninguno) CompositionLocalProvider(LocalMapaEnfoque provides mapaPanel) {
             when (estado.panel) {
                 PanelFuente.Acerca -> PanelLateral("De qué trata", d.nombre) { Texto(d.acerca.orEmpty(), texto(20.tvsp, color = Color(0xFFE6E9F0), interlineado = 31.tvsp), Modifier.verticalScroll(LocalDesplazarAcerca.current ?: rememberScrollState())) }
@@ -200,7 +200,7 @@ private fun queHaceA(clave: String?): String = when {
 /** Los botones abajo a la derecha, como en el diseño V. */
 @Composable
 internal fun BarraPagina(pistas: List<Pista>, modifier: Modifier = Modifier) =
-    BarraBotones(pistas, modifier, llenar = true, alto = AltoBarraPagina, relleno = PaddingValues(start = 200.tv, end = 64.tv), justificar = Justificar.Fin, separacion = 28.tv, reservarMenu = false, conRaton = true)
+    BarraBotones(pistas, modifier, alto = AltoBarraPagina, conRaton = true)
 
 /** El arte del juego de lado a lado, oscurecido hacia la izquierda y hacia abajo. [medio] y [derecha]: cuánto queda al 66 % y al final. */
 @Composable
@@ -287,7 +287,7 @@ private fun PanelLateral(titulo: String, detalle: String, contenido: @Composable
             Box(Modifier.weight(1f).fillMaxWidth()) { contenido() }
             BarraBotones(
                 if (LocalDesplazarAcerca.current != null) listOf(Pista("↑ ↓", "Leer"), Pista("B", "Cerrar")) else listOf(Pista("↑ ↓", "Moverse"), Pista("A", "Elegir"), Pista("B", "Cerrar")),
-                alto = AltoBarraPagina, relleno = PaddingValues(0.dp), separacion = 28.tv, reservarMenu = false,
+                margen = com.aio.shell.MargenLeyendas - 40.tv,
             )
         }
     }
@@ -351,8 +351,7 @@ internal fun VisorCapturas(capturas: List<CapturaJuego>, i: Int, color: Color, a
             Texto("${i + 1} de ${capturas.size}", texto(20.tvsp, FontWeight.SemiBold), sinCorte = true)
         }
         BarraBotones(
-            listOf(Pista("← →", "Anterior / siguiente"), Pista("B", "Regresar a la página del juego")), Modifier.align(Alignment.BottomStart), alto = AltoBarraPagina,
-            relleno = PaddingValues(horizontal = 64.tv), separacion = 28.tv, conRaton = true,
+            listOf(Pista("← →", "Anterior / siguiente"), Pista("B", "Regresar a la página del juego")), Modifier.align(Alignment.BottomStart), conRaton = true,
         )
     }
 }

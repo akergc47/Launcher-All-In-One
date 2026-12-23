@@ -701,6 +701,9 @@ class MotorCineNuvio : MotorCine {
     override val enImagenEnImagen: Boolean
         get() = com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture.isEnabled
 
+    override val corriendoEnVentanita: Boolean
+        get() = enImagenEnImagen && com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture.controladorAio()?.isPausedForMediaControls() == false
+
     override fun pausarReproduccion(): Boolean {
         val c = com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture.controladorAio() ?: return false
         if (c.isPausedForMediaControls()) return false

@@ -15,6 +15,8 @@ enum class BotonReproductor(val id: String, val nombre: String) {
     Subtitulos("subtitulos", "Subtítulos"),
     Audio("audio", "Audio"),
     Velocidad("velocidad", "Velocidad"),
+    Lossless("ls", "Lossless Scaling"),
+    Pantalla("cast", "Enviar a pantalla"),
     ;
 
     companion object { fun de(id: String): BotonReproductor? = entries.firstOrNull { it.id == id } }

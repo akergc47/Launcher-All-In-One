@@ -185,17 +185,17 @@ private fun CampoBuscarLado(estado: EstadoMusica) {
  * y anillo blanco. [etiqueta]: la línea pequeña de arriba («HECHO PARA TI»).
  */
 @Composable
-private fun TarjetaT(t: TarjetaMusica, clave: String, estado: EstadoMusica, ancho: Dp, redonda: Boolean = t.redonda, etiqueta: String? = null) {
+private fun TarjetaT(t: TarjetaMusica, clave: String, estado: EstadoMusica, ancho: Dp, redonda: Boolean = t.redonda, etiqueta: String? = null, cancion: CancionMusica? = null, alElegir: () -> Unit = { abrirTarjeta(t, estado) }) {
     val p = LocalPaleta.current
     val mapa = LocalMapaEnfoque.current
-    val objetivo = ObjetivoMenu.Lista(t, conEnlace = t.ref.tipo in setOf(TipoColeccion.Album, TipoColeccion.PlaylistInternet))
+    val objetivo = if (cancion != null) ObjetivoMenu.Cancion(cancion) else ObjetivoMenu.Lista(t, conEnlace = t.ref.tipo in setOf(TipoColeccion.Album, TipoColeccion.PlaylistInternet))
     LocalObjetivos.current?.put(clave, objetivo)
     val enfocado = mapa?.enfocado == clave
     val escala by animateFloatAsState(if (enfocado) 1.04f else 1f, label = "tarjeta")
     val radio = if (redonda) ancho / 2 else p.radioPortada
     Column(
         Modifier.width(ancho).zIndex(if (enfocado) 2f else 0f)
-            .accion(clave, radio, anillo = false) { abrirTarjeta(t, estado) }
+            .accion(clave, radio, anillo = false, alElegir = alElegir)
             .clicDerecho { pt -> estado.menu = MenuMusica(objetivo, ancla = pt) },
         horizontalAlignment = if (redonda) Alignment.CenterHorizontally else Alignment.Start,
     ) {
@@ -229,6 +229,19 @@ private fun EstanteT(
             horizontalArrangement = Arrangement.spacedBy(if (redondas) 26.dp else 20.dp),
         ) {
             tarjetas.forEachIndexed { i, t -> TarjetaT(t, "$prefijo:$i:${t.ref.id}", estado, ancho, redondas || t.redonda, etiqueta) }
+        }
+    }
+}
+
+/** Una fila de recomendaciones: cada tarjeta es una canción y A la pone (y siguen las demás de su fila). */
+@Composable
+private fun RecomendacionesT(motor: MotorMusica, estado: EstadoMusica, e: EstanteMusica) {
+    val p = LocalPaleta.current
+    Column(Modifier.fillMaxWidth().padding(top = 24.dp)) {
+        TituloSeccion(e.titulo, Modifier.padding(horizontal = MargenT))
+        if (e.detalle.isNotBlank()) Texto(e.detalle, tm(13, color = p.secundario), Modifier.padding(horizontal = MargenT).padding(top = 3.dp), lineas = 1)
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp).horizontalScroll(rememberScrollState()).padding(horizontal = MargenT, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            e.canciones.forEachIndexed { i, c -> TarjetaT(tarjetaDeCancion(c), claveRecomendada(e, i), estado, 170.dp, cancion = c) { motor.reproducir(e.canciones, i) } }
         }
     }
 }
@@ -315,14 +328,15 @@ private fun FilaCancionT(
 @Composable
 private fun EscucharAhora(motor: MotorMusica, estado: EstadoMusica) {
     val v = motor.vistaInicio()
-    v.hechoParaTi.firstOrNull()?.let { PrimerEnfoque("hecho:0:${it.ref.id}") } ?: v.sigueEscuchando.firstOrNull()?.let { PrimerEnfoque("sigue:0:${it.ref.id}") }
+    v.estantes.firstOrNull()?.let { PrimerEnfoque(claveRecomendada(it, 0)) } ?: v.hechoParaTi.firstOrNull()?.let { PrimerEnfoque("hecho:0:${it.ref.id}") } ?: v.sigueEscuchando.firstOrNull()?.let { PrimerEnfoque("sigue:0:${it.ref.id}") }
     Desplazable(relleno = PaddingValues(bottom = HuecoFlotante)) {
-        TituloPaginaT("Escuchar ahora")
-        if (v.vacio) AvisoVacio("Aún no escuchas nada aquí. Busca una canción o artista, importa una playlist o agrega tus carpetas en Ajustes de Música.") {
+        TituloPaginaT("Escuchar ahora") { EstadoRecomendaciones(v) }
+        v.estantes.forEach { RecomendacionesT(motor, estado, it) }
+        if (v.vacio && v.estantes.isEmpty() && !v.actualizando) AvisoVacio("Aún no escuchas nada aquí. Busca una canción o artista, importa una playlist o agrega tus carpetas en Ajustes de Música.") {
             BotonTextoMusica("Buscar", "vacio:buscar", AioIconos.Buscar, principal = true) { estado.buscar() }
             BotonTextoMusica("Importar playlist", "vacio:importar", AioIconos.Enlace) { estado.importar = "" }
         }
-        EstanteT("Mejores selecciones para ti", v.hechoParaTi, "hecho", estado, ancho = 236.dp, etiqueta = "Hecho para ti") { estado.irA(DestinoMusica.Descubrir) }
+        EstanteT("Mezclas según lo que escuchas", v.hechoParaTi, "hecho", estado, ancho = 236.dp, etiqueta = "Hecho para ti") { estado.irA(DestinoMusica.Descubrir) }
         EstanteT("Escuchado recientemente", v.sigueEscuchando, "sigue", estado) { estado.irA(DestinoMusica.Recientes) }
         EstanteT("Tus artistas", v.tusArtistas, "artista", estado, ancho = 150.dp, redondas = true) { estado.irA(DestinoMusica.Artistas) }
     }

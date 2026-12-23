@@ -226,6 +226,19 @@ internal fun idSonando(motor: MotorMusica): String? {
     return id
 }
 
+/** El nombre de enfoque de una canción recomendada: por su lugar, así el enfoque no se pierde cuando la fila cambia. */
+internal fun claveRecomendada(e: EstanteMusica, i: Int) = "rec:${e.clave}:$i"
+
+/** Una canción, dibujada como las demás tarjetas del Inicio. */
+internal fun tarjetaDeCancion(c: CancionMusica) = TarjetaMusica(RefColeccion(TipoColeccion.Relacionadas, c.id, c.titulo), c.titulo, c.artista, c.portada, descargada = c.descargada, color = c.color)
+
+/** Junto al saludo: que las recomendaciones se están poniendo al día, o que son las de antes porque no hay internet. */
+@Composable
+internal fun EstadoRecomendaciones(v: VistaInicioMusica) {
+    val t = if (v.actualizando) (if (v.estantes.isEmpty()) "Buscando música para ti…" else "Actualizando…") else v.avisoEstantes ?: return
+    Texto(t, tm(13, color = LocalPaleta.current.secundario), sinCorte = true)
+}
+
 /** Abre una tarjeta (lista, álbum, artista, mix) en el centro de Música. */
 internal fun abrirTarjeta(t: TarjetaMusica, estado: EstadoMusica) {
     if (t.ref.tipo == TipoColeccion.Artista) estado.abrirArtista(t.ref.id, t.titulo) else estado.abrirColeccion(t.ref.copy(titulo = t.titulo))

@@ -12,6 +12,9 @@ object GlifosBotones {
     /** El control que se está usando (AppAio lo pone según Configuración › Control › Control y botones). */
     val Local = staticCompositionLocalOf { FamiliaControl.Xbox }
 
+    /** El mismo, para lo que no es Compose (la página del reproductor de Cine). Lo pone AppAio. */
+    @Volatile var actual: FamiliaControl = FamiliaControl.Xbox
+
     private val playStation = mapOf(
         "A" to "✕", "B" to "○", "X" to "□", "Y" to "△", "LB" to "L1", "RB" to "R1", "LT" to "L2", "RT" to "R2",
         "Vista" to "Crear", "View" to "Crear", "Menú" to "Opciones", "Guía" to "PS",

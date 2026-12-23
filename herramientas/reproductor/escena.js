@@ -44,7 +44,8 @@ const Muestra = {
     ],
     aio: {
       pip: true, miniaturas: true,
-      ajustes: { paso: 10, horaFin: true, horaActual: true, vistaPrevia: true, segmentos: true, datosEncima: false, mantenerAcelera: true, gestosMouse: true, estadoCarga: true, recordarAudio: false, porDispositivo: false, botones: ["pip", "episodios", "fuentes", "subtitulos", "audio", "velocidad"] },
+      ajustes: { paso: 10, horaFin: true, horaActual: true, vistaPrevia: true, segmentos: true, datosEncima: false, mantenerAcelera: true, gestosMouse: true, estadoCarga: true, recordarAudio: false, porDispositivo: false, botones: ["pip", "episodios", "fuentes", "subtitulos", "audio", "velocidad", "ls", "cast"] },
+      cast: true, lossless: { activo: false, abriendo: false, disponible: "abierto" }, glifos: {},
       aspecto: 0, retardo: 0, ganancia: 0, suave: false, dialogo: 0, salidas: ["Predeterminada del sistema", "Altavoces (Realtek)", "Audífonos (WH-1000XM5)"], salida: 0, estilos: [["transparente", "Fondo transparente"], ["contorno", "Contorno negro"], ["caja", "Caja negra"]].map(([id, nombre]) => ({ id, nombre })), estilo: "transparente", nombreSugerido: "Mi estilo 1", grosor: 2, lugarSecundario: 0,
       segmentos: [{ desde: 0, hasta: 0, tipo: "intro" }, { desde: 7900000, hasta: 8700000, tipo: "outro" }],
     },

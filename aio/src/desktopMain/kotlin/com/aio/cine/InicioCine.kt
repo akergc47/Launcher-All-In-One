@@ -88,12 +88,14 @@ internal fun InicioCine(c: ContextoCine, foco: EnfoqueFilas) {
         }
     }
     val grande = LocalTrailerGrande.current
+    val sonido = LocalSonidoTrailer.current
     var verEnGrande by remember { mutableStateOf<(() -> Boolean)?>(null) }
     ManejarFilas(foco, activa = menu == null, alElegir = ::abrir) { e ->
         if (e.tipo != TipoEvento.Pulsar) return@ManejarFilas false
         when (e.boton) {
             // Vista: el tráiler de la tarjeta abierta, a pantalla completa
             Boton.Vista -> verEnGrande?.invoke() ?: false
+            Boton.L3 -> c.estado.alTocarL3?.let { it(); true } ?: false
             Boton.X -> {
                 val f = foco.fila ?: return@ManejarFilas false
                 val i = foco.indice(f)
@@ -111,10 +113,16 @@ internal fun InicioCine(c: ContextoCine, foco: EnfoqueFilas) {
     val (abiertaFila, abiertaEn) = posterAbierto(v, filas, foco, menu == null && LocalVistaPreviaCine.current)
     val enfocado = foco.fila?.takeIf { menu == null && LocalVistaPreviaCine.current }?.let { f -> elemento(f, foco.indice(f)) as? TituloCine }?.takeIf { !it.apaisado }
     val abierta = abiertaFila != null && abiertaFila == foco.fila && abiertaEn == foco.indice(abiertaFila)
-    val trailer = rememberTrailerTarjeta(c.motor, enfocado, abierta, LocalVolumenTrailer.current)
-    val conTrailer = abierta && grande != null && enfocado != null && trailer.sinTrailer != enfocado.clave
+    val trailer = rememberTrailerTarjeta(c.motor, enfocado, abierta)
+    val conTrailer = abierta && grande != null && enfocado != null && !trailer.detenido && trailer.sinTrailer != enfocado.clave
+    val conBotonSonido = abierta && enfocado != null && !trailer.detenido && trailer.sinTrailer != enfocado.clave
+    // L3 (o M) sin mantener: el sonido del tráiler. Mantenido sigue siendo el mini reproductor
+    androidx.compose.runtime.DisposableEffect(conBotonSonido) {
+        if (conBotonSonido) c.estado.alTocarL3 = { trailer.alCambiarSonido(); SonidosNavegacion.elegir() }
+        onDispose { c.estado.alTocarL3 = null }
+    }
     androidx.compose.runtime.SideEffect {
-        trailer.alAgrandar = { t -> grande?.abrir(t.clave, t.nombre, t.fondo, comoCine = true, corriendo = trailer.video.takeIf { trailer.clave == t.clave }); SonidosNavegacion.elegir() }
+        trailer.alAgrandar = { t -> grande?.abrir(t.clave, t.nombre, t.fondo, comoCine = true, corriendo = trailer.video.takeIf { trailer.clave == t.clave }, callado = sonido.elegido == false, alCallar = { sonido.poner(!it) }); SonidosNavegacion.elegir() }
         verEnGrande = if (!conTrailer) null else ({ trailer.alAgrandar(enfocado!!); true })
     }
     androidx.compose.runtime.CompositionLocalProvider(LocalTrailerTarjeta provides trailer) { BoxWithConstraints(Modifier.fillMaxSize().ruedaCine { if (menu == null && foco.mover(it)) SonidosNavegacion.mover() }) {
@@ -129,7 +137,8 @@ internal fun InicioCine(c: ContextoCine, foco: EnfoqueFilas) {
             if (foco.fila == FilaPrimeraVez) listOf(Pista("A", "Elegir"), Pista("LT", "/ RT Pestañas"), Pista("B", "Menú"))
             else if (foco.fila == FilaPestanas) listOf(Pista("A", "Entrar"), Pista("LT", "/ RT Pestañas"), Pista("B", "Menú"))
             else listOfNotNull(
-                Pista("A", if (foco.fila == FilaSeguir) "Seguir viendo" else "Abrir"), Pista("X", "Más opciones"), Pista("Vista", "Tráiler en pantalla completa").takeIf { conTrailer }, Pista("Y", "Buscar"), Pista("LT", "/ RT Pestañas"), Pista("B", "Atrás"),
+                Pista("A", if (foco.fila == FilaSeguir) "Seguir viendo" else "Abrir"), Pista("X", "Más opciones"), Pista("Vista", "Tráiler en pantalla completa").takeIf { conTrailer },
+                Pista("L3", if (trailer.suena) "Quitar sonido" else "Activar sonido").takeIf { conBotonSonido }, Pista("Y", "Buscar"), Pista("LT", "/ RT Pestañas"), Pista("B", "Atrás"),
             ),
         )
         menu?.let { m -> MenuCine(m) { menu = null } }

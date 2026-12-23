@@ -88,7 +88,7 @@ internal object DesktopPlayerPictureInPicture {
         val pantalla = w.graphicsConfiguration.bounds
         val m = ToolkitInsets.get(w.graphicsConfiguration)
         val hastaX = if (esquina % 2 == 0) pantalla.x + m.left + 24 else pantalla.x + pantalla.width - m.right - w.width - 24
-        val hastaY = if (esquina < 2) pantalla.y + m.top + 24 else pantalla.y + pantalla.height - m.bottom - w.height - 24
+        val hastaY = if (esquina < 2) pantalla.y + m.top + 24 else pantalla.y + pantalla.height - m.bottom - w.height - margenDeAbajo(pantalla)
         val (desdeX, desdeY) = w.x to w.y
         val inicio = System.nanoTime()
         movimiento?.stop()
@@ -98,6 +98,12 @@ internal object DesktopPlayerPictureInPicture {
             if (pipWindow === w) w.setLocation((desdeX + (hastaX - desdeX) * k).toInt(), (desdeY + (hastaY - desdeY) * k).toInt())
             if (t >= 1.0 || pipWindow !== w) (e.source as javax.swing.Timer).stop()
         }.apply { start() }
+    }
+
+    /** AIO: la ventanita queda arriba de las indicaciones de botones, que van abajo a la derecha en todas las pantallas. */
+    internal fun margenDeAbajo(pantalla: Rectangle): Int {
+        val escala = minOf(pantalla.width / 1440f, pantalla.height / 810f).coerceAtLeast(0.5f)
+        return (com.aio.shell.AltoBarraBotones.value * escala).toInt() + 12
     }
 
     private var movimiento: javax.swing.Timer? = null
@@ -218,7 +224,7 @@ internal object DesktopPlayerPictureInPicture {
         val size = desktopPipBoundsForAspectRatio(Rectangle(0, 0, 480, 180), aspectRatio)
         return Rectangle(
             screen.x + screen.width - insets.right - size.width - 24,
-            screen.y + screen.height - insets.bottom - size.height - 24,
+            screen.y + screen.height - insets.bottom - size.height - margenDeAbajo(screen),
             size.width,
             size.height,
         )

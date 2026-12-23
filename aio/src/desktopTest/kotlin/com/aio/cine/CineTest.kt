@@ -14,6 +14,7 @@ import com.aio.datos.MuestraCine
 import com.aio.prueba.enHiloUi
 import com.aio.reproduccion.ControlCine
 import com.aio.reproduccion.ControlMusica
+import com.aio.reproduccion.DisponibleLossless
 import com.aio.reproduccion.LosslessCine
 import com.aio.reproduccion.ReglasReproduccion
 import com.aio.shell.Seccion
@@ -92,6 +93,23 @@ class CineTest {
         val sin = LosslessCine(asegurar = { "no instalado" }, enviar = { true })
         assertEquals("no instalado", sin.encender("ctrl+alt+s"))
         assertFalse(sin.activo)
+    }
+
+    /** El botón del reproductor: prende, apaga, y si el programa se cierra su efecto se fue. */
+    @Test fun losslessDesdeElBotonDelReproductor() = runBlocking {
+        val enviados = mutableListOf<String>()
+        var instalado = true
+        val ls = LosslessCine(asegurar = { if (instalado) null else "no se encontró" }, enviar = { enviados += it; true })
+        ls.revisar(DisponibleLossless.Cerrado); assertFalse(ls.activo)
+        assertNull(ls.alternar("ctrl+shift+f9")); assertTrue(ls.activo); assertEquals(DisponibleLossless.Abierto, ls.disponible, "lo abrió")
+        assertNull(ls.alternar("ctrl+shift+f9")); assertFalse(ls.activo)
+        assertEquals(listOf("ctrl+shift+f9", "ctrl+shift+f9"), enviados, "el atajo que elegiste")
+        ls.alternar("a"); ls.revisar(DisponibleLossless.Cerrado); assertFalse(ls.activo, "lo cerraste")
+        enviados.clear(); ls.alSalir("a"); assertEquals(emptyList(), enviados, "y al salir no se manda nada")
+        instalado = false; ls.revisar(DisponibleLossless.NoInstalado)
+        assertEquals("no se encontró", ls.alternar("a")); assertFalse(ls.activo); assertFalse(ls.abriendo)
+        // fuera de Windows no hace nada (ni truena)
+        if (!com.aio.reproduccion.LosslessScaling.compatible) { assertFalse(com.aio.reproduccion.LosslessScaling.enviarAtajo("ctrl+alt+s")); assertFalse(com.aio.reproduccion.LosslessScaling.abierto()) }
     }
 
     private fun tecla(escena: ImageComposeScene, tecla: Key) {
