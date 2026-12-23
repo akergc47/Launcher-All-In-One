@@ -131,15 +131,16 @@ fun main(args: Array<String>) {
                 (window.contentPane as? JComponent)?.isOpaque = true
             }
             LaunchedEffect(window) {
-                // AIO: el ícono de AIO (el mismo logo de la barra de arriba)
-                val iconPath = "icons/aio-app-icon.png"
-                runCatching {
-                    Thread.currentThread().contextClassLoader.getResourceAsStream(iconPath)?.use { stream ->
-                        ImageIO.read(stream)
-                    }
-                }.getOrNull()?.let { image ->
-                    window.iconImages = listOf(image)
+                // AIO: el ícono de AIO (el cubo). Los tamaños chicos van dibujados aparte (cubo más grande y sin esferas)
+                // para que se distinga en la barra de tareas y en Alt+Tab; Windows elige el que necesita.
+                val iconImages = listOf("-16", "-20", "-24", "-32", "-40", "-48", "-64", "").mapNotNull { suffix ->
+                    runCatching {
+                        Thread.currentThread().contextClassLoader.getResourceAsStream("icons/aio-app-icon$suffix.png")?.use { stream ->
+                            ImageIO.read(stream)
+                        }
+                    }.getOrNull()
                 }
+                if (iconImages.isNotEmpty()) window.iconImages = iconImages
             }
 
             LaunchedEffect(window) {
