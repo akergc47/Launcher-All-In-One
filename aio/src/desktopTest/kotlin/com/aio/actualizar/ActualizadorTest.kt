@@ -60,6 +60,94 @@ class ActualizadorTest {
         assertEquals("${ProcessHandle.current().pid()}", c[c.indexOf("-Proceso") + 1])
     }
 
+    /** Un paquete chico de la 10 a la 12: a.jar cambia a la mitad, b.txt es nuevo, viejo.txt se va y AIO.exe queda igual. */
+    private fun chico(ajar: String = "hola NUEVO mundo", desde: Int = 10, ruta: String = "app/a.jar"): ByteArray {
+        fun archivo(r: String, t: String) = """{"ruta":"$r","bytes":${t.length},"sha256":"${sha(t.toByteArray())}"}"""
+        val plan = """{"formato":1,"desde":$desde,"numero":12,"archivos":[${archivo("AIO.exe", "viejo")},${archivo(ruta, "hola NUEVO mundo")},${archivo("app/b.txt", "beta")}],"borrar":["app/viejo.txt"],"fuentes":["app/a.jar","app/viejo.txt"],
+            "hacer":[{"ruta":"$ruta","pedazos":[[0,0,5],[-1,5],[0,5,6]]},{"ruta":"app/b.txt","pedazos":[[-1,4]]}]}"""
+        return zip("plan.json" to plan, "datos.bin" to ajar.substring(5, 10) + "beta")
+    }
+    private inner class FuenteChica(val chico: ByteArray) : FuenteActualizaciones {
+        val pedidos = mutableListOf<String>()
+        private fun p(n: String, b: ByteArray) = PaqueteAio(n, b.size.toLong(), sha(b))
+        override fun ultima() = PublicacionAio(12, "abc", "2026-12-23", emptyList(), p(PublicacionAio.Portable, bueno), p(PublicacionAio.Instalador, bueno), mapOf(10 to p(PublicacionAio.nombreCambios(10, 12), chico)))
+        override fun descargar(numero: Int, paquete: PaqueteAio, destino: File, cancelado: () -> Boolean, avance: (Long) -> Unit) { pedidos += paquete.archivo; destino.writeBytes(if ("cambios" in paquete.archivo) chico else bueno) }
+    }
+    private fun instalarLa10() { File(app, "app").mkdirs(); File(app, "app/a.jar").writeText("hola  mundo"); File(app, "app/viejo.txt").writeText("adios") }
+
+    @Test fun unSoloBotonBajaLoQueCambioYLoPone() {
+        for (i in listOf(portable, Instalacion.Instalada(File(app, "AIO.exe")))) {
+            instalarLa10(); lanzados.clear(); avisos.clear()
+            val f = FuenteChica(chico())
+            val a = actualizador(f, i = i)
+            a.buscar()
+            assertEquals(f.chico.size.toLong(), assertIs<EstadoActualizacion.Hay>(a.estado).bytes, "dice lo que de verdad se baja")
+            var cerro = false
+            a.actualizar { cerro = true }
+            assertTrue(cerro, "sin preguntar nada más"); assertIs<EstadoActualizacion.Reiniciando>(a.estado)
+            assertEquals(listOf("AIO-cambios-10-a-12.zip"), f.pedidos); assertTrue(avisos.isEmpty())
+            assertEquals("hola NUEVO mundo", File(carpeta, "nueva/app/a.jar").readText()); assertEquals("beta", File(carpeta, "nueva/app/b.txt").readText())
+            assertFalse(File(carpeta, "nueva/AIO.exe").exists(), "lo que no cambia no se copia")
+            assertEquals("hola  mundo", File(app, "app/a.jar").readText(), "nada cambia con AIO abierta")
+            val c = lanzados.single()
+            assertEquals("cambios", c[c.indexOf("-Modo") + 1]); assertEquals(huellaDe(File(carpeta, "cambios.json")), c[c.indexOf("-Huella") + 1]); assertEquals("12", c[c.indexOf("-Numero") + 1])
+            assertEquals(i is Instalacion.Instalada, "-Elevar" in c, "solo la instalada pide permiso")
+            val l = org.json.JSONObject(File(carpeta, "cambios.json").readText())
+            assertEquals(listOf("app/viejo.txt"), l.getJSONArray("quitar").toList()); assertEquals(2, l.getJSONArray("poner").length())
+        }
+    }
+
+    @Test fun siLoChicoNoSirveBajaLaCompleta() {
+        instalarLa10()
+        val completa = listOf(PublicacionAio.nombreCambios(10, 12), PublicacionAio.Portable)
+        for (malo in listOf(chico(ajar = "hola OTRO  mundo"), chico(desde = 9), chico(ruta = "../fuera.txt"), chico(ruta = "AIOData/x"), zip("x" to "y"), "no es zip".toByteArray())) {
+            val f = FuenteChica(malo)
+            actualizador(f).run { buscar(bajar = true); assertIs<EstadoActualizacion.Lista>(estado) }
+            assertEquals(completa, f.pedidos); assertTrue(File(carpeta, "nueva/runtime").isDirectory); assertFalse(File(carpeta, "cambios.json").exists())
+            assertFalse(File(carpeta, "fuera.txt").exists() || File(app, "AIOData/x").exists())
+        }
+        // alguien cambió un archivo de la instalada
+        File(app, "AIO.exe").writeText("otro!"); FuenteChica(chico()).let { f -> actualizador(f).buscar(bajar = true); assertEquals(completa, f.pedidos) }
+        File(app, "AIO.exe").writeText("viejo"); File(app, "app/a.jar").writeText("tocado mundo"); FuenteChica(chico()).let { f -> actualizador(f).buscar(bajar = true); assertEquals(completa, f.pedidos) }
+        // desde una versión que ya no está publicada
+        FuenteChica(chico()).let { f -> actualizador(f, numero = 3).buscar(bajar = true); assertEquals(listOf(PublicacionAio.Portable), f.pedidos) }
+    }
+
+    @Test fun loPreparadoSoloValeParaLaVersionQueEstaba() {
+        instalarLa10()
+        actualizador(FuenteChica(chico())).buscar(bajar = true)
+        actualizador(FuenteChica(chico())).run { iniciar(); assertIs<EstadoActualizacion.Lista>(estado) }
+        actualizador(FuenteChica(chico()), numero = 11).run { iniciar(); assertIs<EstadoActualizacion.SinRevisar>(estado) }
+        // no se pudo poner: la siguiente va completa; si solo faltó el permiso, otra vez la chica
+        for ((error, sigue) in listOf("acceso denegado" to PublicacionAio.Portable, "Windows necesita tu permiso para instalarla (elige Si)" to PublicacionAio.nombreCambios(10, 12))) {
+            actualizador(FuenteChica(chico())).run { buscar(); actualizar {} }
+            File(carpeta, "registro.txt").writeText("2026-12-23T10:00:00 ERROR $error\n")
+            val f = FuenteChica(chico())
+            actualizador(f).run { iniciar(); assertIs<EstadoActualizacion.Fallo>(estado); buscar(bajar = true) }
+            assertEquals(sigue, f.pedidos.single())
+        }
+    }
+
+    /**
+     * En una PC con Windows y AIO instalada de verdad (.github/workflows/probar-actualizador.yml): la actualiza con el paquete chico.
+     * El script espera a que termine este proceso y abre AIO.
+     */
+    @Test fun deVerdadEnWindows() {
+        val programa = System.getenv("AIO_PRUEBA_PROGRAMA") ?: return
+        val salida = File(System.getenv("AIO_PRUEBA_SALIDA")); val desde = System.getenv("AIO_PRUEBA_DESDE").toInt()
+        val publicada = PublicacionAio.leer(File(salida, "aio-version.json").readText())
+        val f = object : FuenteActualizaciones {
+            override fun ultima() = publicada
+            override fun descargar(numero: Int, paquete: PaqueteAio, destino: File, cancelado: () -> Boolean, avance: (Long) -> Unit) { println("BAJA ${paquete.archivo} ${paquete.bytes}"); File(salida, paquete.archivo).copyTo(destino, true) }
+        }
+        val i = Instalacion.deEstaPc(programa)
+        assertEquals(System.getenv("AIO_PRUEBA_PORTABLE") != "1", i is Instalacion.Instalada)
+        val a = Actualizador(CoroutineScope(Dispatchers.Unconfined), File(System.getenv("AIO_PRUEBA_CARPETA")), { false }, VersionAio(desde, "", ""), i, f, Dispatchers.Unconfined)
+        a.buscar(); a.actualizar {}
+        println("QUEDA " + a.estado + " " + (a.estado as? EstadoActualizacion.Fallo)?.mensaje)
+        assertIs<EstadoActualizacion.Reiniciando>(a.estado)
+    }
+
     @Test fun alVolverAAbrirDiceQuePaso() {
         actualizador().run { buscar(bajar = true); reiniciar {} }
         avisos.clear()
@@ -128,11 +216,13 @@ class ActualizadorTest {
         val h = "a".repeat(64)
         val p = PublicacionAio.leer("""{"numero":77,"commit":"abc","fecha":"2026-12-23","notas":["Una","Dos"],"portable":{"archivo":"AIO-Windows-x64-portable.zip","bytes":5,"sha256":"$h"},"instalador":{"archivo":"AIO-Windows-x64-instalador.msi","bytes":6,"sha256":"$h"}}""")
         assertEquals(77, p.numero); assertEquals(5, p.para(portable)!!.bytes); assertEquals(listOf("Una", "Dos"), p.notas)
+        val c = PublicacionAio.leer("""{"numero":77,"cambios":[{"desde":76,"archivo":"AIO-cambios-76-a-77.zip","bytes":5,"sha256":"$h"},{"desde":75,"archivo":"otro.zip","bytes":5,"sha256":"$h"},{"desde":78,"archivo":"AIO-cambios-78-a-77.zip","bytes":5,"sha256":"$h"}]}""")
+        assertEquals(setOf(76), c.cambios.keys, "el que no es válido no cuenta")
         assertFailsWith<IllegalArgumentException> { PublicacionAio.leer("""{"numero":77,"portable":{"archivo":"otro.zip","bytes":5,"sha256":"$h"}}""") }
         assertFailsWith<IllegalArgumentException> { PublicacionAio.leer("""{"numero":77,"portable":{"archivo":"AIO-Windows-x64-portable.zip","bytes":5,"sha256":"corta"}}""") }
         assertFailsWith<IllegalArgumentException> { PublicacionAio.leer("{}") }
         val yml = File("../.github/workflows/aio-windows.yml").readText()
-        for (n in listOf(PublicacionAio.Portable, PublicacionAio.Instalador, "aio-version.json", "AIO_BUILD_NUMBER")) assertTrue(n in yml, "el workflow publica $n")
+        for (n in listOf(PublicacionAio.Portable, PublicacionAio.Instalador, "aio-version.json", "AIO_BUILD_NUMBER", "AIO-cambios-")) assertTrue(n in yml, "el workflow publica $n")
         assertTrue(File("src/desktopMain/resources/actualizar/actualizar.ps1").readBytes().all { it in 9..126 }, "solo ASCII: Windows PowerShell lee mal lo demás")
     }
 }

@@ -376,7 +376,7 @@ private fun actualizacionesVivas(estado: EstadoAio): ContenidoPagina {
     if (a == null) return com.aio.configuracion.apartadoActualizaciones(com.aio.actualizar.EstadoActualizacion.NoDisponible("No está disponible en esta compilación."), version, emptyList(), false)
     return com.aio.configuracion.apartadoActualizaciones(
         a.estado, version, a.nueva?.notas.orEmpty(), estado.generales.actualizarSola,
-        alBuscar = { a.buscar() }, alDescargar = a::descargar, alCancelar = a::cancelar, alReiniciar = { a.reiniciar(cerrar) },
+        alBuscar = { a.buscar() }, alActualizar = { a.actualizar(cerrar) }, alCancelar = a::cancelar,
         alCambiarSola = { estado.generales.actualizarSola = it; estado.guardar() },
     )
 }

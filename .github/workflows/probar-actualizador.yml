@@ -1,0 +1,49 @@
+name: AIO · Probar el actualizador
+
+# Instala una versión publicada en un Windows de verdad y la actualiza a la siguiente como lo hace AIO: con el paquete chico, con el
+# instalador completo y cuando algo sale mal. No publica nada.
+on:
+  push:
+    branches: [actualizador]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probar:
+    name: Windows x64
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PYTHONUTF8: 1
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          lfs: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Pruebas del actualizador y de Configuración
+        shell: pwsh
+        run: |
+          & .\gradlew.bat :aio:desktopTest --tests "com.aio.actualizar.*" --tests "com.aio.app.ConfiguracionTest" --no-daemon --console=plain
+          exit $LASTEXITCODE
+
+      - name: Capturas
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: capturas-actualizador
+          path: build/aio-capturas/N_Actualizaciones*.png
+          if-no-files-found: ignore
+          retention-days: 5
+
+      - name: Actualizar AIO instalada
+        shell: pwsh
+        run: ./herramientas/actualizador/probar.ps1

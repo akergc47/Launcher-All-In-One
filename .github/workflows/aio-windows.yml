@@ -122,6 +122,30 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      # Para quien ya tiene una de las versiones publicadas: un paquete con solo lo que cambió (unos pocos MB en vez de la app
+      # completa). Si uno no sale, AIO baja la completa.
+      - name: Armar los paquetes chicos de actualización
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PYTHONUTF8: 1
+        run: |
+          $app = Get-ChildItem "composeApp/build/compose/binaries/main-release/app" -Directory | Select-Object -First 1
+          $completa = (Get-Item "salida/AIO-Windows-x64-portable.zip").Length
+          $nueva = [int]$env:AIO_BUILD_NUMBER
+          $versiones = @(gh release list --limit 30 --exclude-drafts --json tagName --jq '.[].tagName' | Where-Object { $_ -match '^aio-\d+$' } | ForEach-Object { [int]($_ -replace 'aio-', '') } | Where-Object { $_ -lt $nueva } | Sort-Object -Descending | Select-Object -First 5)
+          foreach ($v in $versiones) {
+            $zip = "$env:RUNNER_TEMP\vieja-$v.zip"
+            $chico = "salida/AIO-cambios-$v-a-$nueva.zip"
+            gh release download "aio-$v" --pattern "AIO-Windows-x64-portable.zip" --output $zip --clobber
+            if ($LASTEXITCODE -eq 0) { python -I herramientas/actualizador/cambios.py --nueva $app.FullName --vieja $zip --desde $v --numero $nueva --salida $chico }
+            if ($LASTEXITCODE -ne 0) { Write-Host "::warning::Sin paquete chico desde la versión $v"; Remove-Item $chico -ErrorAction SilentlyContinue }
+            elseif ((Get-Item $chico).Length -gt $completa * 0.7) { Write-Host "Desde $v cambia casi todo: se baja la completa"; Remove-Item $chico }
+            Remove-Item $zip -ErrorAction SilentlyContinue
+          }
+          exit 0
+
       # Lo que lee AIO para actualizarse (com.aio.actualizar): el número, qué trae y el tamaño y la huella de cada paquete.
       - name: Escribir aio-version.json
         shell: pwsh
@@ -143,6 +167,10 @@ jobs:
             notas = @($notas | Select-Object -First 8)
             portable = Paquete "AIO-Windows-x64-portable.zip"
             instalador = Paquete "AIO-Windows-x64-instalador.msi"
+            cambios = @(Get-ChildItem "salida/AIO-cambios-*.zip" | ForEach-Object {
+              $p = Paquete $_.Name
+              [ordered]@{ desde = [int]($_.Name -replace '^AIO-cambios-(\d+)-a-.*$', '$1'); archivo = $p.archivo; bytes = $p.bytes; sha256 = $p.sha256 }
+            })
           }
           $version | ConvertTo-Json -Depth 4 | Out-File -Encoding utf8NoBOM "salida/aio-version.json"
           @("Compilación $env:AIO_BUILD_NUMBER", "") + @($version.notas | ForEach-Object { "- $_" }) | Out-File -Encoding utf8NoBOM "salida/notas.md"
@@ -159,8 +187,9 @@ jobs:
           $tag = "aio-$env:AIO_BUILD_NUMBER"
           # al repetir la misma corrida
           gh release delete $tag --yes --cleanup-tag 2>$null
+          $chicos = @(Get-ChildItem "salida/AIO-cambios-*.zip" | ForEach-Object { $_.FullName })
           gh release create $tag --draft --target $env:AIO_COMMIT --title "AIO $env:AIO_BUILD_NUMBER" --notes-file salida/notas.md `
-            salida/AIO-Windows-x64-portable.zip salida/AIO-Windows-x64-instalador.msi salida/aio-version.json
+            salida/AIO-Windows-x64-portable.zip salida/AIO-Windows-x64-instalador.msi salida/aio-version.json @chicos
           if ($LASTEXITCODE -ne 0) { throw "No se pudo crear la publicación" }
           gh release edit $tag --draft=false --latest
           if ($LASTEXITCODE -ne 0) { throw "No se pudo publicar" }

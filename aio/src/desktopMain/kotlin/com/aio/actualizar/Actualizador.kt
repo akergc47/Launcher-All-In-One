@@ -34,7 +34,8 @@ sealed interface EstadoActualizacion {
 
 /**
  * Busca, descarga, comprueba y pone las versiones nuevas de AIO que publica GitHub. Con [automatico] lo hace solo al abrir y cada
- * seis horas, hasta dejarla lista; reiniciar siempre lo decide el usuario. [carpeta]: donde guarda lo suyo (en la portable, dentro
+ * seis horas, hasta dejarla lista; ponerla siempre lo decide el usuario, con un solo botón ([actualizar]). Baja solo lo que cambió
+ * desde esta versión y, si no se puede, la completa. [carpeta]: donde guarda lo suyo (en la portable, dentro
  * de AIOData: así cambiar los archivos es moverlos dentro del mismo disco).
  */
 class Actualizador(
@@ -70,6 +71,10 @@ class Actualizador(
     private val extraida = File(carpeta, "nueva")
     private var trabajo: Job? = null
     @Volatile private var cancelada = false
+    /** Poner solo lo que cambió falló la vez anterior: ahora va la completa. */
+    private var soloCompleta = false
+
+    private fun chico(p: PublicacionAio): PaqueteAio? = p.cambios[version.numero].takeIf { !soloCompleta }
 
     /** Al abrir AIO: qué pasó con la actualización que se estaba poniendo y, si está encendido, buscar otra cada tanto. */
     fun iniciar(esperaMs: Long = 20_000L) {
@@ -86,7 +91,8 @@ class Actualizador(
 
     /** Lo que dejó la vez anterior: ya se puso, quedó lista sin reiniciar o no se pudo. */
     private fun revisarLoPendiente(): EstadoActualizacion? {
-        val numero = runCatching { JSONObject(archivoLista.readText()).optInt("numero") }.getOrNull() ?: run { limpiar(); return null }
+        val lista = leerLista() ?: run { limpiar(); return null }
+        val numero = lista.optInt("numero")
         val seIntento = marca.isFile
         if (numero <= version.numero) {
             limpiar()
@@ -95,15 +101,20 @@ class Actualizador(
         }
         if (seIntento) {
             val porQue = runCatching { registro.readLines().lastOrNull { "ERROR" in it }?.substringAfter("ERROR ") }.getOrNull()
+            soloCompleta = lista.optBoolean("cambios") && porQue?.contains("permiso") != true
             limpiar()
             avisar("No se pudo actualizar AIO", porQue ?: "Sigues con la versión de antes.")
             return EstadoActualizacion.Fallo("No se pudo poner la versión nueva" + (porQue?.let { ": $it" } ?: "") + ". Sigues con la de antes; inténtalo otra vez.")
         }
-        return if (preparada() != null) EstadoActualizacion.Lista(numero) else { limpiar(); null }
+        // lo que cambió se armó con la versión que estaba puesta: con otra ya no sirve
+        val sirve = !lista.optBoolean("cambios") || lista.optInt("desde") == version.numero
+        return if (sirve && preparada() != null) EstadoActualizacion.Lista(numero) else { limpiar(); null }
     }
 
-    /** Lo que se le da al que la pone: la carpeta extraída o el .msi. */
-    private fun preparada(): File? = when (instalacion) {
+    private fun leerLista(): JSONObject? = runCatching { JSONObject(archivoLista.readText()) }.getOrNull()
+
+    /** Lo que se le da al que la pone: la carpeta con lo nuevo o el .msi. */
+    private fun preparada(): File? = if (leerLista()?.optBoolean("cambios") == true) extraida.takeIf { it.isDirectory && File(carpeta, Cambios.Lista).isFile } else when (instalacion) {
         is Instalacion.Portable -> extraida.takeIf { File(it, "AIO.exe").isFile }
         is Instalacion.Instalada -> File(carpeta, PublicacionAio.Instalador).takeIf { it.isFile }
         Instalacion.NoSePuede -> null
@@ -122,7 +133,7 @@ class Actualizador(
                 when {
                     p == null || p.numero <= version.numero -> EstadoActualizacion.AlDia
                     paquete == null -> EstadoActualizacion.Fallo("La versión nueva no trae el paquete para tu instalación.")
-                    else -> { nueva = p; EstadoActualizacion.Hay(p, paquete.bytes) }
+                    else -> { nueva = p; EstadoActualizacion.Hay(p, (chico(p) ?: paquete).bytes) }
                 }
             } catch (e: CancellationException) { throw e } catch (e: Exception) { EstadoActualizacion.Fallo(porQueFallo(e, "No se pudo buscar")) }
             if (bajar) (estado as? EstadoActualizacion.Hay)?.let { bajar(it.nueva) }
@@ -135,40 +146,77 @@ class Actualizador(
         trabajo = alcance.launch { bajar(p) }
     }
 
+    /** Un solo botón: la baja si falta, la comprueba, cierra AIO con [cerrar], la pone encima y AIO se abre sola. */
+    fun actualizar(cerrar: () -> Unit) {
+        if (estado is EstadoActualizacion.Lista) return reiniciar(cerrar)
+        val p = (estado as? EstadoActualizacion.Hay)?.nueva ?: return
+        if (trabajo?.isActive == true) return
+        trabajo = alcance.launch {
+            bajar(p, avisarAlTerminar = false)
+            // si mientras tanto se abrió un juego, no se le cierra AIO: queda lista
+            if (estado is EstadoActualizacion.Lista && !ocupado()) reiniciar(cerrar)
+        }
+    }
+
     fun cancelar() { if (estado is EstadoActualizacion.Descargando) cancelada = true }
 
-    private suspend fun bajar(p: PublicacionAio) {
+    /** Descarga [paquete] y comprueba que sea el publicado. */
+    private fun traer(p: PublicacionAio, paquete: PaqueteAio): File {
+        estado = EstadoActualizacion.Descargando(p, 0, paquete.bytes)
+        val parte = File(carpeta, paquete.archivo + ".part")
+        var ultimo = 0L
+        fuente.descargar(p.numero, paquete, parte, { cancelada }) { van ->
+            // sin avisar en cada pedazo: unas diez veces por segundo basta
+            val ahora = System.nanoTime()
+            if (ahora - ultimo > 100_000_000L || van == paquete.bytes) { ultimo = ahora; estado = EstadoActualizacion.Descargando(p, van, paquete.bytes) }
+        }
+        estado = EstadoActualizacion.Preparando(p)
+        if (!esElPaquete(parte, paquete)) { parte.delete(); throw IOException("El archivo llegó dañado o no es el publicado: se borró") }
+        val archivo = File(carpeta, paquete.archivo)
+        java.nio.file.Files.move(parte.toPath(), archivo.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        return archivo
+    }
+
+    /** Solo lo que cambió desde esta versión. false: no hay paquete chico o no sirvió, y toca la completa. */
+    private fun traerCambios(p: PublicacionAio): Boolean {
+        val paquete = chico(p) ?: return false
+        val donde = instalacion.donde ?: return false
+        return try {
+            val zip = traer(p, paquete)
+            val lista = Cambios.armar(zip, donde, extraida, version.numero, p.numero)
+            zip.delete()
+            archivoLista.writeText(JSONObject().put("numero", p.numero).put("cambios", true).put("desde", version.numero).put("sha256", huellaDe(lista)).toString())
+            true
+        } catch (e: IOException) {
+            if (cancelada) throw e
+            limpiar(); carpeta.mkdirs()
+            false
+        }
+    }
+
+    private suspend fun bajar(p: PublicacionAio, avisarAlTerminar: Boolean = true) {
         val paquete = p.para(instalacion) ?: return
         cancelada = false
-        estado = EstadoActualizacion.Descargando(p, 0, paquete.bytes)
+        estado = EstadoActualizacion.Descargando(p, 0, (chico(p) ?: paquete).bytes)
         estado = try {
             withContext(hilo) {
                 limpiar()
                 carpeta.mkdirs()
+                if (instalacion is Instalacion.Portable && runCatching { File.createTempFile("aio", ".tmp", instalacion.carpeta).delete() }.getOrDefault(false).not())
+                    throw IOException("Windows no deja escribir en ${instalacion.carpeta}. Mueve la carpeta de AIO a otro lugar, como Documentos")
+                if (traerCambios(p)) return@withContext
                 // el paquete y, en la portable, lo que sale de él
                 val hace = paquete.bytes * (if (instalacion is Instalacion.Portable) 4 else 2)
                 if (carpeta.usableSpace in 1 until hace) throw IOException("Faltan ${(hace - carpeta.usableSpace) / 1_048_576 + 1} MB libres en el disco")
-                if (instalacion is Instalacion.Portable && runCatching { File.createTempFile("aio", ".tmp", instalacion.carpeta).delete() }.getOrDefault(false).not())
-                    throw IOException("Windows no deja escribir en ${instalacion.carpeta}. Mueve la carpeta de AIO a otro lugar, como Documentos")
-                val parte = File(carpeta, paquete.archivo + ".part")
-                var ultimo = 0L
-                fuente.descargar(p.numero, paquete, parte, { cancelada }) { van ->
-                    // sin avisar en cada pedazo: unas diez veces por segundo basta
-                    val ahora = System.nanoTime()
-                    if (ahora - ultimo > 100_000_000L || van == paquete.bytes) { ultimo = ahora; estado = EstadoActualizacion.Descargando(p, van, paquete.bytes) }
-                }
-                estado = EstadoActualizacion.Preparando(p)
-                if (!esElPaquete(parte, paquete)) { parte.delete(); throw IOException("El archivo llegó dañado o no es el publicado: se borró") }
-                val archivo = File(carpeta, paquete.archivo)
-                java.nio.file.Files.move(parte.toPath(), archivo.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                val archivo = traer(p, paquete)
                 if (instalacion is Instalacion.Portable) { Aplicador.extraer(archivo, extraida); archivo.delete() }
                 archivoLista.writeText(JSONObject().put("numero", p.numero).put("bytes", paquete.bytes).put("sha256", paquete.sha256).toString())
             }
-            avisar("Hay una actualización de AIO", "Está lista: reinicia AIO para ponerla.")
+            if (avisarAlTerminar) avisar("Hay una actualización de AIO", "Ya se descargó: ponla en Configuración › Actualizaciones.")
             EstadoActualizacion.Lista(p.numero)
         } catch (e: CancellationException) { throw e } catch (e: Exception) {
             withContext(hilo) { runCatching { limpiar() } }
-            if (cancelada) EstadoActualizacion.Hay(p, paquete.bytes) else EstadoActualizacion.Fallo(porQueFallo(e, "No se pudo descargar"))
+            if (cancelada) EstadoActualizacion.Hay(p, (chico(p) ?: paquete).bytes) else EstadoActualizacion.Fallo(porQueFallo(e, "No se pudo descargar"))
         }
     }
 
@@ -181,13 +229,16 @@ class Actualizador(
                 runCatching {
                     val que = preparada() ?: throw IOException("Ya no está lo que se descargó")
                     // el instalador corre con permisos de administrador: se comprueba otra vez justo antes
-                    if (instalacion is Instalacion.Instalada) {
-                        val o = JSONObject(archivoLista.readText())
+                    val o = JSONObject(archivoLista.readText())
+                    val cambios = o.optBoolean("cambios")
+                    if (cambios) {
+                        if (huellaDe(File(carpeta, Cambios.Lista)) != o.getString("sha256")) throw IOException("Lo que se preparó cambió desde que se descargó")
+                    } else if (instalacion is Instalacion.Instalada) {
                         if (!esElPaquete(que, PaqueteAio(que.name, o.getLong("bytes"), o.getString("sha256")))) throw IOException("El instalador cambió desde que se descargó")
                     }
                     registro.delete()
                     marca.writeText("${version.numero}")
-                    lanzar(Aplicador.comando(Aplicador.escribirScript(carpeta), instalacion, que, registro, ProcessHandle.current().pid()))
+                    lanzar(Aplicador.comando(Aplicador.escribirScript(carpeta), instalacion, que, registro, ProcessHandle.current().pid(), cambios, o.optString("sha256"), o.optInt("numero")))
                 }.exceptionOrNull()
             }
             if (error == null) cerrar() else { marca.delete(); estado = EstadoActualizacion.Fallo(porQueFallo(error, "No se pudo reiniciar")) }

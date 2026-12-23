@@ -32,17 +32,22 @@ internal object Aplicador {
         if (Indispensables.any { !File(nueva, it).exists() }) throw IOException("El paquete no trae AIO completo")
     }
 
-    /** El comando que pone la actualización. [nueva]: la carpeta extraída (portable) o el .msi. */
-    fun comando(script: File, i: Instalacion, nueva: File, registro: File, proceso: Long, windows: String = System.getenv("SystemRoot") ?: "C:\\Windows"): List<String> {
-        val (modo, programa) = when (i) {
+    /**
+     * El comando que pone la actualización. [nueva]: la carpeta con lo nuevo (la portable completa o, con [cambios], solo lo que
+     * cambió) o el .msi. [huella]: SHA-256 de cambios.json o del .msi; se comprueba otra vez ya con permisos. La instalada está en
+     * Archivos de programa: Windows pide permiso una vez.
+     */
+    fun comando(script: File, i: Instalacion, nueva: File, registro: File, proceso: Long, cambios: Boolean = false, huella: String = "", numero: Int = 0, windows: String = System.getenv("SystemRoot") ?: "C:\\Windows"): List<String> {
+        val (completa, programa) = when (i) {
             is Instalacion.Portable -> "portable" to i.programa
             is Instalacion.Instalada -> "instalador" to i.programa
             Instalacion.NoSePuede -> error("No hay qué actualizar")
         }
+        val modo = if (cambios) "cambios" else completa
         return listOf(
             "$windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
             "-File", script.absolutePath, "-Proceso", "$proceso", "-Programa", programa.absolutePath, "-Modo", modo, "-Nueva", nueva.absolutePath, "-Registro", registro.absolutePath,
-        )
+        ) + (if (huella.isEmpty()) emptyList() else listOf("-Huella", huella)) + listOf("-Numero", "$numero") + (if (i is Instalacion.Instalada) listOf("-Elevar") else emptyList())
     }
 
     fun escribirScript(carpeta: File): File = File(carpeta, "actualizar.ps1").also { f ->

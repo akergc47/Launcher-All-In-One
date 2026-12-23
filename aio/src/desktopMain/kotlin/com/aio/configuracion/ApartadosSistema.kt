@@ -86,30 +86,29 @@ fun apartadoCarpetas(
 /** Actualizaciones: en qué va, buscar o poner la nueva, y si AIO lo hace sola. [version]: la de este AIO. */
 fun apartadoActualizaciones(
     e: EstadoActualizacion, version: String, notas: List<String>, sola: Boolean,
-    alBuscar: () -> Unit = {}, alDescargar: () -> Unit = {}, alCancelar: () -> Unit = {}, alReiniciar: () -> Unit = {}, alCambiarSola: (Boolean) -> Unit = {},
+    alBuscar: () -> Unit = {}, alActualizar: () -> Unit = {}, alCancelar: () -> Unit = {}, alCambiarSola: (Boolean) -> Unit = {},
 ): ContenidoPagina {
-    fun megas(b: Long) = "${Math.round(b / 1_048_576.0)} MB"
+    // los paquetes chicos se dicen con un decimal
+    fun megas(b: Long) = (b / 1_048_576.0).let { if (it < 10) "${String.format(java.util.Locale.ROOT, "%.1f", it)} MB" else "${Math.round(it)} MB" }
+    val quePasa = "Se descarga, se instala encima y AIO se abre sola; tus datos no se tocan. Si Windows pide permiso, elige Sí."
     val trae = notas.firstOrNull()?.let { "Trae: ${notas.joinToString(" · ")}." }.orEmpty()
     val fila: com.aio.cine.FilaCineAjuste = when (e) {
         is EstadoActualizacion.NoDisponible -> FilaDato("actualizar", "Actualizar AIO", e.motivo, "No disponible aquí")
         EstadoActualizacion.SinRevisar -> boton("actualizar", "Actualizar AIO", "Todavía no se busca una versión nueva.", "Buscar ahora", hacer = alBuscar)
         EstadoActualizacion.Buscando -> boton("actualizar", "Buscando actualizaciones…", "Se pregunta en GitHub, en el repositorio de AIO.", "Buscando…", false) {}
         EstadoActualizacion.AlDia -> boton("actualizar", "Estás al día", "Tienes la última versión publicada.", "Buscar ahora", hacer = alBuscar)
-        is EstadoActualizacion.Hay -> boton("actualizar", "Hay una actualización", "Compilación ${e.nueva.numero}, ${megas(e.bytes)}. $trae".trim(), "Descargar", hacer = alDescargar)
+        is EstadoActualizacion.Hay -> boton("actualizar", "Hay una actualización", "Compilación ${e.nueva.numero}, ${megas(e.bytes)}. $quePasa $trae".trim(), "Actualizar", hacer = alActualizar)
         is EstadoActualizacion.Descargando -> boton("actualizar", "Descargando · ${(e.parte * 100).toInt()} %", "${megas(e.van)} de ${megas(e.total)}. Puedes seguir usando AIO.", "Cancelar", hacer = alCancelar)
         is EstadoActualizacion.Preparando -> boton("actualizar", "Preparando la actualización…", "Se comprueba que llegó completa y que es la publicada.", "Un momento…", false) {}
-        is EstadoActualizacion.Lista -> boton(
-            "actualizar", "Reiniciar para actualizar", "La compilación ${e.numero} está lista. AIO se cierra, se actualiza y se abre sola; tus datos no se tocan. $trae".trim(), "Reiniciar",
-            confirmar = "AIO se cierra y se vuelve a abrir en un momento. Si la instalaste con el instalador, Windows te va a pedir permiso.", hacer = alReiniciar,
-        )
-        EstadoActualizacion.Reiniciando -> boton("actualizar", "Reiniciando AIO…", "", "Un momento…", false) {}
+        is EstadoActualizacion.Lista -> boton("actualizar", "Hay una actualización", "La compilación ${e.numero} ya se descargó. AIO se cierra, se instala encima y se abre sola; tus datos no se tocan. Si Windows pide permiso, elige Sí. $trae".trim(), "Actualizar", hacer = alActualizar)
+        EstadoActualizacion.Reiniciando -> boton("actualizar", "Actualizando AIO…", "Se cierra y se vuelve a abrir en un momento. Si Windows pide permiso, elige Sí.", "Un momento…", false) {}
         is EstadoActualizacion.Fallo -> boton("actualizar", "No se pudo actualizar", e.mensaje, "Intentar otra vez", hacer = alBuscar)
     }
     return ContenidoPagina(
         listOf(
             grupo(
                 "Actualizaciones", fila,
-                if (e !is EstadoActualizacion.NoDisponible) si("actualizarSola", "Buscar actualizaciones automáticamente", "Al abrir AIO y cada seis horas; la descarga sola y te avisa para reiniciar.", sola, cambiar = alCambiarSola) else null,
+                if (e !is EstadoActualizacion.NoDisponible) si("actualizarSola", "Buscar actualizaciones automáticamente", "Al abrir AIO y cada seis horas; la descarga sola y te avisa para ponerla.", sola, cambiar = alCambiarSola) else null,
                 FilaDato("version", "Versión de este AIO", "La que está abierta ahora.", version),
                 nota = "Las versiones salen solo de github.com/akergc47/Launcher-All-In-One. Lo descargado se comprueba antes de usarse.",
             ),

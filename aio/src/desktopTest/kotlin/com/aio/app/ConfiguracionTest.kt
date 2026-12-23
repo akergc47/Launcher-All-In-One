@@ -333,7 +333,7 @@ class ConfiguracionTest {
         val bajando = con(Fuente(true, 121_000_000, true)).also { a -> a.buscar(bajar = true); hasta { (a.estado as? com.aio.actualizar.EstadoActualizacion.Descargando)?.van == 121_000_000L } }
         foto("N_Actualizaciones_Descargando", bajando) {
             assertTrue("45 %" in nav.enfocada!!.fila.titulo, nav.enfocada!!.fila.titulo)
-            // A (o un toque) la cancela y vuelve a ofrecerla
+            // un clic en Actualizar la baja; A (o un toque) la cancela y vuelve a ofrecerla
             boton(Boton.A); hasta { estado.actualizadorDePrueba!!.estado is com.aio.actualizar.EstadoActualizacion.Hay }
             boton(Boton.A); hasta { estado.actualizadorDePrueba!!.estado is com.aio.actualizar.EstadoActualizacion.Descargando }; pintar()
         }
@@ -341,7 +341,8 @@ class ConfiguracionTest {
         File(casa, "a/nueva").mkdirs(); File(casa, "a/nueva/AIO.exe").writeText("x"); File(casa, "a/lista.json").writeText("""{"numero":215}""")
         val lista = con(Fuente(true, 0, false)).also { a -> a.iniciar(); hasta { a.estado is com.aio.actualizar.EstadoActualizacion.Lista } }
         foto("N_Actualizaciones_Reiniciar", lista)
-        foto("N_Actualizaciones_ReiniciarPregunta", lista) { boton(Boton.A); assertEquals(1, nav.paneles.size) }
+        // un solo botón, sin preguntar: AIO se cierra, se actualiza y se abre sola
+        foto("N_Actualizaciones_Poniendo", lista) { boton(Boton.A); assertEquals(0, nav.paneles.size); hasta { estado.actualizadorDePrueba!!.estado !is com.aio.actualizar.EstadoActualizacion.Lista } }
         for (g in GrupoAjustes.entries) capturar("N_Seccion_${g.name}", 1200, preparar = { if (g == GrupoAjustes.Cine) abrirConfiguracionCine() else abrirConfiguracion(PaginaAjustes.de(g).first()) }) { nav.resaltado = null }
         casa.deleteRecursively()
     }

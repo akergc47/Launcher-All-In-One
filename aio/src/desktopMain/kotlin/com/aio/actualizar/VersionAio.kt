@@ -27,6 +27,9 @@ sealed interface Instalacion {
     class Portable(val carpeta: File, val programa: File) : Instalacion
     /** El instalador (.msi): [programa] queda en el mismo lugar al actualizar. */
     class Instalada(val programa: File) : Instalacion
+    /** La carpeta de AIO.exe, con app y runtime. */
+    val donde: File? get() = when (this) { is Portable -> carpeta; is Instalada -> programa.absoluteFile.parentFile; NoSePuede -> null }
+
     /** No es Windows o AIO no se abrió desde su programa. */
     object NoSePuede : Instalacion
 

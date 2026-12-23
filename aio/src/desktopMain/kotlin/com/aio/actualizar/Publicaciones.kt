@@ -12,27 +12,38 @@ import org.json.JSONObject
 /** Un archivo publicado: su nombre, cuánto pesa y su huella SHA-256. */
 class PaqueteAio(val archivo: String, val bytes: Long, val sha256: String)
 
-/** Lo que dice aio-version.json de la última versión publicada. */
-class PublicacionAio(val numero: Int, val commit: String, val fecha: String, val notas: List<String>, val portable: PaqueteAio?, val instalador: PaqueteAio?) {
+/**
+ * Lo que dice aio-version.json de la última versión publicada. [cambios]: el paquete chico para quien tiene cada una de las
+ * versiones anteriores (número → paquete); sirve igual para la portable y la instalada.
+ */
+class PublicacionAio(
+    val numero: Int, val commit: String, val fecha: String, val notas: List<String>, val portable: PaqueteAio?, val instalador: PaqueteAio?,
+    val cambios: Map<Int, PaqueteAio> = emptyMap(),
+) {
     fun para(i: Instalacion): PaqueteAio? = when (i) { is Instalacion.Portable -> portable; is Instalacion.Instalada -> instalador; Instalacion.NoSePuede -> null }
 
     companion object {
         /** Los únicos nombres que se aceptan: lo que venga con otro no se descarga. */
         const val Portable = "AIO-Windows-x64-portable.zip"
         const val Instalador = "AIO-Windows-x64-instalador.msi"
+        fun nombreCambios(desde: Int, numero: Int) = "AIO-cambios-$desde-a-$numero.zip"
 
         /** Lanza IllegalArgumentException si no es lo que publica el workflow. */
         fun leer(texto: String): PublicacionAio {
             val o = JSONObject(texto)
-            fun paquete(clave: String, nombre: String): PaqueteAio? = o.optJSONObject(clave)?.let { x ->
+            fun paquete(x: JSONObject, nombre: String): PaqueteAio {
                 val sha = x.optString("sha256").lowercase()
-                require(x.optString("archivo") == nombre && x.optLong("bytes") > 0 && Regex("[0-9a-f]{64}").matches(sha)) { "aio-version.json no es válido ($clave)" }
-                PaqueteAio(nombre, x.getLong("bytes"), sha)
+                require(x.optString("archivo") == nombre && x.optLong("bytes") > 0 && Regex("[0-9a-f]{64}").matches(sha)) { "aio-version.json no es válido ($nombre)" }
+                return PaqueteAio(nombre, x.getLong("bytes"), sha)
             }
+            fun paquete(clave: String, nombre: String): PaqueteAio? = o.optJSONObject(clave)?.let { paquete(it, nombre) }
             val numero = o.optInt("numero")
             require(numero > 0) { "aio-version.json no trae número" }
             val notas = o.optJSONArray("notas")?.let { a -> (0 until a.length()).map { a.optString(it).trim() } }.orEmpty().filter { it.isNotEmpty() }.take(8)
-            return PublicacionAio(numero, o.optString("commit"), o.optString("fecha"), notas, paquete("portable", Portable), paquete("instalador", Instalador))
+            // sin estos (o con uno mal escrito) se baja la completa
+            val cambios = o.optJSONArray("cambios")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }.orEmpty()
+                .mapNotNull { x -> val desde = x.optInt("desde"); runCatching { desde to paquete(x, nombreCambios(desde, numero)) }.getOrNull() }.filter { it.first in 1 until numero }.toMap()
+            return PublicacionAio(numero, o.optString("commit"), o.optString("fecha"), notas, paquete("portable", Portable), paquete("instalador", Instalador), cambios)
         }
     }
 }
@@ -111,9 +122,11 @@ object PublicacionesGithub : FuenteActualizaciones {
 }
 
 /** ¿[f] es exactamente [p]? (tamaño y SHA-256). */
-internal fun esElPaquete(f: File, p: PaqueteAio): Boolean {
-    if (!f.isFile || f.length() != p.bytes) return false
+internal fun esElPaquete(f: File, p: PaqueteAio): Boolean = f.isFile && f.length() == p.bytes && huellaDe(f) == p.sha256
+
+/** SHA-256 de [f], en minúsculas. */
+internal fun huellaDe(f: File): String {
     val d = MessageDigest.getInstance("SHA-256")
     f.inputStream().use { e -> val b = ByteArray(128 * 1024); while (true) { val n = e.read(b); if (n < 0) break; d.update(b, 0, n) } }
-    return d.digest().joinToString("") { "%02x".format(it) } == p.sha256
+    return d.digest().joinToString("") { "%02x".format(it) }
 }
