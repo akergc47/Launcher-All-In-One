@@ -3,6 +3,8 @@ package com.aio.shell
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -39,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aio.entrada.Aparato
 import com.aio.entrada.Boton
+import com.aio.entrada.EventoEntrada
+import com.aio.entrada.TipoEvento
 import com.aio.entrada.FamiliaControl
 import com.aio.entrada.LocalDespachador
 import com.aio.ui.AioColores
@@ -104,6 +108,9 @@ internal fun partesDe(boton: String): List<ParteIndicacion> {
     }
     return partes
 }
+
+/** El botón de una indicación de uno solo («B»); null si son varios o una dirección. */
+private fun botonDe(t: String): Boton? = when (t) { "A" -> Boton.A; "B" -> Boton.B; "X" -> Boton.X; "Y" -> Boton.Y; "≡" -> Boton.Menu; else -> null }
 
 /** La tecla que hace lo mismo que cada botón (ver entrada/Entrada.kt). */
 internal val TeclaDe = mapOf(
@@ -261,7 +268,10 @@ fun BarraBotones(
     reservarMenu: Boolean = true,
     /** La línea de 1 px de arriba (la de la propuesta). */
     linea: Boolean = false,
+    /** Un clic en una indicación de un solo botón («B Regresar») hace lo mismo que ese botón. */
+    conRaton: Boolean = false,
 ) {
+    val despachador = LocalDespachador.current.takeIf { conRaton }
     val reserva = if (reservarMenu && justificar == Justificar.Inicio && LocalReservaMenu.current > 0.dp) AnchoAccesoMenu + 16.dp else 0.dp
     val inicio = relleno.calculateStartPadding(LayoutDirection.Ltr) + reserva
     Box(
@@ -271,7 +281,11 @@ fun BarraBotones(
     ) {
         Layout(
             content = {
-                pistas.forEach { Indicacion(it, color) }
+                pistas.forEach { p ->
+                    val b = botonDe(p.boton)
+                    if (despachador == null || b == null) Indicacion(p, color)
+                    else Box(Modifier.clickable(remember { MutableInteractionSource() }, null) { for (t in listOf(TipoEvento.Pulsar, TipoEvento.Soltar)) despachador.enviar(EventoEntrada(b, t, Aparato.Teclado)) }) { Indicacion(p, color) }
+                }
                 final?.invoke()
             },
             modifier = (if (llenar) Modifier.fillMaxWidth() else Modifier).align(Alignment.CenterStart),

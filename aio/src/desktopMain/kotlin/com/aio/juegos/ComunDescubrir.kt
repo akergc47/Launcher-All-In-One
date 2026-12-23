@@ -52,9 +52,9 @@ internal val AltoBarraPagina: Dp = 108.tv
 internal val PistaMoverse = Pista("↑ ↓ ← →", "Moverse")
 
 /** El anillo blanco de lo enfocado: 3 de grueso a 4 del borde. */
-internal fun Modifier.anilloFoco(si: Boolean, radio: Dp, separacion: Dp = 4.tv, grosor: Dp = 3.tv): Modifier = if (!si) this else drawBehind {
+internal fun Modifier.anilloFoco(si: Boolean, radio: Dp, separacion: Dp = 4.tv, grosor: Dp = 3.tv, color: Color = Color.White): Modifier = if (!si) this else drawBehind {
     val s = separacion.toPx() + grosor.toPx() / 2
-    drawRoundRect(Color.White, Offset(-s, -s), Size(size.width + 2 * s, size.height + 2 * s), CornerRadius(radio.toPx() + s), style = Stroke(grosor.toPx()))
+    drawRoundRect(color, Offset(-s, -s), Size(size.width + 2 * s, size.height + 2 * s), CornerRadius(radio.toPx() + s), style = Stroke(grosor.toPx()))
 }
 
 /** El degradado de un juego sin imagen (120 % × 90 % en la esquina de arriba). */

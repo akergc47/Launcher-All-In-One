@@ -26,6 +26,9 @@ import org.json.JSONObject
 /** Lo que tiene un amigo de un juego: sus minutos (0 si lo tiene sin jugar). */
 internal data class AmigoTiene(val amigo: String, val minutos: Long)
 
+/** Cuántos logros llevas de los que tiene un juego. */
+internal data class LogrosJuego(val tuyos: Int, val total: Int)
+
 /**
  * Amigos de Steam (Steam Web API con tu clave y tu cuenta de la PC): quiénes son, si están en línea o jugando, y qué
  * juegos tiene cada uno con sus horas (solo de los que tienen su biblioteca pública). Se guarda en Amigos.json y se
@@ -66,7 +69,7 @@ internal class MotorAmigos(private val carpeta: Path, private val cada: Long = 1
         buscando = true
         alcance.launch {
             try {
-                val id = idSteam.ifBlank { SteamLibrary.findRoot()?.let { r -> SteamLibrary.users(r).maxByOrNull { u -> if (u.mostRecent) Long.MAX_VALUE else u.timestamp }?.steamId64 }.orEmpty() }
+                val id = idSteam.ifBlank { miCuenta().orEmpty() }
                 if (id.isBlank()) {
                     withContext(Dispatchers.Main) { aviso = "No se encontró tu cuenta de Steam en esta PC" }
                     return@launch
@@ -117,6 +120,19 @@ internal class MotorAmigos(private val carpeta: Path, private val cada: Long = 1
     companion object {
         /** Hasta cuántos amigos se leen sus bibliotecas (una consulta por amigo). */
         const val MaxAmigos = 100
+
+        /** La última cuenta que abrió Steam en esta PC (null: no hay Steam). */
+        fun miCuenta(): String? = SteamLibrary.findRoot()?.let { r -> SteamLibrary.users(r).maxByOrNull { u -> if (u.mostRecent) Long.MAX_VALUE else u.timestamp }?.steamId64 }?.takeIf { it.isNotBlank() }
+
+        /** Tus logros de un juego de Steam; null: no tiene, tu perfil es privado o no contestó. Bloquea: en IO. */
+        fun logrosDe(clave: String, idSteam: String, app: String): LogrosJuego? = runCatching {
+            leerLogros(Http.getJson("https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/?" + Http.query(mapOf("key" to clave, "steamid" to idSteam, "appid" to app))))
+        }.getOrNull()
+
+        fun leerLogros(json: JSONObject): LogrosJuego? {
+            val a = json.optJSONObject("playerstats")?.optJSONArray("achievements")?.takeIf { it.length() > 0 } ?: return null
+            return LogrosJuego((0 until a.length()).count { a.optJSONObject(it)?.optInt("achieved") == 1 }, a.length())
+        }
 
         /** Los juegos de un amigo con sus minutos; vacío si su biblioteca es privada. */
         fun juegosDe(clave: String, idAmigo: String): List<Pair<String, Long>> {
@@ -190,14 +206,3 @@ internal fun colorAmigo(id: String): androidx.compose.ui.graphics.Color = Colore
 
 /** Las iniciales de quienes tienen [g], para su portada. */
 internal fun MotorAmigos.enPortada(g: Game): List<AmigoJuego> = deJuego(g).map { (f, _) -> AmigoJuego(f.name, colorAmigo(f.id)) }
-
-/** «Amigos que lo tienen» en la página del juego: jugando ahora (verde), sus horas o que lo tiene. */
-internal fun MotorAmigos.enFicha(g: Game): List<AmigoFicha> = deJuego(g).map { (f, t) ->
-    val jugandolo = f.status == FriendStatus.IN_GAME && f.activity != null &&
-        com.aio.juegos.motor.HowLongToBeat.similarity(f.activity, g.title) >= 0.8
-    when {
-        jugandolo -> AmigoFicha(f.name, colorAmigo(f.id), com.aio.datos.Tienda.Steam, "Jugando ahora", com.aio.ui.AioColores.Verde)
-        t.minutos > 0 -> AmigoFicha(f.name, colorAmigo(f.id), com.aio.datos.Tienda.Steam, "${textoHoras(t.minutos)} jugadas")
-        else -> AmigoFicha(f.name, colorAmigo(f.id), com.aio.datos.Tienda.Steam, "Lo tiene · sin jugar")
-    }
-}.sortedBy { if (it.estado == "Jugando ahora") 0 else 1 }

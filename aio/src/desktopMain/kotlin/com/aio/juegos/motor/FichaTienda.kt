@@ -31,6 +31,9 @@ internal data class FichaTienda(
     val gogMs: Long = 0,
     val horas: DuracionJuego? = null,
     val horasMs: Long = 0,
+    /** De qué trata, en una o dos frases, y el año en que salió (los usa la página de un juego de tu biblioteca). */
+    val descripcion: String? = null,
+    val anio: Int? = null,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("desarrollador", desarrollador ?: JSONObject.NULL).put("editor", editor ?: JSONObject.NULL).put("clasificacion", clasificacion ?: JSONObject.NULL)
@@ -40,6 +43,7 @@ internal data class FichaTienda(
         .put("steamMs", steamMs)
         .put("gog", gog?.let { JSONObject().put("usd", it.usd).put("normal", it.normalUsd).put("enlace", it.enlace) } ?: JSONObject.NULL).put("gogMs", gogMs)
         .put("horas", horas?.let { h -> JSONObject().put("historia", h.historia ?: JSONObject.NULL).put("todo", h.todo ?: JSONObject.NULL) } ?: JSONObject.NULL).put("horasMs", horasMs)
+        .put("descripcion", descripcion ?: JSONObject.NULL).put("anio", anio ?: JSONObject.NULL)
 
     companion object {
         private fun JSONObject.texto(k: String) = if (isNull(k)) null else optString(k).takeIf { it.isNotBlank() }
@@ -54,6 +58,7 @@ internal data class FichaTienda(
             steamMs = o.optLong("steamMs"),
             gog = o.optJSONObject("gog")?.let { PrecioGog(it.optDouble("usd"), it.optDouble("normal"), it.optString("enlace")) }, gogMs = o.optLong("gogMs"),
             horas = o.optJSONObject("horas")?.let { DuracionJuego(it.numero("historia"), it.numero("todo")) }, horasMs = o.optLong("horasMs"),
+            descripcion = o.texto("descripcion"), anio = o.optInt("anio").takeIf { it > 0 },
         )
     }
 }
@@ -76,6 +81,8 @@ internal object LecturaFicha {
                 }
             }.orEmpty(),
             trailer = LecturaCatalogo.trailer(json, appId), steamMs = ahora,
+            descripcion = d.optString("short_description").let(::enTexto).ifBlank { null },
+            anio = Regex("""\b(19|20)\d{2}\b""").find(d.optJSONObject("release_date")?.optString("date").orEmpty())?.value?.toInt(),
         )
     }
 

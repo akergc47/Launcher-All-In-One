@@ -35,7 +35,7 @@ fun apartadoBiblioteca(p: PreferenciasJuegos, animacionInicio: String = "", alAn
         grupo(
             "Portadas",
             si("animadas", "Descargar portadas animadas", "WebP animado ligero (≈ 1–3 MB), sin pixeles.", p.portadasAnimadas) { p.portadasAnimadas = it },
-            si("animadasFicha", "Portada animada en la página del juego", "También se mueve al entrar a un juego.", p.animadasEnFicha) { p.animadasEnFicha = it },
+            si("animadasFicha", "Portada animada al iniciar un juego", "También se mueve en la animación que sale al darle Jugar.", p.animadasEnFicha) { p.animadasEnFicha = it },
             si("iconoTienda", "Ícono de la tienda en la portada", "Arriba a la derecha de cada portada.", p.iconoTienda) { p.iconoTienda = it },
             si("amigos", "Amigos que tienen el juego", "Sus fotos de perfil en la esquina inferior derecha de cada portada.", p.amigosEnPortada) { p.amigosEnPortada = it },
             si("formatos", "Bajar todos los formatos de portada", "Vertical, horizontal, cuadrada, fondo, logo e ícono: así se ven bien en cualquier pantalla.", p.todosLosFormatos) { p.todosLosFormatos = it },
@@ -43,7 +43,7 @@ fun apartadoBiblioteca(p: PreferenciasJuegos, animacionInicio: String = "", alAn
         ),
         grupo(
             "Animaciones",
-            si("portadaAbrir", "Portada al abrir un juego", "Se acerca y brilla al entrar a la página.", p.portadaAlAbrir) { p.portadaAlAbrir = it },
+            si("portadaAbrir", "Entrada al abrir un juego", "La página del juego aparece con una entrada suave.", p.portadaAlAbrir) { p.portadaAlAbrir = it },
             si("favorito", "Chispas al marcar favorito", "Un corazón con chispas.", p.favoritoChispas) { p.favoritoChispas = it },
             boton("animacionInicio", "Animación al iniciar un juego", "Se ve al darle Jugar, con su sonido. Se abre la página para verlas y elegir.", animacionInicio.ifEmpty { "Elegir…" }, hacer = alAnimacionInicio),
         ),

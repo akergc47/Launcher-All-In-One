@@ -22,15 +22,18 @@ import com.aio.entrada.ManejarEntrada
 import com.aio.entrada.MapaEnfoque
 import com.aio.entrada.TipoEvento
 import com.aio.juegos.AccionesFicha
+import com.aio.juegos.AvisoDeCarpeta
 import com.aio.juegos.BandaSonora
 import com.aio.juegos.BaseSimilares
 import com.aio.juegos.BuscadorBanda
+import com.aio.juegos.BusquedaTienda
 import com.aio.juegos.EstadoBanda
 import com.aio.juegos.EstadoFicha
 import com.aio.juegos.EstadoJuegos
 import com.aio.juegos.FaseTrailer
 import com.aio.juegos.FichaJuego
 import com.aio.juegos.NombresCatalogo
+import com.aio.juegos.OrigenFicha
 import com.aio.juegos.PanelFicha
 import com.aio.juegos.PestanaJuegos
 import com.aio.juegos.PistaBanda
@@ -40,11 +43,13 @@ import com.aio.juegos.Similares
 import com.aio.juegos.TipoImagen
 import com.aio.juegos.TrailerFicha
 import com.aio.juegos.Transiciones
+import com.aio.juegos.appSteam
 import com.aio.juegos.categoriasDe
-import com.aio.juegos.enFicha
+import com.aio.juegos.enPortada
 import com.aio.juegos.fichaDe
 import com.aio.juegos.motor.Game
 import com.aio.musica.MotorMusica
+import com.aio.musica.TipoColeccion
 import com.aio.shell.Seccion
 import com.aio.ui.SonidosNavegacion
 import com.aio.video.EstadoVideo
@@ -70,7 +75,8 @@ internal fun PantallaFicha(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuego
     val siguiente = estado.juegoAlLado(g.id, 1)?.takeIf { motor.juego(it) != null }
     fun pasarA(id: String?, d: Int) {
         if (id == null) return
-        enfoqueGuardado = mapaPagina.enfocado
+        // las capturas del otro todavía no están: de una captura se pasa a Jugar
+        enfoqueGuardado = mapaPagina.enfocado.takeUnless { it is String && it.startsWith("captura:") } ?: "jugar"
         direccion = d
         estado.ficha = id
         SonidosNavegacion.mover()
@@ -99,7 +105,20 @@ internal fun PantallaFicha(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuego
         }
         // calificaciones (con OpenCritic si tienes su clave) y cuánto dura, si aún no se saben
         LaunchedEffect(g.id) { if (m.enLinea) motor.completarFicha(g.id) }
-        val base = remember(g, motor.sesiones, motor.amigos.amigos, motor.amigos.porJuego) { fichaDe(g, motor.sesiones, motor.amigos.enFicha(g)) }
+        // de qué trata, su estudio y sus capturas (de Steam, se guarda) y tus logros: la página ya se ve mientras llegan
+        val md = m.descubrir
+        val appSteam = g.appSteam
+        var busqueda by remember(g.title, appSteam) { mutableStateOf(BusquedaTienda.Buscando) }
+        LaunchedEffect(g.title, appSteam, m.fichaEnLinea) {
+            busqueda = if (md.completarMio(g.title, appSteam, m.fichaEnLinea)) BusquedaTienda.Lista else BusquedaTienda.SinRed
+        }
+        LaunchedEffect(g.id, appSteam) {
+            if (m.fichaEnLinea) withContext(Dispatchers.IO) { m.fuenteLogros(g) }?.let { m.logros[g.id] = it }
+        }
+        val regresaA = if (estado.origenFicha == OrigenFicha.Carrusel) "Inicio" else "Biblioteca"
+        val base = remember(g, md.fichas, busqueda, m.logros[g.id], motor.amigos.amigos, motor.amigos.porJuego, regresaA) {
+            fichaDe(g, md.fichas[md.claveMia(g.title, appSteam)], busqueda, m.logros[g.id], motor.amigos.enPortada(g).map { it.nombre }, regresaA)
+        }
         val similares = rememberSimilares(m, g, ficha)
         val trailer = rememberTrailer(m, musica, rutaLibmpv)
         // cerrar el panel (o lo que lo tape) detiene el tráiler
@@ -124,7 +143,7 @@ internal fun PantallaFicha(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuego
                 alJugar = { ficha.iniciando = true; motor.jugar(g.id) },
                 alCalificar = { motor.calificar(g.id, it) },
                 alFavorito = { motor.ponerFavorito(g.id, it) },
-                alAbrirCarpeta = { motor.abrirCarpeta(g.id) },
+                alAbrirCarpeta = { motor.abrirCarpeta(g.id) { ficha.avisoCarpeta = AvisoDeCarpeta(it?.path) } },
                 alGuardarDatos = { motor.editar(g.id, it) },
                 alAnterior = if (anterior != null) ({ pasarA(anterior, -1) }) else null,
                 alSiguiente = if (siguiente != null) ({ pasarA(siguiente, 1) }) else null,
@@ -133,7 +152,6 @@ internal fun PantallaFicha(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuego
                 alAbrirEnDescubrir = { s -> abrirEnDescubrir(app, estado, s, similares.lista) },
                 alAgregarFuentes = { app.abrirConfiguracion(PaginaAjustes.Fuentes) },
                 alReproducirPista = { i -> banda.tocar(i) },
-                alDescargarBanda = { banda.descargar() },
                 alBuscarBanda = { banda.buscarOtraVez() },
                 alOtrasImagenes = { t -> arte.otras(t) },
                 alElegirImagen = { t, id -> arte.elegir(t, id) },
@@ -260,7 +278,7 @@ private fun rememberTrailer(m: MotoresJuegos, musica: MotorMusica?, rutaLibmpv: 
 
 // ───────────── La banda sonora
 
-internal class BandaViva(val vista: BandaSonora, val tocar: (Int) -> Unit, val descargar: () -> Unit, val buscarOtraVez: () -> Unit)
+internal class BandaViva(val vista: BandaSonora, val tocar: (Int) -> Unit, val buscarOtraVez: () -> Unit)
 
 /** La banda sonora: se busca la primera vez que se abre y se recuerda mientras AIO esté abierto. */
 @Composable
@@ -282,6 +300,7 @@ private fun rememberBanda(m: MotoresJuegos, g: Game, ficha: EstadoFicha, musica:
         b != null -> BandaSonora(
             EstadoBanda.Lista, b.titulo, listOf(b.autor, BuscadorBanda.resumen(b.canciones)).filter { it.isNotBlank() }.joinToString(" · "),
             b.canciones.map { c -> PistaBanda(c.titulo, c.duracion, c.id) }, b.portada ?: g.artwork.cover?.location,
+            esAlbum = b.ref?.tipo == TipoColeccion.Album,
             suena = ahora?.actual?.let { a -> b.canciones.indexOfFirst { it.id == a.id }.takeIf { it >= 0 } }, sonando = ahora?.sonando == true,
         )
         g.id in m.bandas -> BandaSonora(EstadoBanda.NoEncontrada, portada = g.artwork.cover?.location)
@@ -292,7 +311,6 @@ private fun rememberBanda(m: MotoresJuegos, g: Game, ficha: EstadoFicha, musica:
         vista,
         // la que ya está puesta se pausa o sigue; otra empieza la lista desde ahí
         tocar = { i -> if (b != null && musica != null) { if (vista.suena == i) musica.alternarPausa() else musica.reproducir(b.canciones, i, origen = b.ref) } },
-        descargar = { if (b != null && musica != null) musica.descargar(b.canciones) },
         buscarOtraVez = { m.bandas.remove(g.id); intento++ },
     )
 }

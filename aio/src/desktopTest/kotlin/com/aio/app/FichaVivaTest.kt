@@ -23,10 +23,15 @@ import com.aio.juegos.ImagenCandidata
 import com.aio.juegos.OrigenFicha
 import com.aio.juegos.PestanaJuegos
 import com.aio.juegos.ProveedorArte
+import com.aio.juegos.ProveedorCatalogo
 import com.aio.juegos.TipoImagen
+import com.aio.juegos.motor.CapturaJuego
+import com.aio.juegos.motor.CoincidenciaSteam
 import com.aio.juegos.motor.DownloadSource
+import com.aio.juegos.motor.FichaTienda
 import com.aio.juegos.motor.Game
 import com.aio.juegos.motor.MediaType
+import com.aio.juegos.motor.PreciosJuego
 import com.aio.musica.ArtistaRef
 import com.aio.musica.CancionMusica
 import com.aio.musica.EstadoMusica
@@ -78,7 +83,17 @@ class FichaVivaTest {
         }
         val id get() = motores.biblioteca.juegos.first { it.title == "Hades" }.id
         fun abrir(desde: OrigenFicha = OrigenFicha.Carrusel) { juegos.abrirFicha(id, motores.biblioteca.juegos.map { it.id }, desde); cuadros(8) }
-        fun bajarA(n: Int) = repeat(n) { boton(Boton.Abajo) }
+        /** Enfoca el botón [n] de la página (0 Jugar, 1 Banda sonora, 2 Archivos locales, 3 Cambiar portada, 4 Opciones) y lo elige. */
+        fun elegirBoton(n: Int) { repeat(n) { boton(Boton.Derecha) }; boton(Boton.A) }
+        /** X y la fila [n] de Opciones (0 Favorito, 1 Calificación, 2 Similares, 3 Partidas, 4 Editar). */
+        fun elegirOpcion(n: Int) { boton(Boton.X); repeat(n) { boton(Boton.Abajo) }; boton(Boton.A) }
+        fun clic(x: Float, y: Float) {
+            e.sendPointerEvent(PointerEventType.Move, Offset(x, y)); cuadros(1)
+            e.sendPointerEvent(PointerEventType.Press, Offset(x, y), button = PointerButton.Primary); e.sendPointerEvent(PointerEventType.Release, Offset(x, y), button = PointerButton.Primary); cuadros()
+        }
+        fun imagen(): BufferedImage { t += 16_666_667L; return javax.imageio.ImageIO.read(e.render(t).encodeToData(EncodedImageFormat.PNG)!!.bytes.inputStream()) }
+        /** Hasta dónde llega (en px) el panel de la banda sonora, por su color en el borde izquierdo. */
+        fun panelBanda(): Int { val b = imagen(); return (0 until b.height).takeWhile { y -> (b.getRGB(30, y) and 0xFFFFFF) == 0x0F1220 }.size }
     }
 
     private val carpeta: File = Files.createTempDirectory("aio-ficha-imagenes").toFile()
@@ -108,6 +123,21 @@ class FichaVivaTest {
         override fun sirve(c: ImagenCandidata) = true
     }
 
+    /** Steam sin red: siete capturas de cada juego (la página enseña cinco), menos de «Otro juego», que no está. */
+    private inner class SteamDePrueba : ProveedorCatalogo {
+        override fun buscar(nombre: String) = if (nombre == "Otro juego") null else CoincidenciaSteam("1145360", nombre)
+        override fun detalles(appId: String) = null
+        override fun etiquetas(appId: String) = Triple(emptyList<String>(), null, null)
+        override fun tiendas() = emptyMap<String, String>()
+        override fun ofertas(appId: String, tiendas: Map<String, String>) = PreciosJuego(emptyList())
+        override fun tipoCambio(): Double? = null
+        override fun ficha(appId: String, previa: FichaTienda) = previa.copy(
+            desarrollador = "Supergiant Games", editor = "Supergiant Games", clasificacion = "PEGI 12", anio = 2020, steamMs = System.currentTimeMillis(), generos = listOf("Acción", "Rol"),
+            descripcion = "Desafía al dios de los muertos y ábrete paso para salir del inframundo.",
+            capturas = List(7) { i -> imagen("captura$i", 960, 540, i / 7f).let { CapturaJuego(it, it) } },
+        )
+    }
+
     private class Banda(val hay: Boolean) : FuenteBanda {
         override fun albumes(texto: String) = if (hay) listOf(ItemListaYt("OLAK1", "Hades: Original Soundtrack", "Estudio de ejemplo", null, -1, "")) else emptyList()
         override fun playlists(texto: String) = emptyList<ItemListaYt>()
@@ -115,8 +145,8 @@ class FichaVivaTest {
         override fun lista(id: String) = (1..14).map { CancionMusica("yt:b$it", "Pista de ejemplo $it", listOf(ArtistaRef("Estudio de ejemplo")), duracionSeg = 150 + it * 7) }
     }
 
-    private fun probar(catalogo: Int = 30, banda: FuenteBanda = Banda(true), enLinea: Boolean = true, cuerpo: Prueba.() -> Unit): Unit = enHiloUi {
-        val motores = MotoresJuegos.crear(false).apply { proveedorArte = arte; fuenteBanda = banda; preferencias.buscarPortadas = false }
+    private fun probar(catalogo: Int = 30, banda: FuenteBanda = Banda(true), enLinea: Boolean = true, proveedor: ProveedorCatalogo = SteamDePrueba(), cuerpo: Prueba.() -> Unit): Unit = enHiloUi {
+        val motores = MotoresJuegos.crear(false, proveedor).apply { proveedorArte = arte; fuenteBanda = banda; fuenteLogros = { com.aio.juegos.LogrosJuego(31, 54) }; preferencias.buscarPortadas = false }
         if (catalogo > 0) {
             val nombres = listOf("Hades II", "Dead Cells", "Bastion", "Transistor", "Pyre", "Curse of the Dead Gods", "Children of Morta", "Cult of the Lamb", "Rogue Legacy 2", "Balatro", "Ravenswatch", "Celeste") + (13..catalogo).map { "Juego $it" }
             motores.descubrir.guardadas.upsert(DownloadSource(id = "f1", name = "Mi fuente 1", url = null, trust = com.aio.juegos.motor.SourceTrust.TRUSTED))
@@ -164,20 +194,106 @@ class FichaVivaTest {
         assertEquals(id, juegos.ficha, "y la página sigue abierta")
     }
 
-    @Test fun laCalificacionYElFavoritoConElControl() = probar {
+    @Test fun lasCapturasSeVenEnGrandeYSeRegresaALaMisma() = probar {
+        abrir(OrigenFicha.Biblioteca)
+        hasta("las capturas") { motores.descubrir.fichas.isNotEmpty() }
+        captura("App_Biblioteca")
+        // de Jugar se baja a la primera y A la abre
+        boton(Boton.Abajo); boton(Boton.A); cuadros(20)
+        captura("App_Captura1")
+        val antes = SonidosNavegacion.pedidos
+        boton(Boton.Izquierda)
+        assertEquals(antes, SonidosNavegacion.pedidos, "antes de la primera no hay otra")
+        repeat(6) { boton(Boton.Derecha) }
+        cuadros(20); captura("App_Captura5")
+        assertEquals(antes + 4, SonidosNavegacion.pedidos, "son 5: → avanza 4 veces y se queda en la última")
+        // X y los demás no hacen nada debajo del visor
+        boton(Boton.X); boton(Boton.LB)
+        assertEquals(id, juegos.ficha)
+        boton(Boton.B); cuadros(20)
+        assertEquals(id, juegos.ficha, "B regresa a la página, no a la Biblioteca")
+        // quedó en la quinta: A abre otra vez y ← lleva a la cuarta (la abre el teclado igual)
+        tecla(Key.Enter); val n = SonidosNavegacion.pedidos
+        tecla(Key.DirectionRight); assertEquals(n, SonidosNavegacion.pedidos, "la quinta sigue siendo la última")
+        tecla(Key.DirectionLeft); assertEquals(n + 1, SonidosNavegacion.pedidos)
+        tecla(Key.Escape); cuadros(20)
+        // con el mouse: un clic en una captura, a la derecha pasa a la siguiente, en medio la cierra; «B Biblioteca» sale
+        clic(160f, 525f); cuadros(20)
+        val m = SonidosNavegacion.pedidos
+        clic(1400f, 400f); assertEquals(m + 1, SonidosNavegacion.pedidos); cuadros(20)
+        clic(720f, 400f); cuadros(20)
+        assertEquals(id, juegos.ficha)
+        clic(1350f, 770f)
+        assertNull(juegos.ficha, "un clic en «B Biblioteca» también regresa")
+    }
+
+    @Test fun laCalificacionYElFavoritoEnOpciones() = probar {
         abrir()
-        bajarA(2)
+        boton(Boton.X); cuadros(20)
+        boton(Boton.A)
+        assertTrue(motores.biblioteca.juego(id)!!.favorite)
+        boton(Boton.Abajo)
         boton(Boton.Derecha); boton(Boton.Derecha); boton(Boton.Derecha); boton(Boton.Izquierda)
         assertEquals(2, motores.biblioteca.juego(id)!!.userRating, "← → cambian las estrellas sin salir de la fila")
-        boton(Boton.Arriba); boton(Boton.A)
-        assertTrue(motores.biblioteca.juego(id)!!.favorite)
+        captura("App_BibliotecaOpciones")
+        boton(Boton.B); cuadros(20)
+        assertEquals(id, juegos.ficha, "B cierra Opciones")
         boton(Boton.B)
         assertNull(juegos.ficha)
     }
 
+    @Test fun deOpcionesSeVaYSeRegresaAlMismoLugar() = probar {
+        abrir()
+        elegirOpcion(4); cuadros(10)
+        captura("App_BibliotecaEditar")
+        boton(Boton.B)
+        // sigue en Opciones, en «Editar datos»: ↑ y A abre Partidas
+        boton(Boton.Arriba); boton(Boton.A); cuadros(10)
+        captura("App_BibliotecaPartidas")
+        boton(Boton.B); boton(Boton.B); cuadros(20)
+        assertEquals(id, juegos.ficha)
+        boton(Boton.B)
+        assertNull(juegos.ficha, "tres B: el panel, Opciones y la página")
+    }
+
+    @Test fun archivosLocalesAbreLaCarpetaDelJuego() = probar {
+        val dir = Files.createTempDirectory("aio-juego").toFile()
+        val abiertas = java.util.Collections.synchronizedList(mutableListOf<File>())
+        motores.biblioteca.explorador = { abiertas += it }
+        motores.biblioteca.actualizar(motores.biblioteca.juego(id)!!.copy(installDir = null, exePath = "/no/existe/hades.exe")); cuadros()
+        abrir()
+        elegirBoton(2)
+        // lo dice abajo, un momento (2.8 s del reloj)
+        var b = imagen()
+        hasta("el aviso") { b = imagen(); (560..880 step 2).any { x -> (690..715).any { y -> Color(b.getRGB(x, y)).let { it.red > 200 && it.green > 200 && it.blue > 200 } } } }
+        javax.imageio.ImageIO.write(imagen(), "png", File(System.getProperty("aio.capturas") ?: "build/aio-capturas", "App_BibliotecaSinCarpeta.png"))
+        assertTrue(abiertas.isEmpty(), "sin carpeta no se abre nada")
+        motores.biblioteca.actualizar(motores.biblioteca.juego(id)!!.copy(installDir = dir.path)); cuadros()
+        boton(Boton.A)
+        hasta("la carpeta") { abiertas.isNotEmpty() }
+        assertEquals(listOf(dir), abiertas.toList())
+        assertEquals(id, juegos.ficha)
+    }
+
+    @Test fun lbYRbPasanAlJuegoDeAlLado() = probar {
+        abrir(OrigenFicha.Biblioteca)
+        hasta("las capturas") { motores.descubrir.fichas.isNotEmpty() }
+        val lista = juegos.listaFicha
+        val otro = lista.first { motores.biblioteca.juego(it)!!.title == "Otro juego" }
+        val paso = lista.indexOf(otro) - lista.indexOf(id)
+        boton(Boton.Abajo) // en una captura, que el otro juego no tiene
+        repeat(kotlin.math.abs(paso)) { boton(if (paso > 0) Boton.RB else Boton.LB); cuadros(20) }
+        assertEquals(otro, juegos.ficha)
+        repeat(20) { Thread.sleep(5); atender(); cuadros(1) }
+        captura("App_BibliotecaSinSteam")
+        // el enfoque está en Jugar: a la derecha, la banda sonora
+        boton(Boton.Derecha); boton(Boton.A); cuadros(50)
+        assertTrue(panelBanda() > 600)
+    }
+
     @Test fun diezSimilaresYSeAbrenEnDescubrir() = probar(enLinea = false) {
         abrir()
-        boton(Boton.LT)
+        elegirOpcion(2)
         hasta("los parecidos") { motores.descubrir.juegos.isNotEmpty() && run { boton(Boton.Abajo); boton(Boton.Derecha); d.aparato == Aparato.Control } }
         repeat(30) { Thread.sleep(5); cuadros(1) }
         captura("App_FichaSimilares")
@@ -194,61 +310,92 @@ class FichaVivaTest {
     }
 
     @Test fun sinFuentesLoDiceYLlevaAAgregarlas() = probar(catalogo = 0, enLinea = false) {
-        abrir(); boton(Boton.LT); cuadros(10)
+        abrir(); elegirOpcion(2); cuadros(10)
         captura("App_FichaSimilares_sinFuentes")
         boton(Boton.A)
         assertEquals(Encima.Configuracion, estado.encima)
     }
 
-    @Test fun laBandaSonoraSeListaYSeTocaDesdeLaPista() = probar {
-        abrir(); bajarA(4); boton(Boton.A)
+    @Test fun laBandaSonoraBajaSeTocaYSube() = probar {
+        abrir(); repeat(1) { boton(Boton.Derecha) }
+        d.enviar(EventoEntrada(Boton.A, TipoEvento.Pulsar, Aparato.Control)); d.enviar(EventoEntrada(Boton.A, TipoEvento.Soltar, Aparato.Control))
+        // baja desde arriba: cada cuadro llega más abajo, hasta 660 (880 en el diseño)
+        cuadros(4)
+        val alto = (1..4).map { cuadros(2); if (it == 2) javax.imageio.ImageIO.write(imagen(), "png", File(System.getProperty("aio.capturas") ?: "build/aio-capturas", "App_BandaSonoraBajando.png")); panelBanda() }
+        assertTrue(alto.zipWithNext().all { (a, b) -> b >= a } && alto.first() < alto.last(), "baja: $alto")
         hasta("la banda sonora") { motores.bandas[id] != null }
         cuadros(50)
-        boton(Boton.Abajo); boton(Boton.Abajo); boton(Boton.A)
+        assertTrue(panelBanda() in 620..664, "y se queda en su lugar: ${panelBanda()}")
+        // el enfoque está en la primera: ↓ y A toca la segunda
+        boton(Boton.Abajo); boton(Boton.A)
         assertEquals("yt:b2", musica.ahora.actual?.id)
         assertEquals(14, musica.ahora.cola.size)
         assertEquals("OLAK1", musica.ahora.desde?.id)
-        captura("App_FichaBandaSonora")
+        captura("App_BandaSonora")
         boton(Boton.A)
         assertFalse(musica.ahora.sonando, "otra vez A: pausa")
-        boton(Boton.B); cuadros(60)
+        repeat(20) { boton(Boton.Abajo) }; cuadros(20)
+        captura("App_BandaSonoraAbajo")
+        // abrirla mientras sube la regresa desde donde iba
+        boton(Boton.B); cuadros(6); boton(Boton.A); cuadros(60)
+        assertTrue(panelBanda() in 620..664)
+        boton(Boton.B); cuadros(8)
+        val a = panelBanda(); cuadros(8); val b = panelBanda()
+        assertTrue(b < a, "sube: $a, $b")
+        cuadros(60)
         assertEquals(id, juegos.ficha, "B vuelve al juego")
+        // el enfoque sigue en «Banda sonora», y al abrirla está en la que quedó puesta
+        boton(Boton.A); cuadros(60); boton(Boton.A)
+        assertEquals("yt:b2", musica.ahora.actual?.id); assertTrue(musica.ahora.sonando)
+        // un clic debajo del panel también lo cierra
+        clic(300f, 700f); cuadros(60)
+        assertEquals(0, panelBanda())
         boton(Boton.B)
         assertNull(juegos.ficha)
     }
 
-    @Test fun laBandaSonoraQueNoSeEncuentraLoDice() = probar(banda = Banda(false)) {
-        abrir(); bajarA(4); boton(Boton.A)
+    @Test fun laBandaSonoraQueNoSeEncuentraLoDiceYSeBuscaOtraVez() = probar(banda = Banda(false)) {
+        abrir(); elegirBoton(1)
         hasta("la respuesta") { id in motores.bandas }
         assertNull(motores.bandas[id])
-        captura("App_FichaBandaSonora_noEncontrada")
+        cuadros(50)
+        captura("App_BandaSonora_noEncontrada")
+        motores.fuenteBanda = Banda(true)
+        boton(Boton.A)
+        hasta("la segunda vez") { motores.bandas[id] != null }
     }
 
     @Test fun seEligenPortadaFondoYLogo() = probar {
         abrir()
-        captura("App_Ficha_sinImagenes")
-        bajarA(5); boton(Boton.A)
+        elegirBoton(3)
         cuadros(10); repeat(40) { Thread.sleep(5); cuadros(1) }
-        captura("App_FichaPortadas")
+        captura("App_CambiarPortada")
         boton(Boton.Derecha); boton(Boton.A)
         hasta("la portada") { motores.biblioteca.juego(id)!!.artwork.cover != null }
+        cuadros(10); captura("App_CambiarPortada_elegida")
         boton(Boton.RB); repeat(40) { Thread.sleep(5); cuadros(1) }
-        // otras 4 con Y
-        boton(Boton.Y); repeat(40) { Thread.sleep(5); cuadros(1) }
-        captura("App_FichaFondos")
+        // otras 4 con X
+        boton(Boton.X); repeat(40) { Thread.sleep(5); cuadros(1) }
+        captura("App_CambiarFondo")
         boton(Boton.A)
         hasta("el fondo") { motores.biblioteca.juego(id)!!.artwork.hero != null }
         boton(Boton.RB); repeat(40) { Thread.sleep(5); cuadros(1) }
-        captura("App_FichaLogos")
+        captura("App_CambiarLogo")
         boton(Boton.A)
         hasta("el logo") { motores.biblioteca.juego(id)!!.artwork.logo != null }
         val g = motores.biblioteca.juego(id)!!
         assertTrue(listOf(g.artwork.cover, g.artwork.hero, g.artwork.logo).all { File(it!!.location).isFile })
+        // cada juego tiene las suyas
+        assertTrue(motores.biblioteca.juegos.filter { it.id != id }.all { it.artwork.cover == null && it.artwork.hero == null && it.artwork.logo == null })
+        // LB regresa al fondo y con ↓ se llega a «Buscar otras 4»; con el mouse, la pestaña Portada
+        boton(Boton.LB); cuadros(10); boton(Boton.Abajo); boton(Boton.A); repeat(40) { Thread.sleep(5); cuadros(1) }
+        clic(380f, 72f); repeat(10) { Thread.sleep(5); cuadros(1) }
+        captura("App_CambiarPortada_conMouse")
         boton(Boton.B); repeat(20) { Thread.sleep(5); cuadros(1) }
-        captura("App_Ficha")
+        captura("App_Biblioteca_conImagenes")
         assertEquals(id, juegos.ficha)
-        // las teclas también: Re Pág abre Similares, Esc cierra y sale
-        tecla(Key.PageUp); tecla(Key.Escape)
+        // con el teclado: la F ya no hace nada aquí, X abre Opciones y Esc cierra y sale
+        tecla(Key.F); tecla(Key.X); cuadros(20); tecla(Key.Escape); cuadros(20)
         assertNotNull(juegos.ficha)
         tecla(Key.Escape)
         assertNull(juegos.ficha)
@@ -257,23 +404,25 @@ class FichaVivaTest {
     /** Con internet de verdad (solo con «-Paio.red=true»): los parecidos, un tráiler, las imágenes de Steam y sus capturas. */
     @Test fun conInternet() {
         if (System.getProperty("aio.red") != "true") return
-        probar {
+        probar(proveedor = com.aio.juegos.ProveedorReal) {
             motores.proveedorArte = com.aio.juegos.ProveedorArteReal
+            motores.fuenteBanda = com.aio.juegos.FuenteBandaYouTube
             motores.biblioteca.juego(id)!!.let { g -> motores.biblioteca.actualizar(g.copy(steamAppId = "1145360", artwork = com.aio.juegos.motor.tiendas.SteamLibrary.defaultArtwork("1145360"))) }
             fun esperar(ms: Int) = repeat(ms / 100) { Thread.sleep(95); atender(); cuadros(1); if (it % 10 == 0) System.gc() }
-            abrir(); esperar(4000)
-            captura("Red_Ficha")
-            boton(Boton.LT); esperar(12_000)
-            captura("Red_FichaSimilares")
-            boton(Boton.A); esperar(12_000)
-            captura("Red_FichaTrailer")
-            boton(Boton.B); boton(Boton.B)
-            bajarA(5); boton(Boton.A); esperar(6000)
-            captura("Red_FichaPortadas")
+            abrir(OrigenFicha.Biblioteca); esperar(9000)
+            captura("Red_Biblioteca")
+            boton(Boton.Abajo); boton(Boton.Derecha); boton(Boton.A); esperar(5000)
+            captura("Red_Captura")
+            boton(Boton.B); cuadros(20); repeat(3) { boton(Boton.Arriba) }; repeat(4) { boton(Boton.Izquierda) }
+            elegirBoton(1); esperar(12_000)
+            captura("Red_BandaSonora")
+            boton(Boton.B); cuadros(60)
+            repeat(2) { boton(Boton.Derecha) }; boton(Boton.A); esperar(6000)
+            captura("Red_CambiarPortada")
             boton(Boton.RB); esperar(6000)
-            captura("Red_FichaFondos")
+            captura("Red_CambiarFondo")
             boton(Boton.RB); esperar(4000)
-            captura("Red_FichaLogos")
+            captura("Red_CambiarLogo")
         }
     }
 }

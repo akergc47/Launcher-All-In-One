@@ -17,7 +17,6 @@ import com.aio.cine.TrailerCorto
 import com.aio.cine.tv
 import com.aio.entrada.Boton
 import com.aio.entrada.LocalMapaEnfoque
-import com.aio.entrada.ManejarEntrada
 import com.aio.entrada.ManejarMapa
 import com.aio.entrada.TipoEvento
 import com.aio.entrada.rememberMapaEnfoque
@@ -53,6 +52,7 @@ import com.aio.juegos.VistaCatalogo
 import com.aio.juegos.VistaDescubrir
 import com.aio.juegos.opcionPuesta
 import com.aio.juegos.textoPausado
+import com.aio.juegos.estudioCorto
 import com.aio.ui.SonidosNavegacion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -248,9 +248,6 @@ internal fun datosDePagina(m: MotoresJuegos, j: JuegoCatalogo, similares: List<S
     )
 }
 
-/** «Supergiant Games» → «Supergiant»: el recuadro es chico. */
-private fun estudioCorto(s: String): String = s.replace(Regex("""(?i)[,.]?\s+(games?|studios?|entertainment|interactive|inc\.?|ltd\.?|llc|s\.?a\.?)\b.*$"""), "").ifBlank { s }.take(24)
-
 /** La página de un juego de tus fuentes, encima de Descubrir (diseño V). */
 @Composable
 internal fun PantallaPaginaFuente(m: MotoresJuegos, estado: EstadoJuegos, j: JuegoCatalogo, abrirEnlace: (String) -> Unit) {
@@ -310,22 +307,9 @@ internal fun PantallaPaginaFuente(m: MotoresJuegos, estado: EstadoJuegos, j: Jue
         }
     }
     // la captura a pantalla completa: ← → y B
-    ManejarEntrada(alFrente && e.captura >= 0) { ev ->
-        if (!ev.baja) return@ManejarEntrada false
-        when (ev.boton) {
-            Boton.Izquierda, Boton.Derecha -> {
-                val n = e.captura + if (ev.boton == Boton.Derecha) 1 else -1
-                if (n in datos.capturas.indices) { e.captura = n; SonidosNavegacion.mover() }
-                true
-            }
-            Boton.B, Boton.A -> {
-                if (ev.tipo == TipoEvento.Pulsar) { mapa.enfocado = "captura:${e.captura.coerceAtMost(com.aio.juegos.CapturasALaVista - 1)}"; e.captura = -1; SonidosNavegacion.atras() }
-                true
-            }
-            Boton.Guia, Boton.Menu -> false
-            else -> true
-        }
-    }
+    fun irACaptura(n: Int) { if (n in datos.capturas.indices) { e.captura = n; SonidosNavegacion.mover() } }
+    fun cerrarCaptura() { mapa.enfocado = "captura:${e.captura.coerceAtMost(com.aio.juegos.CapturasALaVista - 1)}"; e.captura = -1; SonidosNavegacion.atras() }
+    com.aio.juegos.ManejarVisor(alFrente && e.captura >= 0, e.captura, ::irACaptura, ::cerrarCaptura)
     CompositionLocalProvider(LocalMapaEnfoque provides mapa, com.aio.juegos.LocalDesplazarAcerca provides desplazar.takeIf { e.panel == PanelFuente.Acerca }) {
         PaginaFuente(
             datos, e, trailers = trailers, mapaPanel = mapaPanel, pausado = textoPausado(LocalPausadoPorTrailer.current()),
@@ -336,6 +320,7 @@ internal fun PantallaPaginaFuente(m: MotoresJuegos, estado: EstadoJuegos, j: Jue
                 alElegirRenglon = { r -> estado.abrirDescarga(r.id, similares.orEmpty().map { it.id }) },
                 alTienda = { abrirEnlace(it.enlace) },
                 alTrailer = { intento++ },
+                alIrACaptura = ::irACaptura, alCerrarCaptura = ::cerrarCaptura,
             ),
         )
     }

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +23,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -57,9 +57,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aio.app.LocalFocoRaiz
+import com.aio.cine.tv
+import com.aio.cine.tvsp
 import com.aio.configuracion.ColoresAjustes
 import com.aio.entrada.LocalMapaEnfoque
-import com.aio.shell.GlifoBoton
+import com.aio.entrada.accion
 import com.aio.ui.AioColores
 import com.aio.ui.AioIcono
 import com.aio.ui.AioIconos
@@ -82,15 +84,16 @@ import com.aio.ui.degradadoLinealCss
 import com.aio.ui.medida
 import com.aio.ui.rellenar
 import com.aio.ui.sombras
+import com.aio.ui.tapaElRaton
 import com.aio.ui.texto
 import com.aio.ui.titulo
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /*
- * Lo que se abre encima de la página de un juego: Editar datos, Portada fondo y logo, Partidas guardadas, Similares, la Banda
- * sonora, el aviso de la carpeta y la animación de inicio. Con el estilo de los paneles de Configuración: fondo liso, filas
- * grandes y lo enfocado con el color principal; sin vidrio ni desenfoques.
+ * Lo que se abre encima de la página de un juego: «Cambiar imagen» (diseño Y), la banda sonora (X), el aviso de la carpeta, la
+ * animación de inicio y, desde Opciones, Editar datos, Partidas guardadas y Similares (con el estilo de los paneles de
+ * Configuración). Sin vidrio ni desenfoques.
  */
 
 @Composable
@@ -103,12 +106,11 @@ internal fun Modifier.clicFicha(alTocar: () -> Unit): Modifier {
 internal fun PanelesFicha(d: FichaDatos, estado: EstadoFicha, acciones: AccionesFicha, cuadroTrailer: () -> ImageBitmap?, cerrar: () -> Unit) {
     when (estado.panel) {
         PanelFicha.Editar -> PanelLiso("Editar datos", d.nombre, 760.dp, cerrar) { PanelEditar(d, acciones, cerrar) }
-        PanelFicha.Portadas -> PanelLiso("Portada, fondo y logo", d.nombre, 1160.dp, cerrar) { PanelArte(d, estado, acciones) }
         PanelFicha.Partidas -> PanelLiso("Partidas guardadas", d.nombre, 760.dp, cerrar) { PanelPartidas(d) }
         PanelFicha.Similares -> PanelLiso(
             "Juegos similares", listOf("Parecidos a ${d.nombre}", d.temaSimilares).filter { it.isNotBlank() }.joinToString(" · "), 1240.dp, cerrar, llenar = true,
         ) { PanelSimilares(d, estado, acciones, cuadroTrailer) }
-        PanelFicha.Ninguno -> {}
+        PanelFicha.Portadas, PanelFicha.Ninguno -> {}
     }
 }
 
@@ -117,8 +119,10 @@ internal fun PanelesFicha(d: FichaDatos, estado: EstadoFicha, acciones: Acciones
 private fun PanelLiso(nombre: String, debajo: String, ancho: Dp, cerrar: () -> Unit, llenar: Boolean = false, contenido: @Composable () -> Unit) {
     val soltar = LocalFocoRaiz.current
     val forma = RoundedCornerShape(21.dp)
+    val entrada = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { entrada.animateTo(1f, tween(180)) }
     Box(
-        Modifier.fillMaxSize().background(AioColores.Fondo.copy(alpha = 0.82f)).clicFicha { runCatching { soltar?.requestFocus() }; cerrar() }.padding(vertical = 24.dp),
+        Modifier.fillMaxSize().graphicsLayer { alpha = entrada.value }.background(AioColores.Fondo.copy(alpha = 0.82f)).clicFicha { runCatching { soltar?.requestFocus() }; cerrar() }.padding(top = 24.dp, bottom = AltoBarraPagina),
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -151,7 +155,7 @@ private fun EnfocarAlAbrir(cuando: Any?, listo: Boolean = true, cuales: (Any) ->
 
 /** Un botón de panel: enfocado, lleno de blanco; [principal]: con el color principal. */
 @Composable
-private fun BotonPanel(clave: String, nombre: String, icono: ImageVector? = null, principal: Boolean = false, atajo: String? = null, chico: Boolean = false, alElegir: () -> Unit) {
+private fun BotonPanel(clave: String, nombre: String, icono: ImageVector? = null, principal: Boolean = false, chico: Boolean = false, alElegir: () -> Unit) {
     val si = enfocada(clave)
     val fondo = when { si -> Color.White; principal -> LocalAioTema.current.acento; else -> Color(0xFF242A3B) }
     val tinta = if (si) AioColores.FondoOscuro else AioColores.Texto
@@ -162,7 +166,6 @@ private fun BotonPanel(clave: String, nombre: String, icono: ImageVector? = null
     ) {
         if (icono != null) AioIcono(icono, tinta, 16.dp)
         Texto(nombre, texto(if (chico) 13.sp else 14.5.sp, FontWeight.SemiBold, tinta), sinCorte = true)
-        if (atajo != null) GlifoBoton(atajo, lado = 19.dp)
     }
 }
 
@@ -218,81 +221,76 @@ private fun Campo(etiqueta: String, valor: String, alCambiar: (String) -> Unit, 
     }
 }
 
-// ───────────── Portada, fondo y logo
+// ───────────── Cambiar imagen (diseño Y)
 
-/** El tamaño en que se ve cada opción (4 a la vez: en fila las portadas, de dos en dos lo ancho). */
-private fun tamanoOpcion(t: TipoImagen): Pair<Dp, Dp> = when (t) {
-    TipoImagen.Portada -> 176.dp to 264.dp
-    TipoImagen.Fondo -> 496.dp to 160.dp
-    TipoImagen.Logo -> 496.dp to 130.dp
-}
+/** El tamaño en que se ve cada opción: 4 en fila. */
+private fun tamanoOpcion(t: TipoImagen): Pair<Dp, Dp> = if (t == TipoImagen.Portada) 330.tv to 440.tv else 408.tv to 230.tv
 
+/** «Cambiar imagen»: portada, fondo o logo (LB y RB), 4 opciones a la vez y «Buscar otras 4» (X). La elegida se guarda en el juego. */
 @Composable
-private fun PanelArte(d: FichaDatos, estado: EstadoFicha, acciones: AccionesFicha) {
+internal fun CambiarImagen(d: FichaDatos, estado: EstadoFicha, acciones: AccionesFicha, cambiarTipo: (TipoImagen) -> Unit) {
     val t = estado.tipoArte
     val v = d.arte[t] ?: VistaArte()
-    // qué se cambia: LB y RB, o un clic
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        GlifoBoton("LB")
-        TipoImagen.entries.forEach { x ->
-            val si = x == t
-            Box(Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(if (si) Color.White else Color(0xFF242A3B)).clicFicha { estado.tipoArte = x }.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
-                Texto(x.titulo, texto(14.sp, if (si) FontWeight.Bold else FontWeight.Normal, if (si) AioColores.FondoOscuro else AioColores.TextoSecundario), sinCorte = true)
+    Box(Modifier.fillMaxSize().background(Color(0xFF08090E).copy(alpha = 0.78f)).tapaElRaton()) {
+        Row(Modifier.padding(start = 84.tv, top = 70.tv), horizontalArrangement = Arrangement.spacedBy(24.tv), verticalAlignment = Alignment.CenterVertically) {
+            Texto("Cambiar imagen", titulo(44.tvsp), sinCorte = true)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.tv)) {
+                TipoImagen.entries.forEach { x -> PastillaCategoria(x.titulo, elegida = x == t, enfocada = false, Modifier.medida("caja", "tipo").clicFicha { cambiarTipo(x) }) }
             }
         }
-        GlifoBoton("RB")
-        if (t == TipoImagen.Fondo && d.etiquetaFondo != null) Texto(d.etiquetaFondo, texto(12.5.sp, color = ColoresAjustes.Tenue), Modifier.padding(start = 10.dp), sinCorte = true)
-    }
-    val (_, alto) = tamanoOpcion(t)
-    val filas = if (t == TipoImagen.Portada) listOf(v.opciones) else v.opciones.chunked(2)
-    // el alto no cambia mientras se buscan otras
-    Box(Modifier.fillMaxWidth().heightIn(min = if (t == TipoImagen.Portada) alto + 58.dp else (alto + 50.dp) * 2 + 16.dp), contentAlignment = Alignment.Center) {
+        val (_, alto) = tamanoOpcion(t)
         when {
-            v.buscando -> MensajePanel(AioIconos.Buscar, "Buscando ${when (t) { TipoImagen.Portada -> "portadas"; TipoImagen.Fondo -> "fondos"; TipoImagen.Logo -> "logos" }}…", "En Steam y, con tu clave, en SteamGridDB.")
-            v.opciones.isEmpty() -> MensajePanel(AioIconos.Imagen, "No hay imágenes para elegir", v.mensaje ?: "Busca otras 4 para intentarlo de nuevo.")
-            else -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                filas.forEach { fila ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(26.dp, Alignment.CenterHorizontally)) {
-                        fila.forEach { o -> key(o.id) { OpcionDeArte(t, o, v.guardando == o.id) { acciones.alElegirImagen(t, o.id) } } }
-                    }
+            v.buscando -> MensajeArte("Buscando ${when (t) { TipoImagen.Portada -> "portadas"; TipoImagen.Fondo -> "fondos"; TipoImagen.Logo -> "logos" }}…", "En Steam y, con tu clave, en SteamGridDB.")
+            v.opciones.isEmpty() -> MensajeArte("No hay imágenes para elegir", v.mensaje ?: "Busca otras 4 para intentarlo de nuevo.")
+            else -> {
+                // otras 4 (u otra pestaña) aparecen con un fundido
+                val entrada = remember(t, v.opciones.map { it.id }) { Animatable(0f) }
+                LaunchedEffect(entrada) { entrada.animateTo(1f, tween(220)) }
+                Row(Modifier.padding(start = 84.tv, top = 210.tv).graphicsLayer { alpha = entrada.value }, horizontalArrangement = Arrangement.spacedBy(40.tv)) {
+                    v.opciones.forEachIndexed { i, o -> key(o.id) { OpcionDeArte(t, i, o, v.guardando == o.id) { acciones.alElegirImagen(t, o.id) } } }
                 }
             }
         }
+        // debajo de las opciones (a la altura del diseño con las portadas)
+        Row(
+            Modifier.padding(start = 84.tv, top = if (t == TipoImagen.Portada) 760.tv else 210.tv + alto + 110.tv).height(60.tv),
+            horizontalArrangement = Arrangement.spacedBy(16.tv), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BotonGrande("Buscar otras 4", TonoBoton.Vidrio, false, Modifier.accion("otras4", 30.tv, 4.tv) { acciones.alOtrasImagenes(t) }, glifo = "X", relleno = 30, puntos = 20)
+            if (v.faltaClave) BotonGrande("Poner mi clave de SteamGridDB", TonoBoton.Vidrio, false, Modifier.accion("ponerClave", 30.tv, 4.tv, alElegir = acciones.alPonerClave), relleno = 30, puntos = 20)
+            if (v.mensaje != null && v.opciones.isNotEmpty()) Texto(v.mensaje, texto(18.tvsp, color = TextoTenue), Modifier.padding(start = 12.tv).widthIn(max = 900.tv), lineas = 2)
+        }
     }
-    if (v.mensaje != null && v.opciones.isNotEmpty()) Texto(v.mensaje, texto(13.5.sp, color = ColoresAjustes.Ayuda), Modifier.fillMaxWidth())
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        BotonPanel("otras4", "Buscar otras 4", AioIconos.Recargar, principal = true, atajo = "Y") { acciones.alOtrasImagenes(t) }
-        if (v.faltaClave) BotonPanel("ponerClave", "Poner mi clave de SteamGridDB", AioIconos.Llave) { acciones.alPonerClave() }
-        Spacer(Modifier.weight(1f))
-        Texto("Se guarda en tu PC y se usa en toda AIO.", texto(12.5.sp, color = ColoresAjustes.Tenue), sinCorte = true)
-    }
-    EnfocarAlAbrir(t to v.opciones.map { it.id }, listo = !v.buscando) { it is String && it.startsWith("arte:") }
+    // el enfoque empieza en la que está puesta
+    val actual = v.opciones.firstOrNull { it.enUso } ?: v.opciones.firstOrNull()
+    EnfocarAlAbrir(t to v.opciones.map { it.id }, listo = !v.buscando) { it == "arte:${actual?.id}" }
 }
 
 @Composable
-private fun OpcionDeArte(t: TipoImagen, o: OpcionArte, guardando: Boolean, alElegir: () -> Unit) {
+private fun MensajeArte(nombre: String, detalle: String) {
+    Column(Modifier.padding(start = 84.tv, top = 230.tv).width(900.tv), verticalArrangement = Arrangement.spacedBy(10.tv)) {
+        Texto(nombre, titulo(30.tvsp), lineas = 2)
+        Texto(detalle, texto(20.tvsp, color = TextoTenue, interlineado = 30.tvsp))
+    }
+}
+
+/** Una opción: «Opción 1» o «Actual · Opción 2»; enfocada, con el anillo lila de 4 a 6 del borde. */
+@Composable
+private fun OpcionDeArte(t: TipoImagen, i: Int, o: OpcionArte, guardando: Boolean, alElegir: () -> Unit) {
     val clave = "arte:${o.id}"
     val si = enfocada(clave)
     val (ancho, alto) = tamanoOpcion(t)
-    val forma = RoundedCornerShape(12.dp)
-    Column(Modifier.width(ancho).accionFicha(clave, 12.dp, alElegir = alElegir), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(
-            Modifier.size(ancho, alto).clip(forma).background(if (t == TipoImagen.Logo) Color(0xFF232838) else o.color)
-                .border(if (si) 3.dp else if (o.enUso) 2.dp else 1.dp, if (si) Color.White else if (o.enUso) AioColores.Verde else ColoresAjustes.Apagado, forma),
-        ) {
+    val forma = RoundedCornerShape(18.tv)
+    Column(Modifier.width(ancho).accionFicha(clave, 18.tv, alElegir = alElegir)) {
+        Box(Modifier.anilloFoco(si, 18.tv, 6.tv, 4.tv, Lila).medida("caja", "opcionArte").size(ancho, alto).clip(forma).arteDeColor(if (t == TipoImagen.Logo) Color(0xFF232838) else o.color)) {
             if (o.miniatura != null) {
-                if (t == TipoImagen.Logo) ImagenAjustada(o.miniatura, Modifier.fillMaxSize().padding(16.dp), Alignment.Center)
-                else ImagenPortadaEscalada(o.miniatura, ancho, alto, Modifier.fillMaxSize().padding(if (si) 3.dp else 1.dp).clip(RoundedCornerShape(10.dp)))
+                if (t == TipoImagen.Logo) ImagenAjustada(o.miniatura, Modifier.fillMaxSize().padding(24.tv), Alignment.Center)
+                else ImagenPortadaEscalada(o.miniatura, ancho, alto, Modifier.fillMaxSize())
             }
-            if (guardando) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) { Texto("Guardando…", texto(15.sp, FontWeight.Bold), sinCorte = true) }
+            if (guardando) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) { Texto("Guardando…", texto(20.tvsp, FontWeight.Bold), sinCorte = true) }
         }
-        Column {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (o.enUso) AioIcono(AioIconos.Palomita, AioColores.Verde, 15.dp)
-                Texto(if (o.enUso) "En uso" else o.fuente, texto(13.5.sp, FontWeight.SemiBold, if (o.enUso) AioColores.Verde else AioColores.Texto), lineas = 1)
-            }
-            Texto(o.detalle, texto(11.5.sp, color = ColoresAjustes.Tenue), lineas = 1)
-        }
+        val destaca = o.enUso || si
+        Texto((if (o.enUso) "Actual · " else "") + "Opción ${i + 1}", texto(19.tvsp, if (destaca) FontWeight.SemiBold else FontWeight.Medium, if (destaca) Color.White else Color(0xFFC9D0DD)), Modifier.padding(top = 14.tv), sinCorte = true)
     }
 }
 
@@ -408,9 +406,9 @@ private fun CuadroTrailer(cuadro: () -> ImageBitmap?) { cuadro()?.let { Image(it
 // ───────────── Banda sonora
 
 /**
- * Banda sonora: baja desde arriba y sube al volver al juego («Transiciones entre páginas»). Arriba, el álbum y qué hacer con
- * él; abajo, sus canciones (A toca desde esa). Si no se encontró o no hay red, lo dice y ofrece buscarla otra vez. La música
- * sigue sonando al volver.
+ * Banda sonora (diseño X): un panel que baja desde arriba y sube al cerrarlo («Transiciones entre páginas»). A la izquierda, el
+ * álbum; a la derecha, sus canciones (A toca desde esa). Si no se encontró o no hay red, lo dice y ofrece buscarla otra vez. La
+ * música sigue sonando al volver.
  */
 @Composable
 internal fun BandaSonoraFicha(d: FichaDatos, estado: EstadoFicha, acciones: AccionesFicha) {
@@ -418,7 +416,7 @@ internal fun BandaSonoraFicha(d: FichaDatos, estado: EstadoFicha, acciones: Acci
     LaunchedEffect(estado.musicaSaliendo) {
         // Completas (con rebote), Sencillas (sin rebote y más rápidas) o Ninguna
         if (!estado.musicaSaliendo) {
-            t.snapTo(0f)
+            // desde donde esté: abrirla otra vez mientras sube la regresa sin saltos
             when (estado.transiciones) {
                 Transiciones.Completas -> t.animateTo(1f, tween(600, easing = CubicBezierEasing(0.2f, 1.02f, 0.3f, 1f)))
                 Transiciones.Sencillas -> t.animateTo(1f, tween(300, easing = LinearOutSlowInEasing))
@@ -435,74 +433,89 @@ internal fun BandaSonoraFicha(d: FichaDatos, estado: EstadoFicha, acciones: Acci
         }
     }
     val b = d.bandaSonora ?: BandaSonora(EstadoBanda.Buscando)
-    val volver = { estado.musicaSaliendo = true }
-    Column(
-        Modifier.fillMaxSize().graphicsLayer { translationY = -(1f - t.value) * size.height }.background(AioColores.Fondo).clicFicha {}
-            .padding(start = 48.dp, end = 48.dp, top = 36.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(150.dp).clip(RoundedCornerShape(14.dp)).background(d.degradadoPortada.first().second)) { b.portada?.let { ImagenPortada(it, Modifier.fillMaxSize()) } }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Texto("BANDA SONORA", texto(11.5.sp, color = ColoresAjustes.Tenue, espaciado = 1.4.sp), sinCorte = true)
-                Texto(if (b.estado == EstadoBanda.Lista) b.titulo else d.nombre, titulo(30.sp), lineas = 1)
-                Texto(if (b.estado == EstadoBanda.Lista) b.detalle else "", texto(14.sp, color = ColoresAjustes.Detalle), lineas = 1)
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (b.estado == EstadoBanda.Lista) {
-                        val suena = b.suena != null && b.sonando
-                        BotonPanel("tocarBanda", if (suena) "Pausar" else if (b.suena != null) "Seguir" else "Reproducir", if (suena) AioIconos.Pausa else AioIconos.Reproducir, principal = true) { acciones.alReproducirPista(b.suena ?: 0) }
-                        BotonPanel("descargarBanda", "Descargar", AioIconos.Descargar) { acciones.alDescargarBanda() }
+    val cerrar = { estado.musicaSaliendo = true }
+    Box(Modifier.fillMaxSize().tapaElRaton()) {
+        // la página se oscurece mientras baja; un clic en lo que queda a la vista lo cierra
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = t.value.coerceIn(0f, 1f) }.background(Color(0xFF08090E).copy(alpha = 0.8f)).clicFicha(cerrar))
+        Box(
+            Modifier.fillMaxWidth().height(880.tv).graphicsLayer { translationY = -(1f - t.value) * (size.height + 70.tv.toPx()) }
+                .sombras(27f, Sombra(Color.Black.copy(alpha = 0.7f), y = 22.5f, desenfoque = 52.5f))
+                // la curva de la entrada pasa un poco de largo: el fondo sigue hacia arriba para que no se vea un hueco
+                .drawBehind { drawRect(PanelBanda, Offset(0f, -40.tv.toPx()), Size(size.width, 80.tv.toPx())) }
+                .clip(RoundedCornerShape(bottomStart = 36.tv, bottomEnd = 36.tv)).background(PanelBanda).clicFicha {},
+        ) {
+            Row(Modifier.fillMaxSize().padding(start = 84.tv, end = 84.tv, top = 56.tv), horizontalArrangement = Arrangement.spacedBy(56.tv)) {
+                Column(Modifier.width(420.tv)) {
+                    Box(Modifier.medida("caja", "portadaBanda").size(420.tv).clip(RoundedCornerShape(24.tv)).arteDeColor(d.degradadoPortada.first().second)) {
+                        b.portada?.let { ImagenPortadaEscalada(it, 420.tv, 420.tv, Modifier.fillMaxSize()) }
                     }
-                    if (b.estado == EstadoBanda.NoEncontrada || b.estado == EstadoBanda.SinRed) BotonPanel("buscarBanda", "Buscar otra vez", AioIconos.Recargar, principal = true) { acciones.alBuscarBanda() }
-                    BotonPanel("volverAlJuego", "Volver al juego", AioIconos.FlechaIzquierda, alElegir = volver)
+                    Texto(d.nombre, titulo(40.tvsp), Modifier.padding(top = 24.tv), lineas = 2)
+                    val pistas = if (b.pistas.size == 1) "1 pista" else "${b.pistas.size} pistas"
+                    // una lista que no es el álbum se dice con su nombre
+                    if (b.estado == EstadoBanda.Lista) Texto("${if (b.esAlbum) "Banda sonora original" else b.titulo.ifBlank { "Canciones del juego" }} · $pistas", texto(22.tvsp, color = Color(0xFFC9D0DD)), Modifier.padding(top = 6.tv), lineas = 2)
+                    Texto("Se reproduce con el reproductor de Música", texto(18.tvsp, color = TextoTenue), Modifier.padding(top = 6.tv), lineas = 2)
+                }
+                Column(Modifier.weight(1f).fillMaxHeight()) {
+                    Texto("Banda sonora", titulo(44.tvsp), Modifier.padding(bottom = 20.tv), sinCorte = true)
+                    when (b.estado) {
+                        EstadoBanda.Buscando -> MensajeBanda("Buscando la banda sonora…", "En YouTube Music.")
+                        EstadoBanda.NoEncontrada -> MensajeBanda("No se encontró la banda sonora", "YouTube Music no tiene un álbum ni una lista con la música de ${d.nombre}.", acciones.alBuscarBanda)
+                        EstadoBanda.SinRed -> MensajeBanda("No se pudo buscar", "No hubo respuesta de YouTube Music. Revisa tu internet y busca otra vez.", acciones.alBuscarBanda)
+                        EstadoBanda.SinMusica -> MensajeBanda("Música no está disponible", "La banda sonora se toca con la sección Música, y esta compilación no la trae.")
+                        EstadoBanda.Lista -> Column(Modifier.fillMaxWidth().weight(1f).padding(bottom = 60.tv).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.tv)) {
+                            b.pistas.forEachIndexed { i, p -> FilaPista(i, p, b.suena == i, b.sonando) { acciones.alReproducirPista(i) } }
+                        }
+                    }
                 }
             }
-        }
-        when (b.estado) {
-            EstadoBanda.Buscando -> MensajePanel(AioIconos.Buscar, "Buscando la banda sonora…", "En YouTube Music.")
-            EstadoBanda.NoEncontrada -> MensajePanel(AioIconos.Musica, "No se encontró la banda sonora", "YouTube Music no tiene un álbum ni una lista con la música de ${d.nombre}.")
-            EstadoBanda.SinRed -> MensajePanel(AioIconos.Wifi, "No se pudo buscar", "No hubo respuesta de YouTube Music. Revisa tu internet y busca otra vez.")
-            EstadoBanda.SinMusica -> MensajePanel(AioIconos.Musica, "Música no está disponible", "La banda sonora se toca con la sección Música, y esta compilación no la trae.")
-            EstadoBanda.Lista -> Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-                b.pistas.forEachIndexed { i, p -> FilaPista(i, p, b.suena == i, b.sonando) { acciones.alReproducirPista(i) } }
+            // la flecha de abajo: con el mouse, también lo cierra
+            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 8.tv).size(80.tv, 44.tv).clicFicha(cerrar), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(48.tv, 28.tv).drawBehind {
+                    val u = size.width / 48f
+                    val trazo = androidx.compose.ui.graphics.Path().apply { moveTo(8 * u, 20 * u); lineTo(24 * u, 8 * u); lineTo(40 * u, 20 * u) }
+                    drawPath(trazo, Color(0xFFC9D0DD), style = Stroke(4 * u, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                })
             }
         }
     }
-    EnfocarAlAbrir(b.estado) { it == "tocarBanda" || it == "buscarBanda" }
+    val primera = "pista:${b.suena ?: 0}"
+    EnfocarAlAbrir(b.estado) { it == primera || it == "buscarBanda" }
+}
+
+private val PanelBanda = Color(0xFF0F1220)
+
+@Composable
+private fun MensajeBanda(nombre: String, detalle: String, buscar: (() -> Unit)? = null) {
+    Column(Modifier.padding(top = 24.tv).width(900.tv), verticalArrangement = Arrangement.spacedBy(12.tv)) {
+        Texto(nombre, titulo(30.tvsp), lineas = 2)
+        Texto(detalle, texto(20.tvsp, color = TextoTenue, interlineado = 30.tvsp))
+        if (buscar != null) BotonGrande("Buscar otra vez", TonoBoton.Vidrio, false, Modifier.padding(top = 12.tv).accion("buscarBanda", 30.tv, 4.tv, alElegir = buscar), relleno = 30, puntos = 20)
+    }
 }
 
 @Composable
 private fun FilaPista(i: Int, p: PistaBanda, puesta: Boolean, sonando: Boolean, alElegir: () -> Unit) {
     val clave = "pista:$i"
     val si = enfocada(clave)
-    val forma = RoundedCornerShape(12.dp)
-    Row(
-        Modifier.medida("caja", "pista").fillMaxWidth().heightIn(min = 50.dp).accionFicha(clave, 12.dp, alElegir = alElegir).clip(forma)
-            .background(if (si) ColoresAjustes.foco else Color.Transparent).let { if (si) it.border(1.5.dp, ColoresAjustes.acento, forma) else it }.padding(horizontal = 18.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.width(24.dp), contentAlignment = Alignment.CenterEnd) {
-            if (puesta) AioIcono(if (sonando) AioIconos.Volumen else AioIconos.Pausa, AioColores.Verde, 17.dp)
-            else Texto("${i + 1}", texto(14.sp, color = ColoresAjustes.Tenue), sinCorte = true)
-        }
-        Texto(p.titulo, texto(16.sp, if (puesta) FontWeight.Bold else FontWeight.Normal, if (puesta) AioColores.Verde else AioColores.Texto), Modifier.weight(1f), lineas = 1)
-        Texto(p.duracion, texto(13.sp, color = ColoresAjustes.Tenue), sinCorte = true)
+    Row(Modifier.medida("caja", "pista").filaLila(clave, 64, alElegir).padding(horizontal = 20.tv), horizontalArrangement = Arrangement.spacedBy(18.tv), verticalAlignment = Alignment.CenterVertically) {
+        Texto("${i + 1}", texto(18.tvsp, color = TextoTenue), Modifier.width(28.tv), sinCorte = true)
+        Texto(p.titulo, texto(21.tvsp, if (si || puesta) FontWeight.SemiBold else FontWeight.Medium), Modifier.weight(1f), lineas = 1)
+        Texto((if (puesta) (if (sonando) "Reproduciendo · " else "En pausa · ") else "") + p.duracion, texto(18.tvsp, color = TextoTenue), sinCorte = true)
     }
 }
 
 // ───────────── El aviso y la animación de inicio
 
-/** «Abriendo la carpeta del juego»: aviso abajo al centro que se va a los 2.8 s. */
+/** «Abriendo la carpeta del juego» (o que no tiene): aviso abajo al centro que se va a los 2.8 s. */
 @Composable
-internal fun AvisoCarpeta(d: FichaDatos, estado: EstadoFicha) {
+internal fun AvisoCarpeta(a: AvisoDeCarpeta, estado: EstadoFicha) {
     val t = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(a) {
         launch { t.animateTo(1f, tween(250, easing = LinearOutSlowInEasing)) }
         delay(2800)
-        estado.avisoCarpeta = false
+        estado.avisoCarpeta = null
     }
-    Box(Modifier.fillMaxSize().padding(bottom = 20.dp), contentAlignment = Alignment.BottomCenter) {
+    Box(Modifier.fillMaxSize().padding(bottom = AltoBarraPagina), contentAlignment = Alignment.BottomCenter) {
         val forma = RoundedCornerShape(16.dp)
         Row(
             Modifier.graphicsLayer { alpha = t.value; translationY = (1f - t.value) * 20f * density }.clip(forma).background(ColoresAjustes.Panel).border(1.dp, Color(0xFF2E3650), forma)
@@ -511,8 +524,8 @@ internal fun AvisoCarpeta(d: FichaDatos, estado: EstadoFicha) {
         ) {
             AioIcono(AioIconos.Carpeta, AioColores.Naranja, 20.dp)
             Column {
-                Texto("Abriendo la carpeta del juego", texto(14.sp, FontWeight.Bold), sinCorte = true)
-                Texto(d.carpeta, texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
+                Texto(if (a.carpeta != null) "Abriendo la carpeta del juego" else "No se pudo abrir la carpeta", texto(14.sp, FontWeight.Bold), sinCorte = true)
+                Texto(a.carpeta ?: "Este juego no tiene una carpeta en esta PC.", texto(12.sp, color = AioColores.TextoSecundario), Modifier.widthIn(max = 900.dp), lineas = 1)
             }
         }
     }
@@ -531,7 +544,7 @@ internal fun AnimacionInicio(d: FichaDatos, estado: EstadoFicha) {
         estado.iniciando = false
     }
     CajaCss(
-        Modifier.absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp)
+        Modifier.fillMaxSize()
             .clickable(remember { MutableInteractionSource() }, null) { estado.iniciando = false },
         alineacion = Alignment.Center,
     ) {
@@ -551,7 +564,8 @@ internal fun AnimacionInicio(d: FichaDatos, estado: EstadoFicha) {
                     translationY = clavesCss(v, curvaPortada, 0f to 90f, 0.35f to 0f, 1f to 0f) * density
                     val e = clavesCss(v, curvaPortada, 0f to 0.8f, 0.35f to 1.08f, 0.5f to 1f, 0.85f to 1.02f, 1f to 1.25f)
                     scaleX = e; scaleY = e
-                    alpha = clavesCss(v, curvaPortada, 0f to 1f, 0.85f to 1f, 1f to 0f).coerceIn(0f, 1f)
+                    // la página no tiene portada: sale de donde está Jugar
+                    alpha = clavesCss(v, curvaPortada, 0f to 0f, 0.12f to 1f, 0.85f to 1f, 1f to 0f).coerceIn(0f, 1f)
                 },
             ) {
                 Box(
@@ -569,7 +583,7 @@ internal fun AnimacionInicio(d: FichaDatos, estado: EstadoFicha) {
                         radio = 18.dp,
                         fondoMovil = if (d.portada == null) d.degradadoInicio else null,
                     ) {
-                        d.portada?.let { ImagenPortada(it, Modifier.fillMaxSize()) }
+                        d.portada?.let { ImagenPortada(it, Modifier.fillMaxSize(), estado.portadaAnimada) }
                         if (d.portada == null) CajaCss(Modifier.fillMaxSize().padding(10.dp), alineacion = Alignment.BottomStart) {
                             Texto(d.nombre, texto(13.sp, FontWeight.Bold, Color.White, interlineado = 15.6.sp))
                         }

@@ -390,6 +390,32 @@ internal class MotorDescubrir(
         runCatching { escribir(archivoFicha(clave), f.toJson()) }
     }
 
+    /** Dónde queda en [fichas] lo de la tienda de un juego de tu biblioteca (con otro nombre u otra app se busca de nuevo). */
+    fun claveMia(nombre: String, appId: String?): String = "mio:" + (appId?.takeIf { it.isNotBlank() } ?: NombresCatalogo.clave(nombre))
+
+    /**
+     * Lo de Steam para un juego de tu biblioteca (de qué trata, estudio, clasificación, año y capturas): primero lo guardado y,
+     * si falta o es viejo (7 días; 1 si Steam no lo tenía), se pide. false: no hubo internet y no había nada guardado.
+     */
+    suspend fun completarMio(nombre: String, appId: String?, enLinea: Boolean = true): Boolean = withContext(Dispatchers.IO) {
+        val clave = claveMia(nombre, appId)
+        suspend fun poner(f: FichaTienda) = withContext(Dispatchers.Main) { fichas = fichas + (clave to f) }
+        val previa = fichas[clave] ?: runCatching { FichaTienda.fromJson(JSONObject(Files.readString(archivoFicha(clave)))) }.getOrNull()
+        if (previa != null) poner(previa)
+        val hay = previa != null && previa.steamMs > 0
+        val dias = if (previa?.descripcion == null && previa?.capturas.isNullOrEmpty()) 1 else 7
+        val ahora = System.currentTimeMillis()
+        if (!enLinea || (hay && ahora - previa.steamMs < dias * 86_400_000L)) return@withContext hay
+        val nueva = try {
+            (appId?.takeIf { it.isNotBlank() } ?: proveedor.buscar(nombre)?.id)?.let { proveedor.ficha(it, FichaTienda()) } ?: FichaTienda(steamMs = ahora)
+        } catch (e: java.io.IOException) { return@withContext hay } catch (e: org.json.JSONException) { return@withContext hay }
+        // si ahora no contesta con nada, lo que ya se sabía sirve más
+        if (hay && nueva.descripcion == null && nueva.capturas.isEmpty()) return@withContext true
+        poner(nueva)
+        runCatching { escribir(archivoFicha(clave), nueva.toJson()) }
+        true
+    }
+
     /** El tráiler de Steam de un juego, con lo guardado de su página si ya está. Bloquea: en IO. */
     fun trailerDe(clave: String): TrailerJuego? = fichas[clave]?.takeIf { it.steamMs > 0 }?.trailer ?: trailer(clave)
 

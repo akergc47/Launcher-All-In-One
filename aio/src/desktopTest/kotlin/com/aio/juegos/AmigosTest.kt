@@ -48,9 +48,7 @@ class AmigosTest {
         assertTrue(m.leida)
         val g = Game(id = "steam:553850", source = GameSource.STEAM, sourceId = "553850", title = "HELLDIVERS 2")
         assertEquals(listOf("Dani", "Carlos"), m.enPortada(g).map { it.nombre }, "primero quien más horas tiene")
-        val ficha = m.enFicha(g)
-        assertEquals("84 h jugadas", ficha.first { it.nombre == "Dani" }.estado)
-        assertEquals("Lo tiene · sin jugar", ficha.first { it.nombre == "Carlos" }.estado, "lo guardado: desconectado")
+        assertEquals("Dani, Carlos", fichaDe(g, amigos = m.enPortada(g).map { it.nombre }).extras.first { it.titulo == "Amigos que lo tienen" }.valor)
         val otro = Game(id = "epic:x", source = GameSource.EPIC, sourceId = "x", title = "Otro")
         assertEquals(emptyList(), m.enPortada(otro), "sin app de Steam no hay amigos")
     }

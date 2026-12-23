@@ -1,10 +1,9 @@
 package com.aio.juegos
 
 import androidx.compose.ui.graphics.Color
+import com.aio.juegos.motor.FichaTienda
 import com.aio.juegos.motor.Game
-import com.aio.juegos.motor.GameSource
-import com.aio.juegos.motor.PlaySession
-import java.nio.file.Path
+import java.io.File
 import java.util.Locale
 import kotlin.math.roundToLong
 
@@ -46,85 +45,93 @@ fun etiquetaSteam(p: Int): String = when {
     else -> "Negativas"
 }
 
-/** La carpeta de la biblioteca (D:\SteamLibrary) a partir de la carpeta del juego. */
-private fun carpetaBiblioteca(g: Game): String? {
-    val dir = g.installDir ?: return null
-    val i = dir.lowercase(Locale.ROOT).indexOf("\\steamapps")
-    return if (i > 0) dir.substring(0, i) else dir
+/** «Hoy, 22:14», «Ayer, 22:14» o «Hace 3 días». */
+fun ultimaVez(ms: Long, ahora: Long = System.currentTimeMillis(), zona: java.time.ZoneId = java.time.ZoneId.systemDefault()): String {
+    val t = java.time.Instant.ofEpochMilli(ms).atZone(zona)
+    val hoy = java.time.Instant.ofEpochMilli(ahora).atZone(zona).toLocalDate()
+    val hora = "%02d:%02d".format(t.hour, t.minute)
+    return when (val dias = java.time.temporal.ChronoUnit.DAYS.between(t.toLocalDate(), hoy)) {
+        in Long.MIN_VALUE..0 -> "Hoy, $hora"
+        1L -> "Ayer, $hora"
+        else -> haceCuanto(ahora - dias * 86_400_000L, ahora)
+    }
 }
 
-/** De la biblioteca a la página del juego (los parecidos, la banda sonora y las imágenes se agregan aparte: ver app/FichaViva.kt). */
-internal fun fichaDe(g: Game, sesiones: List<PlaySession>, amigos: List<AmigoFicha> = emptyList()): FichaDatos {
+/** «Supergiant Games» → «Supergiant»: el recuadro es chico. */
+internal fun estudioCorto(s: String): String = s.replace(Regex("""(?i)[,.]?\s+(games?|studios?|entertainment|interactive|inc\.?|ltd\.?|llc|s\.?a\.?)\b.*$"""), "").ifBlank { s }.take(24)
+
+/** La carpeta de instalación de un juego; sin ella, la de su ejecutable. null: no está en esta PC. Toca el disco. */
+internal fun carpetaDe(g: Game): java.io.File? =
+    g.installDir?.takeIf { it.isNotBlank() }?.let(::File)?.takeIf { it.isDirectory }
+        ?: g.exePath?.takeIf { it.isNotBlank() }?.let(::File)?.takeIf { it.isFile }?.absoluteFile?.parentFile
+
+/** En qué va lo que se pide a Steam para la página de un juego de la biblioteca. */
+internal enum class BusquedaTienda { Buscando, Lista, SinRed }
+
+/**
+ * De la biblioteca a la página del juego. [f]: lo que se sabe de su tienda (de qué trata, estudio, capturas); lo que tú
+ * editaste y lo que ya decía tu biblioteca van primero. Los parecidos, la banda sonora y las imágenes se agregan aparte (ver
+ * app/FichaViva.kt).
+ */
+internal fun fichaDe(
+    g: Game, f: FichaTienda? = null, busqueda: BusquedaTienda = BusquedaTienda.Lista, logros: LogrosJuego? = null, amigos: List<String> = emptyList(), regresaA: String = "Biblioteca",
+): FichaDatos {
     val color = colorDe(g.id)
     val tienda = tiendaDe(g.source)
-    val ultimaSesion = sesiones.filter { it.gameId == g.id }.maxByOrNull { it.endMs }
-    val propias = g.trackedMinutes
-    val deTienda = g.importedMinutes
+    val sinDato = if (busqueda == BusquedaTienda.Buscando) "Buscando…" else "—"
+    fun String?.oNulo() = this?.takeIf { it.isNotBlank() }
+    val desarrollador = g.developer.oNulo() ?: f?.desarrollador
+    val anio = g.releaseDate?.let { Regex("""\b(19|20)\d{2}\b""").find(it)?.value } ?: f?.anio?.toString() ?: g.releaseDate.oNulo()
     val datos = listOf(
-        DatoFicha(
-            "Tiempo jugado",
-            if (g.playtimeMinutes > 0) textoHoras(g.playtimeMinutes) else "Sin jugar",
-            when {
-                g.playtimeMinutes <= 0 -> "aún no lo abres"
-                deTienda >= propias && g.source != GameSource.MANUAL -> "tomado de ${tienda.nombre}"
-                else -> "contado por AIO"
-            },
-        ),
-        DatoFicha(
-            "Última vez",
-            g.lastPlayedMs?.let { haceCuanto(it) } ?: "Nunca",
-            ultimaSesion?.let { "sesión de ${it.minutes} min" } ?: "—",
-        ),
-        DatoFicha("Logros", "—", "sin datos de logros"),
-        DatoFicha(
-            "Tamaño",
-            g.sizeBytes?.takeIf { it > 0 }?.let { tamanoLegible(it) } ?: "—",
-            g.installDir?.takeIf { it.length >= 2 && it[1] == ':' }?.let { "en ${it.substring(0, 2)}" } ?: if (g.installed) "instalado" else "no instalado",
-        ),
+        DatoPagina("Editor", g.publisher.oNulo() ?: f?.editor ?: sinDato),
+        DatoPagina("Desarrollador", desarrollador ?: sinDato),
+        DatoPagina("Lanzamiento", anio ?: sinDato),
+        DatoPagina("Última vez", g.lastPlayedMs?.let { ultimaVez(it) } ?: "Nunca"),
+        DatoPagina("Logros", logros?.let { "${it.tuyos} de ${it.total}" } ?: "—"),
+        DatoPagina("Tamaño", g.sizeBytes?.takeIf { it > 0 }?.let { tamanoLegible(it) } ?: "—"),
+    )
+    val extras = listOfNotNull(
+        DatoPagina("Tiempo jugado", if (g.playtimeMinutes > 0) textoHoras(g.playtimeMinutes) else "Sin jugar"),
+        g.hltbMainHours?.let { DatoPagina("Historia principal", horasAprox(it)) },
+        g.hltbCompletionistHours?.let { DatoPagina("Completarlo al 100 %", horasAprox(it)) },
         // Steam primero; sin Steam, la crítica (OpenCritic) o GOG
         when {
-            g.communityPercent != null -> DatoFicha("Comunidad", "Steam ${g.communityPercent} %", etiquetaSteam(g.communityPercent))
-            g.openCriticScore != null -> DatoFicha("Comunidad", "Crítica ${g.openCriticScore}", "OpenCritic")
-            g.gogRating != null -> DatoFicha("Comunidad", "GOG ${"%.1f".format(java.util.Locale.US, g.gogRating)} ★", "en GOG")
-            else -> DatoFicha("Comunidad", "—", "sin calificación")
+            g.communityPercent != null -> DatoPagina("Comunidad", "Steam ${g.communityPercent} % · ${etiquetaSteam(g.communityPercent)}")
+            g.openCriticScore != null -> DatoPagina("Comunidad", "OpenCritic ${g.openCriticScore}")
+            g.gogRating != null -> DatoPagina("Comunidad", "GOG ${"%.1f".format(Locale.US, g.gogRating)} ★")
+            else -> null
         },
+        amigos.takeIf { it.isNotEmpty() }?.let { l -> DatoPagina("Amigos que lo tienen", l.take(3).joinToString(", ") + if (l.size > 3) " y ${l.size - 3} más" else "") },
     )
-    val duracion = g.hltbMainHours?.let { h ->
-        DuracionFicha(
-            tuyas = g.playtimeHours,
-            historia = h,
-            extras = g.hltbExtraHours ?: h,
-            completo = g.hltbCompletionistHours ?: g.hltbExtraHours ?: h,
-        )
-    }
     val misCategorias = categoriasDe(g)
-    val exe = g.exePath?.let { runCatching { Path.of(it).fileName.toString() }.getOrNull() }
-    val fondoDe = g.artwork.hero?.location?.let { u ->
-        when {
-            "steamgriddb" in u -> "SteamGridDB"
-            "steamstatic" in u || "steampowered" in u -> "Steam"
-            u.startsWith("http") -> "internet"
-            else -> "tu archivo"
-        }
-    }
     return FichaDatos(
         id = g.id,
         nombre = g.title,
         tienda = tienda,
-        ubicacion = if (g.installed) carpetaBiblioteca(g)?.let { "Instalado en $it" } ?: "Instalado" else "No instalado",
         instalado = g.installed,
         degradadoPortada = listOf(0f to color, 0.55f to otroColor(g.id, 3), 1f to color),
         portada = g.artwork.cover?.location,
         degradadoFondo = listOf(0f to color, 0.55f to otroColor(g.id, 3), 1f to otroColor(g.id, 1)),
         fondo = g.artwork.hero?.location,
-        logo = g.artwork.logo?.location,
-        etiquetaFondo = fondoDe?.let { "Fondo: imagen del juego · $it" },
+        // el nombre va escrito, como en el diseño, mientras no elijas un logo en «Cambiar portada»
+        logo = g.artwork.logo?.location?.takeIf { g.isEdited(Game.artworkField(TipoImagen.Logo.clase())) },
         calificacion = g.userRating ?: 0,
         favorito = g.favorite,
+        recuadros = listOfNotNull(desarrollador?.let(::estudioCorto), tienda.nombre, f?.clasificacion),
+        categorias = misCategorias.map { it.titulo }.ifEmpty { f?.generos.orEmpty() }.take(3).joinToString(" · "),
+        descripcion = f?.descripcion ?: g.description.oNulo() ?: when (busqueda) {
+            BusquedaTienda.Buscando -> "Buscando de qué trata…"
+            BusquedaTienda.SinRed -> "Sin conexión: no se pudo buscar de qué trata este juego."
+            BusquedaTienda.Lista -> "Steam no tiene la descripción de este juego."
+        },
         datos = datos,
-        amigos = amigos,
-        notaAmigos = "Tus amigos de Steam y sus horas",
-        duracion = duracion,
+        extras = extras,
+        capturas = f?.capturas.orEmpty().take(CapturasALaVista),
+        avisoCapturas = when (busqueda) {
+            BusquedaTienda.Buscando -> "Buscando capturas…"
+            BusquedaTienda.SinRed -> "Sin conexión: no se pudieron buscar sus capturas."
+            BusquedaTienda.Lista -> "Steam no tiene capturas de este juego."
+        },
         editables = DatosEditables(
             nombre = g.title,
             saga = g.tags.firstOrNull { it.startsWith("saga:") }?.removePrefix("saga:").orEmpty(),
@@ -134,7 +141,7 @@ internal fun fichaDe(g: Game, sesiones: List<PlaySession>, amigos: List<AmigoFic
             argumentos = g.launchArgs,
         ),
         temaSimilares = misCategorias.joinToString(" · ") { it.titulo },
-        carpeta = listOfNotNull(g.installDir, exe).joinToString(" · ").ifEmpty { "Sin carpeta registrada" },
+        regresaA = regresaA,
         notaInicio = "${tienda.nombre} · la música se pausa sola",
     )
 }

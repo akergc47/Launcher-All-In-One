@@ -107,11 +107,24 @@ class FichaRealTest {
             hltbMainHours = 50.4, hltbExtraHours = 80.0, hltbCompletionistHours = 165.0,
             genres = listOf("Action", "Open World"),
         )
-        val f = fichaDe(g, emptyList())
-        assertEquals("Instalado en D:\\SteamLibrary", f.ubicacion)
-        assertEquals(listOf("2.6 h", "Hace 3 días", "—", "121 GB", "Steam 92 %"), f.datos.map { it.valor })
-        assertEquals(listOf("tomado de Steam", "—", "sin datos de logros", "en D:", "Muy positivas"), f.datos.map { it.detalle })
-        assertNotNull(f.duracion)
+        // mientras llega lo de Steam, la página ya se ve; lo que no se sabe no se inventa
+        val pronto = fichaDe(g, busqueda = BusquedaTienda.Buscando)
+        assertEquals(listOf("Buscando…", "Buscando…", "Buscando…", "Hace 3 días", "—", "121 GB"), pronto.datos.map { it.valor })
+        assertEquals("Buscando capturas…", pronto.avisoCapturas)
+        val tienda = com.aio.juegos.motor.FichaTienda(
+            desarrollador = "Rockstar Games", editor = "Take-Two", clasificacion = "PEGI 18", steamMs = 1, descripcion = "Arthur Morgan huye.", anio = 2019,
+            capturas = List(9) { com.aio.juegos.motor.CapturaJuego("m$it", "g$it") },
+        )
+        val f = fichaDe(g, tienda, logros = LogrosJuego(4, 51))
+        assertEquals(listOf("Editor", "Desarrollador", "Lanzamiento", "Última vez", "Logros", "Tamaño"), f.datos.map { it.titulo })
+        assertEquals(listOf("Take-Two", "Rockstar Games", "2019", "Hace 3 días", "4 de 51", "121 GB"), f.datos.map { it.valor })
+        assertEquals(listOf("Rockstar", "Steam", "PEGI 18"), f.recuadros)
+        assertEquals("Arthur Morgan huye.", f.descripcion)
+        assertEquals(5, f.capturas.size, "las 5 primeras de la tienda")
+        assertEquals(listOf("2.6 h", "~50 h", "~165 h", "Steam 92 % · Muy positivas"), f.extras.map { it.valor })
+        assertEquals("1998", fichaDe(g.copy(releaseDate = "12 nov 1998"), tienda).datos[2].valor, "lo que tú editaste va primero")
+        // lo que se guarda se vuelve a leer igual
+        assertEquals(tienda, com.aio.juegos.motor.FichaTienda.fromJson(org.json.JSONObject(tienda.toJson().toString())))
         // editar: el nombre y el ejecutable quedan como editados (una nueva búsqueda no los cambia)
         val e = g.conDatos(f.editables.copy(nombre = "RDR2", ejecutable = "D:\\RDR2.exe"))
         assertEquals("RDR2", e.title)

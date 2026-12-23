@@ -291,17 +291,21 @@ class CapturasTest {
     @Test fun juegosLossless() = capturar("JuegosLossless", 1440, 1000) { LosslessJuego(activo = true) }
 
     private fun ficha(nombre: String, cambio: EstadoFicha.() -> Unit = {}) = capturar(nombre, 1440, 810) {
-        FichaJuego(MuestraFicha.ficha, EstadoFicha(calificacion = 4).apply(cambio))
+        // con un control a mano se ve el enfoque
+        CompositionLocalProvider(com.aio.entrada.LocalDespachador provides com.aio.entrada.Despachador()) { FichaJuego(MuestraFicha.ficha, EstadoFicha(calificacion = 4).apply(cambio)) }
     }
 
     @Test fun juegosFicha() {
-        ficha("JuegosFicha")
+        ficha("BibliotecaU")
         ficha("JuegosFicha__edit") { panel = PanelFicha.Editar }
-        ficha("JuegosFicha__covers") { panel = PanelFicha.Portadas }
+        ficha("BibliotecaU__opciones") { opciones = true }
+        ficha("CapturaW") { captura = 2 }
+        ficha("CambiarImagenY") { panel = PanelFicha.Portadas }
+        ficha("CambiarImagenY__fondo") { panel = PanelFicha.Portadas; tipoArte = com.aio.juegos.TipoImagen.Fondo }
         ficha("JuegosFicha__saves") { panel = PanelFicha.Partidas }
         ficha("JuegosFicha__similar") { panel = PanelFicha.Similares }
-        ficha("JuegosFicha__banda_sonora") { musica = true }
-        ficha("JuegosFicha__carpeta") { avisoCarpeta = true }
+        ficha("BandaSonoraX") { musica = true }
+        ficha("JuegosFicha__carpeta") { avisoCarpeta = com.aio.juegos.AvisoDeCarpeta("D:\\SteamLibrary\\steamapps\\common\\Hades II") }
         ficha("JuegosFicha__iniciando") { iniciando = true }
     }
 }

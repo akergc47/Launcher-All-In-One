@@ -413,7 +413,8 @@ private fun androidx.compose.foundation.layout.BoxScope.MiniDeToda(
 /** El alto de la barra de botones de lo que se ve: el acceso al menú queda centrado en ella. */
 private fun altoDeLaBarra(estado: EstadoAio, juegos: EstadoJuegos): androidx.compose.ui.unit.Dp = when {
     estado.encima == Encima.Configuracion -> com.aio.shell.AltoBarraAjustes
-    juegos.ficha != null || juegos.fuentesDe != null -> com.aio.shell.AltoBarraBotones
+    juegos.ficha != null -> com.aio.juegos.AltoBarraPagina
+    juegos.fuentesDe != null -> com.aio.shell.AltoBarraBotones
     juegos.descarga != null -> com.aio.juegos.AltoBarraPagina
     estado.encima == Encima.Nada && estado.seccion == Seccion.Juegos && juegos.pestana == PestanaJuegos.Descubrir -> com.aio.juegos.AltoBarraDescubrir
     else -> com.aio.shell.AltoBarraBotones

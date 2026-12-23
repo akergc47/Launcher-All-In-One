@@ -1,22 +1,20 @@
 package com.aio.datos
 
 import androidx.compose.ui.graphics.Color
-import com.aio.juegos.AmigoFicha
 import com.aio.juegos.BandaSonora
-import com.aio.juegos.DatoFicha
+import com.aio.juegos.DatoPagina
 import com.aio.juegos.DatosEditables
-import com.aio.juegos.DuracionFicha
 import com.aio.juegos.FichaDatos
 import com.aio.juegos.EstadoBanda
 import com.aio.juegos.OpcionArte
 import com.aio.juegos.SimilarFicha
 import com.aio.juegos.TipoImagen
+import com.aio.juegos.motor.CapturaJuego
 import com.aio.juegos.VistaArte
 import com.aio.juegos.PartidaGuardada
 import com.aio.juegos.PistaBanda
-import com.aio.ui.AioColores
 
-/** La página de juego de la ilustración (JuegosFicha.dc.html), para las capturas de revisión. */
+/** El juego de los diseños U (página), X (banda sonora) e Y (cambiar imagen), para las capturas de revisión. */
 object MuestraFicha {
     private fun c(v: Long) = Color(v)
 
@@ -24,50 +22,46 @@ object MuestraFicha {
         SimilarFicha(id = nombre.lowercase(), nombre = nombre, detalle = detalle, motivo = motivo, color = c(color), precio = precio, parecido = parecido)
 
     private fun opciones(vararg colores: Long, detalle: String) = VistaArte(
-        colores.mapIndexed { i, x -> OpcionArte("op$i", null, if (i == 0) "Steam" else "SteamGridDB", detalle, enUso = i == 0, color = c(x)) },
+        colores.mapIndexed { i, x -> OpcionArte("op$i", null, if (i == 0) "Steam" else "SteamGridDB", detalle, enUso = i == 1, color = c(x)) },
     )
 
     val ficha = FichaDatos(
         id = null,
-        nombre = "Red Dead Redemption 2",
+        nombre = "Hades II",
         tienda = Tienda.Steam,
-        ubicacion = "Instalado en D:\\SteamLibrary",
         instalado = true,
-        degradadoPortada = listOf(0f to c(0xFF7A2E2E), 0.55f to c(0xFF2E6B5A), 1f to c(0xFF7A2E2E)),
-        degradadoInicio = listOf(0f to c(0xFF7A2E2E), 0.55f to c(0xFF7A5A2E), 1f to c(0xFF7A2E2E)),
-        degradadoFondo = listOf(0f to c(0xFF7A2E2E), 0.55f to c(0xFF2E6B5A), 1f to c(0xFF2E4A7A)),
-        etiquetaFondo = "Fondo: imagen del juego · Steam",
+        degradadoPortada = listOf(0f to c(0xFF6D4AFF), 0.55f to c(0xFF1B1140), 1f to c(0xFF6D4AFF)),
+        degradadoInicio = listOf(0f to c(0xFF6D4AFF), 0.55f to c(0xFF9B4F7A), 1f to c(0xFF6D4AFF)),
+        degradadoFondo = listOf(0f to c(0xFF9B4F7A), 0.55f to c(0xFF2A1648), 1f to c(0xFF10091F)),
         calificacion = 4,
+        recuadros = listOf("Supergiant", "Steam", "PEGI 16"),
+        categorias = "Acción · Roguelike",
+        descripcion = "Melinoë, hija de Hécate, lucha por romper la maldición de Cronos y llegar a la cima del Olimpo. Cada intento mejora tu arsenal, tus aliados y tus bendiciones.",
         datos = listOf(
-            DatoFicha("Tiempo jugado", "2.6 h", "tomado de Steam"),
-            DatoFicha("Última vez", "Hace 3 días", "sesión de 48 min"),
-            DatoFicha("Logros", "4 / 51", "8 %"),
-            DatoFicha("Tamaño", "121 GB", "en D:"),
-            DatoFicha("Comunidad", "Steam 92 %", "Muy positivas"),
+            DatoPagina("Editor", "Supergiant Games"), DatoPagina("Desarrollador", "Supergiant Games"), DatoPagina("Lanzamiento", "2025"),
+            DatoPagina("Última vez", "Ayer, 22:14"), DatoPagina("Logros", "31 de 54"), DatoPagina("Tamaño", "18 GB"),
         ),
-        amigos = listOf(
-            AmigoFicha("Carlos", c(0xFFE5484D), Tienda.Steam, "Jugando ahora", AioColores.Verde),
-            AmigoFicha("Dani", c(0xFF2F7BFF), Tienda.Steam, "84 h jugadas"),
-            AmigoFicha("Mafer", c(0xFF3FCF8E), Tienda.Epic, "En línea · lo jugó ayer"),
-            AmigoFicha("Luis", c(0xFFF5A524), Tienda.Ea, "Lo tiene · 12 h"),
+        extras = listOf(
+            DatoPagina("Tiempo jugado", "2.6 h"), DatoPagina("Historia principal", "~50 h"), DatoPagina("Completarlo al 100 %", "~165 h"),
+            DatoPagina("Comunidad", "Steam 92 % · Muy positivas"), DatoPagina("Amigos que lo tienen", "Carlos, Dani, Mafer y 1 más"),
         ),
-        duracion = DuracionFicha(tuyas = 2.6, historia = 50.4, extras = 80.0, completo = 165.0),
-        editables = DatosEditables("Red Dead Redemption 2", "Red Dead", "Acción · Mundo abierto", "2019", "D:\\SteamLibrary\\…\\RDR2.exe", ""),
+        capturas = List(5) { CapturaJuego("", "") },
+        editables = DatosEditables("Hades II", "Hades", "Acción · Roguelike", "2025", "D:\\SteamLibrary\\…\\Hades2.exe", ""),
         partidas = listOf(
             PartidaGuardada("Capítulo 2 · Horseshoe Overlook", "Hoy 9:14 p. m. · nube de Steam ✓"),
             PartidaGuardada("Respaldo automático", "Ayer 11:02 p. m. · AIO\\Respaldos"),
             PartidaGuardada("Antes de la misión final", "12 nov · AIO\\Respaldos"),
         ),
         arte = mapOf(
-            TipoImagen.Portada to opciones(0xFF7A2E2E, 0xFF2E4A7A, 0xFF3D2E7A, 0xFF2E6B5A, detalle = "600×900 · Se adapta bien"),
-            TipoImagen.Fondo to opciones(0xFF7A2E2E, 0xFF2E4A7A, 0xFF3D2E7A, 0xFF2E6B5A, detalle = "1920×620 · Se adapta bien"),
-            TipoImagen.Logo to opciones(0xFF7A2E2E, 0xFF2E4A7A, 0xFF3D2E7A, 0xFF2E6B5A, detalle = "640×360 · Se adapta bien"),
+            TipoImagen.Portada to opciones(0xFF2E7BFF, 0xFF38C6A5, 0xFFFF6B5B, 0xFFF2A93B, detalle = "600×900 · Se adapta bien"),
+            TipoImagen.Fondo to opciones(0xFF2E7BFF, 0xFF38C6A5, 0xFFFF6B5B, 0xFFF2A93B, detalle = "1920×620 · Se adapta bien"),
+            TipoImagen.Logo to opciones(0xFF2E7BFF, 0xFF38C6A5, 0xFFFF6B5B, 0xFFF2A93B, detalle = "640×360 · Se adapta bien"),
         ),
         bandaSonora = BandaSonora(
-            EstadoBanda.Lista, titulo = "Red Dead Redemption 2 (Original Score)", detalle = "Compositor de ejemplo · 5 canciones · 19 min",
+            EstadoBanda.Lista, titulo = "Hades II (Original Soundtrack)",
             pistas = listOf(
-                PistaBanda("Tema principal", "3:41"), PistaBanda("Cabalgata", "4:05"), PistaBanda("Campamento", "2:58"),
-                PistaBanda("Persecución", "3:22"), PistaBanda("Atardecer", "5:10"),
+                PistaBanda("Death and I", "3:12"), PistaBanda("Hecate's Theme", "2:48"), PistaBanda("Out of Tartarus", "4:05"), PistaBanda("Rift of Thessaly", "3:31"),
+                PistaBanda("Chaos Prowls", "2:59"), PistaBanda("Olympus Rising", "3:44"), PistaBanda("The Ocean's Edge", "3:20"), PistaBanda("Moonlit Hunt", "4:12"),
             ),
             suena = 1, sonando = true,
         ),
@@ -84,7 +78,6 @@ object MuestraFicha {
             similar("Balatro", "Cartas · 0.3 GB", "Reciente en tus fuentes", 0xFF5A6B2E, "$ 129 · Fanatical", parecido = false),
         ),
         temaSimilares = "Mundo abierto · Western · Historia larga",
-        carpeta = "D:\\SteamLibrary\\steamapps\\common\\Red Dead Redemption 2 · RDR2.exe",
         notaInicio = "Steam · la música se pausa sola",
     )
 }

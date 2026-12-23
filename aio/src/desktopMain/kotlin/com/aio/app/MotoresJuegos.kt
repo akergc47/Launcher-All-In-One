@@ -5,6 +5,7 @@ import com.aio.juegos.EjecutableJuego
 import com.aio.juegos.MotorDescargas
 import com.aio.juegos.MotorDescubrir
 import com.aio.juegos.MotorJuegos
+import com.aio.juegos.appSteam
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -19,6 +20,14 @@ internal class MotoresJuegos(raiz: Path, val enLinea: Boolean, proveedor: com.ai
     /** De dónde salen las bandas sonoras y las imágenes de la página de un juego (las pruebas ponen las suyas, sin red). */
     var fuenteBanda: com.aio.juegos.FuenteBanda = com.aio.juegos.FuenteBandaYouTube
     var proveedorArte: com.aio.juegos.ProveedorArte = com.aio.juegos.ProveedorArteReal
+    /** Tus logros de Steam (con tu clave de Steam Web API; sin ella, null). Bloquea: en IO. */
+    var fuenteLogros: (com.aio.juegos.motor.Game) -> com.aio.juegos.LogrosJuego? = { g ->
+        val clave = com.aio.configuracion.AlmacenClaves.cargar()[com.aio.configuracion.ServicioClave.SteamWeb]?.valor.orEmpty()
+        val app = g.appSteam
+        if (clave.isBlank() || app == null) null else com.aio.juegos.MotorAmigos.miCuenta()?.let { com.aio.juegos.MotorAmigos.logrosDe(clave, it, app) }
+    }
+    /** Los logros ya leídos, por juego. */
+    internal val logros = androidx.compose.runtime.mutableStateMapOf<String, com.aio.juegos.LogrosJuego>()
     /** ¿Se buscan los parecidos, la banda sonora, los tráileres y las imágenes? (las pruebas lo encienden con sus fuentes). */
     var fichaEnLinea = enLinea
     /** Las bandas sonoras ya buscadas, por juego (null: no se encontró). */

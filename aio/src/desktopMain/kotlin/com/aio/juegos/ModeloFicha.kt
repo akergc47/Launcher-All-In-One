@@ -9,22 +9,6 @@ import com.aio.datos.Tienda
 import com.aio.ui.AioColores
 import kotlin.math.roundToLong
 
-/** Un amigo que tiene el juego (tarjeta «Amigos que lo tienen»). */
-data class AmigoFicha(
-    val nombre: String,
-    val color: Color,
-    val tienda: Tienda,
-    /** «Jugando ahora», «84 h jugadas», «En línea · lo jugó ayer»… */
-    val estado: String,
-    val colorEstado: Color = AioColores.TextoSecundario,
-)
-
-/** Uno de los cinco datos de la página (tiempo jugado, última vez, logros, tamaño, comunidad). */
-data class DatoFicha(val titulo: String, val valor: String, val detalle: String)
-
-/** Lo que dura el juego (HowLongToBeat) y lo que llevas, en horas. */
-data class DuracionFicha(val tuyas: Double, val historia: Double, val extras: Double, val completo: Double)
-
 /** Lo que se pide al editar los datos de un juego. */
 data class DatosEditables(
     val nombre: String,
@@ -52,6 +36,8 @@ data class BandaSonora(
     val detalle: String = "",
     val pistas: List<PistaBanda> = emptyList(),
     val portada: String? = null,
+    /** Es un álbum (y no una lista de canciones). */
+    val esAlbum: Boolean = true,
     /** La pista que está puesta en Música (null: ninguna de estas). */
     val suena: Int? = null,
     val sonando: Boolean = false,
@@ -109,8 +95,6 @@ data class FichaDatos(
     val id: String?,
     val nombre: String,
     val tienda: Tienda,
-    /** «Instalado en D:\SteamLibrary» o «No instalado». */
-    val ubicacion: String,
     val instalado: Boolean,
     /** Portada sin imagen: degradado que se mueve (o color liso). */
     val degradadoPortada: List<Pair<Float, Color>>,
@@ -121,14 +105,21 @@ data class FichaDatos(
     val degradadoFondo: List<Pair<Float, Color>>,
     val fondo: String? = null,
     val logo: String? = null,
-    /** De dónde es el fondo: «Fondo: imagen del juego · Steam» (null = no se sabe). Sale al cambiarlo. */
-    val etiquetaFondo: String? = null,
     val calificacion: Int = 0,
     val favorito: Boolean = false,
-    val datos: List<DatoFicha>,
-    val amigos: List<AmigoFicha> = emptyList(),
-    val notaAmigos: String = "Steam muestra sus horas · Epic y EA solo si están en línea",
-    val duracion: DuracionFicha? = null,
+    /** En recuadros debajo del nombre: estudio, tienda y clasificación. */
+    val recuadros: List<String> = emptyList(),
+    /** «Acción · Roguelike». */
+    val categorias: String = "",
+    val descripcion: String? = null,
+    /** La cuadrícula: editor, desarrollador, lanzamiento, última vez, logros y tamaño. */
+    val datos: List<DatoPagina>,
+    /** Lo demás que se sabe del juego (tiempo jugado, cuánto dura, comunidad y amigos): va en Opciones. */
+    val extras: List<DatoPagina> = emptyList(),
+    /** Las que se ven (hasta [CapturasALaVista]). */
+    val capturas: List<com.aio.juegos.motor.CapturaJuego> = emptyList(),
+    /** Mientras no hay capturas: «Buscando capturas…» o por qué no hay. */
+    val avisoCapturas: String? = null,
     val editables: DatosEditables,
     val partidas: List<PartidaGuardada> = emptyList(),
     val arte: Map<TipoImagen, VistaArte> = emptyMap(),
@@ -141,8 +132,8 @@ data class FichaDatos(
     val trailer: TrailerFicha? = null,
     /** «Mundo abierto · Western · Historia larga» (de qué se parecen). */
     val temaSimilares: String = "",
-    /** Carpeta y ejecutable (aviso de «Archivos locales»). */
-    val carpeta: String = "",
+    /** A dónde regresa B: «Biblioteca» o «Inicio». */
+    val regresaA: String = "Biblioteca",
     /** «Steam · la música se pausa sola». */
     val notaInicio: String = "",
 )
@@ -160,7 +151,10 @@ fun colorCalificacion(r: Int): Color = when {
     else -> Color(0xFFF5C518)
 }
 
-/** Panel abierto encima de la página. */
+/** El aviso de «Archivos locales»: la carpeta que se abrió ([carpeta]) o que no hay ninguna (null). */
+data class AvisoDeCarpeta(val carpeta: String?)
+
+/** Panel abierto encima de la página (Editar, Partidas y Similares se abren desde Opciones y regresan ahí). */
 enum class PanelFicha { Ninguno, Editar, Portadas, Partidas, Similares }
 
 /** Lo que pasa en la página de un juego (calificación, favorito, paneles y animaciones). */
@@ -177,15 +171,18 @@ class EstadoFicha(calificacion: Int = 0, favorito: Boolean = false) {
     /** Cambia cada vez que se marca favorito (vuelve a lanzar el corazón y sus chispas). */
     var golpesFavorito by mutableIntStateOf(0)
     var panel by mutableStateOf(PanelFicha.Ninguno)
-    /** «Jugar»: la portada se aprieta (0.6 s) y sale la animación de inicio (3.4 s). */
-    var presionada by mutableIntStateOf(0)
+    /** El panel «Opciones» (X). */
+    var opciones by mutableStateOf(false)
+    /** La captura a pantalla completa; −1: ninguna. */
+    var captura by mutableIntStateOf(-1)
+    /** La animación de inicio (3.4 s). */
     var iniciando by mutableStateOf(false)
     /** Banda sonora: baja desde arriba; al volver al juego sube. */
     var musica by mutableStateOf(false)
     var musicaSaliendo by mutableStateOf(false)
     /** Aviso «Abriendo la carpeta del juego» (2.8 s). */
-    var avisoCarpeta by mutableStateOf(false)
-    /** Qué imagen se está cambiando en el panel «Portada, fondo y logo». */
+    var avisoCarpeta by mutableStateOf<AvisoDeCarpeta?>(null)
+    /** Qué se está cambiando en «Cambiar imagen». */
     var tipoArte by mutableStateOf(TipoImagen.Portada)
     /** El juego parecido con el enfoque (su clave): se queda en su lugar aunque la lista se complete. */
     var similarActual by mutableStateOf<String?>(null)

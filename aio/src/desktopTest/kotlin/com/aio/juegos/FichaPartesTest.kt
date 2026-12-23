@@ -122,6 +122,66 @@ class FichaPartesTest {
         assertNull(LecturaCatalogo.trailer(JSONObject("""{"1":{"success":true,"data":[]}}"""), "1"), "sin tráiler")
     }
 
+    // ───────────── Lo de la tienda, los logros, la última vez y la carpeta
+
+    @Test fun loDeSteamSePideUnaVezYSeGuarda() {
+        val raiz = Files.createTempDirectory("aio-mio")
+        var fichas = 0; var busquedas = 0; var red = true
+        val proveedor = object : ProveedorCatalogo {
+            override fun buscar(nombre: String): CoincidenciaSteam? { if (!red) throw java.io.IOException("sin red"); busquedas++; return if (nombre == "Raro") null else CoincidenciaSteam("77", nombre) }
+            override fun detalles(appId: String) = null
+            override fun etiquetas(appId: String) = Triple(emptyList<String>(), null, null)
+            override fun tiendas() = emptyMap<String, String>()
+            override fun ofertas(appId: String, tiendas: Map<String, String>) = PreciosJuego(emptyList())
+            override fun tipoCambio(): Double? = null
+            override fun ficha(appId: String, previa: com.aio.juegos.motor.FichaTienda): com.aio.juegos.motor.FichaTienda {
+                if (!red) throw java.io.IOException("sin red")
+                fichas++; return previa.copy(descripcion = "De qué trata $appId", steamMs = System.currentTimeMillis())
+            }
+        }
+        fun pedir(m: MotorDescubrir, nombre: String, app: String? = null, enLinea: Boolean = true) = enHiloUi { var r = false; val t = Thread { r = runBlocking { m.completarMio(nombre, app, enLinea) } }.apply { start() }; while (t.isAlive) { Thread.sleep(2); atenderUi() }; r }
+        val m = MotorDescubrir(raiz, proveedor)
+        assertTrue(pedir(m, "Hades"))
+        assertEquals("De qué trata 77", m.fichas[m.claveMia("Hades", null)]?.descripcion)
+        assertTrue(pedir(m, "Hades")); assertEquals(1, fichas, "ya se sabía")
+        assertTrue(pedir(m, "Otro", "88")); assertEquals(1, busquedas, "con su app de Steam no se busca por nombre")
+        assertTrue(pedir(m, "Raro")); assertNull(m.fichas[m.claveMia("Raro", null)]?.descripcion, "Steam no lo tiene: no se inventa")
+        // AIO se cierra y se abre sin internet: sigue lo guardado, y lo que no estaba lo dice
+        red = false
+        val otro = MotorDescubrir(raiz, proveedor)
+        assertTrue(pedir(otro, "Hades")); assertEquals("De qué trata 77", otro.fichas[otro.claveMia("Hades", null)]?.descripcion)
+        assertFalse(pedir(otro, "Nuevo")); assertFalse(pedir(otro, "Nuevo", enLinea = false))
+        m.detener(); otro.detener()
+    }
+
+    private fun atenderUi() { val cola = java.awt.Toolkit.getDefaultToolkit().systemEventQueue; while (cola.peekEvent() != null) (cola.nextEvent as? java.awt.ActiveEvent)?.dispatch() }
+
+    @Test fun losLogrosDeSteam() {
+        assertEquals(LogrosJuego(2, 3), MotorAmigos.leerLogros(JSONObject("""{"playerstats":{"success":true,"achievements":[{"apiname":"a","achieved":1},{"apiname":"b","achieved":0},{"apiname":"c","achieved":1}]}}""")))
+        assertNull(MotorAmigos.leerLogros(JSONObject("""{"playerstats":{"error":"Requested app has no stats","success":false}}""")), "sin logros")
+    }
+
+    @Test fun laUltimaVezDiceHoyYAyerPorDia() {
+        val zona = java.time.ZoneId.of("America/Matamoros")
+        fun ms(d: Int, h: Int, min: Int) = java.time.ZonedDateTime.of(2026, 12, d, h, min, 0, 0, zona).toInstant().toEpochMilli()
+        val ahora = ms(22, 1, 0)
+        assertEquals("Hoy, 00:30", ultimaVez(ms(22, 0, 30), ahora, zona))
+        assertEquals("Ayer, 22:14", ultimaVez(ms(21, 22, 14), ahora, zona), "hace menos de 24 horas, pero fue ayer")
+        assertEquals("Hace 3 días", ultimaVez(ms(19, 23, 0), ahora, zona))
+    }
+
+    @Test fun laCarpetaDelJuegoEsLaDeInstalacion() {
+        val raiz = Files.createTempDirectory("aio-carpeta").toFile()
+        val bin = File(raiz, "bin/x64").apply { mkdirs() }
+        val exe = File(bin, "juego.exe").apply { writeText("x") }
+        val g = juegoDe.copy(installDir = raiz.path, exePath = exe.path)
+        assertEquals(raiz, carpetaDe(g))
+        assertEquals(bin, carpetaDe(g.copy(installDir = null)), "sin ella, la del ejecutable")
+        assertEquals(bin, carpetaDe(g.copy(installDir = File(raiz, "borrada").path)))
+        assertNull(carpetaDe(g.copy(installDir = exe.path, exePath = null)), "un archivo no es una carpeta: no se abre")
+        assertNull(carpetaDe(juegoDe))
+    }
+
     // ───────────── Banda sonora
 
     private fun item(id: String, titulo: String) = ItemListaYt(id, titulo, "Autor", null, -1, "")
@@ -232,7 +292,7 @@ class FichaPartesTest {
         }
         val conArte = motor.juego(g.id)!!
         assertEquals(conArte.artwork.cover!!.location, conArte.aBiblioteca().portada, "la misma en la Biblioteca y el Inicio")
-        fichaDe(conArte, emptyList()).let { f ->
+        fichaDe(conArte).let { f ->
             assertEquals(listOf(conArte.artwork.cover!!.location, conArte.artwork.hero!!.location, conArte.artwork.logo!!.location), listOf(f.portada, f.fondo, f.logo))
         }
         // otra portada: la de antes se borra y solo cambia esa

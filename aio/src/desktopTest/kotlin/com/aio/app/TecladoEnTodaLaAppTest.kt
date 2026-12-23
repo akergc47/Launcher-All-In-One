@@ -171,12 +171,16 @@ class TecladoEnTodaLaAppTest {
         val ids = motores.biblioteca.juegos.map { it.id }
         revisar("Página de un juego") { estado.seccion = Seccion.Juegos; juegos.abrirFicha(ids[1], ids, OrigenFicha.Biblioteca) }
         fun ficha() { estado.seccion = Seccion.Juegos; juegos.abrirFicha(ids[1], ids, OrigenFicha.Biblioteca); cuadros(6) }
-        revisar("Página de un juego › Editar datos") { ficha(); tecla(Key.F) }
-        revisar("Página de un juego › Editar datos, escribiendo") { ficha(); tecla(Key.F); tecla(Key.Enter); tecla(Key.Escape) }
-        revisar("Página de un juego › Similares", conMovimiento = false) { ficha(); tecla(Key.PageUp) }
-        revisar("Página de un juego › Banda sonora", conMovimiento = false) { ficha(); repeat(4) { tecla(Key.DirectionDown) }; tecla(Key.Enter) }
-        revisar("Página de un juego › Portada, fondo y logo", conMovimiento = false) { ficha(); repeat(5) { tecla(Key.DirectionDown) }; tecla(Key.Enter) }
-        revisar("Página de un juego › Partidas") { ficha(); repeat(6) { tecla(Key.DirectionDown) }; tecla(Key.Enter) }
+        fun boton(n: Int) { ficha(); repeat(n) { tecla(Key.DirectionRight) }; tecla(Key.Enter); cuadros(4) }
+        fun opcion(n: Int) { ficha(); tecla(Key.X); repeat(n) { tecla(Key.DirectionDown) }; tecla(Key.Enter); cuadros(4) }
+        revisar("Página de un juego › Banda sonora", conMovimiento = false) { boton(1); assertTrue(d.aparato == com.aio.entrada.Aparato.Teclado) }
+        revisar("Página de un juego › Archivos locales") { boton(2) }
+        revisar("Página de un juego › Cambiar portada", conMovimiento = false) { boton(3) }
+        revisar("Página de un juego › Opciones") { boton(4) }
+        revisar("Página de un juego › Similares", conMovimiento = false) { opcion(2) }
+        revisar("Página de un juego › Partidas") { opcion(3) }
+        revisar("Página de un juego › Editar datos") { opcion(4) }
+        revisar("Página de un juego › Editar datos, escribiendo") { opcion(4); tecla(Key.Enter); tecla(Key.Escape) }
         revisar("Página de un juego desde el Inicio") { juegos.abrirFicha(ids[0], ids, OrigenFicha.Carrusel) }
     }
 

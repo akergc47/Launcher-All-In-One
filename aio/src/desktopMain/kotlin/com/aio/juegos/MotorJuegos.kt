@@ -153,17 +153,19 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
         juego(id)?.let { actualizar(it.conDatos(datos)) }
     }
 
-    /** Abre la carpeta del juego en el Explorador (con su ejecutable marcado, si se sabe). */
-    fun abrirCarpeta(id: String) {
+    /** Abre una carpeta en el explorador de archivos del sistema (las pruebas ponen el suyo). */
+    var explorador: (java.io.File) -> Unit = { java.awt.Desktop.getDesktop().open(it) }
+
+    /**
+     * Abre la carpeta de instalación del juego en el explorador de archivos (sin ella, la de su ejecutable). [alSaber]: la que
+     * se abrió, o null si no tiene ninguna en esta PC o no se pudo.
+     */
+    fun abrirCarpeta(id: String, alSaber: (java.io.File?) -> Unit = {}) {
         val g = juego(id) ?: return
         alcance.launch {
-            val exe = g.exePath?.takeIf { java.io.File(it).isFile }
-            val dir = g.installDir?.takeIf { java.io.File(it).isDirectory }
-            when {
-                exe != null -> com.aio.juegos.motor.ProcessRunner.spawn(listOf("explorer.exe", "/select,$exe"))
-                dir != null -> runCatching { java.awt.Desktop.getDesktop().open(java.io.File(dir)) }
-                else -> withContext(Dispatchers.Main) { error = "Este juego no tiene una carpeta en esta PC." }
-            }
+            // solo carpetas: nunca se ejecuta nada desde aquí
+            val dir = carpetaDe(g)?.takeIf { d -> runCatching { explorador(d) }.isSuccess }
+            withContext(Dispatchers.Main) { alSaber(dir) }
         }
     }
 
