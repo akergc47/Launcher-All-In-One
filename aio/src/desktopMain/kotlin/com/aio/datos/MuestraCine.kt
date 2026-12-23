@@ -344,7 +344,7 @@ class MotorCineMuestra(
             listOf(com.aio.cine.GrupoCineAjustes("Al pulsar Reproducir", listOf("fuente", "audio", "subs", "idiomaSubs").map(::cine)), com.aio.cine.GrupoCineAjustes("Tus idiomas", listOf(cine("todos"))))
         }
         com.aio.cine.PaginaCine.VistaPrevia -> com.aio.cine.gruposDeVistaPrevia(servicios ?: com.aio.cine.ServiciosCine(), "español latino")
-        com.aio.cine.PaginaCine.Subtitulos -> listOf(
+        com.aio.cine.PaginaCine.Idiomas -> listOf(
             com.aio.cine.GrupoCineAjustes(
                 "Letra",
                 listOf(

@@ -40,6 +40,18 @@ kotlin {
     }
 }
 
+// El número de compilación de GitHub y su commit, para saber si hay una versión más nueva (com.aio.actualizar). Fuera de GitHub, 0.
+val versionAio = tasks.register("versionAio") {
+    val numero = providers.environmentVariable("AIO_BUILD_NUMBER").orElse("0")
+    val commit = providers.environmentVariable("AIO_COMMIT").orElse("")
+    val fecha = providers.environmentVariable("AIO_FECHA").orElse("")
+    val carpeta = layout.buildDirectory.dir("generated/aio-version")
+    inputs.property("numero", numero); inputs.property("commit", commit); inputs.property("fecha", fecha)
+    outputs.dir(carpeta)
+    doLast { carpeta.get().file("aio-version.properties").asFile.apply { parentFile.mkdirs() }.writeText("numero=${numero.get()}\ncommit=${commit.get()}\nfecha=${fecha.get()}\n") }
+}
+kotlin.sourceSets.named("desktopMain") { resources.srcDir(versionAio) }
+
 // Capturas de las pantallas de AIO para compararlas con diseno/referencias.
 tasks.matching { it.name == "desktopTest" }.configureEach {
     (this as Test).apply {

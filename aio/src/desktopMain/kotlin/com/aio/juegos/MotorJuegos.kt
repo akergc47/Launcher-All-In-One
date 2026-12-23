@@ -360,9 +360,7 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
 
     /** Portada, fondo y logo para los que no tienen: imágenes de Steam (sin clave) o SteamGridDB (con tu clave). */
     fun buscarPortadaSiFalta(g: Game) {
-        if (g.artwork.cover != null && g.artwork.hero != null) return
-        // «Buscar portadas que falten» (para juegos y apps agregados a mano)
-        if (preferencias?.buscarPortadas == false && (g.source == GameSource.MANUAL || g.source == GameSource.INSTALLED)) return
+        if (!arteEnLinea || (g.artwork.cover != null && g.artwork.hero != null)) return
         alcance.launch {
             val clave = AlmacenClaves.cargar()[ServicioClave.SteamGridDB]?.valor.orEmpty()
             val (arte, idSteam) = runCatching { buscarArte(g, clave) }.getOrNull() ?: return@launch
@@ -401,7 +399,6 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
             SteamStoreArtwork.search(g.title).firstOrNull { HowLongToBeat.similarity(it.name, g.title) > 0.8 }?.id
         }.getOrNull()
         val p = preferencias
-        val todos = p?.todosLosFormatos ?: true
         val animadas = p?.portadasAnimadas ?: true
         val sgdb = claveSgdb.takeIf { it.isNotBlank() }?.let { SteamGridDb(it) }
         val idSgdb = sgdb?.let { s ->
@@ -417,10 +414,24 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
             fun primera(k: ArtworkKind) = runCatching { sgdb.artwork(idSgdb, k, animated = false).firstOrNull() }.getOrNull()
                 ?.let { ArtworkRef(it.url, it.mediaType) }
             GameArtwork(cover = primera(ArtworkKind.COVER), hero = primera(ArtworkKind.HERO), logo = primera(ArtworkKind.LOGO))
-        } else return null
-        // «Bajar todos los formatos» apagado: solo la portada
-        val conAnimada = if (animada != null) arte.copy(cover = animada) else arte
-        return (if (todos) conAnimada else GameArtwork(cover = conAnimada.cover)) to idSteam
+        } else deOtrasTiendas(g) ?: return null
+        return (if (animada != null) arte.copy(cover = animada) else arte) to idSteam
+    }
+
+    /** El arte de un juego que no está en Steam: de su propia tienda y, si no, de la primera que lo tenga. */
+    private fun deOtrasTiendas(g: Game): GameArtwork? {
+        val tiendas = listOf<Pair<GameSource, () -> com.aio.juegos.motor.ArteDeTienda?>>(
+            GameSource.GOG to { com.aio.juegos.motor.ArteTiendas.gog(g.title, g.sourceId.takeIf { g.source == GameSource.GOG }) },
+            GameSource.EPIC to { com.aio.juegos.motor.ArteTiendas.epic(g.title, com.aio.juegos.motor.ArteTiendas.espacioEpic(g).takeIf { g.source == GameSource.EPIC }) },
+            GameSource.XBOX to { com.aio.juegos.motor.ArteTiendas.xbox(g.title) },
+        ).sortedBy { it.first != g.source }
+        for ((_, buscar) in tiendas) {
+            val a = runCatching { buscar() }.getOrNull() ?: continue
+            if (a.portadas.isEmpty()) continue
+            fun ref(l: List<com.aio.juegos.motor.ImagenTienda>) = l.firstOrNull()?.let { ArtworkRef(it.url, MediaType.IMAGE) }
+            return GameArtwork(cover = ref(a.portadas), hero = ref(a.fondos + a.capturas), logo = ref(a.logos))
+        }
+        return null
     }
 
     // ───────────── Jugar ─────────────
@@ -463,6 +474,9 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
             if (r is LaunchResult.Failed) withContext(Dispatchers.Main) { error = r.message }
         }
     }
+
+    /** ¿Se busca en internet el arte que falta? (en las pruebas, no). */
+    var arteEnLinea = true
 
     /** Configuración › Juegos (la pone quien crea el motor; sin ella, lo de fábrica). */
     var preferencias: PreferenciasJuegos? = null

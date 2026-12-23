@@ -9,7 +9,6 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.unit.Density
 import com.aio.cine.PaginaCine
-import com.aio.configuracion.CapaConEfecto
 import com.aio.configuracion.GrupoAjustes
 import com.aio.configuracion.ClaveAjuste
 import com.aio.configuracion.PaginaAjustes
@@ -96,8 +95,8 @@ class ConfiguracionTest {
         assertEquals(ClaveAjuste(PaginaAjustes.Teclado, "tecladoSolo"), nav.claveEnfocada, "LT: primero al principio del apartado")
         boton(Boton.LT)
         assertEquals(PaginaAjustes.Control, nav.pagina)
-        boton(Boton.RT); boton(Boton.RT)
-        assertEquals(PaginaAjustes.Puntero, nav.pagina)
+        boton(Boton.RT)
+        assertEquals(PaginaAjustes.Teclado, nav.pagina)
         // con el teclado: Q/E y RePág/AvPág
         tecla(Key.E)
         assertEquals(GrupoAjustes.Juegos, nav.grupo)
@@ -113,6 +112,9 @@ class ConfiguracionTest {
         boton(Boton.Izquierda); boton(Boton.Izquierda)
         assertEquals(androidx.compose.ui.graphics.Color(0xFFEC4899), estado.acento)
         // una barra
+        nav.abrir(PaginaAjustes.VideoInicio, ajuste = "videoActivo"); pintar()
+        assertTrue(nav.filas.none { it.clave.clave == "videoVolumen" }, "apagado, lo demás del video no sale")
+        boton(Boton.Derecha)
         nav.abrir(PaginaAjustes.VideoInicio, ajuste = "videoVolumen"); pintar()
         val v = estado.generales.videoVolumen
         boton(Boton.Izquierda)
@@ -192,11 +194,13 @@ class ConfiguracionTest {
         assertEquals("Color principal", titulos("color").first())
         assertTrue("Vibración al navegar" in titulos("vibracion"))
         assertTrue("Formato de hora" in titulos("reloj"), "encuentra por otras palabras")
-        assertTrue("Teclado en pantalla" in titulos("teclado pantalla"), "encuentra apartados")
+        assertTrue("Teclado en pantalla y puntero" in titulos("teclado pantalla"), "encuentra apartados")
         assertTrue(titulos("menu rapido").isEmpty(), "el menú rápido ya no existe")
-        assertTrue(titulos("subtitulos").any { it == "Subtítulos" }, "encuentra apartados de Cine")
+        assertTrue("Audio y subtítulos" in titulos("subtitulos"), "encuentra apartados de Cine")
+        assertTrue("Tiendas que se buscan" in titulos("gog"), "y lo que hay dentro de una lista")
+        assertTrue("Abrir las carpetas de AIO" in titulos("datos de aio"), "y dentro de un panel")
         assertTrue("Tipografía" in titulos("tipografia"), "y sus ajustes, uno por uno")
-        for (q in listOf("gpl", "licencia", "acerca de", "plex", "jellyfin", "servidores multimedia", "github")) assertTrue(titulos(q).isEmpty(), "«$q» ya no existe: ${titulos(q)}")
+        for (q in listOf("gpl", "licencia", "acerca de", "plex", "jellyfin", "servidores multimedia", "liquid glass", "avisos en pantalla")) assertTrue(titulos(q).isEmpty(), "«$q» ya no existe: ${titulos(q)}")
         assertTrue(titulos("zzzz").isEmpty())
         nav.grupos = GrupoAjustes.entries - GrupoAjustes.Musica
         assertTrue(buscarAjustes("letras", nav.filas).none { it.clave.pagina.seccionDeAjustes == GrupoAjustes.Musica }, "sin Música no salen sus ajustes")
@@ -206,8 +210,8 @@ class ConfiguracionTest {
     @Test fun cadaAjusteViveEnUnSoloLugar() = enConfiguracion {
         val hay = nav.filas.map { it.clave }.toSet()
         assertEquals(nav.filas.size, hay.size)
-        // los que dependen de un control conectado
-        val aVeces = setOf("probarBotones", "probarVibracion")
+        // los que dependen de un control conectado, de un interruptor o de estar en Windows
+        val aVeces = setOf("probarBotones", "videoSubir", "videoAleatorio", "videoMensaje", "actualizarSola")
         val faltan = PalabrasAjustes.keys.filter { it !in hay && it.clave !in aVeces }
         assertTrue(faltan.isEmpty(), "palabras de ajustes que no existen: $faltan")
         val propias = nav.filas.filter { it.pagina is PaginaAjustes }
@@ -215,32 +219,50 @@ class ConfiguracionTest {
         assertTrue(nombres.isEmpty(), "nombres repetidos: $nombres")
     }
 
+    /** Lo que se pidió: menos cosas. Si un apartado vuelve a crecer sin querer, esta prueba lo dice. */
+    @Test fun laListaEsCorta() = enConfiguracion {
+        val propias = nav.filas.filter { it.pagina is PaginaAjustes }
+        assertTrue(propias.size <= 85, "${propias.size} ajustes fuera de Cine: ${propias.groupBy { it.pagina }.mapValues { it.value.size }}")
+        assertTrue(PaginaAjustes.entries.size + PaginaCine.entries.size <= 27)
+        for ((pagina, filas) in nav.filas.groupBy { it.pagina }) if (pagina != PaginaAjustes.Claves && pagina != PaginaCine.Catalogos && pagina != PaginaCine.Complementos) assertTrue(filas.size <= 14, "$pagina: ${filas.size}")
+    }
+
+    @Test fun lasTiendasSePrendenEnUnaSolaLista() = enConfiguracion {
+        nav.abrir(PaginaAjustes.Tiendas, ajuste = "tiendas"); pintar()
+        assertEquals("Todas", (nav.enfocada!!.fila as com.aio.cine.FilaVarias).resumen)
+        boton(Boton.A); boton(Boton.A)
+        assertEquals("7 de 8", (nav.filas.first { it.clave.clave == "tiendas" }.fila as com.aio.cine.FilaVarias).resumen)
+        assertEquals(1, nav.paneles.size, "se pueden marcar varias sin cerrar")
+    }
+
+    @Test fun borrarImagenesPreguntaAntes() = enConfiguracion {
+        nav.abrir(PaginaAjustes.Carpetas, ajuste = "borrarImagenes"); pintar()
+        boton(Boton.A)
+        assertEquals(1, nav.paneles.size, "pregunta")
+        boton(Boton.B)
+        assertTrue(nav.paneles.isEmpty())
+    }
+
     @Test fun abrirDesdeFueraVaAlLugarConNombre() = probar {
         for (p in PaginaAjustes.entries) { estado.abrirConfiguracion(p); pintar(); assertEquals(p, nav.pagina); assertTrue(nav.indice >= 0, "$p tiene ajustes") }
-        estado.abrirConfiguracion(PaginaAjustes.Carpetas, ajuste = "liberarCache"); pintar()
-        assertEquals("liberarCache", nav.enfocada?.clave?.clave)
+        estado.abrirConfiguracion(PaginaAjustes.Carpetas, ajuste = "borrarImagenes"); pintar()
+        assertEquals("borrarImagenes", nav.enfocada?.clave?.clave)
         // «Conectar» de Descargas de otras fuentes: el panel de esa clave
         estado.abrirConfiguracion(PaginaAjustes.Claves, ajuste = claveDe(com.aio.configuracion.ServicioClave.TorBox)); nav.abrirPanel(); pintar()
         assertEquals("Clave de TorBox", nav.filaDePanel(0)?.titulo)
-        // Cine (desde el reproductor), y un índice de Cine lleva a su primer apartado con ajustes
+        // Cine (desde el reproductor)
         estado.abrirConfiguracionCine(); completa()
-        assertEquals(PaginaCine.SesentaFps, nav.paginaCine)
-        estado.abrirConfiguracionCine(PaginaCine.Reproduccion); pintar()
         assertEquals(PaginaCine.Fuentes, nav.paginaCine)
         assertTrue(nav.paneles.isEmpty(), "abrir otra parte cierra los paneles")
     }
 
     @Test fun losAioPropertiesViejosSeSiguenLeyendo() {
-        // la apariencia vieja traía «Sólido sin cargador» y «Pausar el efecto» al final y capas que ya no existen
-        val vieja = leerApariencia("Desenfoque;Alta;Oscuro;Notificaciones,MiniReproductor,BarraSuperior,MenusYTeclado,MenuRapido;true;false")
-        assertEquals(com.aio.ui.EfectoCapas.Desenfoque, vieja.efecto)
-        assertEquals(setOf(CapaConEfecto.Notificaciones), vieja.aplicaA)
-        assertEquals(vieja, leerApariencia(escribirApariencia(vieja)), "lo nuevo se lee igual")
         // un archivo viejo con claves que ya no se usan (temas, Big Picture, idioma, la combinación del menú rápido) se lee sin error
         val p = Properties().apply {
             setProperty("primerInicioHecho", "true"); setProperty("negroPuro", "true"); setProperty("textoGrande", "true")
             setProperty("formatoHora", "Veinticuatro"); setProperty("temaInicio", "Mosaico"); setProperty("aio_modo_big_picture", "Siempre")
             setProperty("prioridadBajaEnJuego", "true")
+            setProperty("apariencia", "Desenfoque;Alta;Oscuro;Notificaciones"); setProperty("avisos.duracion", "6")
         }
         val g = AjustesGenerales().apply { leer(p) }
         assertTrue(g.textoGrande && g.negroPuro && g.prioridadBajaEnJuego)
@@ -293,16 +315,46 @@ class ConfiguracionTest {
         capturar("N_Trailers", preparar = { abrirConfiguracionCine(PaginaCine.VistaPrevia) }) { nav.resaltado = null; boton(Boton.Abajo); boton(Boton.Abajo) }
     }
 
+    /** Sistema › Actualizaciones en cada momento, y cada sección como quedó. */
+    @Test fun capturasDeActualizacionesYSecciones() {
+        val nueva = com.aio.actualizar.PublicacionAio(215, "abcdef0", "2026-12-23", listOf("Teclado en pantalla con el dedo", "Portadas de Epic, GOG y Xbox"), com.aio.actualizar.PaqueteAio(com.aio.actualizar.PublicacionAio.Portable, 268_000_000, "0".repeat(64)), null)
+        class Fuente(val hay: Boolean, val hasta: Long, val espera: Boolean) : com.aio.actualizar.FuenteActualizaciones {
+            override fun ultima() = if (hay) nueva else null
+            override fun descargar(numero: Int, paquete: com.aio.actualizar.PaqueteAio, destino: File, cancelado: () -> Boolean, avance: (Long) -> Unit) { avance(hasta); while (espera && !cancelado()) Thread.sleep(5); throw java.io.IOException("se cortó la conexión") }
+        }
+        val casa = java.nio.file.Files.createTempDirectory("aio-cap").toFile()
+        val alcance = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO)
+        fun con(f: Fuente) = com.aio.actualizar.Actualizador(alcance, File(casa, "a"), { false }, com.aio.actualizar.VersionAio(214, "5558db21", "2026-12-22"), com.aio.actualizar.Instalacion.Portable(casa, File(casa, "AIO.exe")), f, avisar = { _, _ -> })
+        fun hasta(si: () -> Boolean) { val fin = System.currentTimeMillis() + 5_000; while (!si()) { check(System.currentTimeMillis() < fin) { "no llegó" }; Thread.sleep(5) } }
+        fun foto(nombre: String, a: com.aio.actualizar.Actualizador, despues: Prueba.() -> Unit = {}) = capturar(nombre, 1200, preparar = { actualizadorDePrueba = a; abrirConfiguracion(PaginaAjustes.Actualizaciones, ajuste = "actualizar") }) { nav.resaltado = null; despues() }
+        foto("N_Actualizaciones_AlDia", con(Fuente(false, 0, false)).also { a -> a.buscar(); hasta { a.estado is com.aio.actualizar.EstadoActualizacion.AlDia } })
+        val hay = con(Fuente(true, 0, false)).also { a -> a.buscar(); hasta { a.estado is com.aio.actualizar.EstadoActualizacion.Hay } }
+        foto("N_Actualizaciones_Hay", hay)
+        val bajando = con(Fuente(true, 121_000_000, true)).also { a -> a.buscar(bajar = true); hasta { (a.estado as? com.aio.actualizar.EstadoActualizacion.Descargando)?.van == 121_000_000L } }
+        foto("N_Actualizaciones_Descargando", bajando) {
+            assertTrue("45 %" in nav.enfocada!!.fila.titulo, nav.enfocada!!.fila.titulo)
+            // A (o un toque) la cancela y vuelve a ofrecerla
+            boton(Boton.A); hasta { estado.actualizadorDePrueba!!.estado is com.aio.actualizar.EstadoActualizacion.Hay }
+            boton(Boton.A); hasta { estado.actualizadorDePrueba!!.estado is com.aio.actualizar.EstadoActualizacion.Descargando }; pintar()
+        }
+        bajando.cancelar()
+        File(casa, "a/nueva").mkdirs(); File(casa, "a/nueva/AIO.exe").writeText("x"); File(casa, "a/lista.json").writeText("""{"numero":215}""")
+        val lista = con(Fuente(true, 0, false)).also { a -> a.iniciar(); hasta { a.estado is com.aio.actualizar.EstadoActualizacion.Lista } }
+        foto("N_Actualizaciones_Reiniciar", lista)
+        foto("N_Actualizaciones_ReiniciarPregunta", lista) { boton(Boton.A); assertEquals(1, nav.paneles.size) }
+        for (g in GrupoAjustes.entries) capturar("N_Seccion_${g.name}", 1200, preparar = { if (g == GrupoAjustes.Cine) abrirConfiguracionCine() else abrirConfiguracion(PaginaAjustes.de(g).first()) }) { nav.resaltado = null }
+        casa.deleteRecursively()
+    }
+
     @Test fun capturasDeLaLista() {
         // las tres posiciones: arriba, a la mitad y al final
         capturar("N_Configuracion_Arriba", preparar = { abrirConfiguracion(PaginaAjustes.Sonidos, ajuste = "sonidosVolumen") }) { nav.resaltado = null }
-        capturar("N_Configuracion_Mitad", preparar = { abrirConfiguracion(PaginaAjustes.Tiendas, ajuste = "tienda:GOG") }) { nav.resaltado = null }
+        capturar("N_Configuracion_Mitad", preparar = { abrirConfiguracion(PaginaAjustes.Tiendas, ajuste = "tiendas") }) { nav.resaltado = null }
         capturar("N_Configuracion_Final", preparar = { abrirConfiguracion(PaginaAjustes.Respaldo, ajuste = "respaldoImportar") }) { nav.resaltado = null }
         // el foco en cada tipo de fila
         for ((n, a) in listOf(
-            "Selector" to (PaginaAjustes.Aspecto to "color"), "Interruptor" to (PaginaAjustes.Aspecto to "textoGrande"), "Barra" to (PaginaAjustes.MusicaMini to "volumen"),
+            "Selector" to (PaginaAjustes.Aspecto to "color"), "Interruptor" to (PaginaAjustes.Aspecto to "textoGrande"), "Barra" to (PaginaAjustes.MusicaReproduccion to "volumen"),
             "Boton" to (PaginaAjustes.Aspecto to "color:propio"), "Panel" to (PaginaAjustes.Claves to "clave:SteamGridDB"), "Mando" to (PaginaAjustes.Control to "btn:A"),
-            "Vista" to (PaginaAjustes.Efecto to "efecto"),
         )) capturar("N_Fila_$n", preparar = { abrirConfiguracion(a.first, ajuste = a.second) }) { nav.resaltado = null }
         capturar("N_Cine_Fuentes", preparar = { abrirConfiguracionCine(PaginaCine.Fuentes) }) { nav.resaltado = null; repeat(4) { boton(Boton.Abajo) } }
         capturar("N_Panel_Opciones", preparar = { abrirConfiguracion(PaginaAjustes.Aspecto, ajuste = "color") }) { boton(Boton.A) }

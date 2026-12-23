@@ -25,7 +25,7 @@ enum class Transiciones(val titulo: String) { Completas("Completas"), Sencillas(
 fun siguienteVolumen(v: Int): Int = if (v >= 100) 0 else ((v / 10) + 1) * 10
 
 /**
- * Configuración › Juegos y Pantalla y sonido › Sonidos y movimiento, guardada en el Ajustes.json de la
+ * Configuración › Juegos y Pantalla y sonido › Sonidos y animaciones, guardada en el Ajustes.json de la
  * carpeta de Juegos. Cada cambio se ve al momento y se guarda.
  */
 class PreferenciasJuegos internal constructor(private val almacen: KeyValueStore) {
@@ -62,20 +62,15 @@ class PreferenciasJuegos internal constructor(private val almacen: KeyValueStore
     // ── Biblioteca y portadas
     var tamano by opcion("aio_portadas_tamano", TamanoPortadas.Mediana)
     var portadasAnimadas by si("aio_portadas_animadas", true)
-    var animadasEnFicha by si("aio_animadas_ficha", true)
-    var todosLosFormatos by si("aio_todos_formatos", true)
     var amigosEnPortada by si("aio_amigos_portada", true)
     var iconoTienda by si("aio_icono_tienda", true)
-    var buscarPortadas by si("aio_buscar_portadas", true)
     var filtroAlAbrir by opcion("aio_filtro_abrir", Mostrar.Instalados)
     var ordenAlAbrir by opcion("aio_orden_abrir", OrdenBiblioteca.Recientes)
     var horas by opcion("aio_horas", HorasJugadas.Combinar)
     var mostrarOcultos by si("aio_mostrar_ocultos", false)
 
-    // ── Sonidos y movimiento (Pantalla y sonido) y animaciones (Biblioteca y portadas)
+    // ── Sonidos y animaciones (Pantalla y sonido)
     var sonidosVolumen by numero("aio_sonidos_volumen", 45, 0..100)
-    var portadaAlAbrir by si("aio_portada_abrir", true)
-    var favoritoChispas by si("aio_favorito_chispas", true)
     var transiciones by opcion("aio_transiciones", Transiciones.Completas)
     var reducirSinCargador by si("aio_reducir_sin_cargador", true)
     /** «Animación al iniciar un juego» (1 a 9; 1 es «CD a consola»). */
@@ -97,7 +92,6 @@ class PreferenciasJuegos internal constructor(private val almacen: KeyValueStore
     var rutaLossless by texto("aio_ls_ruta", "") { true }
     // Configuración › Cine › 60 FPS
     var losslessCineAlEmpezar by si("aio_cine_ls_auto", false)
-    var losslessCineTriple by si("aio_cine_ls_x3", false)
 
     // ── Horas y calificaciones
     var contarHoras by si("aio_contar_horas", true)

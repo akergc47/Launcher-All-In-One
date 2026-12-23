@@ -171,9 +171,11 @@ class NavegacionLateralTest {
         tecla(Key.MoveHome)
         repeat(2) { tecla(Key.DirectionDown) }
         tecla(Key.Enter)
-        assertTrue(estado.centroAvisos, "Notificaciones abre el centro de notificaciones")
+        assertTrue(estado.menuPrincipal, "Notificaciones se despliega ahí mismo, sin salir del menú")
         tecla(Key.Escape)
-        assertFalse(estado.centroAvisos)
+        assertTrue(estado.menuPrincipal, "Esc cierra la lista")
+        tecla(Key.Escape)
+        assertFalse(estado.menuPrincipal)
         // Buscar › En tu biblioteca de juegos: Juegos › Biblioteca con el enfoque en su búsqueda
         tecla(Key.MoveHome)
         tecla(Key.DirectionDown)

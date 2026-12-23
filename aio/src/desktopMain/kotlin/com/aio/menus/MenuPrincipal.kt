@@ -9,6 +9,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -56,9 +62,9 @@ import com.aio.ui.texto
 /*
  * El menú lateral de AIO (el «Menú principal» de diseno/ilustraciones/MenuPrincipal.dc.html, como el de Steam Big
  * Picture): una barra de 340 que entra desde la izquierda sobre AIO oscurecida, con tu nombre, las secciones, Buscar,
- * Notificaciones, Configuración, Controles y Energía, y abajo la hora y la batería. Es la única forma de cambiar de
+ * Notificaciones (se leen ahí mismo), Configuración, Controles y Energía, y abajo la hora y la batería. Es la única forma de cambiar de
  * sección (no hay barra arriba). Se abre con Guía, con Menú (≡) solo, con la tecla Inicio o con el acceso de abajo a la
- * izquierda. Juegos (Biblioteca, Descubrir y Descargas), Buscar, Configuración y Energía abren un menú al lado; lo que apaga, reinicia o cierra se confirma
+ * izquierda. Juegos (Biblioteca, Descubrir y Descargas), Buscar, Notificaciones, Configuración y Energía abren un menú al lado; lo que apaga, reinicia o cierra se confirma
  * eligiéndolo otra vez.
  */
 
@@ -75,6 +81,12 @@ class EntradaPrincipal(
     val insignia: Int = 0,
     /** Con cuál de [sub] enfocada se abre su menú (donde ya estás). */
     val subInicial: Int = 0,
+    /** Un segundo renglón y algo chico a la derecha (las notificaciones: qué pasó y hace cuánto). */
+    val detalle: String = "",
+    val derecha: String = "",
+    val colorIcono: Color? = null,
+    /** Lo hace también X con su menú abierto; va fija abajo de la lista. */
+    val enX: Boolean = false,
     val accion: () -> Unit = {},
 )
 
@@ -202,33 +214,46 @@ fun MenuPrincipal(
                         .border(1.dp, AioColores.BordeTarjeta, RoundedCornerShape(16.dp)).padding(11.dp),
                     separacion = 2.dp,
                 ) {
-                    sub.forEachIndexed { j, e ->
-                        val marcada = estado.subFoco == j
-                        val confirmando = estado.confirmando == e.clave
-                        FilaCss(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                                .background(if (confirmando) AioColores.Rojo.copy(alpha = 0.85f) else if (marcada) AioColores.Boton else Color.Transparent)
-                                .clickable(remember { MutableInteractionSource() }, null) { estado.subFoco = j; estado.elegir(e, j, true) }
-                                .padding(vertical = 12.dp, horizontal = 16.dp),
-                            separacion = 12.dp,
-                        ) {
-                            AioIcono(e.icono(), AioColores.Texto, 19.dp)
-                            Texto(
-                                if (confirmando) "${e.confirmar} Elige otra vez" else e.nombre,
-                                texto(15.sp), Modifier.pesoCss(), lineas = 2,
-                            )
-                        }
-                    }
+                    // la lista se desplaza si no cabe; lo de X queda siempre a la vista, abajo
+                    val fijas = sub.count { it.enX }
+                    androidx.compose.foundation.layout.Column(
+                        Modifier.heightIn(max = (altoPantalla - 124f - 22f - fijas * 46f).dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
+                    ) { sub.forEachIndexed { j, e -> if (!e.enX) FilaSub(e, j, estado) } }
+                    sub.forEachIndexed { j, e -> if (e.enX) FilaSub(e, j, estado) }
                 }
             }
             BarraBotones(
-                listOf(Pista("A", "Elegir"), Pista("B", "Cerrar menú"), Pista("Menú", "Abrir / cerrar")),
+                listOfNotNull(Pista("A", "Elegir"), sub?.firstOrNull { it.enX }?.let { Pista("X", it.nombre) }, Pista("B", if (sub != null) "Regresar" else "Cerrar menú"), Pista("Menú", "Abrir / cerrar")),
                 Modifier.absolutoCss(izquierda = 340.dp, derecha = 0.dp, abajo = 0.dp).graphicsLayer { alpha = entrada.value }
                     // tapa la barra de la pantalla de atrás: solo se leen los botones del menú
                     .background(AioColores.Fondo),
                 reservarMenu = false,
             )
         }
+    }
+}
+
+/** Un renglón del menú de al lado. Al enfocarlo se acomoda a la vista. */
+@Composable
+private fun FilaSub(e: EntradaPrincipal, j: Int, estado: EstadoMenuPrincipal) {
+    val marcada = estado.subFoco == j
+    val confirmando = estado.confirmando == e.clave
+    val aLaVista = remember { BringIntoViewRequester() }
+    LaunchedEffect(marcada) { if (marcada) aLaVista.bringIntoView() }
+    FilaCss(
+        Modifier.bringIntoViewRequester(aLaVista).fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .background(if (confirmando) AioColores.Rojo.copy(alpha = 0.85f) else if (marcada) AioColores.Boton else Color.Transparent)
+            .clickable(remember { MutableInteractionSource() }, null) { estado.subFoco = j; estado.elegir(e, j, true) }
+            .padding(vertical = 12.dp, horizontal = 16.dp),
+        separacion = 12.dp,
+    ) {
+        AioIcono(e.icono(), e.colorIcono ?: AioColores.Texto, 19.dp)
+        ColumnaCss(Modifier.pesoCss()) {
+            Texto(if (confirmando) "${e.confirmar} Elige otra vez" else e.nombre, texto(15.sp), lineas = 2)
+            if (e.detalle.isNotEmpty()) Texto(e.detalle, texto(12.sp, color = AioColores.Apagado), lineas = 2)
+        }
+        if (e.derecha.isNotEmpty()) Texto(e.derecha, texto(12.sp, color = AioColores.Apagado), sinCorte = true)
     }
 }
 
@@ -300,6 +325,7 @@ fun ManejarMenuPrincipal(entradas: List<EntradaPrincipal>, estado: EstadoMenuPri
                     else -> alCerrar()
                 }
             }
+            Boton.X -> if (pulsar) sub?.indexOfFirst { it.enX }?.takeIf { it >= 0 }?.let { estado.elegir(sub[it], it, true); estado.subFoco = 0; com.aio.ui.SonidosNavegacion.elegir() }
             Boton.Guia, Boton.Menu -> if (pulsar) alCerrar()
             else -> {}
         }

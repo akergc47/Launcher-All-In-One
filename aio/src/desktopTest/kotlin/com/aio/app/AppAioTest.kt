@@ -81,7 +81,7 @@ class AppAioTest {
             tecla(e, Key.PageDown)
             assertEquals(PaginaAjustes.Teclado, estado.ajustes.pagina, "RT: apartado siguiente")
             repeat(2) { tecla(e, Key.DirectionDown) }
-            assertEquals(PaginaAjustes.Puntero, estado.ajustes.pagina, "la cruceta recorre toda la lista, de un apartado a otro")
+            assertEquals("punteroActivo", estado.ajustes.claveEnfocada.clave, "la cruceta recorre toda la lista")
             guardar(e, "App_Configuracion_enfoque")
             val antes = estado.controles.punteroActivo
             tecla(e, Key.Enter)

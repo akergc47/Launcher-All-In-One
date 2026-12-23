@@ -8,14 +8,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.aio.configuracion.AccionesFuentes
 import com.aio.configuracion.AjustesAlDescargar
-import com.aio.configuracion.AlmacenClaves
 import com.aio.configuracion.EstadoPaginaFuentes
 import com.aio.configuracion.FuenteAjuste
 import com.aio.configuracion.ContenidoPagina
 import com.aio.configuracion.apartadoFuentes
-import com.aio.configuracion.claveDe
-import com.aio.configuracion.ServicioClave
-import com.aio.configuracion.ServicioDescarga
 import com.aio.juegos.VistaCatalogo
 import com.aio.juegos.motor.DownloadSource
 import com.aio.juegos.motor.SourceTrust
@@ -29,15 +25,13 @@ internal fun detalleFuente(f: DownloadSource, ahora: Long = System.currentTimeMi
 }
 
 /**
- * Configuración › Juegos › Descargas de otras fuentes con tus fuentes, tus claves de TorBox, Real-Debrid y AllDebrid
- * (Conectar te lleva a su clave, en Cuentas) y los ajustes de descarga de verdad.
+ * Configuración › Juegos › Descargas de otras fuentes con tus fuentes y los ajustes de descarga de verdad.
  */
 @Composable
 internal fun fuentesVivas(app: EstadoAio, m: MotoresJuegos): ContenidoPagina {
     val md = m.descubrir
     val dl = m.descargas
     val estado = remember { EstadoPaginaFuentes() }
-    val claves = remember(AlmacenClaves.version) { AlmacenClaves.cargar() }
     // los ajustes de descarga se leen del archivo: esto vuelve a dibujar la página al cambiarlos
     var version by remember { mutableIntStateOf(0) }
     val ajustes = remember(version, dl.carpetaJuegos) { AjustesAlDescargar(dl.carpetaJuegos, dl.ajustes.maxConcurrent, dl.ajustes.autoExtract) }
@@ -47,14 +41,8 @@ internal fun fuentesVivas(app: EstadoAio, m: MotoresJuegos): ContenidoPagina {
             activa = f.enabled, informe = md.informes[f.id] ?: f.error, confianza = f.trust.ordinal, favorita = f.favorite,
         )
     }
-    val servicios = listOf(
-        Triple(ServicioClave.TorBox, "TO", "descargas en la nube"),
-        Triple(ServicioClave.RealDebrid, "RE", "enlaces y torrents en caché"),
-        Triple(ServicioClave.AllDebrid, "AL", "enlaces y torrents en caché"),
-    ).map { (s, siglas, que) -> ServicioDescarga(s, siglas, s.nombre, claves[s]?.valor?.isNotBlank() == true, que) }
     return apartadoFuentes(
-        fuentes, servicios,
-        ajustes,
+        fuentes, ajustes,
         estado,
         AccionesFuentes(
             alAgregar = { md.agregarFuente(it) },
@@ -65,11 +53,6 @@ internal fun fuentesVivas(app: EstadoAio, m: MotoresJuegos): ContenidoPagina {
             alQuitar = { md.quitarFuente(it.id) },
             alConfianza = { f, n -> md.cambiarConfianza(f.id, SourceTrust.entries[n]) },
             alFavorita = { md.alternarFavorita(it.id) },
-            alConectar = { s ->
-                app.abrirConfiguracion(com.aio.configuracion.PaginaAjustes.Claves, ajuste = claveDe(s.servicio))
-                app.ajustes.abrirPanel()
-            },
-            alDesconectar = { s -> AlmacenClaves.guardar(claves - s.servicio) },
             alCambiarCarpeta = {
                 elegirCarpeta(dl.carpetaJuegos)?.let { dl.ajustes.folder = it; version++ }
             },

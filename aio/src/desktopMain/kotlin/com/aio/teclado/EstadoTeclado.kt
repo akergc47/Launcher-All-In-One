@@ -28,13 +28,16 @@ enum class Mayusculas { No, Una, Fija }
 /**
  * El teclado en pantalla de AIO (Configuración › Control › Teclado en pantalla): qué campo escribe, si va en mayúsculas o
  * símbolos, dónde se pone en la pantalla y las acciones de cada tecla. La interfaz está en [TecladoPantalla]; esto no
- * dibuja nada (así se prueba sin ventana). Un solo teclado para todo AIO: lo abre el campo que se enfoca con el control.
+ * dibuja nada (así se prueba sin ventana). Un solo teclado para todo AIO: lo abre el campo que se enfoca con el control o se
+ * toca con el dedo.
  */
 class EstadoTeclado(
     private val posicion: () -> PosicionTeclado = { PosicionTeclado.Automatica },
     private val abrirSolo: () -> Boolean = { true },
-    /** El último aparato usado es el control (con el teclado físico o el ratón no se abre solo). */
-    private val conControl: () -> Boolean = { true },
+    /** Lo último que se usó es el control o un dedo (con el teclado físico o el ratón no se abre solo). */
+    private val sinTecladoFisico: () -> Boolean = { true },
+    /** Lo último que se usó es un dedo. */
+    private val conDedo: () -> Boolean = { false },
 ) {
     var objetivo by mutableStateOf<ObjetivoTexto?>(null)
         private set
@@ -50,10 +53,24 @@ class EstadoTeclado(
 
     val abierto get() = objetivo != null
 
-    /** Un campo recibió el foco: si se usa el control (y está encendido en Configuración), se abre el teclado. */
+    /** Un campo recibió el foco: con el control o el dedo (y si está encendido en Configuración), se abre el teclado. */
     fun alEnfocar(o: ObjetivoTexto) {
-        if (!abrirSolo() || !conControl()) return
+        if (!abrirSolo() || !sinTecladoFisico()) return
         abrir(o)
+    }
+
+    /** Se tocó un campo que ya podía tener el foco (el teclado se había cerrado): con el dedo se abre otra vez. */
+    fun alTocarCampo(o: ObjetivoTexto) { if (conDedo()) alEnfocar(o) }
+
+    /** Dónde está dibujado el teclado (lo anota la interfaz). */
+    var zonaTeclado: Rect? = null
+
+    /** Un clic o un toque en [donde] (de la ventana): fuera del teclado y de su campo, se cierra. */
+    fun alTocarPantalla(donde: androidx.compose.ui.geometry.Offset) {
+        val o = objetivo ?: return
+        val teclado = zonaTeclado ?: return
+        // la zona del campo es solo su texto: alrededor está su caja
+        if (donde !in teclado && o.zona?.inflate(28f)?.contains(donde) != true) cerrar(true)
     }
 
     fun abrir(o: ObjetivoTexto) {

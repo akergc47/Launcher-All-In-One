@@ -177,7 +177,8 @@ private fun VentanaImportar(motor: MotorCine, estado: EstadoCine, mapa: MapaEnfo
                 runCatching { pedir.requestFocus() }
             }
         }
-        // el JSON (12 px monoespaciada, interlineado 1.55): se escribe con un teclado físico
+        // el JSON (12 px monoespaciada, interlineado 1.55)
+        val campo = com.aio.teclado.rememberCampoTeclado(json, { estado.importarColecciones = it })
         val estilo = texto(12.sp, color = AioColores.Apagado, familia = FontFamily.Monospace, interlineado = 18.6.sp)
         CajaCss(
             Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF0F131A))
@@ -186,11 +187,11 @@ private fun VentanaImportar(motor: MotorCine, estado: EstadoCine, mapa: MapaEnfo
             if (json.isEmpty()) Texto("[ { \"id\": …, \"title\": …, \"folders\": [ … ] } ]", estilo.copy(color = AioColores.Circulo))
             else Texto(json, estilo, lineas = 9)
             BasicTextField(
-                value = json,
-                onValueChange = { estado.importarColecciones = it },
+                value = campo.valorCampo,
+                onValueChange = campo::alCambiarCampo,
                 textStyle = estilo.copy(color = Color.Transparent),
                 cursorBrush = SolidColor(AioColores.Texto),
-                modifier = Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, arriba = 0.dp, abajo = 0.dp).marcarCampoDeTexto(variasLineas = true).focusRequester(pedir),
+                modifier = Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, arriba = 0.dp, abajo = 0.dp).marcarCampoDeTexto(variasLineas = true).then(campo.modificador).focusRequester(pedir),
             )
         }
         if (r?.valido == true) Aviso(

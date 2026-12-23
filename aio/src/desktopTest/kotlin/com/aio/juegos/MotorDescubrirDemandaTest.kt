@@ -18,7 +18,7 @@ import kotlin.test.assertTrue
  * al abrir no hay ninguna consulta, y pedir una ventana de juegos consulta solo esos, en dos pasos.
  */
 class MotorDescubrirDemandaTest {
-    private class Falso : ProveedorCatalogo {
+    private open class Falso : ProveedorCatalogo {
         val busquedas = Collections.synchronizedList(mutableListOf<String>())
         val detalles = Collections.synchronizedList(mutableListOf<String>())
         val ofertas = AtomicInteger(0)
@@ -89,6 +89,23 @@ class MotorDescubrirDemandaTest {
         val completa = VistaCatalogo.tarjeta(motor.juego(clave)!!, motor.datos.getValue(clave), null)
         assertTrue(completa.datosListos)
         assertEquals(0, falso.busquedas.size - 1, "los detalles no repiten la búsqueda")
+    }
+
+    @Test fun loQueNoEstaEnSteamLlevaLaPortadaDeOtraTienda() {
+        var sinRed = true; var veces = 0
+        val motor = motorConCatalogo(10, object : Falso() {
+            override fun portada(nombre: String): Pair<String, String?>? { veces++; if (sinRed) throw java.io.IOException("sin red"); return "https://gog.test/p.jpg" to "https://gog.test/f.jpg" }
+        })
+        val clave = motor.juegos.first { "Sin Steam" in it.nombre }.clave
+        fun tarjeta() = VistaCatalogo.tarjeta(motor.juego(clave)!!, motor.datos[clave], null)
+        motor.pedir(listOf(clave)); runBlocking { while (motor.procesarUno()) { } }
+        assertEquals(null, tarjeta().portada); assertEquals(null, motor.datos.getValue(clave).portada, "sin red queda por buscar")
+        sinRed = false; motor.olvidarFallos()
+        motor.pedir(listOf(clave)); runBlocking { while (motor.procesarUno()) { } }
+        assertEquals("https://gog.test/p.jpg", tarjeta().portada); assertEquals("https://gog.test/f.jpg", tarjeta().fondo)
+        motor.pedir(listOf(clave))
+        assertEquals(0, motor.pendientes(), "ya no se vuelve a buscar"); assertEquals(2, veces)
+        assertEquals("https://gog.test/p.jpg", InfoSteam.fromJson(motor.datos.getValue(clave).toJson()).portada, "y se guarda")
     }
 
     @Test fun pedirOtraVentanaReemplazaLaAnterior() {

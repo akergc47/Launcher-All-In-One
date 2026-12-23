@@ -83,13 +83,10 @@ class CapturasMusicaTest {
         } finally { escena.close() }
     }
 
-    @Test fun ajustesAspecto() = ajustes("MusicaAjustes__aspecto", PaginaAjustes.MusicaAspecto)
     @Test fun ajustesDescargas() = ajustes("MusicaAjustes", PaginaAjustes.MusicaDescargas)
     @Test fun ajustesReproduccion() = ajustes("MusicaAjustes__reproduccion", PaginaAjustes.MusicaReproduccion)
     @Test fun ajustesLetras() = ajustes("MusicaAjustes__letras", PaginaAjustes.MusicaLetras) { it.cambiarAjustes { a -> a.copy(traduccion = true) } }
     @Test fun ajustesPc() = ajustes("MusicaAjustes__pc", PaginaAjustes.MusicaPc)
-    @Test fun ajustesCuenta() = ajustes("MusicaAjustes__cuenta", PaginaAjustes.MusicaCuenta)
-    @Test fun ajustesMini() = ajustes("MusicaAjustes__mini", PaginaAjustes.MusicaMini)
 }
 
 /** Portadas de prueba: degradados y figuras de colores, una por id. */

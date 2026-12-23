@@ -26,7 +26,7 @@ import com.aio.ui.DibujoMando
 import com.aio.ui.GlifosBotones
 
 /*
- * Control: control y botones, teclado en pantalla y puntero con la palanca. La vista previa de la ayuda es el control activo
+ * Control: control y botones, y teclado en pantalla y puntero. La vista previa de la ayuda es el control activo
  * dibujado, con los botones que presionas encendidos. Los íconos y las píldoras salen con la marca elegida.
  */
 
@@ -47,8 +47,6 @@ class DatosControles(
     val esperando: Boton? = null,
     /** El usuario eligió un control (si no, es «Automático»). */
     val elegido: Boolean = false,
-    /** Una línea de lo que pasó al probar la vibración. */
-    val avisoVibracion: String? = null,
     /** Cine puede pasar la película a imagen en imagen (R3 mantenido); si no, la fila ni se muestra. */
     val conImagenEnImagen: Boolean = false,
 )
@@ -58,7 +56,6 @@ class AccionesControles(
     val alCambiarEstilo: (EstiloBotones) -> Unit = {},
     val alCambiarVibracion: (NivelVibracion) -> Unit = {},
     val alCambiarZona: (ZonaMuertaNav) -> Unit = {},
-    val alProbarVibracion: () -> Unit = {},
     val alProbarBotones: () -> Unit = {},
     val alCambiarBoton: (Boton) -> Unit = {},
     val alRestablecerBotones: () -> Unit = {},
@@ -110,9 +107,8 @@ fun apartadoControl(d: DatosControles, a: AccionesControles = AccionesControles(
                     if (d.estilo == EstiloBotones.Automatico) "Los íconos de toda AIO cambian solos según el control activo (ahora: ${f.titulo})." else "Los íconos de toda AIO son siempre los de ${d.estilo.titulo}.",
                     EstiloBotones.entries, d.estilo, { it.titulo }, elegir = a.alCambiarEstilo,
                 ),
-                uno("vibracion", "Vibración al navegar", "Un golpecito al moverte y elegir con Xbox y DualSense. Los Joy-Con no vibran con AIO.", NivelVibracion.entries, d.vibracion, { it.titulo }, elegir = a.alCambiarVibracion),
+                uno("vibracion", "Vibración al navegar", "Un golpecito al moverte y elegir con Xbox y DualSense; al cambiarla se siente. Los Joy-Con no vibran con AIO.", NivelVibracion.entries, d.vibracion, { it.titulo }, elegir = a.alCambiarVibracion),
                 uno("zonaMuerta", "Zona muerta de la palanca izquierda", "Cuánto hay que inclinarla para que cuente como una flecha de la cruceta.", ZonaMuertaNav.entries, d.zonaMuerta, { it.titulo }, elegir = a.alCambiarZona),
-                if (d.activo?.vibra == true) boton("probarVibracion", "Probar la vibración", d.avisoVibracion ?: "Manda medio segundo de vibración a tu control.", "Probar", hacer = a.alProbarVibracion) else null,
                 if (d.activo != null) boton(
                     "probarBotones", "Probar los botones del control",
                     when {
@@ -145,47 +141,41 @@ private fun VistaGlifos(f: FamiliaControl) {
     }
 }
 
-class AccionesTeclado(val alCambiarAbrirSolo: (Boolean) -> Unit = {}, val alCambiarPosicion: (PosicionTeclado) -> Unit = {})
-
-/** El teclado de AIO que se abre al escribir con el control: si se abre solo y dónde se pone. */
-fun apartadoTeclado(a: AjustesControles, acciones: AccionesTeclado = AccionesTeclado()) = ContenidoPagina(
-    listOf(
-        grupo(
-            "Teclado en pantalla",
-            si(
-                "tecladoSolo", "Abrir el teclado al escribir con el control",
-                "Se abre solo cuando eliges un campo de texto con el control (buscar, nombres, claves, enlaces). Con el teclado o el ratón no sale.",
-                a.tecladoAbrirSolo, cambiar = acciones.alCambiarAbrirSolo,
-            ),
-            uno(
-                "tecladoPosicion", "Dónde se pone el teclado", "Automática: abajo, o arriba si taparía el campo. También se mueve con su propio botón.",
-                PosicionTeclado.entries, a.tecladoPosicion, { it.titulo }, elegir = acciones.alCambiarPosicion,
-            ),
-            nota = "Con el teclado abierto: X borra, Y pone un espacio, LT cambia mayúsculas, RT cambia a símbolos y números, LB y RB mueven el cursor, Vista confirma y B cierra. La tecla ´ pone el acento a la siguiente vocal.",
-        ),
-    ),
-)
-
-class AccionesPuntero(
-    val alCambiarActivo: (Boolean) -> Unit = {},
+class AccionesTeclado(
+    val alCambiarAbrirSolo: (Boolean) -> Unit = {},
+    val alCambiarPosicion: (PosicionTeclado) -> Unit = {},
+    val alCambiarPuntero: (Boolean) -> Unit = {},
     val alCambiarVelocidad: (VelocidadPuntero) -> Unit = {},
     val alCambiarZona: (ZonaMuertaPuntero) -> Unit = {},
     val alCambiarDesplazamiento: (VelocidadDesplazamiento) -> Unit = {},
 )
 
-/** La palanca derecha mueve el puntero dentro de AIO. */
-fun apartadoPuntero(a: AjustesControles, acciones: AccionesPuntero = AccionesPuntero()) = ContenidoPagina(
+/** El teclado de AIO que se abre al escribir con el control o con el dedo, y el puntero que se mueve con la palanca derecha. */
+fun apartadoTeclado(a: AjustesControles, acciones: AccionesTeclado = AccionesTeclado()) = ContenidoPagina(
     listOf(
         grupo(
-            "Puntero con la palanca",
+            "Teclado en pantalla",
+            si(
+                "tecladoSolo", "Abrir el teclado al escribir",
+                "Se abre solo cuando eliges un campo de texto con el control o lo tocas con el dedo. Con un teclado de verdad o el ratón no sale.",
+                a.tecladoAbrirSolo, cambiar = acciones.alCambiarAbrirSolo,
+            ),
+            uno(
+                "tecladoPosicion", "Dónde se pone el teclado", "Automática: abajo, o arriba si taparía el campo. También se mueve con su propio botón.",
+                PosicionTeclado.entries, a.tecladoPosicion, { it.titulo }, a.tecladoAbrirSolo, elegir = acciones.alCambiarPosicion,
+            ),
+            nota = "Tocar fuera del teclado lo cierra. Con el control: X borra, Y pone un espacio, LT mayúsculas, RT símbolos y números, LB y RB mueven el cursor, Vista confirma y B cierra.",
+        ),
+        grupo(
+            "Puntero",
             si(
                 "punteroActivo", "Mover el puntero con la palanca derecha",
-                "Dentro de AIO. A hace clic (mantenerlo arrastra) y LT / RT desplazan hacia arriba y abajo mientras usas el puntero.", a.punteroActivo, cambiar = acciones.alCambiarActivo,
+                "Dentro de AIO. A hace clic (mantenerlo arrastra) y LT / RT desplazan hacia arriba y abajo mientras usas el puntero.", a.punteroActivo, cambiar = acciones.alCambiarPuntero,
             ),
-            uno("punteroVelocidad", "Velocidad del puntero", "Qué tan rápido va con la palanca a fondo.", VelocidadPuntero.entries, a.punteroVelocidad, { it.titulo }, a.punteroActivo, elegir = acciones.alCambiarVelocidad),
-            uno("punteroDesplazamiento", "Desplazamiento con LT y RT", "Qué tan rápido sube o baja la página.", VelocidadDesplazamiento.entries, a.punteroDesplazamiento, { it.titulo }, a.punteroActivo, elegir = acciones.alCambiarDesplazamiento),
-            uno("punteroZona", "Zona muerta del puntero", "Cuánto hay que inclinar la palanca para que se mueva (súbela si el puntero se mueve solo).", ZonaMuertaPuntero.entries, a.punteroZona, { it.titulo }, a.punteroActivo, elegir = acciones.alCambiarZona),
-            nota = "El puntero se usa mientras muevas la palanca derecha y 3 segundos después: en ese tiempo A, LT y RT son del puntero. La cruceta, la palanca izquierda y B te devuelven al enfoque de siempre. Fuera de AIO la palanca no mueve el ratón.",
+            if (a.punteroActivo) uno("punteroVelocidad", "Velocidad del puntero", "Qué tan rápido va con la palanca a fondo.", VelocidadPuntero.entries, a.punteroVelocidad, { it.titulo }, elegir = acciones.alCambiarVelocidad) else null,
+            if (a.punteroActivo) uno("punteroDesplazamiento", "Desplazamiento con LT y RT", "Qué tan rápido sube o baja la página.", VelocidadDesplazamiento.entries, a.punteroDesplazamiento, { it.titulo }, elegir = acciones.alCambiarDesplazamiento) else null,
+            if (a.punteroActivo) uno("punteroZona", "Zona muerta del puntero", "Súbela si el puntero se mueve solo.", ZonaMuertaPuntero.entries, a.punteroZona, { it.titulo }, elegir = acciones.alCambiarZona) else null,
+            nota = "El puntero se usa mientras muevas la palanca derecha y 3 segundos después. Fuera de AIO la palanca no mueve el ratón.",
         ),
     ),
 )

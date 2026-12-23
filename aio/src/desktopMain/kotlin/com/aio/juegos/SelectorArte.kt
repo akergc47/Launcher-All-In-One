@@ -5,12 +5,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.aio.juegos.motor.Game
 import com.aio.juegos.motor.GameSource
-import com.aio.juegos.motor.Http
 import com.aio.juegos.motor.HttpException
-import com.aio.juegos.motor.HowLongToBeat
 import com.aio.juegos.motor.MediaType
 import com.aio.juegos.motor.SteamGridDb
-import com.aio.juegos.motor.SteamStoreArtwork
+import com.aio.juegos.motor.ArteDeTienda
+import com.aio.juegos.motor.ArteTiendas
+import com.aio.juegos.motor.ImagenTienda
 import com.aio.juegos.motor.tiendas.SteamLibrary
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -20,71 +20,105 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.CompletableFuture
 
 /** De dónde salen las imágenes para elegir (aparte para probar sin red). Todo bloquea: en un hilo de fondo. */
 internal interface ProveedorArte {
     /**
      * La tanda [pagina] (0 la primera) de imágenes de [juego]; vacía: ya no hay más. Lanza IOException si no hay red, y
-     * HttpException 401 si la clave de SteamGridDB no sirve (y no hubo nada de Steam).
+     * HttpException 401 si la clave de SteamGridDB no sirve (y no hubo nada de las tiendas).
      */
     fun tanda(juego: Game, tipo: TipoImagen, clave: String, pagina: Int): List<ImagenCandidata>
 
-    /** ¿Existe la imagen? (Steam no tiene todas las de cada juego). */
+    /** ¿Existe la imagen? */
     fun sirve(c: ImagenCandidata): Boolean
+
+    /** Un resumen de cómo se ve, para no ofrecer dos veces la misma imagen de lugares distintos. null: no se compara. */
+    fun huella(c: ImagenCandidata): Long? = null
 }
 
 /**
- * Steam (sin clave: la portada, el fondo y el logo de la tienda, y las capturas como fondo o recortadas como portada) y
- * SteamGridDB (con tu clave: las de la comunidad, por páginas).
+ * Las tiendas que dan sus imágenes sin clave (Steam, GOG, Epic y Xbox, para juegos de cualquiera de ellas) y SteamGridDB (con tu
+ * clave: las de la comunidad, por páginas). Se pregunta a todas a la vez; la que falla o tarda no detiene a las demás: lo suyo
+ * sale en la siguiente tanda. IGDB no está: pide una cuenta de Twitch.
  */
 internal object ProveedorArteReal : ProveedorArte {
-    private val apps = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private const val EsperaMs = 7_000L
+    private val hilos = java.util.concurrent.Executors.newCachedThreadPool { r -> Thread(r, "arte-tiendas").apply { isDaemon = true } }
+
+    /** Lo que se le pidió a cada tienda para un juego (sirve para la portada, el fondo y el logo). */
+    private class Pedido(val nombre: String, val app: CompletableFuture<String?>, val tiendas: List<CompletableFuture<ArteDeTienda?>>)
+
+    private val pedidos = object : LinkedHashMap<String, Pedido>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pedido>?) = size > 12
+    }
     private val sgdbs = java.util.concurrent.ConcurrentHashMap<String, String>()
 
-    private fun app(g: Game): String? = g.steamAppId?.takeIf { it.isNotBlank() }
-        ?: g.sourceId.takeIf { g.source == GameSource.STEAM && it.isNotEmpty() && it.all(Char::isDigit) }
-        ?: apps[g.id]
-        ?: SteamStoreArtwork.search(g.title).firstOrNull { HowLongToBeat.similarity(it.name, g.title) >= 0.8 }?.id?.also { apps[g.id] = it }
+    private fun <T> pedir(bloque: () -> T): CompletableFuture<T> = CompletableFuture.supplyAsync({ bloque() }, hilos)
+
+    private fun pedidoDe(g: Game): Pedido = synchronized(pedidos) {
+        val previo = pedidos["${g.id}|${g.title}"]
+        // si alguna no contestó, se vuelve a preguntar
+        if (previo != null && previo.tiendas.none { it.isCompletedExceptionally }) return previo
+        val app = pedir {
+            g.steamAppId?.takeIf { it.isNotBlank() } ?: g.sourceId.takeIf { g.source == GameSource.STEAM && it.isNotEmpty() && it.all(Char::isDigit) }
+                ?: com.aio.juegos.motor.FuentesDatos.buscarCoincidencia(g.title)?.id
+        }
+        Pedido(
+            g.title, app,
+            listOf(
+                app.thenApplyAsync({ id -> id?.let { i -> ArteTiendas.steam(i)?.let { a -> a.copy(logos = a.logos + ImagenTienda(SteamLibrary.logoUrl(i), ancho = 640, alto = 360)) } } }, hilos),
+                pedir { ArteTiendas.gog(g.title, g.sourceId.takeIf { g.source == GameSource.GOG }) },
+                pedir { ArteTiendas.epic(g.title, ArteTiendas.espacioEpic(g).takeIf { g.source == GameSource.EPIC }) },
+                pedir { ArteTiendas.xbox(g.title) },
+            ),
+        ).also { pedidos["${g.id}|${g.title}"] = it }
+    }
+
+    /** Lo que contestó, o null si no contesta en [ms]. Lanza lo que falló. */
+    private fun <T> CompletableFuture<T>.en(ms: Long): T? = try { get(ms.coerceAtLeast(1), java.util.concurrent.TimeUnit.MILLISECONDS) } catch (e: java.util.concurrent.TimeoutException) { null } catch (e: java.util.concurrent.ExecutionException) { throw e.cause ?: e }
 
     override fun tanda(juego: Game, tipo: TipoImagen, clave: String, pagina: Int): List<ImagenCandidata> {
+        val fin = System.currentTimeMillis() + EsperaMs
         var error: java.io.IOException? = null
-        fun <T> intentar(bloque: () -> T): T? = try { bloque() } catch (e: java.io.IOException) { error = e; null } catch (e: Exception) { null }
-        val app = intentar { app(juego) }
-        val steam = if (pagina == 0 && app != null) deSteam(app, tipo) { intentar { capturas(app) }.orEmpty() } else emptyList()
-        val sgdb = if (clave.isBlank()) emptyList() else {
-            val s = SteamGridDb(clave)
-            val id = sgdbs[juego.id] ?: (app?.let { s.gameIdForSteamApp(it) } ?: intentar { s.search(juego.title).firstOrNull()?.id })?.also { sgdbs[juego.id] = it }
-            id?.let { i -> intentar { s.artwork(i, tipo.clase(), animated = null, page = pagina) } }.orEmpty()
-                .filter { it.mediaType != MediaType.VIDEO }
-                .map { a ->
-                    // la miniatura de una animada suele ser un video: ahí se usa la imagen
-                    val mini = a.thumbUrl.takeUnless { u -> listOf(".webm", ".mp4").any { u.substringBefore('?').endsWith(it, true) } } ?: a.url
-                    ImagenCandidata("sgdb:${a.url}", a.url, mini, tipo, a.mediaType, a.width, a.height, SteamGridDb.Provider)
-                }
+        fun <T> intentar(bloque: () -> T?): T? = try { bloque() } catch (e: java.io.IOException) { if (error !is HttpException || (error as HttpException).status !in 401..403) error = e; null } catch (e: Exception) { null }
+        val p = pedidoDe(juego)
+        val comunidad = if (clave.isBlank()) null else pedir { deSteamGridDb(juego, tipo, clave, pagina, runCatching { p.app.en(EsperaMs) }.getOrNull()) }
+        val tiendas = p.tiendas.mapNotNull { f -> intentar { f.en(fin - System.currentTimeMillis()) } }
+        val propias = when (juego.source) { GameSource.GOG -> "GOG"; GameSource.EPIC -> "Epic"; GameSource.XBOX -> "Xbox"; else -> "Steam" }
+        val listas = tiendas.sortedBy { it.tienda != propias }.map { a -> deTienda(a, tipo) to deCapturas(a, tipo) }
+        val sgdb = comunidad?.let { intentar { it.en(fin + 5_000 - System.currentTimeMillis()) } }.orEmpty()
+        val salida = mezclar(listas.map { it.first } + listOf(sgdb)) + mezclar(listas.map { it.second })
+        return salida.distinctBy { it.url.substringBefore('?') }.ifEmpty { if (pagina == 0) error?.let { throw it }; emptyList() }
+    }
+
+    /** Una de cada una, por turnos: las primeras cuatro son de lugares distintos. */
+    internal fun mezclar(listas: List<List<ImagenCandidata>>): List<ImagenCandidata> =
+        (0 until (listas.maxOfOrNull { it.size } ?: 0)).flatMap { i -> listas.mapNotNull { it.getOrNull(i) } }
+
+    private fun candidata(a: ArteDeTienda, i: ImagenTienda, tipo: TipoImagen, que: String) =
+        ImagenCandidata("${a.tienda.lowercase()}:$que:${i.url.substringBefore('?')}", i.url, i.mini, tipo, MediaType.IMAGE, i.ancho, i.alto, a.tienda)
+
+    private fun deTienda(a: ArteDeTienda, tipo: TipoImagen) = when (tipo) { TipoImagen.Portada -> a.portadas; TipoImagen.Fondo -> a.fondos; TipoImagen.Logo -> a.logos }.map { candidata(a, it, tipo, tipo.name) }
+
+    /** Las capturas sirven de fondo o, recortadas, de portada; nunca de logo. */
+    private fun deCapturas(a: ArteDeTienda, tipo: TipoImagen) = if (tipo == TipoImagen.Logo) emptyList() else a.capturas.map { candidata(a, it, tipo, "captura") }
+
+    private fun deSteamGridDb(juego: Game, tipo: TipoImagen, clave: String, pagina: Int, app: String?): List<ImagenCandidata> {
+        val s = SteamGridDb(clave)
+        val id = sgdbs[juego.id] ?: (app?.let { s.gameIdForSteamApp(it) } ?: s.search(juego.title).firstOrNull()?.id)?.also { sgdbs[juego.id] = it } ?: return emptyList()
+        return s.artwork(id, tipo.clase(), animated = null, page = pagina).filter { it.mediaType != MediaType.VIDEO }.map { a ->
+            // la miniatura de una animada suele ser un video: ahí se usa la imagen
+            val mini = a.thumbUrl.takeUnless { u -> listOf(".webm", ".mp4").any { u.substringBefore('?').endsWith(it, true) } } ?: a.url
+            ImagenCandidata("sgdb:${a.url}", a.url, mini, tipo, a.mediaType, a.width, a.height, SteamGridDb.Provider)
         }
-        // la de la tienda, luego las de la comunidad y al final las capturas
-        val (tienda, capturas) = steam.partition { "captura" !in it.id }
-        return (tienda + sgdb + capturas).ifEmpty { if (pagina == 0) error?.let { throw it }; emptyList() }
     }
 
-    private fun deSteam(app: String, tipo: TipoImagen, capturas: () -> List<Pair<String, String>>): List<ImagenCandidata> {
-        fun c(nombre: String, url: String, mini: String, w: Int, h: Int) = ImagenCandidata("steam:$app:$nombre", url, mini, tipo, MediaType.IMAGE, w, h, SteamStoreArtwork.Provider)
-        fun deCapturas() = capturas().mapIndexed { i, (mini, url) -> c("captura$i", url, mini, 1920, 1080) }
-        return when (tipo) {
-            TipoImagen.Portada -> listOf(c("portada", SteamLibrary.coverUrl(app), SteamLibrary.coverUrlSmall(app), 600, 900)) + deCapturas()
-            TipoImagen.Fondo -> listOf(c("fondo", SteamLibrary.heroUrl(app), SteamLibrary.heroUrl(app), 1920, 620)) + deCapturas()
-            TipoImagen.Logo -> listOf(c("logo", SteamLibrary.logoUrl(app), SteamLibrary.logoUrl(app), 640, 360))
-        }
-    }
+    // el logo de Steam es el único que se adivina: no todos los juegos lo tienen
+    override fun sirve(c: ImagenCandidata): Boolean = !c.id.startsWith("steam:Logo") || BuscadorImagenes.existe(c.url)
 
-    /** Las capturas de la tienda: miniatura y completa. */
-    private fun capturas(app: String): List<Pair<String, String>> {
-        val a = Http.getJson("https://store.steampowered.com/api/appdetails?" + Http.query(mapOf("appids" to app, "filters" to "screenshots")))
-            .optJSONObject(app)?.optJSONObject("data")?.optJSONArray("screenshots") ?: return emptyList()
-        return (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { it.optString("path_thumbnail") to it.optString("path_full") } }.filter { it.second.startsWith("http") }
-    }
-
-    override fun sirve(c: ImagenCandidata): Boolean = c.proveedor != SteamStoreArtwork.Provider || "captura" in c.id || BuscadorImagenes.existe(c.url)
+    // la misma portada está en varias tiendas con direcciones distintas; los logos (casi todo vacío) se parecen sin serlo
+    override fun huella(c: ImagenCandidata): Long? = if (c.tipo == TipoImagen.Logo) null else com.aio.ui.huellaDeImagen(c.miniatura)
 }
 
 /**
@@ -104,6 +138,10 @@ internal class SelectorArte(
     private class Tipo {
         val vistas = ArrayList<ImagenCandidata>()
         val pendientes = ArrayDeque<ImagenCandidata>()
+        /** Cómo se ven las que ya salieron, por id. */
+        val huellas = java.util.concurrent.ConcurrentHashMap<String, Long>()
+        /** Las que ya se pidieron, sirvan o no: una que no sirve no vuelve en la siguiente tanda (si volviera, la búsqueda no acabaría). */
+        val revisadas = HashSet<String>()
         var pagina = 0
         var agotado = false
         var actuales by mutableStateOf<List<ImagenCandidata>>(emptyList())
@@ -123,7 +161,7 @@ internal class SelectorArte(
 
     /** Las de la tienda se usan en chico o en grande: es la misma imagen. */
     private fun mismaImagen(enUso: String?, c: ImagenCandidata): Boolean =
-        enUso != null && (enUso == c.url || enUso == c.miniatura || (c.id.startsWith("steam:") && "captura" !in c.id && enUso.startsWith("http") && enUso.substringBefore('?').substringAfterLast("/apps/") == c.miniatura.substringAfterLast("/apps/")))
+        enUso != null && (enUso == c.url || enUso == c.miniatura || (c.id.startsWith("steam:") && "captura" !in c.id && enUso.startsWith("http") && enUso.substringBefore('?').substringAfterLast("/apps/") == c.miniatura.substringBefore('?').substringAfterLast("/apps/")))
 
     /** La primera vez que se ve [t]: sus 4 primeras. */
     fun abrir(t: TipoImagen) { val x = tipos.getValue(t); if (x.actuales.isEmpty() && !x.vista.buscando) otras(t) }
@@ -145,7 +183,7 @@ internal class SelectorArte(
                     x.actuales = nuevas
                     x.vista = VistaArte(
                         mensaje = when {
-                            nuevas.size < Cuantas && sinClave -> "Steam solo tiene ${cuantas(nuevas.size)}. Con tu clave gratis de SteamGridDB salen muchas más."
+                            nuevas.size < Cuantas && sinClave -> "Las tiendas solo tienen ${cuantas(nuevas.size)}. Con tu clave gratis de SteamGridDB salen muchas más."
                             nuevas.size < Cuantas -> "Solo hay ${cuantas(nuevas.size)} de este juego."
                             alguna -> "Ya viste todas: empezamos otra vez."
                             else -> null
@@ -156,7 +194,7 @@ internal class SelectorArte(
                 error is HttpException && (error as HttpException).status in listOf(401, 403) && !sinClave ->
                     x.vista = VistaArte(mensaje = "SteamGridDB no aceptó tu clave. Revísala en Configuración › Cuentas.", faltaClave = true)
                 error != null -> x.vista = VistaArte(mensaje = SinRed)
-                sinClave -> x.vista = VistaArte(mensaje = "Este juego no tiene ${plural(t)} en Steam. Con tu clave gratis de SteamGridDB se buscan ahí.", faltaClave = true)
+                sinClave -> x.vista = VistaArte(mensaje = "No se encontraron ${plural(t)} en Steam, GOG, Epic ni Xbox. Con tu clave gratis de SteamGridDB se buscan también ahí.", faltaClave = true)
                 else -> x.vista = VistaArte(mensaje = "No se encontraron ${plural(t)} de este juego.")
             }
         }
@@ -170,13 +208,20 @@ internal class SelectorArte(
             if (x.pendientes.isEmpty() && !x.agotado) {
                 val mas = try { proveedor.tanda(g, t, clave(), x.pagina) } catch (e: java.io.IOException) { if (salida.isEmpty() && x.vistas.isEmpty()) throw e; emptyList() }
                 x.pagina++
-                val nuevas = mas.filter { n -> x.vistas.none { it.id == n.id } && x.pendientes.none { it.id == n.id } }
+                val nuevas = mas.filter { x.revisadas.add(it.id) }
                 x.pendientes += nuevas
                 if (nuevas.isEmpty()) x.agotado = true
             }
             if (x.pendientes.isEmpty()) break
             val prueba = List(minOf(Cuantas - salida.size, x.pendientes.size)) { x.pendientes.removeFirst() }
-            salida += coroutineScope { prueba.map { c -> async(hilo) { c.takeIf { runCatching { proveedor.sirve(it) }.getOrDefault(false) } } }.awaitAll() }.filterNotNull()
+            val buenas = coroutineScope {
+                prueba.map { c -> async(hilo) { if (runCatching { proveedor.sirve(c) }.getOrDefault(false)) c to runCatching { proveedor.huella(c) }.getOrNull() else null } }.awaitAll()
+            }.filterNotNull()
+            for ((c, h) in buenas) {
+                if (h != null && x.huellas.any { (id, otra) -> id != c.id && java.lang.Long.bitCount(otra xor h) <= MismaImagen }) continue
+                if (h != null) x.huellas[c.id] = h
+                salida += c
+            }
         }
         if (salida.size < Cuantas && x.vistas.isNotEmpty()) {
             // la vuelta: se completa con las primeras, y las demás quedan para la siguiente vez
@@ -184,6 +229,8 @@ internal class SelectorArte(
             salida += otraVez.take(Cuantas - salida.size)
             x.pendientes += x.vistas.filter { v -> salida.none { it.id == v.id } }
         }
+        // no sirvió ninguna (o se fue la red al revisarlas): al volver a intentar se empieza desde el principio
+        if (salida.isEmpty()) { x.revisadas.clear(); x.pagina = 0; x.agotado = false }
         return salida
     }
 
@@ -201,13 +248,15 @@ internal class SelectorArte(
     }
 
     /** Se puso o cambió la clave: se vuelve a buscar desde el principio. */
-    fun olvidar() { tipos.values.forEach { x -> x.vistas.clear(); x.pendientes.clear(); x.pagina = 0; x.agotado = false; x.actuales = emptyList(); x.vista = VistaArte() } }
+    fun olvidar() { tipos.values.forEach { x -> x.vistas.clear(); x.pendientes.clear(); x.huellas.clear(); x.revisadas.clear(); x.pagina = 0; x.agotado = false; x.actuales = emptyList(); x.vista = VistaArte() } }
 
     private fun cuantas(n: Int) = if (n == 1) "una" else "$n"
     private fun plural(t: TipoImagen) = when (t) { TipoImagen.Portada -> "portadas"; TipoImagen.Fondo -> "fondos"; TipoImagen.Logo -> "logos" }
 
     companion object {
         const val Cuantas = 4
+        /** Hasta cuántos de los 64 puntos de la huella pueden cambiar entre dos copias de la misma imagen (otro tamaño, otra compresión). */
+        const val MismaImagen = 4
         const val SinRed = "Sin conexión: no se pudieron buscar imágenes. Revisa tu internet y vuelve a intentar."
     }
 }

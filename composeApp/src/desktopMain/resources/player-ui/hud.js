@@ -314,15 +314,8 @@ const Hud = (() => {
     if (!hay) { window.clearTimeout(relojEspera); relojEspera = 0; $("espera").classList.remove("visible"); }
   };
 
-  // ───── Lossless Scaling ─────
-  const pintarInsignia = () => {
-    const ls = AIO.aio.ls || {}, n = $("insignia"), fps = Number(ls.fps) || 0, veces = Number(ls.factor) || 2;
-    n.classList.toggle("visible", !!ls.activo && !estado.isInPip);
-    if (ls.activo) pintar(n, `<i></i><b>60 FPS · Lossless Scaling</b><em>${fps ? `${Math.round(fps)} → ${Math.round(fps * veces)} fps` : `×${veces}`}</em>`);
-  };
-
   let sonaba = null;
-  al("controles", () => { pintarTitulo(); pintarCarga(); verPadres(); pintarTarjetas(); pintarFallo(); pintarInsignia(); verEspera(); avance(); $("datos").classList.toggle("visible", ajustes().datosEncima && !estado.isInPip); pedirInfo("datos", ajustes().datosEncima); });
+  al("controles", () => { pintarTitulo(); pintarCarga(); verPadres(); pintarTarjetas(); pintarFallo(); verEspera(); avance(); $("datos").classList.toggle("visible", ajustes().datosEncima && !estado.isInPip); pedirInfo("datos", ajustes().datosEncima); });
   al("avance", () => {
     if (sonaba !== estado.isPlaying) { sonaba = estado.isPlaying; if (sonaba) quitarPausa(); else if (!estado.showOpeningOverlay && listo() && !visible && !retenido) mostrar("barra"); agendar(); verHora(); }
     verEspera(); avance();

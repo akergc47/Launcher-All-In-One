@@ -22,6 +22,7 @@ import com.aio.cine.FilaElemento
 import com.aio.cine.FilaInterruptor
 import com.aio.cine.FilaIr
 import com.aio.cine.FilaOpciones
+import com.aio.cine.FilaPanel
 import com.aio.cine.FilaTexto
 import com.aio.cine.FilaVarias
 import com.aio.cine.GrupoCineAjustes
@@ -152,41 +153,12 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
     @Composable
     fun pagina(p: PaginaCine): List<GrupoCineAjustes> = when (p) {
         PaginaCine.SesentaFps -> emptyList()
-        PaginaCine.Reproduccion, PaginaCine.Contenido, PaginaCine.Integraciones, PaginaCine.Diseno -> indice(p)
-        PaginaCine.Reproductor -> reproductor()
         PaginaCine.Fuentes -> fuentes()
-        PaginaCine.Siguiente -> siguiente()
-        PaginaCine.Segmentos -> segmentos()
-        PaginaCine.Interfaz -> interfaz()
-        PaginaCine.Audio -> audio()
-        PaginaCine.Subtitulos -> subtitulos()
-        PaginaCine.Video -> video()
-        PaginaCine.Bufer -> bufer()
-        PaginaCine.P2p -> p2p()
+        PaginaCine.Idiomas -> idiomas()
         PaginaCine.Complementos -> complementos()
-        PaginaCine.Catalogos -> CatalogosCineNuvio.grupos()
-        PaginaCine.Plugins -> plugins()
-        PaginaCine.Tmdb -> tmdb()
-        PaginaCine.MdbList -> mdblist()
-        PaginaCine.Debrid -> debrid()
-        PaginaCine.Usenet -> aviso(
-            "Usenet", "Usenet no está disponible en Windows",
-            "Nuvio solo reproduce Usenet en sus versiones móviles: aquí no hay nada que ajustar.",
-        )
-        PaginaCine.Seguimiento -> seguimiento()
-        PaginaCine.Inicio -> inicio()
-        PaginaCine.Meta -> meta()
-        PaginaCine.SeguirViendo -> seguirViendo()
-        PaginaCine.Poster -> poster()
-        PaginaCine.Streams -> streams()
+        PaginaCine.Catalogos -> CatalogosCineNuvio.grupos() + inicio()
         PaginaCine.VistaPrevia -> EleccionNuvio.idiomaDe(jugador().preferredAudioLanguage).let { com.aio.cine.gruposDeVistaPrevia(servicios(), it?.let(::nombreIdioma)?.replaceFirstChar(Char::lowercase)) }
-        PaginaCine.Notificaciones -> listOf(
-            grupo(
-                "Avisos",
-                si("aviso:estreno", "Aviso de estreno en el Inicio", "Arriba a la derecha, cuando una serie de tu calendario estrena hoy, mañana o pasado mañana", servicios().avisoEstreno(), cambiar = servicios().ponerAvisoEstreno),
-                nota = "Es un aviso dentro del Inicio de AIO, no una notificación de Windows.",
-            ),
-        )
+        PaginaCine.Servicios -> serviciosConectados()
         PaginaCine.Avanzado -> avanzado()
     }
 
@@ -219,11 +191,9 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
         }
     }
 
-    private fun aviso(grupo: String, titulo: String, explicacion: String) = listOf(grupo(grupo, FilaDato("aviso", titulo, explicacion)))
-
-    private fun indice(p: PaginaCine) = listOf(
-        GrupoCineAjustes(p.nombre, p.hijas.map { FilaIr("ir:${it.name}", it.nombre, "", it) }),
-    )
+    /** Lo que casi nunca se cambia: un renglón que abre su panel. */
+    private fun panel(clave: String, titulo: String, explicacion: String, valor: String, grupos: List<GrupoCineAjustes>) =
+        FilaPanel(clave, titulo, explicacion, valor) { grupos }
 
     private fun segundos(n: Int) = "$n s"
 
@@ -238,31 +208,6 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
     private fun preferencias() = servicios().preferenciasReproductor
 
     @Composable
-    private fun reproductor(): List<GrupoCineAjustes> {
-        val a = jugador()
-        val p = preferencias()
-        val d = p.datos
-        return listOf(
-            grupo(
-                "Recorrer la película",
-                uno("paso", "Cuánto salta", "Cada toque de ← o →; LT y RT saltan cuatro veces más", DatosReproductor.Pasos, d.paso, ::segundos) { n -> p.cambiar { it.copy(paso = n) } },
-                si("acelera", "Recorrer cada vez más rápido", "Al mantener ← o →", d.mantenerAcelera) { on -> p.cambiar { it.copy(mantenerAcelera = on) } },
-                si("miniaturas", "Vista previa al recorrer", "La miniatura sobre la barra y las de los capítulos. No sale con P2P ni Usenet", d.vistaPrevia) { on -> p.cambiar { it.copy(vistaPrevia = on) } },
-            ),
-            grupo(
-                "Mantener para acelerar",
-                si("acelerar", "Mantener pulsado para acelerar", "A en el control, Espacio o el botón del mouse: mientras lo mantienes, el video va más rápido", a.holdToSpeedEnabled, cambiar = PlayerSettingsRepository::setHoldToSpeedEnabled),
-                uno("acelerar:v", "Velocidad al mantener", "", listOf(1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f), a.holdToSpeedValue, { "×${decimal(it)}" }, a.holdToSpeedEnabled, PlayerSettingsRepository::setHoldToSpeedValue),
-                si("mouse", "Gestos del mouse", "Un clic pausa y la rueda cambia el volumen", d.gestosMouse) { on -> p.cambiar { it.copy(gestosMouse = on) } },
-            ),
-            grupo(
-                "Reproductor",
-                FilaDato("interno", "Reproductor de Cine", "El de Nuvio (mpv). En Windows no se puede elegir un reproductor externo ni otro motor.", "Interno"),
-            ),
-        )
-    }
-
-    @Composable
     private fun fuentes(): List<GrupoCineAjustes> {
         val a = jugador()
         val addons by AddonRepository.uiState.collectAsState()
@@ -272,20 +217,11 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
         val complementos = addons.addons.filter { x -> x.enabled && x.manifest?.resources.orEmpty().any { it.name == "stream" } }
             .mapNotNull { it.manifest?.name }.distinct()
         val proveedores = plugins.scrapers.filter { it.enabled }.map { it.name }.distinct()
-        return listOf(
+        val porcentaje = a.nextEpisodeThresholdMode == NextEpisodeThresholdMode.PERCENTAGE
+        val solas = listOf(AutoSkipSegmentType.INTRO to "Intro", AutoSkipSegmentType.RECAP to "Resumen", AutoSkipSegmentType.OUTRO to "Créditos del episodio", AutoSkipSegmentType.MOVIE_CREDITS to "Créditos de la película")
+        val mas = listOf(
             grupo(
-                "Al pulsar Reproducir",
-                uno("auto", "Cómo se elige la fuente", "Con «La mejor fuente» no eliges nada: se abre la que cumpla tu calidad, tu idioma y tus subtítulos; si ninguna cumple, sale la lista con la mejor arriba. Para elegirla a mano: X en la película y «Elegir la fuente»",
-                    listOf(StreamAutoPlayMode.BEST_MATCH, StreamAutoPlayMode.FIRST_STREAM, StreamAutoPlayMode.REGEX_MATCH, StreamAutoPlayMode.MANUAL), a.streamAutoPlayMode, {
-                    when (it) {
-                        StreamAutoPlayMode.BEST_MATCH -> "La mejor fuente"
-                        StreamAutoPlayMode.FIRST_STREAM -> "La primera fuente"
-                        StreamAutoPlayMode.REGEX_MATCH -> "La que cumpla la expresión"
-                        StreamAutoPlayMode.MANUAL -> "La elijo yo"
-                    }
-                }, elegir = PlayerSettingsRepository::setStreamAutoPlayMode),
-                uno("calidad", "Calidad preferida", "La de la fuente automática", CalidadFuente.entries, p.datos.calidadFuente, { it.nombre }, a.streamAutoPlayMode == StreamAutoPlayMode.BEST_MATCH) { c -> p.cambiar { it.copy(calidadFuente = c) } },
-                filaAudio(a), filaConSubtitulos(a), filaIdiomaSubtitulos(a),
+                "Al buscar la fuente",
                 if (a.streamAutoPlayMode == StreamAutoPlayMode.REGEX_MATCH) FilaTexto(
                     "regex", "Expresión regular", "Se usa la primera fuente cuyo texto la cumpla", a.streamAutoPlayRegex, "4K|2160p",
                     guardar = PlayerSettingsRepository::setStreamAutoPlayRegex,
@@ -308,22 +244,60 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
                 uno("espera", "Esperar a las fuentes", "Cuánto se espera antes de elegir", STREAM_AUTO_PLAY_TIMEOUT_VALUES, a.streamAutoPlayTimeoutSeconds, {
                     when (it) { 0 -> "Sin espera"; Int.MAX_VALUE -> "Hasta que respondan todas"; else -> segundos(it) }
                 }, auto, PlayerSettingsRepository::setStreamAutoPlayTimeoutSeconds),
-            ),
-            grupoIdiomas(),
-            grupo(
-                "Si la fuente falla",
                 si("respaldo", "Probar la siguiente fuente", "Si la elegida no arranca", a.streamAutoPlayFallbackOnFailure, auto, PlayerSettingsRepository::setStreamAutoPlayFallbackOnFailure),
                 uno("respaldo:n", "Cuántas fuentes probar", "", SOURCE_FALLBACK_MAX_SOURCES_RANGE.toList(), a.streamAutoPlayFallbackMaxSources, { "$it" },
                     auto && a.streamAutoPlayFallbackOnFailure, PlayerSettingsRepository::setStreamAutoPlayFallbackMaxSources),
                 uno("respaldo:s", "Espera por cada fuente", "", (5..45 step 5).toList(), a.streamAutoPlayFallbackStartupTimeoutSeconds, ::segundos,
                     auto && a.streamAutoPlayFallbackOnFailure, PlayerSettingsRepository::setStreamAutoPlayFallbackStartupTimeoutSeconds),
-            ),
-            grupo(
-                "Último enlace",
                 si("reusar", "Reutilizar el último enlace", "Al seguir viendo, usa la misma fuente sin volver a buscar", a.streamReuseLastLinkEnabled, cambiar = PlayerSettingsRepository::setStreamReuseLastLinkEnabled),
                 uno("reusar:h", "Cuánto se recuerda", "", listOf(1, 2, 3, 6, 12, 24, 48, 72, 168), a.streamReuseLastLinkCacheHours, {
                     when (it) { 1 -> "1 hora"; 168 -> "7 días"; else -> "$it horas" }
                 }, a.streamReuseLastLinkEnabled, PlayerSettingsRepository::setStreamReuseLastLinkCacheHours),
+            ),
+            grupo(
+                "Siguiente episodio",
+                si("sig:primera", "Si no hay fuente preferida, usar la primera", "Con la selección de fuentes en Manual", a.streamAutoPlayNextEpisodeFallbackEnabled,
+                    a.streamAutoPlayMode == StreamAutoPlayMode.MANUAL, PlayerSettingsRepository::setStreamAutoPlayNextEpisodeFallbackEnabled),
+                si("sig:pre", "Buscar sus fuentes antes", "Las pide antes de que acabe el episodio", a.preloadNextEpisodeSources, cambiar = PlayerSettingsRepository::setPreloadNextEpisodeSources),
+                uno("sig:modo", "Cuándo se ofrece", "", NextEpisodeThresholdMode.entries, a.nextEpisodeThresholdMode, {
+                    if (it == NextEpisodeThresholdMode.PERCENTAGE) "Por porcentaje visto" else "Minutos antes del final"
+                }, elegir = PlayerSettingsRepository::setNextEpisodeThresholdMode),
+                if (porcentaje) uno("sig:pct", "Porcentaje visto", "Si el episodio no trae marcas de créditos", (0..6).map { 97f + it * 0.5f }, a.nextEpisodeThresholdPercent, { "${decimal(it)} %" }, elegir = PlayerSettingsRepository::setNextEpisodeThresholdPercent)
+                else uno("sig:min", "Minutos antes del final", "Si el episodio no trae marcas de créditos", (0..7).map { it * 0.5f }, a.nextEpisodeThresholdMinutesBeforeEnd, { "${decimal(it)} min" }, elegir = PlayerSettingsRepository::setNextEpisodeThresholdMinutesBeforeEnd),
+                si("binge", "Preferir el mismo grupo", "La misma calidad y lanzamiento que el episodio anterior", a.streamAutoPlayPreferBingeGroup, cambiar = PlayerSettingsRepository::setStreamAutoPlayPreferBingeGroup),
+                si("binge:reusar", "Recordar el grupo", "También al volver otro día", a.streamAutoPlayReuseBingeGroup, a.streamAutoPlayPreferBingeGroup, PlayerSettingsRepository::setStreamAutoPlayReuseBingeGroup),
+                si("sigues", "Preguntar si sigues viendo", "Después de varios episodios seguidos sin tocar nada", a.stillWatchingEnabled, cambiar = PlayerSettingsRepository::setStillWatchingEnabled),
+                uno("sigues:n", "Después de", "", (MIN_STILL_WATCHING_EPISODE_THRESHOLD..MAX_STILL_WATCHING_EPISODE_THRESHOLD).toList(), a.stillWatchingEpisodeThreshold,
+                    { "$it episodios" }, a.stillWatchingEnabled, PlayerSettingsRepository::setStillWatchingEpisodeThreshold),
+            ),
+            grupo(
+                "Anime",
+                si("animeskip", "Marcas de AnimeSkip", "Para anime; pide tu propio Client ID", a.animeSkipEnabled, cambiar = PlayerSettingsRepository::setAnimeSkipEnabled),
+                FilaTexto("animeskip:id", "Client ID de AnimeSkip", "Se crea en anime-skip.com", a.animeSkipClientId, "Client ID", activa = a.animeSkipEnabled,
+                    guardar = PlayerSettingsRepository::setAnimeSkipClientId),
+            ),
+        )
+        return listOf(
+            grupo(
+                "Al reproducir",
+                uno("auto", "Cómo se elige la fuente", "Con «La mejor fuente» no eliges nada: se abre la que cumpla tu calidad, tu idioma y tus subtítulos; si ninguna cumple, sale la lista con la mejor arriba. Para elegirla a mano: X en la película y «Elegir la fuente»",
+                    // la expresión solo se ofrece a quien ya la usa
+                    listOfNotNull(StreamAutoPlayMode.BEST_MATCH, StreamAutoPlayMode.FIRST_STREAM, StreamAutoPlayMode.REGEX_MATCH.takeIf { it == a.streamAutoPlayMode }, StreamAutoPlayMode.MANUAL), a.streamAutoPlayMode, {
+                    when (it) {
+                        StreamAutoPlayMode.BEST_MATCH -> "La mejor fuente"
+                        StreamAutoPlayMode.FIRST_STREAM -> "La primera fuente"
+                        StreamAutoPlayMode.REGEX_MATCH -> "La que cumpla la expresión"
+                        StreamAutoPlayMode.MANUAL -> "La elijo yo"
+                    }
+                }, elegir = PlayerSettingsRepository::setStreamAutoPlayMode),
+                if (a.streamAutoPlayMode == StreamAutoPlayMode.BEST_MATCH) uno("calidad", "Calidad preferida", "La de la fuente automática", CalidadFuente.entries, p.datos.calidadFuente, { it.nombre }) { c -> p.cambiar { it.copy(calidadFuente = c) } } else null,
+                si("sig", "Reproducir el siguiente episodio", "Al terminar, empieza el que sigue", a.streamAutoPlayNextEpisodeEnabled, cambiar = PlayerSettingsRepository::setStreamAutoPlayNextEpisodeEnabled),
+                si("saltar", "Botón para saltar", "Intro, resumen y créditos cuando hay marcas", a.skipIntroEnabled, cambiar = PlayerSettingsRepository::setSkipIntroEnabled),
+                varios("saltar:solo", "Saltar sin preguntar", "Lo marcado se salta solo", solas.map { it.first }, a.autoSkipSegmentTypes, { t -> solas.first { it.first == t }.second }, "Nada", a.skipIntroEnabled) { marcadas ->
+                    solas.forEach { (t, _) -> PlayerSettingsRepository.setAutoSkipSegmentTypeEnabled(t, t in marcadas) }
+                },
+                panel("fuentes:mas", "Más opciones de fuentes y episodios", "Dónde buscar, cuánto esperar, qué hacer si una falla y cuándo ofrecer el siguiente episodio. Así como vienen funcionan bien.", "Abrir", mas),
+                nota = "Cuánto salta, la vista previa, la velocidad, la imagen y la información sobre el video se cambian mientras la ves, en ··· del reproductor.",
             ),
         )
     }
@@ -381,138 +355,28 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
         )
     }
 
+    /** Lo que se ve sobre la película y no está en ··· del reproductor. */
     @Composable
-    private fun siguiente(): List<GrupoCineAjustes> {
+    private fun sobreLaPelicula(): List<GrupoCineAjustes> {
         val a = jugador()
-        val porcentaje = a.nextEpisodeThresholdMode == NextEpisodeThresholdMode.PERCENTAGE
         return listOf(
             grupo(
-                "Siguiente episodio",
-                si("sig", "Reproducir el siguiente episodio", "Al terminar, empieza el que sigue", a.streamAutoPlayNextEpisodeEnabled, cambiar = PlayerSettingsRepository::setStreamAutoPlayNextEpisodeEnabled),
-                si("sig:primera", "Si no hay fuente preferida, usar la primera", "Con la selección de fuentes en Manual", a.streamAutoPlayNextEpisodeFallbackEnabled,
-                    a.streamAutoPlayMode == StreamAutoPlayMode.MANUAL, PlayerSettingsRepository::setStreamAutoPlayNextEpisodeFallbackEnabled),
-                si("sig:pre", "Buscar sus fuentes antes", "Las pide antes de que acabe el episodio", a.preloadNextEpisodeSources, cambiar = PlayerSettingsRepository::setPreloadNextEpisodeSources),
-                uno("sig:modo", "Cuándo se ofrece", "", NextEpisodeThresholdMode.entries, a.nextEpisodeThresholdMode, {
-                    if (it == NextEpisodeThresholdMode.PERCENTAGE) "Por porcentaje visto" else "Minutos antes del final"
-                }, elegir = PlayerSettingsRepository::setNextEpisodeThresholdMode),
-                if (porcentaje) uno("sig:pct", "Porcentaje visto", "Si el episodio no trae marcas de créditos", (0..6).map { 97f + it * 0.5f }, a.nextEpisodeThresholdPercent, { "${decimal(it)} %" }, elegir = PlayerSettingsRepository::setNextEpisodeThresholdPercent)
-                else uno("sig:min", "Minutos antes del final", "Si el episodio no trae marcas de créditos", (0..7).map { it * 0.5f }, a.nextEpisodeThresholdMinutesBeforeEnd, { "${decimal(it)} min" }, elegir = PlayerSettingsRepository::setNextEpisodeThresholdMinutesBeforeEnd),
-            ),
-            grupo(
-                "Grupo de fuentes",
-                si("binge", "Preferir el mismo grupo", "La misma calidad y lanzamiento que el episodio anterior", a.streamAutoPlayPreferBingeGroup, cambiar = PlayerSettingsRepository::setStreamAutoPlayPreferBingeGroup),
-                si("binge:reusar", "Recordar el grupo", "También al volver otro día", a.streamAutoPlayReuseBingeGroup, a.streamAutoPlayPreferBingeGroup, PlayerSettingsRepository::setStreamAutoPlayReuseBingeGroup),
-            ),
-            grupo(
-                "¿Sigues viendo?",
-                si("sigues", "Preguntar si sigues viendo", "Después de varios episodios seguidos sin tocar nada", a.stillWatchingEnabled, cambiar = PlayerSettingsRepository::setStillWatchingEnabled),
-                uno("sigues:n", "Después de", "", (MIN_STILL_WATCHING_EPISODE_THRESHOLD..MAX_STILL_WATCHING_EPISODE_THRESHOLD).toList(), a.stillWatchingEpisodeThreshold,
-                    { "$it episodios" }, a.stillWatchingEnabled, PlayerSettingsRepository::setStillWatchingEpisodeThreshold),
-            ),
-        )
-    }
-
-    @Composable
-    private fun segmentos(): List<GrupoCineAjustes> {
-        val a = jugador()
-        fun tipo(t: AutoSkipSegmentType, nombre: String) = si("auto:${t.name}", nombre, "", t in a.autoSkipSegmentTypes, a.skipIntroEnabled) {
-            PlayerSettingsRepository.setAutoSkipSegmentTypeEnabled(t, it)
-        }
-        return listOf(
-            grupo("Saltar segmentos", si("saltar", "Botón para saltar", "Intro, resumen y créditos cuando hay marcas", a.skipIntroEnabled, cambiar = PlayerSettingsRepository::setSkipIntroEnabled)),
-            grupo(
-                "Saltar sin preguntar",
-                tipo(AutoSkipSegmentType.INTRO, "Intro"), tipo(AutoSkipSegmentType.RECAP, "Resumen"),
-                tipo(AutoSkipSegmentType.OUTRO, "Créditos del episodio"), tipo(AutoSkipSegmentType.MOVIE_CREDITS, "Créditos de la película"),
-            ),
-            grupo(
-                "AnimeSkip",
-                si("animeskip", "Marcas de AnimeSkip", "Para anime; pide tu propio Client ID", a.animeSkipEnabled, cambiar = PlayerSettingsRepository::setAnimeSkipEnabled),
-                FilaTexto("animeskip:id", "Client ID de AnimeSkip", "Se crea en anime-skip.com", a.animeSkipClientId, "Client ID", activa = a.animeSkipEnabled,
-                    guardar = PlayerSettingsRepository::setAnimeSkipClientId),
-            ),
-        )
-    }
-
-    @Composable
-    private fun interfaz(): List<GrupoCineAjustes> {
-        val a = jugador()
-        val p = preferencias()
-        val d = p.datos
-        return listOf(
-            grupo(
-                "Mientras carga",
+                "Sobre la película",
                 si("carga", "Pantalla de carga", "El arte del título mientras arranca", a.showLoadingOverlay, cambiar = PlayerSettingsRepository::setShowLoadingOverlay),
-                si("estado", "Estado de la carga", "Qué está haciendo el reproductor", a.showPlayerLoadingStatus, cambiar = PlayerSettingsRepository::setShowPlayerLoadingStatus),
-            ),
-            grupo(
-                "Durante el video",
                 si("pausa", "Información al pausar", "Título y sinopsis sobre el video en pausa", a.pauseOverlayEnabled, cambiar = PlayerSettingsRepository::setPauseOverlayEnabled),
                 si("padres", "Guía parental", "Avisos de contenido al empezar", a.showParentalGuide, cambiar = PlayerSettingsRepository::setShowParentalGuide),
                 si("titulo", "Nombre del capítulo", "Junto al tiempo, debajo de la barra", a.chapterTitleEnabled, cambiar = PlayerSettingsRepository::setChapterTitleEnabled),
-                si("segmentos", "Intro y créditos de color en la barra", "Cuando se sabe dónde están", d.segmentosEnBarra) { on -> p.cambiar { it.copy(segmentosEnBarra = on) } },
-                si("fin", "A qué hora termina", "«Termina a las 11:39 pm», arriba a la derecha", d.horaFin) { on -> p.cambiar { it.copy(horaFin = on) } },
-                si("hora", "La hora, al pausar", "Arriba a la derecha", d.horaActual) { on -> p.cambiar { it.copy(horaActual = on) } },
-                si("datos", "Datos técnicos encima del video", "Códec, bitrate, descarga y decodificador", d.datosEncima) { on -> p.cambiar { it.copy(datosEncima = on) } },
-            ),
-            GrupoCineAjustes(
-                "Botones del reproductor",
-                d.botones.mapIndexed { i, b ->
-                    FilaElemento(
-                        "boton:${b.id}", b.nombre,
-                        when (b) { BotonReproductor.Episodios -> "Solo en series"; BotonReproductor.ImagenEnImagen -> "También con R3 mantenido"; BotonReproductor.Subtitulos -> "También con Y"; BotonReproductor.Audio -> "También con X"; else -> "" },
-                        b !in d.botonesOcultos,
-                        cambiar = { on -> p.cambiar { it.copy(botonesOcultos = if (on) it.botonesOcultos - b else it.botonesOcultos + b) } },
-                        subir = if (i > 0) ({ p.cambiar { it.moverBoton(b, -1) } }) else null,
-                        bajar = if (i < d.botones.lastIndex) ({ p.cambiar { it.moverBoton(b, 1) } }) else null,
-                        bloque = "botones", alSoltar = { h -> p.cambiar { it.moverBoton(b, h - i) } },
-                    )
-                },
-                "En este orden, de izquierda a derecha. ··· (Ajustes) siempre va al final.",
+                uno("acelerar:v", "Velocidad al mantener A", "", listOf(1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f), a.holdToSpeedValue, { "×${decimal(it)}" }, a.holdToSpeedEnabled, PlayerSettingsRepository::setHoldToSpeedValue),
             ),
         )
     }
 
     @Composable
-    private fun audio(): List<GrupoCineAjustes> {
-        val a = jugador()
-        val p = preferencias()
-        val d = p.datos
-        return listOf(
-            grupo(
-                "Idioma del audio",
-                filaAudio(a),
-                uno("audio2", "Segunda opción", "Si no está el preferido", listOf(null, AudioLanguageOption.ORIGINAL) + ofrecidos(a.secondaryPreferredAudioLanguage), a.secondaryPreferredAudioLanguage, ::nombreAudio,
-                    elegir = PlayerSettingsRepository::setSecondaryPreferredAudioLanguage),
-            ),
-            grupoIdiomas(),
-            grupo(
-                "Sonido",
-                si("suave", "Reducir los sonidos fuertes", "Baja las explosiones y sube lo que casi no se oye", d.suave) { on -> p.cambiar { it.copy(suave = on) } },
-                uno("dialogo", "Realzar el diálogo", "Sube las voces y baja los graves", listOf(0, 1, 2), d.dialogo, { listOf("Apagado", "Realzar", "Realzar más")[it] }) { n -> p.cambiar { it.copy(dialogo = n) } },
-                uno("ganancia", "Amplificación", "Para lo que se oye muy bajo aun con el volumen al máximo", (0..DatosReproductor.GananciaMaxima).toList(), d.ganancia, { "$it dB" }) { n -> p.cambiar { it.copy(ganancia = n) } },
-                nota = "Se oyen desde la siguiente película, o al momento si los cambias en ··· › Audio del reproductor.",
-            ),
-            grupo(
-                "Retardo de audio",
-                si("retardo", "Recordar el retardo entre películas", "El que pones en ··· › Audio del reproductor", d.recordarAudio) { on -> p.cambiar { it.copy(recordarAudio = on) } },
-                si("retardo:cada", "Uno distinto para cada salida de audio", "Por ejemplo, audífonos Bluetooth y altavoces", d.porDispositivo, d.recordarAudio) { on -> p.cambiar { it.copy(porDispositivo = on) } },
-            ),
-        )
-    }
-
-    private fun nombreColor(c: Color): String {
-        val colores = listOf("Blanco", "Amarillo", "Cian", "Coral", "Verde menta", "Morado", "Naranja", "Verde", "Azul", "Negro")
-        val i = SubtitleColorSwatches.indexOfFirst { it == c.copy(alpha = 1f) }
-        return colores.getOrNull(i) ?: if (c.copy(alpha = 1f) == Color.Black) "Negro" else "Personalizado"
-    }
-
-    @Composable
-    private fun subtitulos(): List<GrupoCineAjustes> {
+    private fun idiomas(): List<GrupoCineAjustes> {
         val a = jugador()
         val e = a.subtitleStyle
         fun estilo(n: SubtitleStyleState) = PlayerSettingsRepository.setSubtitleStyle(n)
-        fun apariencia(n: com.nuvio.app.features.player.SubtitleAppearance) = estilo(e.copy(appearance = n))
+        fun letra(id: String) = PlayerSettingsRepository.uiState.value.subtitleStyle.let { x -> estilo(x.copy(appearance = x.appearance.copy(fontId = id))) }
         // la lista de tipografías se vuelve a leer al importar (cambia la elegida o se vuelve a abrir la página)
         val letras = remember(e.appearance.fontId) { SubtitleFonts.installed() }
         remember { AutoSyncPreferencesRepository.ensureLoaded(); runCatching { ensureAudioSyncInitialized() } }
@@ -522,75 +386,9 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
         val porAudio by AudioSyncSettings.fallbackEnabled.collectAsState()
         val muestreo by AudioSyncSettings.samplingMode.collectAsState()
         val modelo by SubtitleSyncStatus.speechModel.collectAsState()
-
-        val colores = (SubtitleColorSwatches + Color.Black).distinct()
-        fun color(clave: String, titulo: String, actual: Color, activa: Boolean = true, poner: (Color) -> Unit) =
-            uno(clave, titulo, "", colores, actual.copy(alpha = 1f), ::nombreColor, activa, poner)
-        val opacidades = listOf(0, 25, 50, 75, 100)
-        fun opacidad(clave: String, titulo: String, actual: Color, activa: Boolean = true, poner: (Color) -> Unit) =
-            uno(clave, titulo, "", opacidades, opacidades.minBy { kotlin.math.abs(it - actual.alpha * 100) }, { "$it %" }, activa) { poner(actual.copy(alpha = it / 100f)) }
-
-        val tipografias = listOf("default") + letras.map { it.id }
-
-        return listOf(
+        val sincronia = listOf(
             grupo(
-                "Idioma",
-                filaConSubtitulos(a), filaIdiomaSubtitulos(a),
-                uno("sub2", "Segunda opción", "Si no hay en el preferido", listOf(null, SubtitleLanguageOption.FORCED) + ofrecidos(a.secondaryPreferredSubtitleLanguage), a.secondaryPreferredSubtitleLanguage, ::nombreSubtitulo,
-                    elegir = PlayerSettingsRepository::setSecondaryPreferredSubtitleLanguage),
-                si("forzados", "Usar subtítulos forzados", "Cuando el audio ya está en tu idioma", e.useForcedSubtitles) { estilo(e.copy(useForcedSubtitles = it)) },
-                si("sdh", "Quitar descripciones para sordos", "Borra [música], (risas) y nombres de quien habla", e.stripSdh) { estilo(e.copy(stripSdh = it)) },
-            ),
-            grupoIdiomas(),
-            grupo(
-                "Letra",
-                uno("fuente", "Tipografía", "Las importadas se guardan en tu PC", tipografias, e.appearance.fontId,
-                    { id -> letras.firstOrNull { it.id == id }?.name ?: "Predeterminada" }) { apariencia(e.appearance.copy(fontId = it)) },
-                FilaBoton("importar", "Importar tipografía", "Un archivo .ttf u .otf de tu PC", "Elegir archivo") {
-                    importarLetra()?.let { id -> apariencia(PlayerSettingsRepository.uiState.value.subtitleStyle.appearance.copy(fontId = id)) }
-                },
-                if (e.appearance.fontId != "default") FilaBoton("borrarletra", "Borrar la tipografía elegida", "", "Borrar", confirmar = "Se quita de la lista de tipografías.") {
-                    SubtitleFonts.remove(e.appearance.fontId)
-                    apariencia(e.appearance.copy(fontId = "default"))
-                } else null,
-                preferencias().let { p ->
-                    uno("guardado", "Estilo guardado", "Los que guardas con nombre en ··· › Subtítulos del reproductor", p.datos.estilos, p.estiloDe(e.comoEstilo()), { it?.nombre ?: "Personalizado" }) { x ->
-                        if (x != null) { p.elegirEstilo(x.id); estilo(e.conEstilo(x)) }
-                    }
-                },
-                uno("tam", "Tamaño", "", (subtitleFontSizeRangeSp step 2).toList(), e.fontSizeSp, { "$it" }) { estilo(e.copy(fontSizeSp = it)) },
-                si("negrita", "Negrita", "", e.bold) { estilo(e.copy(bold = it)) },
-                color("color", "Color del texto", e.textColor) { estilo(e.copy(textColor = it.copy(alpha = e.textColor.alpha))) },
-                opacidad("opacidad", "Opacidad del texto", e.textColor) { estilo(e.copy(textColor = it)) },
-                uno("alto", "Distancia desde abajo", "", (0..200 step 5).toList(), e.bottomOffset, { "$it" }) { estilo(e.copy(bottomOffset = it)) },
-            ),
-            grupo(
-                "Contorno, fondo y sombra",
-                si("contorno", "Contorno", "", e.outlineEnabled) { estilo(e.copy(outlineEnabled = it)) },
-                color("contorno:c", "Color del contorno", e.outlineColor, e.outlineEnabled) { estilo(e.copy(outlineColor = it)) },
-                uno("contorno:g", "Grosor del contorno", "", subtitleOutlineWidthRange.toList(), e.outlineWidth, { "$it" }, e.outlineEnabled) { estilo(e.copy(outlineWidth = it)) },
-                color("fondo", "Color del fondo", if (e.backgroundColor.alpha == 0f) Color.Black else e.backgroundColor) {
-                    estilo(e.copy(backgroundColor = it.copy(alpha = e.backgroundColor.alpha.takeIf { x -> x > 0f } ?: 0.5f)))
-                },
-                opacidad("fondo:o", "Opacidad del fondo", e.backgroundColor) { estilo(e.copy(backgroundColor = it)) },
-                uno("fondo:r", "Esquinas del fondo", "", (0..24 step 2).toList(), e.appearance.backgroundRadius, { "$it" }) { apariencia(e.appearance.copy(backgroundRadius = it)) },
-                si("sombra", "Sombra", "", e.appearance.shadowEnabled) { apariencia(e.appearance.copy(shadowEnabled = it)) },
-                uno("sombra:o", "Opacidad de la sombra", "", opacidades, opacidades.minBy { kotlin.math.abs(it - e.appearance.shadowOpacity) }, { "$it %" }, e.appearance.shadowEnabled) {
-                    apariencia(e.appearance.copy(shadowOpacity = it))
-                },
-                uno("sombra:t", "Tamaño de la sombra", "", (1..8).toList(), e.appearance.shadowSize, { "$it" }, e.appearance.shadowEnabled) { apariencia(e.appearance.copy(shadowSize = it)) },
-                FilaBoton("restablecer", "Restablecer la apariencia", "Letra, colores, contorno, fondo y sombra", "Restablecer", confirmar = "Se pierde la apariencia actual de los subtítulos.") {
-                    estilo(e.resetAppearance())
-                },
-            ),
-            grupo(
-                "Avanzado",
-                si("libass", "Estilos de los subtítulos ASS (libass)", "Respeta posiciones y letras de los subtítulos de anime", a.useLibass, cambiar = PlayerSettingsRepository::setUseLibass),
-                si("ass:propio", "Aplicar mi apariencia a los ASS", "", e.appearance.customizeAss, a.useLibass) { apariencia(e.appearance.copy(customizeAss = it)) },
-            ),
-            grupo(
-                "Sincronización automática",
-                si("sync", "Sincronizar al empezar", "Ajusta el tiempo de los subtítulos externos", auto, cambiar = AutoSyncPreferencesRepository::setPreferredSubtitleAutoSyncOnStart),
+                "",
                 si("sync:agresiva", "Modo agresivo", "Acepta correcciones con menos certeza", agresiva, cambiar = AutoSyncPreferencesRepository::setAggressiveMode),
                 uno("sync:tol", "Tolerancia", "Desfases menores se dejan como están", AutoSyncPreferencesRepository.syncToleranceOptionsMs, tolerancia, { "$it ms" },
                     elegir = AutoSyncPreferencesRepository::setSyncToleranceMs),
@@ -607,6 +405,31 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
                 },
             ),
         )
+        val conSubtitulos = a.preferredSubtitleLanguage != SubtitleLanguageOption.NONE
+        return listOf(
+            grupo(
+                "Audio",
+                filaAudio(a),
+                uno("audio2", "Segunda opción de audio", "Si no está el preferido", listOf(null, AudioLanguageOption.ORIGINAL) + ofrecidos(a.secondaryPreferredAudioLanguage), a.secondaryPreferredAudioLanguage, ::nombreAudio,
+                    elegir = PlayerSettingsRepository::setSecondaryPreferredAudioLanguage),
+            ),
+            grupo(
+                "Subtítulos",
+                filaConSubtitulos(a), filaIdiomaSubtitulos(a),
+                if (conSubtitulos) uno("sub2", "Segunda opción de subtítulos", "Si no hay en el preferido", listOf(null, SubtitleLanguageOption.FORCED) + ofrecidos(a.secondaryPreferredSubtitleLanguage), a.secondaryPreferredSubtitleLanguage, ::nombreSubtitulo,
+                    elegir = PlayerSettingsRepository::setSecondaryPreferredSubtitleLanguage) else null,
+                si("forzados", "Usar subtítulos forzados", "Cuando el audio ya está en tu idioma", e.useForcedSubtitles) { estilo(e.copy(useForcedSubtitles = it)) },
+                si("sdh", "Quitar descripciones para sordos", "Borra [música], (risas) y nombres de quien habla", e.stripSdh) { estilo(e.copy(stripSdh = it)) },
+                si("sync", "Sincronizar al empezar", "Ajusta el tiempo de los subtítulos externos", auto, cambiar = AutoSyncPreferencesRepository::setPreferredSubtitleAutoSyncOnStart),
+                panel("sync:mas", "Más de la sincronización", "Qué tanto corrige y si usa el audio.", "Abrir", sincronia),
+                FilaBoton("importar", "Agregar una tipografía", "Un archivo .ttf u .otf de tu PC; queda elegida", "Elegir archivo") { importarLetra()?.let(::letra) },
+                if (e.appearance.fontId != "default" && letras.any { it.id == e.appearance.fontId }) FilaBoton(
+                    "borrarletra", "Borrar la tipografía elegida", letras.first { it.id == e.appearance.fontId }.name, "Borrar", confirmar = "Se quita de la lista de tipografías.",
+                ) { SubtitleFonts.remove(e.appearance.fontId); letra("default") } else null,
+                nota = "El tamaño, el color, el contorno, la tipografía, los retardos, la amplificación y el realce del diálogo se cambian mientras ves la película, en ··· del reproductor, y se recuerdan.",
+            ),
+            grupoIdiomas(),
+        )
     }
 
     /** Elegir un .ttf u .otf e importarlo; devuelve su id. */
@@ -621,45 +444,7 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
             .onFailure { servicios().aviso("No es una tipografía .ttf u .otf que se pueda usar.") }.getOrNull()
     }
 
-    @Composable
-    private fun video(): List<GrupoCineAjustes> {
-        val a = jugador()
-        val p = preferencias()
-        val d = p.datos
-        return listOf(
-            grupo(
-                "Pantalla",
-                uno("aspecto", "Relación de aspecto", "Cómo llena el video la pantalla", AspectoVideo.entries, aspecto(a.resizeMode, d.recorteAutomatico), {
-                    when (it) { AspectoVideo.Ajustar -> "Ajustar (original)"; AspectoVideo.RecorteAutomatico -> "Recorte automático"; AspectoVideo.Recortar -> "Recortar"; AspectoVideo.ZoomLigero -> "Zoom ligero"; AspectoVideo.Estirar -> "Estirar" }
-                }) { n -> p.cambiar { it.copy(recorteAutomatico = n == AspectoVideo.RecorteAutomatico) }; PlayerSettingsRepository.setResizeMode(n.deNuvio()) },
-                si("frecuencia", "Igualar la frecuencia del monitor", "Mientras ves la película, el monitor cambia a una frecuencia múltiplo de sus cuadros (24 fps → 48, 72, 120 o 144 Hz) y después regresa. La pantalla parpadea al cambiar", d.igualarFrecuencia) { on -> p.cambiar { it.copy(igualarFrecuencia = on) } }
-                    .takeIf { FrecuenciaPantalla.disponible },
-            ),
-            grupo(
-                "Decodificación",
-                uno("decoder", "Decodificador", "Qué se usa para decodificar el video", listOf(0, 1, 2), a.decoderPriority, {
-                    when (it) { 0 -> "Solo el del equipo"; 1 -> "Preferir el del equipo"; else -> "Preferir el de la app" }
-                }, elegir = PlayerSettingsRepository::setDecoderPriority),
-            ),
-            grupo(
-                "NVIDIA RTX",
-                si("rtx:sr", "RTX Video Super Resolution", "Reescala el video con la tarjeta NVIDIA RTX", a.nvidiaRtxSuperResolutionEnabled, cambiar = PlayerSettingsRepository::setNvidiaRtxSuperResolutionEnabled),
-                si("rtx:hdr", "RTX Video HDR", "Convierte SDR a HDR en monitores HDR", a.nvidiaRtxHdrEnabled, cambiar = PlayerSettingsRepository::setNvidiaRtxHdrEnabled),
-                nota = "Necesita una tarjeta RTX y activarlo también en la app de NVIDIA.",
-            ),
-        )
-    }
-
     private var bytesLimpiados by mutableStateOf<String?>(null)
-
-    @Composable
-    private fun bufer(): List<GrupoCineAjustes> = listOf(
-        grupo(
-            "Búfer",
-            FilaDato("bufer", "Tamaño del búfer", "Fijo en Windows: hasta 150 MB por delante y 50 MB por detrás. Los ajustes de búfer de Nuvio son solo de Android.", "Fijo"),
-        ),
-        grupo("Caché", filaCacheP2p(), filaCacheSeguir()),
-    )
 
     private fun filaCacheP2p(): FilaCineAjuste =
         FilaBoton("cache:p2p", "Borrar la caché P2P", bytesLimpiados ?: "Lo descargado al reproducir por P2P", "Borrar") {
@@ -682,7 +467,7 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
     @Composable
     private fun p2p(): List<GrupoCineAjustes> {
         val s by remember { P2pSettingsRepository.ensureLoaded(); P2pSettingsRepository.uiState }.collectAsState()
-        if (!P2pSettingsRepository.isVisible) return aviso("P2P", "P2P no está disponible", "Esta compilación no lo incluye.")
+        if (!P2pSettingsRepository.isVisible) return emptyList()
         val encender = if (!s.p2pEnabled) FilaBoton(
             "p2p", "Reproducir torrents (P2P)", "Apagado", "Activar",
             confirmar = "Con P2P tu dirección IP la ven los demás pares y también compartes lo que descargas. Actívalo solo si lo que ves es legal donde estás.",
@@ -699,7 +484,6 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
                 uno("p2p:cache", "Caché en disco", "", P2pCacheSize.entries, s.cacheSize, {
                     when (it) { P2pCacheSize.MEMORY_ONLY -> "Solo memoria"; P2pCacheSize.NONE -> "Ninguna"; else -> "${it.bytes / (1024L * 1024 * 1024)} GB" }
                 }, s.p2pEnabled, P2pSettingsRepository::setCacheSize),
-                filaCacheP2p(),
             ),
         )
     }
@@ -709,35 +493,59 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
     @Composable
     private fun complementos(): List<GrupoCineAjustes> {
         val recientes by remember { SearchHistoryRepository.ensureLoaded(); SearchHistoryRepository.enabled }.collectAsState()
+        val s by remember { PluginRepository.initialize(); PluginRepository.uiState }.collectAsState()
         val m = motor()
         return listOf(
             com.aio.cine.grupoDeComplementos(m.vistaComplementos().complementos, m),
-            grupo("Más", FilaIr("ir:complementos", "Instalar complementos y plugins", "En Cine › Complementos", null)),
-            grupo("Búsqueda", si("recientes", "Guardar búsquedas recientes", "Se ven al abrir Buscar", recientes, cambiar = SearchHistoryRepository::setEnabled)),
+            grupo(
+                "Más",
+                FilaIr("ir:complementos", "Instalar complementos y plugins", "En Cine › Complementos · ${s.repositories.size} repositorios de plugins"),
+                si("plugins", "Usar plugins", "Proveedores de fuentes de repositorios", s.pluginsEnabled, cambiar = PluginRepository::setPluginsEnabled),
+                si("recientes", "Guardar búsquedas recientes", "Se ven al abrir Buscar", recientes, cambiar = SearchHistoryRepository::setEnabled),
+            ),
         )
     }
 
+    /** Un renglón por servicio: qué es, si está puesto y, dentro, sus opciones. */
     @Composable
-    private fun plugins(): List<GrupoCineAjustes> {
-        val s by remember { PluginRepository.initialize(); PluginRepository.uiState }.collectAsState()
+    private fun serviciosConectados(): List<GrupoCineAjustes> {
+        val t by remember { TmdbSettingsRepository.ensureLoaded(); TmdbSettingsRepository.uiState }.collectAsState()
+        val m by remember { MdbListSettingsRepository.ensureLoaded(); MdbListSettingsRepository.uiState }.collectAsState()
+        val d by remember { DebridSettingsRepository.ensureLoaded(); DebridSettingsRepository.uiState }.collectAsState()
+        val k by remember { TraktAuthRepository.ensureLoaded(); TraktAuthRepository.uiState }.collectAsState()
+        val x by remember { P2pSettingsRepository.ensureLoaded(); P2pSettingsRepository.uiState }.collectAsState()
+        val conectados = DebridProviders.visible().filter { !d.providerApiKeys[it.id].isNullOrBlank() }
+        fun puesto(si: Boolean) = if (si) "Encendido" else "Apagado"
+        val p2p = p2p()
         return listOf(
             grupo(
-                "Plugins",
-                si("plugins", "Usar plugins", "Proveedores de fuentes de repositorios", s.pluginsEnabled, cambiar = PluginRepository::setPluginsEnabled),
-                si("plugins:grupo", "Agrupar las fuentes por repositorio", "", s.groupStreamsByRepository, s.pluginsEnabled, PluginRepository::setGroupStreamsByRepository),
-                FilaIr("ir:complementos", "Repositorios y proveedores", "En Cine › Complementos · ${s.repositories.size} repositorios", null),
+                "Servicios conectados",
+                panel("s:debrid", "Debrid y TorBox", "Abren las fuentes al instante, sin esperar.", conectados.joinToString(", ") { it.displayName }.ifEmpty { "Sin conectar" }, debrid()),
+                panel("s:tmdb", "TMDB", "Fichas, imágenes, reparto y tráileres.", puesto(t.enabled), tmdb()),
+                panel("s:mdb", "MDBList", "Calificaciones de Rotten Tomatoes, Metacritic, Letterboxd y más.", puesto(m.enabled), mdblist()),
+                panel("s:trakt", "Seguimiento (Trakt)", "Tu avance y tu biblioteca, también en otros equipos.", if (k.mode == TraktConnectionMode.CONNECTED) "Conectado" else "Sin conectar", seguimiento()),
+                if (p2p.isEmpty()) null else panel("s:p2p", "Torrents (P2P)", "Reproduce sin un servicio Debrid.", puesto(x.p2pEnabled), p2p),
+                nota = "Las claves se ponen en Cuentas.",
             ),
         )
     }
 
     private val idiomasTmdb = listOf("es-MX", "es-ES", "en", "pt-BR", "pt-PT", "fr", "de", "it", "ja", "ko", "zh-CN", "ru", "nl", "pl", "tr", "ar", "hi")
 
+    private class ParteTmdb(val nombre: String, val puesta: Boolean, val poner: (Boolean) -> Unit)
+
     @Composable
     private fun tmdb(): List<GrupoCineAjustes> {
         val t by remember { TmdbSettingsRepository.ensureLoaded(); TmdbSettingsRepository.uiState }.collectAsState()
         val conClave = t.apiKey.isNotBlank() || TmdbConfig.API_KEY.isNotBlank()
-        fun parte(clave: String, titulo: String, explicacion: String, valor: Boolean, cambiar: (Boolean) -> Unit) =
-            si(clave, titulo, explicacion, valor, t.enabled, cambiar)
+        val r = TmdbSettingsRepository
+        val partes = listOf(
+            ParteTmdb("Tráileres", t.useTrailers, r::setUseTrailers), ParteTmdb("Fondos, logotipos y pósteres", t.useArtwork, r::setUseArtwork),
+            ParteTmdb("Título, sinopsis y géneros", t.useBasicInfo, r::setUseBasicInfo), ParteTmdb("Duración, estado, país e idioma", t.useDetails, r::setUseDetails),
+            ParteTmdb("Reparto y equipo", t.useCredits, r::setUseCredits), ParteTmdb("Productoras", t.useProductions, r::setUseProductions), ParteTmdb("Cadenas", t.useNetworks, r::setUseNetworks),
+            ParteTmdb("Episodios", t.useEpisodes, r::setUseEpisodes), ParteTmdb("Pósteres de temporada", t.useSeasonPosters, r::setUseSeasonPosters),
+            ParteTmdb("Más como esto", t.useMoreLikeThis, r::setUseMoreLikeThis), ParteTmdb("Sagas y colecciones", t.useCollections, r::setUseCollections),
+        )
         return listOf(
             grupo(
                 "TMDB",
@@ -747,18 +555,8 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
                     t.enabled, TmdbSettingsRepository::setLanguage),
             ),
             grupo(
-                "Qué se toma de TMDB",
-                parte("t:trailers", "Tráileres", "", t.useTrailers, TmdbSettingsRepository::setUseTrailers),
-                parte("t:arte", "Imágenes", "Fondos, logotipos y pósteres", t.useArtwork, TmdbSettingsRepository::setUseArtwork),
-                parte("t:basico", "Información básica", "Título, sinopsis y géneros", t.useBasicInfo, TmdbSettingsRepository::setUseBasicInfo),
-                parte("t:detalles", "Detalles", "Duración, estado, país e idioma", t.useDetails, TmdbSettingsRepository::setUseDetails),
-                parte("t:reparto", "Reparto y equipo", "", t.useCredits, TmdbSettingsRepository::setUseCredits),
-                parte("t:prod", "Productoras", "", t.useProductions, TmdbSettingsRepository::setUseProductions),
-                parte("t:cadenas", "Cadenas", "", t.useNetworks, TmdbSettingsRepository::setUseNetworks),
-                parte("t:episodios", "Episodios", "", t.useEpisodes, TmdbSettingsRepository::setUseEpisodes),
-                parte("t:temporadas", "Pósteres de temporada", "", t.useSeasonPosters, TmdbSettingsRepository::setUseSeasonPosters),
-                parte("t:similares", "Más como esto", "", t.useMoreLikeThis, TmdbSettingsRepository::setUseMoreLikeThis),
-                parte("t:colecciones", "Sagas y colecciones", "", t.useCollections, TmdbSettingsRepository::setUseCollections),
+                "",
+                varios("t:partes", "Qué se toma de TMDB", "Lo que no marques sale de tus complementos", partes, partes.filter { it.puesta }, { it.nombre }, "Nada", t.enabled) { marcadas -> partes.forEach { x -> (x in marcadas).let { si -> if (si != x.puesta) x.poner(si) } } },
             ),
         )
     }
@@ -798,10 +596,10 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
                     m.enabled, m.hasCredentials || m.enabled, MdbListSettingsRepository::setEnabled),
             ),
             grupo(
-                "Calificaciones que se muestran",
-                *proveedores.map { (id, nombre) ->
-                    si("mdb:$id", nombre, "", m.isProviderEnabled(id), m.enabled) { MdbListSettingsRepository.setProviderEnabled(id, it) }
-                }.toTypedArray(),
+                "",
+                varios("mdb:cuales", "Calificaciones que se muestran", "", proveedores, proveedores.filter { m.isProviderEnabled(it.first) }, { it.second }, "Ninguna", m.enabled) { marcadas ->
+                    proveedores.forEach { x -> if ((x in marcadas) != m.isProviderEnabled(x.first)) MdbListSettingsRepository.setProviderEnabled(x.first, x in marcadas) }
+                },
             ),
             cuenta,
         )
@@ -868,19 +666,7 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
         fun <T> lista(clave: String, titulo: String, todos: List<T>, marcadas: List<T>, nombre: (T) -> String, vacio: String, poner: (List<T>) -> Unit) =
             varios(clave, titulo, "", todos, marcadas, nombre, vacio, d.enabled, poner)
 
-        return listOf(
-            GrupoCineAjustes("Servicios", cuentas, debridMensaje),
-            grupo(
-                "Uso",
-                si("d:resolver", "Resolver enlaces con estos servicios", if (conProveedor) "Las fuentes en caché abren como enlace directo" else "Conecta un servicio primero",
-                    d.enabled, conProveedor || d.enabled, DebridSettingsRepository::setLinkResolvingEnabled),
-                si("d:nube", "Biblioteca en la nube", "Tus archivos guardados en el servicio aparecen en Biblioteca", d.cloudLibraryEnabled, conProveedor,
-                    DebridSettingsRepository::setCloudLibraryEnabled),
-                if (conectados.size > 1) uno("d:pref", "Servicio preferido", "", conectados.map { it.id }, d.preferredResolverProviderId,
-                    { id -> DebridProviders.byId(id)?.displayName ?: id }, d.enabled, DebridSettingsRepository::setPreferredResolverProviderId) else null,
-                uno("d:prep", "Preparar enlaces antes", "Cuántas fuentes se dejan listas al abrir la lista", listOf(0, 1, 2, 3, 5), d.instantPlaybackPreparationLimit,
-                    { if (it == 0) "Apagado" else "$it" }, d.enabled, DebridSettingsRepository::setInstantPlaybackPreparationLimit),
-            ),
+        val filtros = listOf(
             grupo(
                 "Límites y orden de las fuentes",
                 uno("d:max", "Máximo de resultados", "", listOf(0, 5, 10, 20, 50), p.maxResults, { if (it == 0) "Sin límite" else "$it" }, d.enabled) { preferencias(p.copy(maxResults = it)) },
@@ -900,7 +686,8 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
                 }, d.enabled, DebridSettingsRepository::setStreamSortMode),
             ),
             grupo(
-                "Preferidas (primero en la lista)",
+                "",
+                panel("d:pref:mas", "Preferidas", "Van primero en la lista", "Abrir", listOf(grupo("",
                 lista("d:p:res", "Resoluciones", DebridStreamResolution.entries, p.preferredResolutions, { it.label }, "Ninguna") { preferencias(p.copy(preferredResolutions = it)) },
                 lista("d:p:cal", "Calidades", DebridStreamQuality.entries, p.preferredQualities, { it.label }, "Ninguna") { preferencias(p.copy(preferredQualities = it)) },
                 lista("d:p:vis", "Imagen", DebridStreamVisualTag.entries, p.preferredVisualTags, { it.label }, "Ninguna") { preferencias(p.copy(preferredVisualTags = it)) },
@@ -908,9 +695,8 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
                 lista("d:p:can", "Canales", DebridStreamAudioChannel.entries, p.preferredAudioChannels, { it.label }, "Ninguno") { preferencias(p.copy(preferredAudioChannels = it)) },
                 lista("d:p:cod", "Códecs", DebridStreamEncode.entries, p.preferredEncodes, { it.label }, "Ninguno") { preferencias(p.copy(preferredEncodes = it)) },
                 lista("d:p:idi", "Idiomas", DebridStreamLanguage.entries, p.preferredLanguages, { nombreIdioma(it.code) }, "Ninguno") { preferencias(p.copy(preferredLanguages = it)) },
-            ),
-            grupo(
-                "Obligatorias (solo estas)",
+                ))),
+                panel("d:obl:mas", "Obligatorias", "Solo se muestran estas", "Abrir", listOf(grupo("",
                 lista("d:r:res", "Resoluciones", DebridStreamResolution.entries, p.requiredResolutions, { it.label }, "Cualquiera") { preferencias(p.copy(requiredResolutions = it)) },
                 lista("d:r:cal", "Calidades", DebridStreamQuality.entries, p.requiredQualities, { it.label }, "Cualquiera") { preferencias(p.copy(requiredQualities = it)) },
                 lista("d:r:vis", "Imagen", DebridStreamVisualTag.entries, p.requiredVisualTags, { it.label }, "Cualquiera") { preferencias(p.copy(requiredVisualTags = it)) },
@@ -918,9 +704,8 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
                 lista("d:r:can", "Canales", DebridStreamAudioChannel.entries, p.requiredAudioChannels, { it.label }, "Cualquiera") { preferencias(p.copy(requiredAudioChannels = it)) },
                 lista("d:r:cod", "Códecs", DebridStreamEncode.entries, p.requiredEncodes, { it.label }, "Cualquiera") { preferencias(p.copy(requiredEncodes = it)) },
                 lista("d:r:idi", "Idiomas", DebridStreamLanguage.entries, p.requiredLanguages, { nombreIdioma(it.code) }, "Cualquiera") { preferencias(p.copy(requiredLanguages = it)) },
-            ),
-            grupo(
-                "Excluidas (no se muestran)",
+                ))),
+                panel("d:exc:mas", "Excluidas", "No se muestran", "Abrir", listOf(grupo("",
                 lista("d:x:res", "Resoluciones", DebridStreamResolution.entries, p.excludedResolutions, { it.label }, "Ninguna") { preferencias(p.copy(excludedResolutions = it)) },
                 lista("d:x:cal", "Calidades", DebridStreamQuality.entries, p.excludedQualities, { it.label }, "Ninguna") { preferencias(p.copy(excludedQualities = it)) },
                 lista("d:x:vis", "Imagen", DebridStreamVisualTag.entries, p.excludedVisualTags, { it.label }, "Ninguna") { preferencias(p.copy(excludedVisualTags = it)) },
@@ -934,13 +719,24 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
                 FilaTexto("d:g:no", "Grupos de lanzamiento excluidos", "Separados por comas", p.excludedReleaseGroups.joinToString(", "), "GRUPO1, GRUPO2", activa = d.enabled) {
                     preferencias(p.copy(excludedReleaseGroups = grupos(it)))
                 },
+                ))),
             ),
+        )
+
+        return listOf(
+            GrupoCineAjustes("Servicios", cuentas, debridMensaje),
             grupo(
-                "Cómo se escriben las fuentes",
-                FilaTexto("d:nombre", "Plantilla del nombre", "", d.streamNameTemplate, "", activa = d.enabled, guardar = DebridSettingsRepository::setStreamNameTemplate),
-                FilaTexto("d:desc", "Plantilla de la descripción", "", d.streamDescriptionTemplate, "", activa = d.enabled, guardar = DebridSettingsRepository::setStreamDescriptionTemplate),
-                FilaBoton("d:plantillas", "Restablecer las plantillas", "", "Restablecer") { DebridSettingsRepository.resetStreamTemplates() },
+                "Uso",
+                si("d:resolver", "Resolver enlaces con estos servicios", if (conProveedor) "Las fuentes en caché abren como enlace directo" else "Conecta un servicio primero",
+                    d.enabled, conProveedor || d.enabled, DebridSettingsRepository::setLinkResolvingEnabled),
+                si("d:nube", "Biblioteca en la nube", "Tus archivos guardados en el servicio aparecen en Biblioteca", d.cloudLibraryEnabled, conProveedor,
+                    DebridSettingsRepository::setCloudLibraryEnabled),
+                if (conectados.size > 1) uno("d:pref", "Servicio preferido", "", conectados.map { it.id }, d.preferredResolverProviderId,
+                    { id -> DebridProviders.byId(id)?.displayName ?: id }, d.enabled, DebridSettingsRepository::setPreferredResolverProviderId) else null,
+                uno("d:prep", "Preparar enlaces antes", "Cuántas fuentes se dejan listas al abrir la lista", listOf(0, 1, 2, 3, 5), d.instantPlaybackPreparationLimit,
+                    { if (it == 0) "Apagado" else "$it" }, d.enabled, DebridSettingsRepository::setInstantPlaybackPreparationLimit),
             ),
+            grupo("", panel("d:filtros", "Filtrar las fuentes de Debrid", "Límites, orden y qué calidades o idiomas preferir, exigir o esconder. La fuente automática ya elige por ti.", "Abrir", filtros)),
         )
     }
 
@@ -1023,16 +819,31 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
     @Composable
     private fun inicio(): List<GrupoCineAjustes> {
         val h by HomeCatalogSettingsRepository.uiState.collectAsState()
+        val c by remember { ContinueWatchingPreferencesRepository.ensureLoaded(); ContinueWatchingPreferencesRepository.uiState }.collectAsState()
+        val r = ContinueWatchingPreferencesRepository
+        val deSeguir = listOf(
+            grupo(
+                "",
+                uno("sv:orden", "Orden", "", listOf(ContinueWatchingSortMode.DEFAULT, ContinueWatchingSortMode.STREAMING_STYLE),
+                    if (c.sortMode == ContinueWatchingSortMode.DEFAULT) c.sortMode else ContinueWatchingSortMode.STREAMING_STYLE,
+                    { if (it == ContinueWatchingSortMode.DEFAULT) "Lo más reciente primero" else "Lo que aún no sale, al final" }, c.isVisible, r::setSortMode),
+                uno("sv:accion", "Al elegir un título", "", listOf(ContinueWatchingClickAction.STREAM, ContinueWatchingClickAction.DETAILS), 
+                    if (c.clickAction == ContinueWatchingClickAction.STREAM) c.clickAction else ContinueWatchingClickAction.DETAILS,
+                    { if (it == ContinueWatchingClickAction.STREAM) "Seguir viendo" else "Abrir la ficha" }, c.isVisible, r::setClickAction),
+                si("sv:avanzado", "Seguir desde el episodio más avanzado", "Aunque hayas repetido uno anterior", c.upNextFromFurthestEpisode, c.isVisible, r::setUpNextFromFurthestEpisode),
+                si("sv:noemitidos", "Mostrar episodios aún no emitidos", "", c.showUnairedNextUp, c.isVisible, r::setShowUnairedNextUp),
+                si("sv:miniaturas", "Usar la miniatura del episodio", "Si no, el arte de la serie", c.useEpisodeThumbnails, c.isVisible, r::setUseEpisodeThumbnails),
+                si("sv:desenfoque", "Desenfocar el siguiente episodio", "Para no ver adelantos", c.blurNextUp, c.isVisible && c.useEpisodeThumbnails, r::setBlurNextUp),
+            ),
+        )
         return listOf(
             grupo(
-                "Portada e inicio",
+                "Inicio de Cine",
                 si("portada", "Portada destacada", "El título grande de arriba, el del póster enfocado", h.heroEnabled, cambiar = HomeCatalogSettingsRepository::setHeroEnabled),
-                si("tipo", "Tipo en el nombre del catálogo", "«Popular · Películas»", h.showCatalogType, cambiar = HomeCatalogSettingsRepository::setShowCatalogType),
                 si("estrenados", "Ocultar lo no estrenado", "", h.hideUnreleasedContent, cambiar = HomeCatalogSettingsRepository::setHideUnreleasedContent),
                 si("orden", "Seguir el orden de los complementos", "Las filas salen en el orden de tus complementos. Al mover un catálogo a mano se apaga", h.followAddonsOrder, cambiar = HomeCatalogSettingsRepository::setFollowAddonsOrder),
-            ),
-            grupo(
-                "Restablecer",
+                si("sv", "Mostrar «Seguir viendo»", "En el inicio de Cine", c.isVisible, cambiar = r::setVisible),
+                if (c.isVisible) panel("sv:mas", "Más de «Seguir viendo»", "Orden, qué pasa al elegir y sus imágenes.", "Abrir", deSeguir) else null,
                 FilaBoton("inicio:reset", "Volver al orden original", "Los nombres, el orden y qué catálogos están activos", "Restablecer", confirmar = "Se pierden tus cambios a los catálogos.") {
                     HomeCatalogSettingsRepository.resetToDefaults()
                 },
@@ -1055,43 +866,16 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
         return listOf(
             grupo(
                 "Secciones de la ficha",
-                *seccionesFicha.map { (clave, nombre) ->
-                    si("sec:${clave.name}", nombre, "", m.items.firstOrNull { it.key == clave }?.enabled != false) { MetaScreenSettingsRepository.setEnabled(clave, it) }
-                }.toTypedArray(),
+                seccionesFicha.filter { (k, _) -> m.items.firstOrNull { it.key == k }?.enabled != false }.let { puestas ->
+                    varios("sec", "Qué secciones lleva", "", seccionesFicha, puestas, { it.second }, "Ninguna") { marcadas ->
+                        seccionesFicha.forEach { x -> if ((x in marcadas) != (x in puestas)) MetaScreenSettingsRepository.setEnabled(x.first, x in marcadas) }
+                    }
+                },
             ),
             grupo(
                 "Calificaciones y episodios",
                 si("calificaciones", "Calificaciones en la ficha", "IMDb y las de MDBList", m.showOverallRatings, cambiar = MetaScreenSettingsRepository::setShowOverallRatings),
                 si("desenfocar", "Desenfocar episodios no vistos", "Las miniaturas, para no ver adelantos", m.blurUnwatchedEpisodes, cambiar = MetaScreenSettingsRepository::setBlurUnwatchedEpisodes),
-                nota = "El fondo, las transiciones y la forma de las tarjetas de la ficha son de AIO.",
-            ),
-        )
-    }
-
-    @Composable
-    private fun seguirViendo(): List<GrupoCineAjustes> {
-        val c by remember { ContinueWatchingPreferencesRepository.ensureLoaded(); ContinueWatchingPreferencesRepository.uiState }.collectAsState()
-        val r = ContinueWatchingPreferencesRepository
-        return listOf(
-            grupo(
-                "Seguir viendo",
-                si("sv", "Mostrar «Seguir viendo»", "En el inicio de Cine", c.isVisible, cambiar = r::setVisible),
-                uno("sv:orden", "Orden", "", listOf(ContinueWatchingSortMode.DEFAULT, ContinueWatchingSortMode.STREAMING_STYLE),
-                    if (c.sortMode == ContinueWatchingSortMode.DEFAULT) c.sortMode else ContinueWatchingSortMode.STREAMING_STYLE,
-                    { if (it == ContinueWatchingSortMode.DEFAULT) "Lo más reciente primero" else "Lo que aún no sale, al final" }, c.isVisible, r::setSortMode),
-                uno("sv:accion", "Al elegir un título", "", listOf(ContinueWatchingClickAction.STREAM, ContinueWatchingClickAction.DETAILS), 
-                    if (c.clickAction == ContinueWatchingClickAction.STREAM) c.clickAction else ContinueWatchingClickAction.DETAILS,
-                    { if (it == ContinueWatchingClickAction.STREAM) "Seguir viendo" else "Abrir la ficha" }, c.isVisible, r::setClickAction),
-            ),
-            grupo(
-                "Siguiente episodio",
-                si("sv:avanzado", "Seguir desde el episodio más avanzado", "Aunque hayas repetido uno anterior", c.upNextFromFurthestEpisode, c.isVisible, r::setUpNextFromFurthestEpisode),
-                si("sv:noemitidos", "Mostrar episodios aún no emitidos", "", c.showUnairedNextUp, c.isVisible, r::setShowUnairedNextUp),
-            ),
-            grupo(
-                "Imágenes",
-                si("sv:miniaturas", "Usar la miniatura del episodio", "Si no, el arte de la serie", c.useEpisodeThumbnails, c.isVisible, r::setUseEpisodeThumbnails),
-                si("sv:desenfoque", "Desenfocar el siguiente episodio", "Para no ver adelantos", c.blurNextUp, c.isVisible && c.useEpisodeThumbnails, r::setBlurNextUp),
             ),
         )
     }
@@ -1111,20 +895,6 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
                 varios("poster:donde", "Dónde se usan", "", donde, donde.filter { it in pantallas }, ::nombre, "En ningún lado", patron.isNotBlank()) { marcadas ->
                     donde.forEach { CustomPosterUrlRepository.setScreenEnabled(it, it in marcadas) }
                 },
-                nota = "El tamaño, las esquinas, las etiquetas y el relieve de las tarjetas son de AIO.",
-            ),
-        )
-    }
-
-    @Composable
-    private fun streams(): List<GrupoCineAjustes> {
-        val s by remember { StreamBadgeSettingsRepository.ensureLoaded(); StreamBadgeSettingsRepository.uiState }.collectAsState()
-        return listOf(
-            grupo(
-                "Fuentes",
-                si("tamano", "Tamaño del archivo", "En cada fuente", s.showFileSizeBadges, cambiar = StreamBadgeSettingsRepository::setShowFileSizeBadges),
-                FilaIr("ir:complementos", "Etiquetas de calidad, HDR y audio", "Se importan en Cine › Complementos", null),
-                nota = "La forma de la lista de fuentes es de AIO.",
             ),
         )
     }
@@ -1134,13 +904,47 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
     @Composable
     private fun avanzado(): List<GrupoCineAjustes> {
         var opengl by remember { mutableStateOf(DesktopRendererSettings.useOpenGl) }
-        return listOfNotNull(
-            if (!DesktopRendererSettings.isSupported) null else grupo(
-                "Gráficos",
-                si("opengl", "Usar OpenGL", if (DesktopRendererSettings.isExternallyControlled) "Lo fija una variable de Windows" else "Si ves pantallas en negro. Afecta a todo AIO y pide reiniciarlo",
+        val a = jugador()
+        val p = preferencias()
+        val d = p.datos
+        val fuentes by remember { StreamBadgeSettingsRepository.ensureLoaded(); StreamBadgeSettingsRepository.uiState }.collectAsState()
+        return listOf(
+            grupo(
+                "Imagen",
+                si("frecuencia", "Igualar la frecuencia del monitor", "Mientras ves la película, el monitor cambia a una frecuencia múltiplo de sus cuadros (24 fps → 48, 72, 120 o 144 Hz) y después regresa. La pantalla parpadea al cambiar", d.igualarFrecuencia) { on -> p.cambiar { it.copy(igualarFrecuencia = on) } }
+                    .takeIf { FrecuenciaPantalla.disponible },
+                uno("decoder", "Decodificador", "Qué se usa para decodificar el video", listOf(0, 1, 2), a.decoderPriority, {
+                    when (it) { 0 -> "Solo el del equipo"; 1 -> "Preferir el del equipo"; else -> "Preferir el de la app" }
+                }, elegir = PlayerSettingsRepository::setDecoderPriority),
+                si("rtx:sr", "RTX Video Super Resolution", "Reescala el video con la tarjeta NVIDIA RTX", a.nvidiaRtxSuperResolutionEnabled, cambiar = PlayerSettingsRepository::setNvidiaRtxSuperResolutionEnabled),
+                si("rtx:hdr", "RTX Video HDR", "Convierte SDR a HDR en monitores HDR", a.nvidiaRtxHdrEnabled, cambiar = PlayerSettingsRepository::setNvidiaRtxHdrEnabled),
+                if (!DesktopRendererSettings.isSupported) null else si("opengl", "Usar OpenGL", if (DesktopRendererSettings.isExternallyControlled) "Lo fija una variable de Windows" else "Si ves pantallas en negro. Afecta a todo AIO y pide reiniciarlo",
                     opengl, !DesktopRendererSettings.isExternallyControlled) { DesktopRendererSettings.setUseOpenGl(it); opengl = it },
+                nota = "Lo de NVIDIA necesita una tarjeta RTX y activarlo también en la app de NVIDIA.",
             ),
-            grupo("Caché", filaCacheSeguir(), filaCacheP2p()),
+            grupo(
+                "Qué se ve",
+                panel("reproductor:mas", "Reproductor", "Lo que sale sobre la película al cargar, al pausar y al mantener A.", "Abrir", sobreLaPelicula()),
+                panel("ficha:mas", "Ficha de una película o serie", "Sus secciones, calificaciones y miniaturas.", "Abrir", meta()),
+                panel("poster:mas", "Pósteres de otro servicio", "Un servicio como RPDB.", "Abrir", poster()),
+                si("tamano", "Tamaño del archivo en las fuentes", "En la lista de fuentes", fuentes.showFileSizeBadges, cambiar = StreamBadgeSettingsRepository::setShowFileSizeBadges),
+            ),
+            grupo("Mantenimiento", filaCacheSeguir(), filaCacheP2p()),
+            GrupoCineAjustes(
+                "Botones del reproductor",
+                d.botones.mapIndexed { i, b ->
+                    FilaElemento(
+                        "boton:${b.id}", b.nombre,
+                        when (b) { BotonReproductor.Episodios -> "Solo en series"; BotonReproductor.ImagenEnImagen -> "También con R3 mantenido"; BotonReproductor.Subtitulos -> "También con Y"; BotonReproductor.Audio -> "También con X"; else -> "" },
+                        b !in d.botonesOcultos,
+                        cambiar = { on -> p.cambiar { it.copy(botonesOcultos = if (on) it.botonesOcultos - b else it.botonesOcultos + b) } },
+                        subir = if (i > 0) ({ p.cambiar { it.moverBoton(b, -1) } }) else null,
+                        bajar = if (i < d.botones.lastIndex) ({ p.cambiar { it.moverBoton(b, 1) } }) else null,
+                        bloque = "botones", alSoltar = { h -> p.cambiar { it.moverBoton(b, h - i) } },
+                    )
+                },
+                "En este orden, de izquierda a derecha. ··· (Ajustes) siempre va al final.",
+            ),
         )
     }
 }

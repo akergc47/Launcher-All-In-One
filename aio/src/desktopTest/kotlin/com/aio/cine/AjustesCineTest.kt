@@ -52,28 +52,25 @@ class AjustesCineTest {
         } finally { escena.close() }
     }
 
-    @Test fun elMenuDeCineEsElDeLaIlustracion() {
-        assertEquals(listOf("Multimedia", "Servicios", "Personalización", "Sistema"), PaginaCine.entries.mapNotNull { it.grupo })
-        assertEquals(10, PaginaCine.Reproduccion.hijas.size)
-        assertEquals(PaginaCine.Reproductor, PaginaCine.Reproduccion.hijas.first())
-        assertEquals(PaginaCine.VistaPrevia, PaginaCine.Diseno.hijas.last())
+    @Test fun cineTieneOchoApartadosYLoRaroVaAlFinal() {
+        assertEquals(8, PaginaCine.entries.size)
+        assertEquals(listOf(PaginaCine.Fuentes, PaginaCine.Idiomas), PaginaCine.entries.take(2))
+        assertEquals(PaginaCine.Avanzado, PaginaCine.entries.last())
     }
 
-    @Test fun losSesentaFpsSeGuardan() = probar {
+    @Test fun losSesentaFpsSeGuardanYSePruebanDesdeSuPanel() = probar {
         elegir(PaginaCine.SesentaFps, "ls:auto")
         assertTrue(p.losslessCineAlEmpezar)
-        estado.ajustes.abrirCine(PaginaCine.SesentaFps, "ls:destino"); pintar()
-        boton(Boton.Derecha)
-        assertTrue(p.losslessCineTriple)
-        boton(Boton.Izquierda)
-        assertFalse(p.losslessCineTriple)
-        elegir(PaginaCine.SesentaFps, "ls:probar")
+        elegir(PaginaCine.SesentaFps, "ls:perfil")
+        boton(Boton.Abajo)
+        assertEquals("ls:probar", estado.ajustes.focoDelPanel()?.clave)
+        boton(Boton.A)
         assertTrue("videoDePrueba" in motor.pedidos)
         assertEquals(Encima.Nada, estado.encima, "el video de prueba se ve en Cine")
     }
 
     @Test fun laTipografiaSeEligeDeLaLista() = probar {
-        elegir(PaginaCine.Subtitulos, "fuente")
+        elegir(PaginaCine.Idiomas, "fuente")
         // el panel tiene su propio enfoque: empieza en la elegida
         boton(Boton.Abajo)
         boton(Boton.A)
@@ -89,7 +86,7 @@ class AjustesCineTest {
     }
 
     @Test fun bCierraElPanelSinSalirDeConfiguracion() = probar {
-        elegir(PaginaCine.Subtitulos, "borrar")
+        elegir(PaginaCine.Idiomas, "borrar")
         boton(Boton.B)
         assertEquals(Encima.Configuracion, estado.encima)
         assertTrue("restablecer" !in motor.pedidos)
@@ -98,7 +95,7 @@ class AjustesCineTest {
     }
 
     @Test fun confirmarRestablecer() = probar {
-        elegir(PaginaCine.Subtitulos, "borrar")
+        elegir(PaginaCine.Idiomas, "borrar")
         boton(Boton.Abajo) // de «Cancelar» a «Restablecer»
         boton(Boton.A)
         assertTrue("restablecer" in motor.pedidos, "${motor.pedidos}")
@@ -227,7 +224,7 @@ class AjustesCineTest {
     }
 
     @Test fun unTextoSeEscribeYSeGuarda() = probar {
-        elegir(PaginaCine.Subtitulos, "nombre")
+        elegir(PaginaCine.Idiomas, "nombre")
         val panel = estado.ajustes.paneles.last()
         assertEquals("campo", estado.ajustes.focoDelPanel()?.clave)
         panel.borrador = "Mi catálogo"; pintar()

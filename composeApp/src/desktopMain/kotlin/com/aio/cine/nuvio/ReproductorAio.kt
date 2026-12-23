@@ -13,7 +13,7 @@ import kotlinx.serialization.json.putJsonObject
 /**
  * Puente entre AIO y la interfaz del reproductor (resources/player-ui: la página que va encima del video). La página
  * decide qué hace cada botón y qué se ve; AIO le da los datos y hace lo que ella pide. En tres sentidos:
- * - [json]: lo de AIO que viaja con los controles de Nuvio, en `"aio": {…}` (ajustes, estilos, insignia de 60 FPS…).
+ * - [json]: lo de AIO que viaja con los controles de Nuvio, en `"aio": {…}` (ajustes, estilos…).
  * - [mensaje]: avisos cortos y al momento (un botón del control, una miniatura lista, lo que se está manteniendo).
  * - [evento]: lo que manda la página con un nombre que empieza con «aio», y las respuestas de mpv a AIO.
  *
@@ -37,10 +37,6 @@ internal object ReproductorAio {
 
     /** Las opciones de la ventanita (imagen en imagen) están abiertas: los botones del control son de ella. */
     var opcionesVentanita by mutableStateOf(false)
-
-    /** Lossless Scaling corre sobre la película (la insignia de arriba) y el factor de Configuración › Cine › 60 FPS (2 o 3). */
-    var losslessActivo = false
-    var losslessFactor = 2
 
     /** Lo que mantiene el usuario (B para salir, R3 para la imagen en imagen): la página dibuja el círculo encima del video. */
     var mantener: com.aio.entrada.Mantenido? = null
@@ -101,9 +97,6 @@ internal object ReproductorAio {
     /** Lo de AIO para la página (objeto JSON). */
     fun json(): String = buildJsonObject {
         put("pip", imagenEnImagenPosible)
-        putJsonObject("ls") {
-            put("activo", losslessActivo); put("factor", losslessFactor); put("fps", fps().takeIf { it.isFinite() } ?: 0.0)
-        }
         extra()
     }.toString()
 

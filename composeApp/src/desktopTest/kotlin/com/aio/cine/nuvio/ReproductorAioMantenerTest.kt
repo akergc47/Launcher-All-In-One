@@ -54,7 +54,7 @@ class ReproductorAioMantenerTest {
         val j = leer(ReproductorAio.agregarA("{\"title\":\"x\"}", ReproductorAio.json()))
         assertEquals("x", j.texto("title"))
         val aio = j.getValue("aio").jsonObject
-        assertEquals(setOf("activo", "factor", "fps"), aio.getValue("ls").jsonObject.keys, "la insignia de 60 FPS")
+        assertTrue("ls" !in aio, "ya no hay letrero de 60 FPS sobre la película")
         assertEquals(2, aio.getValue("aspecto").jsonPrimitive.int, "lo que pone el reproductor abierto")
         assertEquals(setOf("aio"), leer(ReproductorAio.agregarA("{}", "{}")).keys)
     }

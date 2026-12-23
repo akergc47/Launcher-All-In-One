@@ -3,47 +3,21 @@ package com.aio.cine
 import androidx.compose.ui.graphics.vector.ImageVector
 
 /*
- * Las filas de Configuración (todas las secciones usan las mismas) y las páginas de Configuración › Cine: las páginas (en el orden del menú de AjustesCine.dc.html) y las filas que las forman.
- * El motor de Cine arma las filas leyendo sus repositorios; cada acción escribe en ellos. La interfaz
- * (configuracion/PaginasCine.kt) solo las dibuja.
+ * Las filas de Configuración (todas las secciones usan las mismas) y los apartados de Configuración › Cine. El motor de Cine
+ * arma las suyas leyendo sus repositorios; cada acción escribe en ellos. Lo que ya se cambia en ··· del reproductor (tamaño y
+ * color de los subtítulos, retardo, realzar el diálogo, cuánto salta…) no se repite aquí.
  */
 
-/** Las páginas. [grupo]: título que abre un bloque del menú; [sub]: va sangrada bajo la anterior. */
-enum class PaginaCine(val nombre: String, val grupo: String? = null, val sub: Boolean = false) {
-    SesentaFps("60 FPS con Lossless Scaling", grupo = "Multimedia"),
-    Reproduccion("Reproducción"),
-    Reproductor("Reproductor", sub = true),
-    Fuentes("Selección de fuentes", sub = true),
-    Siguiente("A continuación", sub = true),
-    Segmentos("Saltar segmentos", sub = true),
-    Interfaz("Interfaz del reproductor", sub = true),
-    Audio("Audio", sub = true),
-    Subtitulos("Subtítulos", sub = true),
-    Video("Vídeo", sub = true),
-    Bufer("Búfer y caché", sub = true),
-    P2p("P2P", sub = true),
-    Contenido("Contenido y descubrimiento"),
-    Complementos("Complementos", sub = true),
-    Catalogos("Catálogos", sub = true),
-    Plugins("Plugins", sub = true),
-    Integraciones("Integraciones", grupo = "Servicios"),
-    Tmdb("Enriquecimiento TMDB", sub = true),
-    MdbList("Calificaciones de MDBList", sub = true),
-    Debrid("Servicios conectados (Debrid y TorBox)", sub = true),
-    Usenet("Usenet", sub = true),
-    Seguimiento("Seguimiento (Trakt)"),
-    Diseno("Diseño", grupo = "Personalización"),
-    Inicio("Pantalla de inicio", sub = true),
-    Meta("Pantalla meta", sub = true),
-    SeguirViendo("Seguir viendo", sub = true),
-    Poster("Personalización de póster", sub = true),
-    Streams("Streams", sub = true),
-    VistaPrevia("Vista previa y tráileres", sub = true),
-    Notificaciones("Notificaciones", grupo = "Sistema"),
-    Avanzado("Avanzado");
-
-    /** Las subpáginas que cuelgan de esta (para las páginas que solo sirven de índice). */
-    val hijas: List<PaginaCine> get() = entries.drop(ordinal + 1).takeWhile { it.sub }
+/** Los apartados de Configuración › Cine, de lo que más se cambia a lo que casi nunca. */
+enum class PaginaCine(val nombre: String) {
+    Fuentes("Al reproducir"),
+    Idiomas("Audio y subtítulos"),
+    Complementos("Complementos"),
+    Catalogos("Catálogos e Inicio de Cine"),
+    VistaPrevia("Tráileres y avisos"),
+    Servicios("Servicios conectados"),
+    SesentaFps("60 FPS con Lossless Scaling"),
+    Avanzado("Avanzado"),
 }
 
 /**
@@ -131,12 +105,11 @@ data class FilaDato(
     override val icono: ImageVector? = null,
 ) : FilaCineAjuste()
 
-/** Lleva a otra parte: otra [pagina] de Configuración, o (sin ella) la página Complementos de Cine. */
+/** Lleva fuera de Configuración: a la página Complementos de Cine. */
 data class FilaIr(
     override val clave: String,
     override val titulo: String,
     override val explicacion: String,
-    val pagina: PaginaCine?,
     override val icono: ImageVector? = null,
 ) : FilaCineAjuste()
 

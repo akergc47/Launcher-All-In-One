@@ -22,9 +22,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import com.aio.asistente.ColoresPrincipales
-import com.aio.avisos.AjustesAvisos
-import com.aio.avisos.CategoriaAviso
-import com.aio.avisos.DuracionesAviso
 import com.aio.cine.FilaBarra
 import com.aio.juegos.PreferenciasJuegos
 import com.aio.juegos.Transiciones
@@ -39,7 +36,7 @@ import com.aio.ui.titulo
 import com.aio.video.VideosInicio
 import com.aio.video.VistaVideo
 
-/* Pantalla y sonido: color, fondo y hora; sonidos y movimiento; notificaciones y video de inicio (el efecto de vidrio, en AparienciaEfectos.kt). */
+/* Pantalla y sonido: color, fondo y hora; sonidos y animaciones, y video de inicio. */
 
 /** Lo que cambia «Color, fondo y hora». */
 class AccionesAspecto(
@@ -104,10 +101,10 @@ private fun VistaFondo(negro: Boolean) {
 fun apartadoSonidos(p: PreferenciasJuegos, carpetaSonidos: String, alAbrirSonidos: () -> Unit = {}) = ContenidoPagina(
     listOf(
         grupo(
-            "Sonidos y movimiento",
+            "Sonidos y animaciones",
             FilaBarra("sonidosVolumen", "Volumen de sonidos", "Es el volumen de los clics al navegar por AIO. No cambia la música ni las películas.", p.sonidosVolumen, paso = 5) { p.sonidosVolumen = it },
             boton("misSonidos", "Mis sonidos", "Con archivos llamados mover, elegir y atras (.wav u .ogg) en $carpetaSonidos cambian los sonidos de AIO.", "Abrir carpeta", hacer = alAbrirSonidos),
-            uno("transiciones", "Transiciones entre páginas", "Cómo pasa AIO de una pantalla a otra.", Transiciones.entries, p.transiciones, { it.titulo }) { p.transiciones = it },
+            uno("transiciones", "Animaciones", "La entrada de la página de un juego, sus paneles y las chispas de Favorito.", Transiciones.entries, p.transiciones, { it.titulo }) { p.transiciones = it },
             si("reducir", "Reducir animaciones sin cargador", "Ahorra batería y procesador cuando la PC no está cargando.", p.reducirSinCargador) { p.reducirSinCargador = it },
         ),
     ),
@@ -127,27 +124,6 @@ internal fun VistaVolumen(v: Int) {
         }
     }
 }
-
-/** Si los avisos salen abajo, cuánto duran y de qué se avisa. */
-fun apartadoNotificaciones(a: AjustesAvisos, alCambiar: () -> Unit = {}) = ContenidoPagina(
-    listOf(
-        grupo(
-            "Avisos",
-            si("emergentes", "Avisos en pantalla", "Salen abajo a la izquierda mientras usas AIO. Apagado, solo se guardan en Notificaciones.", a.emergentes) { a.emergentes = it; alCambiar() },
-            uno("duracion", "Cuánto duran los avisos", "Después se quedan en Notificaciones.", DuracionesAviso, a.duracion, { "$it s" }) { a.duracion = it; alCambiar() },
-            nota = "Los avisos de esta sesión quedan en Notificaciones del menú lateral; ahí se vacían con X.",
-        ),
-        com.aio.cine.GrupoCineAjustes(
-            "De qué te avisa AIO",
-            CategoriaAviso.entries.map { c ->
-                si("cat:${c.name}", "Avisos de ${c.titulo.replaceFirstChar(Char::lowercase)}", c.explicacion, c !in a.apagadas) { si ->
-                    a.apagadas = if (si) a.apagadas - c else a.apagadas + c
-                    alCambiar()
-                }
-            },
-        ),
-    ),
-)
 
 /** Lo que muestra Video de inicio. */
 class DatosVideoInicio(
@@ -188,15 +164,16 @@ fun apartadoVideoInicio(d: DatosVideoInicio, a: AccionesVideoInicio = AccionesVi
                     } + " Para saltarlo, mantén A o Enter 1 segundo.",
                     d.activo, cambiar = a.alCambiarActivo,
                 ),
-                if (d.videos.isNotEmpty()) com.aio.cine.FilaOpciones(
+                // apagado, lo demás no hace falta
+                if (d.activo && d.videos.isNotEmpty()) com.aio.cine.FilaOpciones(
                     "videoElegido", "Video elegido", "Tus videos están en ${d.carpeta}.", d.videos.map { it.archivo.nameWithoutExtension }, elegido,
                     detalles = d.videos.map { if (it.duracionMs > 0) VideosInicio.duracionTexto(it.duracionMs) else "" },
                 ) { a.alElegir(d.videos[it]) } else null,
-                boton("videoSubir", "Subir mi video", "Se copia a ${d.carpeta}. Acepta .webm y .mp4.", "Elegir…", hacer = a.alSubir),
-                if (d.videos.isNotEmpty() && d.hayLibmpv) boton("videoProbar", "Probar el video", "Lo reproduce ahora, como al abrir AIO.", "Probar", hacer = a.alProbar) else null,
-                si("videoAleatorio", "Un video distinto cada vez", "Elige al azar entre tus videos.", d.aleatorio, cambiar = a.alCambiarAleatorio),
-                FilaBarra("videoVolumen", "Volumen del video de inicio", "Solo el del video al abrir AIO.", d.volumen, paso = 5, cambiar = a.alCambiarVolumen),
-                si("videoMensaje", "Mensaje de bienvenida", "Aparece arriba a la derecha a mitad del video.", d.mensaje, cambiar = a.alCambiarMensaje),
+                if (d.activo) boton("videoSubir", "Subir mi video", "Se copia a ${d.carpeta}. Acepta .webm y .mp4.", "Elegir…", hacer = a.alSubir) else null,
+                if (d.activo && d.videos.isNotEmpty() && d.hayLibmpv) boton("videoProbar", "Probar el video", "Lo reproduce ahora, como al abrir AIO.", "Probar", hacer = a.alProbar) else null,
+                if (d.activo && d.videos.size > 1) si("videoAleatorio", "Un video distinto cada vez", "Elige al azar entre tus videos.", d.aleatorio, cambiar = a.alCambiarAleatorio) else null,
+                FilaBarra("videoVolumen", "Volumen del video de inicio", "Solo el del video al abrir AIO.", d.volumen, paso = 5, cambiar = a.alCambiarVolumen).takeIf { d.activo },
+                si("videoMensaje", "Mensaje de bienvenida", "Aparece arriba a la derecha a mitad del video.", d.mensaje, cambiar = a.alCambiarMensaje).takeIf { d.activo },
             ),
         ),
         vistas = buildMap {

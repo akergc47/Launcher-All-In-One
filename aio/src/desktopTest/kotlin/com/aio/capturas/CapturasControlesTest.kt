@@ -17,7 +17,6 @@ import com.aio.asistente.DatosControl
 import com.aio.asistente.PrimerInicioControl
 import com.aio.configuracion.DatosControles
 import com.aio.configuracion.apartadoControl
-import com.aio.configuracion.apartadoPuntero
 import com.aio.configuracion.apartadoTeclado
 import com.aio.configuracion.PaginaAjustes
 import com.aio.entrada.AjustesControles
@@ -94,7 +93,6 @@ class CapturasControlesTest {
 
     @Test fun tecladoYPuntero() {
         capturar("App_AjustesTeclado", 1440, 810) { MarcoEn(PaginaAjustes.Teclado, apartadoTeclado(AjustesControles())) }
-        capturar("App_AjustesPuntero", 1440, 810) { MarcoEn(PaginaAjustes.Puntero, apartadoPuntero(AjustesControles())) }
     }
 
     private class CampoMuestra(var t: String) : ObjetivoTexto {

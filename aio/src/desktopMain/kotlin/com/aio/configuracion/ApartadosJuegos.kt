@@ -20,9 +20,9 @@ import com.aio.juegos.OrdenBiblioteca
 import com.aio.juegos.PreferenciasJuegos
 import com.aio.juegos.TamanoPortadas
 
-/* Juegos: biblioteca y portadas, tiendas, mientras juegas y horas y calificaciones (las fuentes, en ApartadoFuentes.kt). */
+/* Juegos: biblioteca, tiendas y mientras juegas (las fuentes, en ApartadoFuentes.kt). */
 
-/** Tamaño de las portadas, cómo abre la Biblioteca, qué llevan las portadas y las animaciones. [animacionInicio]: el nombre de la elegida. */
+/** Cómo abre la Biblioteca, qué llevan las portadas y de dónde salen las horas y las calificaciones. [animacionInicio]: el nombre de la elegida. */
 fun apartadoBiblioteca(p: PreferenciasJuegos, animacionInicio: String = "", alAnimacionInicio: () -> Unit = {}) = ContenidoPagina(
     listOf(
         grupo(
@@ -34,18 +34,18 @@ fun apartadoBiblioteca(p: PreferenciasJuegos, animacionInicio: String = "", alAn
         ),
         grupo(
             "Portadas",
-            si("animadas", "Descargar portadas animadas", "WebP animado ligero (≈ 1–3 MB), sin pixeles.", p.portadasAnimadas) { p.portadasAnimadas = it },
-            si("animadasFicha", "Portada animada al iniciar un juego", "También se mueve en la animación que sale al darle Jugar.", p.animadasEnFicha) { p.animadasEnFicha = it },
+            si("animadas", "Portadas animadas", "Se descargan ligeras (≈ 1–3 MB) y también se mueven al darle Jugar.", p.portadasAnimadas) { p.portadasAnimadas = it },
             si("iconoTienda", "Ícono de la tienda en la portada", "Arriba a la derecha de cada portada.", p.iconoTienda) { p.iconoTienda = it },
             si("amigos", "Amigos que tienen el juego", "Sus fotos de perfil en la esquina inferior derecha de cada portada.", p.amigosEnPortada) { p.amigosEnPortada = it },
-            si("formatos", "Bajar todos los formatos de portada", "Vertical, horizontal, cuadrada, fondo, logo e ícono: así se ven bien en cualquier pantalla.", p.todosLosFormatos) { p.todosLosFormatos = it },
-            si("buscarPortadas", "Buscar portadas que falten", "Para juegos y apps agregados a mano.", p.buscarPortadas) { p.buscarPortadas = it },
+            boton("animacionInicio", "Animación al iniciar un juego", "Se ve al darle Jugar, con su sonido. Se abre la página para verlas y elegir.", animacionInicio.ifEmpty { "Elegir…" }, hacer = alAnimacionInicio),
         ),
         grupo(
-            "Animaciones",
-            si("portadaAbrir", "Entrada al abrir un juego", "La página del juego aparece con una entrada suave.", p.portadaAlAbrir) { p.portadaAlAbrir = it },
-            si("favorito", "Chispas al marcar favorito", "Un corazón con chispas.", p.favoritoChispas) { p.favoritoChispas = it },
-            boton("animacionInicio", "Animación al iniciar un juego", "Se ve al darle Jugar, con su sonido. Se abre la página para verlas y elegir.", animacionInicio.ifEmpty { "Elegir…" }, hacer = alAnimacionInicio),
+            "Horas y calificaciones",
+            uno("horas", "De dónde salen las horas jugadas", "Toma las horas de Steam, GOG y Epic; suma las de AIO.", HorasJugadas.entries, p.horas, { it.titulo }) { p.horas = it },
+            si("contarHoras", "Contar horas al jugar desde AIO", "Cada sesión se guarda para Estadísticas.", p.contarHoras) { p.contarHoras = it },
+            si("calificaciones", "Buscar calificaciones y cuánto dura", "Reseñas de Steam, estrellas de GOG y duración de HowLongToBeat, poco a poco. La crítica (OpenCritic) usa su clave gratis, en Cuentas.", p.calificacionesComunidad || p.cuantoDura) {
+                p.calificacionesComunidad = it; p.cuantoDura = it
+            },
         ),
     ),
     vistas = mapOf("tamano" to { i -> VistaTamanos(i ?: p.tamano.ordinal) }),
@@ -66,18 +66,14 @@ data class InfoTienda(val origen: String, val tienda: Tienda, val nombre: String
 /** Qué tiendas se buscan y se ven, y cuándo buscar. [busqueda]: «Buscando en Steam…» mientras busca. */
 fun apartadoTiendas(p: PreferenciasJuegos, tiendas: List<InfoTienda>, busqueda: String?, alBuscarAhora: () -> Unit = {}) = ContenidoPagina(
     listOf(
-        GrupoCineAjustes(
-            "Tiendas que se buscan",
-            tiendas.map { t ->
-                val cuantos = if (t.instalada || t.juegos > 0) "${t.juegos} ${if (t.juegos == 1) "juego" else "juegos"}" else "No instalada"
-                si("tienda:${t.origen}", t.nombre, listOf(cuantos, t.explicacion).filter { it.isNotEmpty() }.joinToString(" · "), t.origen !in p.tiendasApagadas) { on ->
-                    p.tiendasApagadas = if (on) p.tiendasApagadas - t.origen else p.tiendasApagadas + t.origen
-                }
-            },
-            "Una tienda apagada no se busca y sus juegos no salen en la Biblioteca ni en el Inicio; sus horas se guardan.",
-        ),
         grupo(
-            "Búsqueda de juegos",
+            "Tiendas",
+            com.aio.cine.FilaVarias(
+                "tiendas", "Tiendas que se buscan", "Una tienda apagada no se busca y sus juegos no salen en la Biblioteca ni en el Inicio; sus horas se guardan.",
+                tiendas.map { t -> "${t.nombre} · " + if (t.instalada || t.juegos > 0) "${t.juegos} ${if (t.juegos == 1) "juego" else "juegos"}" else "No instalada" },
+                tiendas.indices.filter { tiendas[it].origen !in p.tiendasApagadas }.toSet(),
+                tiendas.count { it.origen !in p.tiendasApagadas }.let { n -> if (n == tiendas.size) "Todas" else "$n de ${tiendas.size}" },
+            ) { i, on -> tiendas[i].origen.let { o -> p.tiendasApagadas = if (on) p.tiendasApagadas - o else p.tiendasApagadas + o } },
             si("buscarAlIniciar", "Buscar juegos nuevos al abrir AIO", "Unos segundos después de abrir AIO.", p.buscarAlIniciar) { p.buscarAlIniciar = it },
             si("appsComoJuegos", "Agregar mis apps como juegos", "Programas instalados que parecen juegos y no son de una tienda.", p.appsComoJuegos) { p.appsComoJuegos = it },
             boton("buscarAhora", "Buscar juegos ahora", busqueda ?: "En todas las tiendas encendidas.", if (busqueda != null) "Buscando…" else "Buscar") { if (busqueda == null) alBuscarAhora() },
@@ -97,7 +93,7 @@ class AccionesAlJugar(
     val alCambiarPrioridad: (Boolean) -> Unit = {},
 )
 
-/** La fila del atajo de Lossless Scaling (la misma preferencia la usan Juegos y Cine). */
+/** El atajo de Lossless Scaling: el mismo para los juegos y para Cine. */
 internal fun filaAtajoLossless(clave: String, titulo: String, atajo: String, capturando: Boolean, alCambiar: () -> Unit): FilaBoton = boton(
     clave, titulo,
     if (capturando) "Presiona la combinación en el teclado. Esc cancela y Retroceso vuelve a Ctrl+Alt+S."
@@ -125,20 +121,6 @@ fun apartadoAlJugar(
             filaAtajoLossless("atajoLossless", "Atajo de Lossless Scaling", atajo, capturando, a.alCambiarAtajo),
             boton("rutaLossless", "Ruta de Lossless Scaling", if (p.rutaLossless.isBlank()) deteccion else "${p.rutaLossless} · $deteccion", "Buscar…", hacer = a.alBuscarLossless),
             if (p.rutaLossless.isNotBlank()) boton("quitarRutaLossless", "Detectar Lossless Scaling solo", "Olvida la ruta de arriba y lo busca solo.", "Quitar ruta", hacer = a.alQuitarRutaLossless) else null,
-        ),
-    ),
-)
-
-/** De dónde salen las horas jugadas, si AIO cuenta las suyas y de dónde salen las calificaciones y la duración. */
-fun apartadoHoras(p: PreferenciasJuegos) = ContenidoPagina(
-    listOf(
-        grupo(
-            "Horas y calificaciones",
-            uno("horas", "De dónde salen las horas jugadas", "Toma las horas de Steam, GOG y Epic; suma las de AIO.", HorasJugadas.entries, p.horas, { it.titulo }) { p.horas = it },
-            si("contarHoras", "Contar horas al jugar desde AIO", "Cada sesión se guarda para Estadísticas.", p.contarHoras) { p.contarHoras = it },
-            si("calificaciones", "Calificaciones de la comunidad", "Reseñas de Steam y estrellas de GOG, poco a poco.", p.calificacionesComunidad) { p.calificacionesComunidad = it },
-            si("cuantoDura", "Cuánto dura cada juego", "Historia, extras y 100 % (HowLongToBeat).", p.cuantoDura) { p.cuantoDura = it },
-            nota = "La calificación de la crítica (OpenCritic) sale en cada juego si pones su clave gratis en Cuentas.",
         ),
     ),
 )

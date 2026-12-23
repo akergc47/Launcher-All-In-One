@@ -92,12 +92,11 @@ fun AppAio(
     /** Por donde llegan los botones (las pruebas mandan los del control por aquí). */
     despachador: Despachador = remember { Despachador() },
     /** Los avisos de AIO (las pruebas dan el suyo para leer lo que salió). */
-    avisos: com.aio.avisos.ServicioAvisos = remember { com.aio.avisos.ServicioAvisos(estado.avisos, alFrente = { !estado.persistir || com.aio.menus.PrimerPlano.esDeAio() }) },
+    avisos: com.aio.avisos.ServicioAvisos = remember { com.aio.avisos.ServicioAvisos() },
 ) {
     val alcance = rememberCoroutineScope()
     // Energía del menú lateral (en las pruebas, nada)
     val sistemaMenu: com.aio.menus.SistemaMenu = remember { if (estado.persistir) com.aio.menus.SistemaWindows else com.aio.menus.SinSistema }
-    // avisos de toda AIO (salen abajo solo si AIO está al frente; si no, quedan en el centro)
     val foco = remember { FocusRequester() }
     // los controles (XInput, DualSense, Joy-Con), el puntero con la palanca, los botones cambiados y el teclado en pantalla
     val conjunto = rememberControlesYTeclado(estado, despachador, alcance, foco)
@@ -182,7 +181,6 @@ fun AppAio(
             com.aio.cine.ServiciosCine(
                 atajoLossless = { motores.preferencias.atajoLossless },
                 losslessAlEmpezar = { motores.preferencias.losslessCineAlEmpezar },
-                losslessFactor = { if (motores.preferencias.losslessCineTriple) 3 else 2 },
                 vistaPrevia = { estado.generales.cineVistaPrevia },
                 ponerVistaPrevia = { estado.generales.cineVistaPrevia = it; estado.guardar() },
                 avisoEstreno = { estado.generales.cineAvisoEstreno },
@@ -259,7 +257,8 @@ fun AppAio(
         despachador.paraAio = { !estado.persistir || com.aio.menus.PrimerPlano.esDeAio() }
         onDispose { despachador.paraAio = { true } }
     }
-    AvisosDeAio(avisos, estado, motores, despachador.hayControl)
+    AvisosDeAio(avisos, motores, despachador.hayControl)
+    val actualizador = rememberActualizador(estado, avisos, motores)
     // primer inicio y video de inicio: el asistente sale la primera vez; después, el video si está encendido
     var reproduccion by remember { mutableStateOf<ReproduccionVideo?>(null) }
     fun reproducirVideo(archivo: java.io.File) {
@@ -285,7 +284,7 @@ fun AppAio(
     DevolverTecladoAlSalirDelVideo(estado, viendo)
     BoxWithConstraints(
         Modifier.fillMaxSize().background(AioColores.Fondo)
-            .avisarSiUsaTecladoORaton(despachador)
+            .avisarSiUsaTecladoORaton(despachador, teclado)
             .tecladoDeAio(despachador, foco, teclado, cedido = viendo),
     ) {
         // AIO se dibuja a 1440 × 810 dp y se escala a los píxeles reales de la ventana (sea cual sea el escalado de Windows)
@@ -299,6 +298,8 @@ fun AppAio(
             LocalDespachador provides despachador,
             LocalFocoRaiz provides foco,
             com.aio.avisos.LocalAvisos provides avisos,
+            com.aio.actualizar.LocalActualizador provides actualizador,
+            LocalCerrarAio provides cerrarParaActualizar(alCerrarAio),
             // las filas de pistas pegadas a la izquierda dejan lugar al acceso al menú lateral
             com.aio.shell.LocalReservaMenu provides com.aio.shell.ReservaAccesoMenu,
             com.aio.entrada.LocalControlesAio provides control,
@@ -353,9 +354,7 @@ fun AppAio(
                     // el mini reproductor de Música: arriba a la derecha de toda la app (asomado, o desplegado con L3 o M)
                     if (musica != null) MiniDeToda(estado, musica, estadoMusica, estadoCine, juegos, despachador, control, reglas)
                     BarraVolumen(volumen, estadoMusica, Modifier.align(Alignment.TopEnd))
-                    // encima de todo: los avisos, el centro de notificaciones, el acceso al menú lateral y el menú lateral
-                    PilaAvisosViva(estado, avisos)
-                    if (estado.centroAvisos) CentroAvisosVivo(estado, juegos, avisos)
+                    // encima de todo: el acceso al menú lateral y el menú lateral (con las notificaciones)
                     // el acceso de abajo a la izquierda (no sobre una película a pantalla completa ni sobre la animación de un juego)
                     val viendoCine = estado.encima == Encima.Nada && estado.seccion == Seccion.Cine && estadoCine.arriba is com.aio.cine.PantallaCine.Reproductor
                     if (!estado.menuPrincipal && !viendoCine && juegos.iniciandoConStart == null) {
@@ -481,7 +480,7 @@ private fun SeccionActual(
         Seccion.Musica -> if (musica != null) com.aio.musica.SeccionMusica(
             musica, estadoMusica,
             alSalir = { estado.abrirMenuLateral() },
-            alAbrirAjustes = { estado.abrirConfiguracion(com.aio.configuracion.PaginaAjustes.MusicaAspecto) },
+            alAbrirAjustes = { estado.abrirConfiguracion(com.aio.configuracion.PaginaAjustes.MusicaReproduccion) },
         ) else Pendiente("Música no está disponible en esta compilación.")
     }
 }

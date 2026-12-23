@@ -9,6 +9,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.TextRange
@@ -16,7 +19,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 
 /**
  * Lo que un campo de texto de AIO necesita para trabajar con el teclado en pantalla: su valor con el cursor (para
- * pasárselo a BasicTextField), el [modificador] que abre el teclado al recibir el foco con el control, y lo que le hace
+ * pasárselo a BasicTextField), el [modificador] que abre el teclado al recibir el foco con el control o al tocarlo con el dedo, y lo que le hace
  * el teclado ([ObjetivoTexto]). El teclado físico no cambia: el campo sigue siendo un BasicTextField normal.
  */
 class CampoTeclado internal constructor() : ObjetivoTexto {
@@ -42,11 +45,23 @@ class CampoTeclado internal constructor() : ObjetivoTexto {
         if (v.text != valor) cambiar(v.text)
     }
 
-    /** Se pone en el BasicTextField: abre el teclado cuando el campo recibe el foco con el control. */
+    /** Se pone en el BasicTextField: abre el teclado cuando el campo recibe el foco con el control o se toca con el dedo. */
     val modificador: Modifier
         get() = Modifier
             .onFocusChanged { if (it.isFocused) teclado?.alEnfocar(this) }
             .onGloballyPositioned { zonaAhora = it.boundsInWindow() }
+            .pointerInput(this) {
+                awaitPointerEventScope {
+                    // al levantar el dedo en el campo (no al arrastrar la lista de atrás)
+                    var abajo: androidx.compose.ui.geometry.Offset? = null
+                    while (true) {
+                        val ev = awaitPointerEvent(PointerEventPass.Initial)
+                        val donde = ev.changes.firstOrNull()?.position ?: continue
+                        if (ev.type == PointerEventType.Press) abajo = donde
+                        if (ev.type == PointerEventType.Release) { if (abajo?.let { (it - donde).getDistance() < viewConfiguration.touchSlop } == true) teclado?.alTocarCampo(this@CampoTeclado); abajo = null }
+                    }
+                }
+            }
 
     override val texto get() = valor
     override val cursor get() = seleccion.end.coerceIn(0, valor.length)

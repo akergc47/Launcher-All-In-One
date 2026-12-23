@@ -131,25 +131,21 @@ private fun apartadoVivo(
         PaginaAjustes.Sonidos -> com.aio.configuracion.apartadoSonidos(preferencias, motores.carpetaSonidos.toString()) {
             runCatching { java.awt.Desktop.getDesktop().open(motores.carpetaSonidos.toFile()) }
         }
-        PaginaAjustes.Notificaciones -> com.aio.configuracion.apartadoNotificaciones(estado.avisos) { estado.guardar() }
-        PaginaAjustes.Efecto -> com.aio.configuracion.apartadoEfecto(estado.apariencia) { estado.apariencia = it; estado.guardar() }
         PaginaAjustes.VideoInicio -> videoInicioVivo(estado, estado.ajustes.visto(p), rutaLibmpv, probarVideo)
         PaginaAjustes.Control -> controlVivo(estado, cine?.admiteImagenEnImagen == true)
         PaginaAjustes.Teclado -> tecladoVivo(estado)
-        PaginaAjustes.Puntero -> punteroVivo(estado)
         PaginaAjustes.Biblioteca -> com.aio.configuracion.apartadoBiblioteca(
             preferencias, com.aio.juegos.AnimacionesInicio.first { it.n == preferencias.animacionInicio }.nombre,
         ) { estado.encima = Encima.AnimacionInicio }
         PaginaAjustes.Tiendas -> tiendasVivas(motores)
         PaginaAjustes.Fuentes -> fuentesVivas(estado, motores)
         PaginaAjustes.AlJugar -> alJugarVivo(estado, motores)
-        PaginaAjustes.Horas -> com.aio.configuracion.apartadoHoras(preferencias)
         PaginaAjustes.Claves -> com.aio.configuracion.clavesVivas(usosDeClaves(cine), abrirEnlace) { cine?.ponerClaves(clavesDeCine()) }
+        PaginaAjustes.Actualizaciones -> actualizacionesVivas(estado)
         PaginaAjustes.InicioWindows -> inicioConWindowsVivo()
         PaginaAjustes.Carpetas -> carpetasVivas(estado, motores, musica)
         PaginaAjustes.Respaldo -> respaldoVivo(estado)
-        PaginaAjustes.MusicaAspecto, PaginaAjustes.MusicaReproduccion, PaginaAjustes.MusicaDescargas, PaginaAjustes.MusicaLetras,
-        PaginaAjustes.MusicaPc, PaginaAjustes.MusicaCuenta, PaginaAjustes.MusicaMini,
+        PaginaAjustes.MusicaReproduccion, PaginaAjustes.MusicaDescargas, PaginaAjustes.MusicaLetras, PaginaAjustes.MusicaPc,
         -> ContenidoPagina(emptyList()) // los pone PublicarMusica
     }
 }
@@ -185,15 +181,13 @@ private fun alJugarVivo(estado: EstadoAio, motores: MotoresJuegos): ContenidoPag
     )
 }
 
-/** Cine › 60 FPS: el atajo, el video de prueba y Lossless Scaling. */
+/** Cine › 60 FPS: cuándo se enciende, el video de prueba y Lossless Scaling. */
 @Composable
 private fun sesentaFpsVivo(estado: EstadoAio, motores: MotoresJuegos, cine: com.aio.cine.MotorCine, estadoCine: com.aio.cine.EstadoCine): ContenidoPagina {
     val alcance = rememberCoroutineScope()
-    val (capturando, capturar) = capturaDeAtajo(motores)
     return com.aio.configuracion.apartadoSesentaFps(
-        motores.preferencias, textoAtajo(motores.preferencias.atajoLossless), capturando,
+        motores.preferencias,
         com.aio.configuracion.AccionesSesentaFps(
-            alCambiarAtajo = capturar,
             alProbar = {
                 val clave = cine.videoDePrueba()
                 if (clave == null) estadoCine.aviso = "No se pudo abrir el video de prueba."
@@ -307,7 +301,7 @@ private fun elegirLossless(actual: String): String? = runCatching {
     java.io.File(d.directory, f).absolutePath
 }.getOrNull()
 /**
- * Carpetas y espacio con lo de verdad: cambiar la carpeta principal (como en el asistente: crea Juegos, Música y
+ * Almacenamiento con lo de verdad: cambiar la carpeta principal (como en el asistente: crea Juegos, Música y
  * Respaldos y muda la música), abrir cada carpeta, el límite de la caché y liberar espacio.
  */
 @Composable
@@ -333,7 +327,7 @@ private fun carpetasVivas(estado: EstadoAio, motores: MotoresJuegos, musica: com
     val limite = motores.ajustes.coverCacheMb
     val cache by produceState("…", version, visto) {
         if (!visto) return@produceState
-        value = withContext(Dispatchers.IO) { "${megasOGigas(motores.tamanoImagenes())} de ${megasOGigas(limite * 1_048_576L)}" }
+        value = withContext(Dispatchers.IO) { megasOGigas(motores.tamanoImagenes()) }
     }
     return com.aio.configuracion.apartadoCarpetas(
         rutas.mapIndexed { i, (t, e, r) -> com.aio.configuracion.CarpetaAio(t, e, r.toString(), tamanos[i]) },
@@ -347,11 +341,12 @@ private fun carpetasVivas(estado: EstadoAio, motores: MotoresJuegos, musica: com
                 withContext(Dispatchers.Main) { version++ }
             }
         },
-        alLiberar = {
+        alBorrar = {
             if (!liberando) {
                 liberando = true
                 alcance.launch(Dispatchers.IO) {
                     motores.recortarImagenes(0L)
+                    com.aio.ui.olvidarImagenes()
                     withContext(Dispatchers.Main) { liberando = false; version++ }
                 }
             }
@@ -372,3 +367,40 @@ private fun carpetasVivas(estado: EstadoAio, motores: MotoresJuegos, musica: com
     )
 }
 
+/** Sistema › Actualizaciones. */
+@Composable
+private fun actualizacionesVivas(estado: EstadoAio): ContenidoPagina {
+    val a = com.aio.actualizar.LocalActualizador.current
+    val cerrar = LocalCerrarAio.current
+    val version = (a?.version ?: com.aio.actualizar.VersionAio.esta).texto
+    if (a == null) return com.aio.configuracion.apartadoActualizaciones(com.aio.actualizar.EstadoActualizacion.NoDisponible("No está disponible en esta compilación."), version, emptyList(), false)
+    return com.aio.configuracion.apartadoActualizaciones(
+        a.estado, version, a.nueva?.notas.orEmpty(), estado.generales.actualizarSola,
+        alBuscar = { a.buscar() }, alDescargar = a::descargar, alCancelar = a::cancelar, alReiniciar = { a.reiniciar(cerrar) },
+        alCambiarSola = { estado.generales.actualizarSola = it; estado.guardar() },
+    )
+}
+
+/** Cierra AIO (para actualizarla). Si algo la detiene, termina a los 6 s: lo que la actualiza está esperando. */
+internal val LocalCerrarAio = androidx.compose.runtime.staticCompositionLocalOf<() -> Unit> { {} }
+
+internal fun cerrarParaActualizar(cerrar: (() -> Unit)?): () -> Unit = {
+    kotlin.concurrent.thread(isDaemon = true, name = "cerrar-aio") { Thread.sleep(6_000); Runtime.getRuntime().halt(0) }
+    cerrar?.invoke()
+}
+
+/** El actualizador de la app: busca al abrir si está encendido y avisa en las notificaciones. */
+@Composable
+internal fun rememberActualizador(estado: EstadoAio, avisos: com.aio.avisos.ServicioAvisos, motores: MotoresJuegos): com.aio.actualizar.Actualizador {
+    val alcance = rememberCoroutineScope()
+    val a = remember {
+        estado.actualizadorDePrueba ?: com.aio.actualizar.Actualizador(
+            alcance, if (estado.persistir) com.aio.datos.Rutas.archivo("actualizacion") else java.io.File("no-existe"), { estado.generales.actualizarSola },
+            instalacion = if (estado.persistir) com.aio.actualizar.Instalacion.deEstaPc() else com.aio.actualizar.Instalacion.NoSePuede,
+            avisar = { t, d -> alcance.launch { avisos.mandar(t, d, com.aio.avisos.IconoAviso.Descarga, abrir = com.aio.avisos.DestinoAviso.Actualizaciones) } },
+            ocupado = { motores.biblioteca.abiertos.isNotEmpty() },
+        )
+    }
+    LaunchedEffect(a) { if (estado.persistir) a.iniciar() }
+    return a
+}

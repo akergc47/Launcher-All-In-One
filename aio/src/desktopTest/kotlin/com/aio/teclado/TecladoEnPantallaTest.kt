@@ -19,7 +19,7 @@ class TecladoEnPantallaTest {
 
     @Test fun seAbreSoloConControlYSiEstaEncendido() {
         var control = true; var solo = true
-        val k = EstadoTeclado(abrirSolo = { solo }, conControl = { control })
+        val k = EstadoTeclado(abrirSolo = { solo }, sinTecladoFisico = { control })
         val f = Campo()
         control = false
         k.alEnfocar(f); assertFalse(k.abierto, "con el teclado físico o el ratón no se abre")

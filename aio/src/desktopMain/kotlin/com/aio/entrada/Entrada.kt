@@ -133,6 +133,7 @@ class Despachador(reloj: () -> Long = System::currentTimeMillis) {
             return false
         }
         aparato = e.aparato
+        if (e.aparato == Aparato.Control) conDedo = false
         if (!mantenedor.suspendido) volumen.evento(e) { repartir(it) }?.let { return it }
         return repartir(e)
     }
@@ -148,13 +149,24 @@ class Despachador(reloj: () -> Long = System::currentTimeMillis) {
     }
 
     /** Se usó una tecla cualquiera: los botones que se muestran pasan a ser los del teclado. */
-    fun usoTecladoORaton() { aparato = Aparato.Teclado }
+    fun usoTecladoORaton() { aparato = Aparato.Teclado; conDedo = false; teclasFisicas++ }
+
+    /** Lo último que se usó fue un dedo en la pantalla (no hay teclado a la mano: al tocar un campo se abre el de AIO). */
+    var conDedo = false
+        private set
+
+    /** Cuántas teclas de un teclado de verdad van: al escribir con él, el teclado en pantalla se quita. */
+    var teclasFisicas by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
+
+    /** Un toque en la pantalla. Los botones que se muestran no cambian: en una consola portátil el control sigue en las manos. */
+    fun dedo() { conDedo = true }
 
     /** Hasta cuándo un clic del ratón es del puntero de la palanca (no del ratón de verdad). */
     @Volatile var ratonPropioHasta = 0L
 
     /** Un clic o la rueda del ratón de verdad (los del puntero de la palanca no cuentan). */
-    fun raton() { if (System.currentTimeMillis() > ratonPropioHasta) aparato = Aparato.Teclado }
+    fun raton() { if (System.currentTimeMillis() > ratonPropioHasta) { aparato = Aparato.Teclado; conDedo = false } }
 
     /** El botón que hace [ev] (null: ninguno). */
     private fun botonDe(ev: KeyEvent): Boton? {

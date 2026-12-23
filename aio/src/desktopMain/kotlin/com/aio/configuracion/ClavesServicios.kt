@@ -193,7 +193,7 @@ fun apartadoClaves(claves: Map<ServicioClave, Clave>, mostrar: Boolean, a: Accio
         val todas = if (n == 0) listOf(boton("probarTodas", "Probar todas las claves", "Revisa con cada servicio si tus claves funcionan.", "Probar", claves.values.any { it.valor.isNotBlank() }, hacer = a.alProbarTodas)) else emptyList()
         GrupoCineAjustes(
             g.nombre, todas + filas,
-            "Todas son gratis. Se guardan solo en esta PC, nunca se suben ni se comparten. Trakt no usa clave: se conecta con un código en Cine › Seguimiento.",
+            "Todas son gratis. Se guardan solo en esta PC, nunca se suben ni se comparten. Trakt no usa clave: se conecta con un código en Cine › Servicios conectados.",
         )
     },
 )

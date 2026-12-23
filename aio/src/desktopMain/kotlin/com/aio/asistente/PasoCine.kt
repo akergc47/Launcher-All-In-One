@@ -27,7 +27,7 @@ import com.aio.ui.Texto
 import com.aio.ui.tarjeta
 import com.aio.ui.texto
 
-/** Las filas del paso «Cine»: las mismas de Configuración › Cine › Fuentes. */
+/** Las filas del paso «Cine»: las mismas de Configuración › Cine › Al reproducir. */
 internal fun filasDeCine(e: EleccionCine, cambiar: (EleccionCine) -> Unit): List<FilaCineAjuste> {
     fun idioma(clave: String, titulo: String, explicacion: String, actual: String, activa: Boolean = true, poner: (String) -> EleccionCine): FilaOpciones {
         val lista = if (actual in e.idiomas) e.idiomas else e.idiomas + actual

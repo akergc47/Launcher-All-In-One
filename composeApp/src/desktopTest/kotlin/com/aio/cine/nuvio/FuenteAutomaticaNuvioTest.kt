@@ -68,22 +68,30 @@ class FuenteAutomaticaNuvioTest {
 class AjustesFuenteTest {
     @Test fun lasPaginasSeArmanYOfrecenSoloTusIdiomas() {
         val servicios = com.aio.cine.ServiciosCine()
-        val ajustes = AjustesCineNuvio({ error("no se usa") }) { servicios }
-        val paginas = listOf(com.aio.cine.PaginaCine.Fuentes, com.aio.cine.PaginaCine.Audio, com.aio.cine.PaginaCine.Subtitulos)
+        val muestra = com.aio.datos.MotorCineMuestra()
+        val ajustes = AjustesCineNuvio({ muestra }) { servicios }
+        val paginas = com.aio.cine.PaginaCine.entries
         val filas = HashMap<com.aio.cine.PaginaCine, List<com.aio.cine.FilaCineAjuste>>()
         val escena = androidx.compose.ui.ImageComposeScene(10, 10) { for (p in paginas) filas[p] = ajustes.pagina(p).flatMap { it.filas } }
+        val modo = com.nuvio.app.features.player.PlayerSettingsRepository
+        val modoAntes = modo.uiState.value.streamAutoPlayMode
         try {
+            modo.setStreamAutoPlayMode(com.nuvio.app.features.streams.StreamAutoPlayMode.MANUAL)
             escena.render(0)
             for ((p, f) in filas) assertEquals(f.size, f.map { it.clave }.toSet().size, "claves repetidas en $p")
             fun opciones(p: com.aio.cine.PaginaCine, k: String) = (filas.getValue(p).first { it.clave == k } as com.aio.cine.FilaOpciones)
-            val audio = opciones(com.aio.cine.PaginaCine.Audio, "audio1").opciones
+            val audio = opciones(com.aio.cine.PaginaCine.Idiomas, "audio1").opciones
             assertTrue("Español latino" in audio && "Albanés" !in audio, "$audio")
+            // la calidad solo se ofrece con la fuente automática
+            assertTrue(filas.getValue(com.aio.cine.PaginaCine.Fuentes).none { it.clave == "calidad" })
+            modo.setStreamAutoPlayMode(com.nuvio.app.features.streams.StreamAutoPlayMode.BEST_MATCH)
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); escena.render(1_000_000); escena.render(2_000_000)
             opciones(com.aio.cine.PaginaCine.Fuentes, "calidad").elegir(1)
             assertEquals(CalidadFuente.CuatroK, servicios.preferenciasReproductor.datos.calidadFuente)
             servicios.preferenciasReproductor.cambiar { it.copy(todosLosIdiomas = true) }
             androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); escena.render(16_000_000); escena.render(32_000_000)
-            assertTrue("Albanés" in opciones(com.aio.cine.PaginaCine.Audio, "audio1").opciones)
+            assertTrue("Albanés" in opciones(com.aio.cine.PaginaCine.Idiomas, "audio1").opciones)
             assertEquals("4K", opciones(com.aio.cine.PaginaCine.Fuentes, "calidad").let { it.opciones[it.elegida] })
-        } finally { escena.close() }
+        } finally { modo.setStreamAutoPlayMode(modoAntes); escena.close() }
     }
 }

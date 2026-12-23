@@ -27,7 +27,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aio.cine.FilaBarra
 import com.aio.cine.FilaDato
-import com.aio.cine.FilaMando
 import com.aio.cine.FilaMarca
 import com.aio.cine.FilaPanel
 import com.aio.cine.GrupoCineAjustes
@@ -65,26 +64,21 @@ fun apartadosMusica(motor: MotorMusica): Map<PaginaAjustes, ContenidoPagina> {
     fun cambiar(f: (AjustesMusica) -> AjustesMusica) = motor.cambiarAjustes(f)
     val salidas = listOf(SalidaAudio("auto", "La de Windows")) + v.salidas.filter { it.id != "auto" }
     return mapOf(
-        PaginaAjustes.MusicaAspecto to ContenidoPagina(
+        PaginaAjustes.MusicaReproduccion to ContenidoPagina(
             listOf(
                 grupo(
-                    "Aspecto",
+                    "Aspecto y sonido",
                     uno(
                         "estilo", "Estilo de Música", "Los dos tienen lo mismo (tu biblioteca, buscar, cola, letras y descargas) y los mismos botones; cambia cómo se acomoda.",
                         EstiloMusica.entries, a.estilo, { it.titulo }, detalle = { it.descripcion.trimEnd('.') },
                     ) { e -> cambiar { it.copy(estilo = e) } },
-                ),
-            ),
-            vistas = mapOf("estilo" to { i -> DibujoEstilo(paletaDe(i?.let { EstiloMusica.entries[it] } ?: a.estilo)) }),
-        ),
-        PaginaAjustes.MusicaReproduccion to ContenidoPagina(
-            listOf(
-                grupo(
-                    "Reproducción",
+                    FilaBarra("volumen", "Volumen de la música", "El de la música de AIO (no cambia el de Windows).", a.volumen, paso = 5) { n -> cambiar { it.copy(volumen = n) } },
+                    uno("salida", "Salida de audio de la música", "Solo para la música de AIO.", salidas, salidas.firstOrNull { it.id == a.salidaAudio } ?: salidas.first(), { it.nombre }) { s -> cambiar { it.copy(salidaAudio = s.id) } },
                     si("normalizar", "Igualar el volumen de las canciones", "Todas las canciones suenan parecido de fuerte.", a.normalizar) { s -> cambiar { it.copy(normalizar = s) } },
                     si("automatica", "Reproducción automática", "Al acabar la cola siguen canciones parecidas.", a.reproduccionAutomatica) { s -> cambiar { it.copy(reproduccionAutomatica = s) } },
                 ),
             ),
+            vistas = mapOf("estilo" to { i -> DibujoEstilo(paletaDe(i?.let { EstiloMusica.entries[it] } ?: a.estilo)) }, "volumen" to { _ -> VistaVolumen(a.volumen) }),
         ),
         PaginaAjustes.MusicaDescargas to descargasYEspacio(motor, v, aviso, marcados) { nueva ->
             alcance.launch { aviso = "Moviendo la música…"; aviso = motor.moverCarpeta(nueva) ?: "Listo, movida" }
@@ -100,9 +94,9 @@ fun apartadosMusica(motor: MotorMusica): Map<PaginaAjustes, ContenidoPagina> {
                         "Debajo de cada línea. Apagada por defecto: al encenderla, la letra de la canción se envía al traductor público de Google (sin cuenta) para traducirla; si falla, sale sin traducir.",
                         a.traduccion,
                     ) { s -> cambiar { it.copy(traduccion = s) } },
-                    uno("idiomaTraduccion", "Traducir las letras al", "El idioma de la traducción.", Idiomas, Idiomas.firstOrNull { it.first == a.idiomaTraduccion } ?: Idiomas.first(), { it.second }, a.traduccion) { e ->
+                    if (a.traduccion) uno("idiomaTraduccion", "Traducir las letras al", "El idioma de la traducción.", Idiomas, Idiomas.firstOrNull { it.first == a.idiomaTraduccion } ?: Idiomas.first(), { it.second }) { e ->
                         cambiar { it.copy(idiomaTraduccion = e.first) }
-                    },
+                    } else null,
                 ),
             ),
             vistas = mapOf("tamanoLetras" to { _ -> Texto("Así se ve la letra", texto((26 + a.tamanoLetras * 4).ns, FontWeight.Bold), sinCorte = true) }),
@@ -121,18 +115,6 @@ fun apartadosMusica(motor: MotorMusica): Map<PaginaAjustes, ContenidoPagina> {
                     "Tus archivos de «En mi PC» nunca se convierten ni se borran desde aquí.",
                 ),
             ),
-        ),
-        PaginaAjustes.MusicaCuenta to ContenidoPagina(listOf(grupo("Cuenta de YouTube Music", FilaDato("cuenta", "Cuenta de YouTube Music", v.cuenta, "Sin cuenta")))),
-        PaginaAjustes.MusicaMini to ContenidoPagina(
-            listOf(
-                grupo(
-                    "Mini reproductor y audio",
-                    uno("salida", "Salida de audio de la música", "Solo para la música de AIO.", salidas, salidas.firstOrNull { it.id == a.salidaAudio } ?: salidas.first(), { it.nombre }) { s -> cambiar { it.copy(salidaAudio = s.id) } },
-                    FilaBarra("volumen", "Volumen de la música", "El de la música de AIO (no cambia el de Windows).", a.volumen, paso = 5) { n -> cambiar { it.copy(volumen = n) } },
-                    FilaMando("abrirMini", "Abrir el mini reproductor", "Desde cualquier parte de AIO, manteniendo L3 (la tecla M). Se cierra con B o igual que se abrió.", "Mantener L3"),
-                ),
-            ),
-            vistas = mapOf("volumen" to { _ -> VistaVolumen(a.volumen) }),
         ),
     )
 }

@@ -133,7 +133,7 @@ internal fun PestanaDescubrir(app: EstadoAio, m: MotoresJuegos, estado: EstadoJu
     val destacado = catalogo.destacados.getOrNull(d.destacado % catalogo.destacados.size.coerceAtLeast(1))?.copy(actual = d.destacado % catalogo.destacados.size.coerceAtLeast(1))
     val enPrincipal = d.vista == VistaDescubrir.Principal && !d.deslizando
     // el tráiler: el de la portada abierta o el que se pidió del destacado; uno a la vez y solo con esta pantalla al frente
-    val alFrente = libre && enPrincipal && !app.menuPrincipal && !app.centroAvisos
+    val alFrente = libre && enPrincipal && !app.menuPrincipal
     val pedido = if (!alFrente) null else if (trailerDestacado) destacado?.id else abierta?.id
     val densidad = LocalDensity.current
     LaunchedEffect(trailers, pedido, trailerDestacado) {

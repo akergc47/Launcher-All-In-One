@@ -59,6 +59,8 @@ internal interface ProveedorCatalogo {
     /** Lo de Steam para la página del juego ([previa]: lo que ya se sabía); null: no lo tiene. Las tres lanzan IOException sin red. */
     fun ficha(appId: String, previa: FichaTienda): FichaTienda? = null
     fun gog(nombre: String): PrecioGog? = null
+    /** La portada chica y el fondo de un juego que no está en Steam (GOG, Xbox o Epic); null: ninguna lo tiene. */
+    fun portada(nombre: String): Pair<String, String?>? = null
     /** Cuánto dura (HowLongToBeat); null: no se encontró. */
     fun duracion(nombre: String): DuracionJuego? = null
 }
@@ -98,6 +100,7 @@ internal object ProveedorReal : ProveedorCatalogo {
     override fun conEtiqueta(etiqueta: String) = FuentesDatos.conEtiqueta(etiqueta)
     override fun ficha(appId: String, previa: FichaTienda) = FuentesDatos.fichaSteam(appId, previa)
     override fun gog(nombre: String) = FuentesDatos.gog(nombre)
+    override fun portada(nombre: String) = com.aio.juegos.motor.ArteTiendas.portadaSinSteam(nombre)
     override fun duracion(nombre: String) = HowLongToBeat.lookup(nombre)?.takeIf { it.similarity >= 0.85 }?.let { DuracionJuego(it.mainHours, it.completionistHours) }
 }
 
@@ -165,7 +168,7 @@ internal class MotorDescubrir(
 
     private var iniciado = false
     private val pedidos = LinkedHashSet<String>()
-    /** Cuándo falló la última consulta de un juego (no se vuelve a intentar hasta pasados 10 minutos). */
+    /** Cuándo falló la última consulta de un juego (no se vuelve a intentar hasta pasados 2 minutos). */
     private val fallos = HashMap<String, Long>()
     private val candado = Any()
     private var tiendas: Map<String, String> = emptyMap()
@@ -317,9 +320,12 @@ internal class MotorDescubrir(
         synchronized(candado) {
             pedidos.clear()
             val ahora = System.currentTimeMillis()
-            (ventana + extra).forEach { if (necesita(it) && ahora - (fallos[it] ?: 0L) > 10 * 60_000L) pedidos += it }
+            (ventana + extra).forEach { if (necesita(it) && ahora - (fallos[it] ?: 0L) > 2 * 60_000L) pedidos += it }
         }
     }
+
+    /** Lo que falló se puede volver a pedir ya (las pruebas). */
+    internal fun olvidarFallos() = synchronized(candado) { fallos.clear() }
 
     /** Cuántos juegos esperan sus datos de Steam (lo lee la prueba). */
     fun pendientes(): Int = synchronized(candado) { pedidos.size }
@@ -476,6 +482,7 @@ internal class MotorDescubrir(
         val info = datos[clave] ?: return true
         if (!info.sinSteam && !info.completo) return true
         val viejo = System.currentTimeMillis() - info.revisadoMs > 3 * 86_400_000L
+        if (info.sinSteam && info.portada == null) return true
         if (info.sinSteam) return System.currentTimeMillis() - info.revisadoMs > 14 * 86_400_000L
         val p = precios[info.appId]
         return viejo || p == null || System.currentTimeMillis() - p.revisadoMs > 86_400_000L
@@ -519,7 +526,8 @@ internal class MotorDescubrir(
      */
     internal suspend fun procesarUno(): Boolean {
         val (clave, busqueda) = synchronized(candado) {
-            val sinApp = pedidos.firstOrNull { datos[it] == null }
+            // sin portada todavía: los que nunca se han buscado y los que se supo que no están en Steam antes de buscar en otras tiendas
+            val sinApp = pedidos.firstOrNull { k -> datos[k].let { it == null || (it.sinSteam && it.portada == null) } }
             (sinApp ?: pedidos.firstOrNull()) to (sinApp != null)
         }
         if (clave == null) return false
@@ -529,7 +537,7 @@ internal class MotorDescubrir(
             val info = runCatching { buscarApp(j) }.getOrNull()
             if (info != null) withContext(Dispatchers.Main) { datos = datos + (clave to info) }
             // si no está en Steam o falló, ya no hay segundo paso
-            if (info == null || info.sinSteam) synchronized(candado) { pedidos.remove(clave); if (info == null) fallos[clave] = System.currentTimeMillis() }
+            if (info == null || info.sinSteam) synchronized(candado) { pedidos.remove(clave); if (info?.portada == null) fallos[clave] = System.currentTimeMillis() }
             return true
         }
         val info = runCatching { buscarInfo(j) }.getOrNull()
@@ -549,8 +557,14 @@ internal class MotorDescubrir(
     /** Primer paso: la búsqueda en Steam (su app, su nombre y su precio en pesos). */
     private fun buscarApp(j: JuegoCatalogo): InfoSteam {
         consultasSteam.incrementAndGet()
-        val c = proveedor.buscar(j.nombre) ?: return InfoSteam(appId = "", nombre = j.nombre, sinSteam = true)
-        return InfoSteam(appId = c.id, nombre = c.nombre, precioCentavos = c.precioCentavos, descuento = c.descuento, completo = false)
+        val c = proveedor.buscar(j.nombre) ?: return sinSteam(j)
+        return InfoSteam(appId = c.id, nombre = c.nombre, precioCentavos = c.precioCentavos, descuento = c.descuento, completo = false, portada = c.portada, fondo = c.fondo)
+    }
+
+    /** No está en Steam: su portada se busca en las otras tiendas (sin red queda sin buscar, para la próxima vez). */
+    private fun sinSteam(j: JuegoCatalogo): InfoSteam {
+        val arte = try { proveedor.portada(j.nombre) ?: ("" to null) } catch (e: java.io.IOException) { null }
+        return InfoSteam(appId = "", nombre = j.nombre, sinSteam = true, portada = arte?.first, fondo = arte?.second)
     }
 
     /** Segundo paso: géneros, fecha, reseñas y precio de Steam. */
@@ -558,11 +572,11 @@ internal class MotorDescubrir(
         val previa = datos[j.clave]
         val app = previa?.appId?.takeIf { it.isNotBlank() && !previa.sinSteam }
             ?: run { consultasSteam.incrementAndGet(); proveedor.buscar(j.nombre)?.id }
-            ?: return InfoSteam(appId = "", nombre = j.nombre, sinSteam = true)
+            ?: return sinSteam(j)
         consultasSteam.incrementAndGet()
-        val d = proveedor.detalles(app) ?: return InfoSteam(appId = "", nombre = j.nombre, sinSteam = true)
+        val d = proveedor.detalles(app) ?: return if (previa?.portada != null) InfoSteam(appId = "", nombre = j.nombre, sinSteam = true, portada = previa.portada, fondo = previa.fondo) else sinSteam(j)
         val (etiquetas, pos, neg) = runCatching { proveedor.etiquetas(app) }.getOrDefault(Triple(previa?.etiquetas.orEmpty(), previa?.positivas, previa?.negativas))
-        return d.copy(etiquetas = etiquetas, positivas = pos, negativas = neg, completo = true)
+        return d.copy(etiquetas = etiquetas, positivas = pos, negativas = neg, completo = true, portada = previa?.portada, fondo = previa?.fondo)
     }
 
     private suspend fun actualizarTipoCambio(ultimoMs: Long) {
@@ -656,6 +670,10 @@ internal object NombresCatalogo {
     fun gb(bytes: Long?): Double? = bytes?.let { it / (1024.0 * 1024 * 1024) }
 }
 
+/** La portada chica y el fondo: los que dijo la tienda o, en lo guardado de antes, la dirección de siempre de Steam. */
+internal val InfoSteam.miniatura: String? get() = portada?.ifEmpty { null } ?: appId.takeIf { !sinSteam && it.isNotBlank() }?.let { SteamLibrary.coverUrlSmall(it) }
+internal val InfoSteam.aLoAncho: String? get() = fondo ?: appId.takeIf { !sinSteam && it.isNotBlank() }?.let { SteamLibrary.heroUrl(it) }
+
 /** Cómo se ve cada juego del catálogo (lo que necesitan Descubrir, el destacado y la página de descarga). */
 internal object VistaCatalogo {
     private val colores = listOf(
@@ -739,8 +757,7 @@ internal object VistaCatalogo {
             color = color(j.clave),
             fuentes = j.fuentes.map { FuenteJuego(it.name) },
             precio = precio?.let { "${LecturaCatalogo.pesos(it.pesos)} · ${it.tienda}" },
-            portada = i?.appId?.let { SteamLibrary.coverUrlSmall(it) },
-            fondo = i?.appId?.let { SteamLibrary.heroUrl(it) },
+            portada = info?.miniatura, fondo = info?.aLoAncho,
             generoCorto = descriptores(i).joinToString(" · "),
             pesoTexto = peso,
             generos = generos(i),
@@ -777,7 +794,7 @@ internal object VistaCatalogo {
                 ),
                 precio = precio(j.clave)?.let { "Desde ${LecturaCatalogo.pesos(it.pesos)} MXN · ${it.tienda}" },
                 degradado = listOf(0f to color(j.clave), 0.55f to Color(0xFF3D2E7A), 1f to Color(0xFF0B0D12)),
-                fondo = i.appId.takeIf { it.isNotBlank() }?.let { SteamLibrary.heroUrl(it) },
+                fondo = i.aLoAncho,
                 total = elegidos.size,
                 actual = n,
                 id = j.clave,
@@ -832,9 +849,9 @@ internal object VistaCatalogo {
             descripcion = i?.descripcion,
             carpeta = "Carpeta: $carpetaJuegos\\${nombre.replace(Regex("""[\\/:*?"<>|]"""), "")}",
             degradadoPortada = listOf(0f to color(j.clave), 0.55f to Color(0xFF7A5A2E), 1f to color(j.clave)),
-            portada = i?.appId?.let { SteamLibrary.coverUrlSmall(it) },
+            portada = info?.miniatura,
             degradadoFondo = listOf(0f to color(j.clave), 0.55f to Color(0xFF3D2E7A), 1f to Color(0xFF0B0D12)),
-            fondo = i?.appId?.let { SteamLibrary.heroUrl(it) },
+            fondo = info?.aLoAncho,
             opciones = opciones,
         )
     }

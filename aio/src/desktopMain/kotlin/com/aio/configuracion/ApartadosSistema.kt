@@ -1,10 +1,27 @@
 package com.aio.configuracion
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import com.aio.actualizar.EstadoActualizacion
+import com.aio.ui.AioColores
+import com.aio.ui.AioIcono
+import com.aio.ui.AioIconos
 import com.aio.cine.FilaDato
 import com.aio.cine.GrupoCineAjustes
 import com.aio.sistema.InicioConWindows
 
-/* Sistema: inicio con Windows, carpetas y espacio, y respaldo. */
+/* Sistema: actualizaciones, inicio con Windows, almacenamiento y respaldo. */
 
 /**
  * Abrir AIO al iniciar sesión (clave Run del usuario, sin permisos de administrador). [estado] null: se está leyendo;
@@ -33,32 +50,95 @@ class CarpetaAio(val titulo: String, val explicacion: String, val ruta: String, 
 val LimitesCache = listOf(100, 200, 500, 1000, 2000)
 
 /**
- * La carpeta principal del primer inicio, dónde guarda AIO lo suyo y la caché de portadas, con su límite y «Liberar espacio».
+ * La carpeta principal del primer inicio, las carpetas de AIO y las imágenes bajadas: su límite y «Borrar imágenes guardadas».
  * [principal]: la carpeta principal (null: AIO usa sus carpetas de siempre); [avisoPrincipal]: lo que pasó al cambiarla.
+ * [imagenes]: lo que ocupan ahora («184 MB»).
  */
 fun apartadoCarpetas(
-    carpetas: List<CarpetaAio>, cache: String, limiteMb: Int, liberando: Boolean,
-    alAbrir: (Int) -> Unit = {}, alCambiarLimite: (Int) -> Unit = {}, alLiberar: () -> Unit = {},
+    carpetas: List<CarpetaAio>, imagenes: String, limiteMb: Int, borrando: Boolean,
+    alAbrir: (Int) -> Unit = {}, alCambiarLimite: (Int) -> Unit = {}, alBorrar: () -> Unit = {},
     principal: String? = null, avisoPrincipal: String? = null, alCambiarPrincipal: () -> Unit = {},
 ) = ContenidoPagina(
     listOf(
-        GrupoCineAjustes(
-            "Carpetas",
-            listOf(
-                boton(
-                    "carpetaPrincipal", "Carpeta principal",
-                    avisoPrincipal ?: ((principal ?: "Sin elegir: AIO usa sus carpetas de siempre") + ". Ahí van los juegos que bajas, los videos de inicio, la música y los respaldos."),
-                    "Cambiar…", hacer = alCambiarPrincipal,
-                ),
-            ) + carpetas.mapIndexed { i, c -> boton("carpeta:$i", "Carpeta: ${c.titulo.replaceFirstChar(Char::lowercase)}", "${c.explicacion}. ${c.ruta}", "${c.tamano} · Abrir") { alAbrir(i) } },
+        grupo(
+            "Imágenes de internet",
+            boton(
+                "borrarImagenes", "Borrar imágenes guardadas",
+                "Portadas de Descubrir, pósteres de Cine y lo demás que AIO bajó para verse más rápido. Ahora ocupan $imagenes. Se vuelven a bajar conforme las ves; las portadas que elegiste se quedan.",
+                if (borrando) "Borrando…" else imagenes, !borrando, confirmar = "Se borran $imagenes de imágenes. Se vuelven a bajar al verlas; las portadas que elegiste se quedan.", hacer = alBorrar,
+            ),
+            uno("limiteCache", "Cuánto pueden ocupar", "Al pasarlo, AIO borra las que llevas más tiempo sin ver.", LimitesCache, limiteMb, { if (it >= 1000) "${it / 1000} GB" else "$it MB" }, elegir = alCambiarLimite),
         ),
         grupo(
-            "Caché de portadas",
-            uno("limiteCache", "Límite de la caché de portadas", "Al pasarlo, AIO borra las imágenes bajadas más viejas (se vuelven a bajar al verlas).", LimitesCache, limiteMb, { if (it >= 1000) "${it / 1000} GB" else "$it MB" }, elegir = alCambiarLimite),
-            boton("liberarCache", "Liberar espacio de portadas", "Borra las imágenes bajadas de Steam y SteamGridDB; tus portadas elegidas se quedan. Ahora ocupan $cache.", if (liberando) "Liberando…" else "Liberar", !liberando, hacer = alLiberar),
+            "Carpetas",
+            boton(
+                "carpetaPrincipal", "Carpeta principal",
+                avisoPrincipal ?: ((principal ?: "Sin elegir: AIO usa sus carpetas de siempre") + ". Ahí van los juegos que bajas, los videos de inicio, la música y los respaldos."),
+                "Cambiar…", hacer = alCambiarPrincipal,
+            ),
+            com.aio.cine.FilaPanel("carpetas", "Abrir las carpetas de AIO", "Dónde guarda AIO cada cosa y cuánto ocupa.", "Ver") {
+                listOf(GrupoCineAjustes("", carpetas.mapIndexed { i, c -> boton("carpeta:$i", c.titulo, "${c.explicacion}. ${c.ruta}", "${c.tamano} · Abrir") { alAbrir(i) } }))
+            },
         ),
     ),
 )
+
+/** Actualizaciones: en qué va, buscar o poner la nueva, y si AIO lo hace sola. [version]: la de este AIO. */
+fun apartadoActualizaciones(
+    e: EstadoActualizacion, version: String, notas: List<String>, sola: Boolean,
+    alBuscar: () -> Unit = {}, alDescargar: () -> Unit = {}, alCancelar: () -> Unit = {}, alReiniciar: () -> Unit = {}, alCambiarSola: (Boolean) -> Unit = {},
+): ContenidoPagina {
+    fun megas(b: Long) = "${Math.round(b / 1_048_576.0)} MB"
+    val trae = notas.firstOrNull()?.let { "Trae: ${notas.joinToString(" · ")}." }.orEmpty()
+    val fila: com.aio.cine.FilaCineAjuste = when (e) {
+        is EstadoActualizacion.NoDisponible -> FilaDato("actualizar", "Actualizar AIO", e.motivo, "No disponible aquí")
+        EstadoActualizacion.SinRevisar -> boton("actualizar", "Actualizar AIO", "Todavía no se busca una versión nueva.", "Buscar ahora", hacer = alBuscar)
+        EstadoActualizacion.Buscando -> boton("actualizar", "Buscando actualizaciones…", "Se pregunta en GitHub, en el repositorio de AIO.", "Buscando…", false) {}
+        EstadoActualizacion.AlDia -> boton("actualizar", "Estás al día", "Tienes la última versión publicada.", "Buscar ahora", hacer = alBuscar)
+        is EstadoActualizacion.Hay -> boton("actualizar", "Hay una actualización", "Compilación ${e.nueva.numero}, ${megas(e.bytes)}. $trae".trim(), "Descargar", hacer = alDescargar)
+        is EstadoActualizacion.Descargando -> boton("actualizar", "Descargando · ${(e.parte * 100).toInt()} %", "${megas(e.van)} de ${megas(e.total)}. Puedes seguir usando AIO.", "Cancelar", hacer = alCancelar)
+        is EstadoActualizacion.Preparando -> boton("actualizar", "Preparando la actualización…", "Se comprueba que llegó completa y que es la publicada.", "Un momento…", false) {}
+        is EstadoActualizacion.Lista -> boton(
+            "actualizar", "Reiniciar para actualizar", "La compilación ${e.numero} está lista. AIO se cierra, se actualiza y se abre sola; tus datos no se tocan. $trae".trim(), "Reiniciar",
+            confirmar = "AIO se cierra y se vuelve a abrir en un momento. Si la instalaste con el instalador, Windows te va a pedir permiso.", hacer = alReiniciar,
+        )
+        EstadoActualizacion.Reiniciando -> boton("actualizar", "Reiniciando AIO…", "", "Un momento…", false) {}
+        is EstadoActualizacion.Fallo -> boton("actualizar", "No se pudo actualizar", e.mensaje, "Intentar otra vez", hacer = alBuscar)
+    }
+    return ContenidoPagina(
+        listOf(
+            grupo(
+                "Actualizaciones", fila,
+                if (e !is EstadoActualizacion.NoDisponible) si("actualizarSola", "Buscar actualizaciones automáticamente", "Al abrir AIO y cada seis horas; la descarga sola y te avisa para reiniciar.", sola, cambiar = alCambiarSola) else null,
+                FilaDato("version", "Versión de este AIO", "La que está abierta ahora.", version),
+                nota = "Las versiones salen solo de github.com/akergc47/Launcher-All-In-One. Lo descargado se comprueba antes de usarse.",
+            ),
+        ),
+        vistas = mapOf("actualizar" to { _ -> VistaActualizacion(e) }),
+    )
+}
+
+/** Un ícono con el estado y, mientras descarga, su barra. */
+@Composable
+private fun VistaActualizacion(e: EstadoActualizacion) {
+    val color = when (e) {
+        EstadoActualizacion.AlDia -> AioColores.Verde
+        is EstadoActualizacion.Fallo -> AioColores.Naranja
+        else -> ColoresAjustes.acento
+    }
+    val icono = when (e) {
+        EstadoActualizacion.AlDia -> AioIconos.Palomita
+        is EstadoActualizacion.Fallo, is EstadoActualizacion.NoDisponible -> AioIconos.Info
+        is EstadoActualizacion.Hay, is EstadoActualizacion.Descargando -> AioIconos.Descargar
+        else -> AioIconos.Reloj
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 40.n), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(22.n)) {
+        AioIcono(icono, color, 64.n)
+        if (e is EstadoActualizacion.Descargando) Box(Modifier.fillMaxWidth().height(12.n).clip(CircleShape).background(ColoresAjustes.Riel)) {
+            Box(Modifier.fillMaxWidth(e.parte).fillMaxHeight().clip(CircleShape).background(color))
+        }
+    }
+}
 
 /** Lo que dice Respaldo. */
 class DatosRespaldo(

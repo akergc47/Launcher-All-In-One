@@ -110,7 +110,7 @@ class MotorCineNuvio : MotorCine {
         val addons by AddonRepository.uiState.collectAsState()
         val progreso by WatchProgressRepository.uiState.collectAsState()
         val vistos by WatchedRepository.uiState.collectAsState()
-        // qué filas se ven, en su orden (Configuración › Cine › Inicio) y las colecciones, que van entre los catálogos
+        // qué filas se ven, en su orden (Configuración › Cine › Catálogos e Inicio de Cine) y las colecciones, que van entre los catálogos
         val orden by HomeCatalogSettingsRepository.uiState.collectAsState()
         val colecciones by remember { CollectionRepository.initialize(); CollectionRepository.collections }.collectAsState()
         val masPaginas = paginasExtra.toMap()

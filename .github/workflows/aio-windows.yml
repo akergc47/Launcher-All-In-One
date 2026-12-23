@@ -9,8 +9,9 @@ on:
       - "**/*.md"
   workflow_dispatch:
 
+# escribir: publica el Release del que AIO se actualiza sola
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: aio-windows-${{ github.ref }}
@@ -21,6 +22,11 @@ jobs:
     name: Windows x64
     runs-on: windows-2022
     env:
+      # La versión de AIO es el número de esta corrida (sube de uno en uno). El .msi lo necesita también en su versión: con la misma,
+      # Windows no reemplaza la instalada.
+      AIO_BUILD_NUMBER: ${{ github.run_number }}
+      AIO_COMMIT: ${{ github.sha }}
+      NUVIO_DESKTOP_VERSION_NAME: 0.2.${{ github.run_number }}
       WEBVIEW2_VERSION: 1.0.4078.44
       # libmpv de Windows: Nuvio la guarda en Git LFS y este repo no la trae; se baja fija del commit base de Nuvio.
       LIBMPV_URL: https://media.githubusercontent.com/media/NuvioMedia/NuvioDesktop/61ffbf9fe212bd64c37b58e6b60d891076bd3d21/composeApp/src/desktopMain/native/windows/runtime/libmpv-2.dll
@@ -75,6 +81,7 @@ jobs:
       - name: Compilar instalador y versión portable
         shell: pwsh
         run: |
+          $env:AIO_FECHA = Get-Date -Format "yyyy-MM-dd"
           & .\gradlew.bat `
             :composeApp:packageReleaseMsi `
             :composeApp:createReleaseDistributable `
@@ -93,7 +100,10 @@ jobs:
           New-Item -ItemType Directory -Force -Path "$($app.FullName)\AIOData" | Out-Null
           "Aquí guarda AIO sus datos en la versión portable. No la borres si quieres conservar tus ajustes." | Out-File -Encoding utf8 "$($app.FullName)\AIOData\LEEME.txt"
           Compress-Archive -Path "$($app.FullName)\*" -DestinationPath "salida/AIO-Windows-x64-portable.zip"
-          Get-ChildItem "composeApp/build/compose/binaries/main-release/msi/*.msi", "composeApp/build/compose/release-msis/*.msi" -ErrorAction SilentlyContinue | Copy-Item -Destination "salida/"
+          $msi = Get-ChildItem "composeApp/build/compose/binaries/main-release/msi/*.msi", "composeApp/build/compose/release-msis/*.msi" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($null -eq $msi) { throw "No se encontró el .msi" }
+          # siempre el mismo nombre: AIO lo pide así al actualizarse
+          Copy-Item $msi.FullName "salida/AIO-Windows-x64-instalador.msi"
           Get-ChildItem salida | Format-Table Name, Length
 
       - name: Subir instalador (.msi)
@@ -111,3 +121,50 @@ jobs:
           path: salida/AIO-Windows-x64-portable.zip
           if-no-files-found: error
           retention-days: 14
+
+      # Lo que lee AIO para actualizarse (com.aio.actualizar): el número, qué trae y el tamaño y la huella de cada paquete.
+      - name: Escribir aio-version.json
+        shell: pwsh
+        env:
+          MENSAJES: ${{ toJson(github.event.commits.*.message) }}
+        run: |
+          function Paquete($nombre) {
+            $f = Get-Item "salida/$nombre"
+            [ordered]@{ archivo = $nombre; bytes = $f.Length; sha256 = (Get-FileHash $f -Algorithm SHA256).Hash.ToLowerInvariant() }
+          }
+          $notas = @()
+          if ($env:MENSAJES -and $env:MENSAJES -ne "null") { $notas = @($env:MENSAJES | ConvertFrom-Json | ForEach-Object { ($_ -split "`n")[0].Trim() } | Where-Object { $_ }) }
+          if ($notas.Count -eq 0) { $notas = @((git log -1 --format=%s)) }
+          [array]::Reverse($notas)
+          $version = [ordered]@{
+            numero = [int]$env:AIO_BUILD_NUMBER
+            commit = $env:AIO_COMMIT
+            fecha = (Get-Date -Format "yyyy-MM-dd")
+            notas = @($notas | Select-Object -First 8)
+            portable = Paquete "AIO-Windows-x64-portable.zip"
+            instalador = Paquete "AIO-Windows-x64-instalador.msi"
+          }
+          $version | ConvertTo-Json -Depth 4 | Out-File -Encoding utf8NoBOM "salida/aio-version.json"
+          @("Compilación $env:AIO_BUILD_NUMBER", "") + @($version.notas | ForEach-Object { "- $_" }) | Out-File -Encoding utf8NoBOM "salida/notas.md"
+          Get-Content "salida/aio-version.json"
+
+      # Primero en borrador: si algo se corta, AIO sigue viendo la publicación anterior completa.
+      - name: Publicar la versión
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $tag = "aio-$env:AIO_BUILD_NUMBER"
+          # al repetir la misma corrida
+          gh release delete $tag --yes --cleanup-tag 2>$null
+          gh release create $tag --draft --target $env:AIO_COMMIT --title "AIO $env:AIO_BUILD_NUMBER" --notes-file salida/notas.md `
+            salida/AIO-Windows-x64-portable.zip salida/AIO-Windows-x64-instalador.msi salida/aio-version.json
+          if ($LASTEXITCODE -ne 0) { throw "No se pudo crear la publicación" }
+          gh release edit $tag --draft=false --latest
+          if ($LASTEXITCODE -ne 0) { throw "No se pudo publicar" }
+          # solo se guardan las cinco últimas
+          $viejas = gh release list --limit 100 --json tagName --jq '.[].tagName' | Where-Object { $_ -match '^aio-\d+$' } | Sort-Object { [int]($_ -replace 'aio-', '') } -Descending | Select-Object -Skip 5
+          foreach ($v in $viejas) { gh release delete $v --yes --cleanup-tag }
+          exit 0

@@ -17,13 +17,13 @@ class CacheImagenesTest {
         val bajadas = (0 until 5).map { i ->
             dir.resolve("img$i.jpg").also { Files.write(it, ByteArray(100)); Files.setLastModifiedTime(it, FileTime.fromMillis(ahora - (5 - i) * 60_000L)) }
         }
-        assertEquals(800L, m.tamanoImagenes())
-        // límite 600: se van las 2 más viejas
-        assertEquals(200L, m.recortarImagenes(600L))
+        assertEquals(500L, m.tamanoImagenes(), "solo las bajadas")
+        // límite 300: se van las 2 más viejas (la elegida no cuenta)
+        assertEquals(200L, m.recortarImagenes(300L))
         assertEquals(listOf(false, false, true, true, true), bajadas.map { Files.exists(it) })
         // liberar todo: se van las bajadas, la elegida se queda
         assertEquals(300L, m.recortarImagenes(0L))
         assertTrue(Files.exists(elegida))
-        assertEquals(300L, m.tamanoImagenes())
+        assertEquals(0L, m.tamanoImagenes())
     }
 }

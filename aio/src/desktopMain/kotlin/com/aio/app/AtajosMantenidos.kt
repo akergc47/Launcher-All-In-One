@@ -18,8 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aio.avisos.CategoriaAviso
-import com.aio.avisos.IconoAviso
 import com.aio.avisos.ServicioAvisos
 import com.aio.cine.EstadoCine
 import com.aio.cine.MotorCine
@@ -81,9 +79,9 @@ internal fun AtajosMantenidos(
                 alActivar = {
                     if (estadoMusica.alternarMini(hayCancion())) {
                         // al abrirlo se queda con el control: lo que estuviera abierto encima se cierra
-                        if (estadoMusica.miniAbierto) { estado.menuPrincipal = false; estado.centroAvisos = false }
+                        if (estadoMusica.miniAbierto) estado.menuPrincipal = false
                     } else {
-                        avisos.mandar(CategoriaAviso.Sistema, "Música no tiene nada cargado", "Ponle una canción desde Música", IconoAviso.Info)
+                        avisos.mandar("Música no tiene nada cargado", "Ponle una canción desde Música")
                     }
                 },
                 // en la película a pantalla completa el mini (que dibuja Compose) quedaría debajo del video
@@ -93,9 +91,9 @@ internal fun AtajosMantenidos(
         onDispose { quitar() }
     }
 
-    // el mini reproductor se guarda solo (queda su etiqueta) donde no puede estar desplegado: con el menú lateral, el centro de notificaciones o el
+    // el mini reproductor se guarda solo (queda su etiqueta) donde no puede estar desplegado: con el menú lateral o el
     // asistente abiertos (tienen su propio enfoque) y con una película a pantalla completa (quedaría debajo del video)
-    val estorba = estado.menuPrincipal || estado.centroAvisos || estado.asistente || viendoPelicula(estado, estadoCine)
+    val estorba = estado.menuPrincipal || estado.asistente || viendoPelicula(estado, estadoCine)
     LaunchedEffect(estorba) { if (estorba) estadoMusica.cerrarMini() }
 
     // R3 y P: la imagen en imagen de Cine
@@ -125,7 +123,6 @@ internal fun AtajosMantenidos(
         if (estadoCine.verReproductor == 0) return@LaunchedEffect
         estado.seccion = Seccion.Cine
         estado.encima = Encima.Nada
-        estado.centroAvisos = false
         estado.menuPrincipal = false
         traerAioAlFrente(estado)
     }

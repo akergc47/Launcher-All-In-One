@@ -132,8 +132,7 @@ class NavegacionAjustes {
                 for (p in apartadosDe(g)) {
                     val c = paginas[p] ?: continue
                     val claves = HashSet<String>()
-                    // los índices de páginas de Cine ya no hacen falta: todo está a la vista
-                    val conFilas = c.grupos.map { gr -> gr to gr.filas.filter { !(it is FilaIr && it.pagina != null) && claves.add(it.clave) } }.filter { it.second.isNotEmpty() }
+                    val conFilas = c.grupos.map { gr -> gr to gr.filas.filter { claves.add(it.clave) } }.filter { it.second.isNotEmpty() }
                     if (conFilas.isEmpty()) continue
                     add(ElementoLista.Titulo(p, g, p.nombreDeApartado, primera))
                     primera = false
@@ -282,8 +281,8 @@ class NavegacionAjustes {
         when {
             // el ajuste ya no está (se quitó una carpeta): el que quedó en su lugar
             suyas.isNotEmpty() -> suyas[if (foco.clave == null) 0 else ultimaPosicion.coerceIn(0, suyas.lastIndex)]
-            // un apartado sin ajustes propios (los índices de Cine): el siguiente que tenga
-            c.grupos.isEmpty() || c.grupos.all { g -> g.filas.all { it is FilaIr && it.pagina != null } } -> {
+            // un apartado sin ajustes propios: el siguiente que tenga
+            c.grupos.all { it.filas.isEmpty() } -> {
                 val orden = grupos.flatMap(::apartadosDe)
                 val desde = orden.indexOf(foco.pagina)
                 f.indexOfFirst { orden.indexOf(it.pagina) > desde }
@@ -303,7 +302,7 @@ class NavegacionAjustes {
     val pagina: PaginaAjustes? get() = claveEnfocada.pagina as? PaginaAjustes
     /** El último apartado de Cine en el que estuvo el enfoque. */
     val paginaCine: PaginaCine get() = (claveEnfocada.pagina as? PaginaCine) ?: ultimaCine
-    private var ultimaCine = PaginaCine.SesentaFps
+    private var ultimaCine = PaginaCine.Fuentes
 
     fun enfocar(c: ClaveAjuste) {
         foco = c
@@ -325,7 +324,7 @@ class NavegacionAjustes {
         if (ajuste != null) resaltado = foco
     }
 
-    fun abrirCine(p: PaginaCine = PaginaCine.SesentaFps, ajuste: String? = null) {
+    fun abrirCine(p: PaginaCine = PaginaCine.Fuentes, ajuste: String? = null) {
         saltar(ClaveAjuste(p, ajuste))
         if (ajuste != null) resaltado = foco
     }
@@ -388,7 +387,7 @@ class NavegacionAjustes {
             is FilaMarca -> f.alternar()
             is FilaMando -> f.hacer?.invoke() ?: return false
             is FilaCampo -> pedirCampo++
-            is FilaIr -> if (f.pagina == null) alIrFuera() else abrirCine(f.pagina)
+            is FilaIr -> alIrFuera()
             is FilaDato -> return false
             is FilaElemento -> f.cambiar(!f.encendido)
             is FilaOpciones, is FilaVarias, is FilaTexto, is FilaPanel -> abrirPanel(f.clave)

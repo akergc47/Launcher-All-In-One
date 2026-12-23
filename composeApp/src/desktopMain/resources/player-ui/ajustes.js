@@ -35,7 +35,7 @@ const PanelAjustes = (() => {
     return `<div class="columnas">${columnaIdiomas}${columnaPistas}${eligiendoLetra ? columnaLetras() : columnaEstilo()}</div>`;
   };
   const nombreLetra = id => ({ default: "De la app", sans: "Sin remates", serif: "Con remates", mono: "De máquina" }[id] || (estado.subtitleFonts.find(f => f.id === id) || {}).label || "De la app");
-  const columnaLetras = () => `<div class="columna"><div data-grupo="volver">${boton("letra-atras", "capsula", `${icono("derecha", "atras")}<b>Tipografía</b>`, cerrarLetras)}</div><div class="lista" data-grupo="letras">${estado.subtitleFonts.map((f, i) => renglon(`t:${f.id}`, nombreLetra(f.id), estado.subtitleStyle.fontId === f.id, () => enviar("subtitleFont", i))).join("")}</div><p class="nota">Para agregar la tuya: Configuración › Cine › Subtítulos.</p></div>`;
+  const columnaLetras = () => `<div class="columna"><div data-grupo="volver">${boton("letra-atras", "capsula", `${icono("derecha", "atras")}<b>Tipografía</b>`, cerrarLetras)}</div><div class="lista" data-grupo="letras">${estado.subtitleFonts.map((f, i) => renglon(`t:${f.id}`, nombreLetra(f.id), estado.subtitleStyle.fontId === f.id, () => enviar("subtitleFont", i))).join("")}</div><p class="nota">Para agregar la tuya: Configuración › Cine › Audio y subtítulos.</p></div>`;
   const cerrarLetras = () => { eligiendoLetra = false; repintar(); foco.ir("letra", { callado: true }); };
   const columnaEstilo = () => {
     const s = estado.subtitleStyle || {}, a = aio(), e = a.estilos.find(x => x.id === a.estilo), fondo = color(s.backgroundColor), sinc = Paneles.estadoSincronia(), conFondo = fondo.a > 0;

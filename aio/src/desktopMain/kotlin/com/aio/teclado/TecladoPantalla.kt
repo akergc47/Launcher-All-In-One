@@ -5,6 +5,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,14 +22,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aio.entrada.Aparato
 import com.aio.entrada.Boton
 import com.aio.entrada.LocalDespachador
 import com.aio.entrada.LocalMapaEnfoque
@@ -94,9 +98,14 @@ fun TecladoPantalla(
     sinAnimacion: Boolean = false,
 ) {
     val objetivo = t.objetivo ?: return
-    // al usar el teclado físico o el ratón, el teclado en pantalla se va (el campo sigue enfocado para escribir)
+    // al escribir con un teclado de verdad, el de la pantalla se va (el campo sigue enfocado). Los clics y los toques no lo quitan:
+    // antes sí, y como un toque llega como clic, se cerraba al tocar la primera tecla
     val despachador = LocalDespachador.current
-    if (despachador != null) LaunchedEffect(despachador.aparato) { if (despachador.aparato == Aparato.Teclado) t.cerrar(false) }
+    if (despachador != null) {
+        val alAbrir = remember(objetivo) { despachador.teclasFisicas }
+        LaunchedEffect(despachador.teclasFisicas) { if (despachador.teclasFisicas != alAbrir) t.cerrar(false) }
+    }
+    androidx.compose.runtime.DisposableEffect(t) { onDispose { t.zonaTeclado = null } }
     ManejarMapa(mapa) { e -> TecladoPantallaBoton(t, e) }
     val entrada = remember { Animatable(if (sinAnimacion) 1f else 0f) }
     LaunchedEffect(Unit) { if (!sinAnimacion) entrada.animateTo(1f, tween(300, easing = CubicBezierEasing(0.2f, 0.9f, 0.3f, 1f))) }
@@ -104,13 +113,17 @@ fun TecladoPantalla(
         BoxWithConstraints(modifier.fillMaxSize()) {
             val altoPx = constraints.maxHeight.toFloat()
             val arriba = t.arriba(altoPx)
-            // lo de atrás se oscurece un poco; los clics pasan al campo y a lo demás
+            // lo de atrás se oscurece un poco; un toque ahí cierra el teclado (o pasa a otro campo)
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
             val forma = if (arriba) RoundedCornerShape(0.dp, 0.dp, 22.dp, 22.dp) else RoundedCornerShape(22.dp, 22.dp, 0.dp, 0.dp)
             ColumnaCss(
                 Modifier.align(if (arriba) Alignment.TopCenter else Alignment.BottomCenter)
+                    // antes de la entrada: donde se va a quedar
+                    .onGloballyPositioned { t.zonaTeclado = it.boundsInWindow() }
                     .graphicsLayer { translationY = (1f - entrada.value) * 40.dp.toPx() * (if (arriba) -1 else 1); alpha = entrada.value }
                     .width(1000.dp)
+                    // los huecos entre teclas son del teclado: no tocan lo de atrás
+                    .focusProperties { canFocus = false }.clickable(remember { MutableInteractionSource() }, null) {}
                     .sombras(22f, Sombra(Color.Black.copy(alpha = 0.6f), y = if (arriba) 20f else -20f, desenfoque = 60f))
                     .clip(forma).background(Color(0xF711141C))
                     .padding(top = 16.dp, start = 18.dp, end = 18.dp, bottom = 12.dp),
@@ -168,7 +181,7 @@ private fun Cabecera(t: EstadoTeclado, o: ObjetivoTexto) {
             )
         }
         CajaCss(
-            Modifier.width(40.dp).height(40.dp).medida("caja", "ib").accion("mover", 12.dp) { t.alternarPosicion() }
+            Modifier.width(40.dp).height(40.dp).medida("caja", "ib").focusProperties { canFocus = false }.accion("mover", 12.dp) { t.alternarPosicion() }
                 .clip(RoundedCornerShape(12.dp)).background(FondoTecla),
             alineacion = Alignment.Center,
         ) { AioIcono(AioIconos.Cuadricula, AioColores.TextoSecundario, 18.dp) }
@@ -207,6 +220,8 @@ private fun TeclaGrande(
         // «flex: peso 1 0» de un <button>: la base es 0, pero el relleno de 6 px de cada lado cuenta (por eso 12 dp de base)
         Modifier.flexCss(crecer = peso, base = 12.dp, minimo = 12.dp).height(52.dp)
             .graphicsLayer { val s = if (enfocada) 1.06f else 1f; scaleX = s; scaleY = s }
+            // el foco se queda en el campo: si se lo llevara la tecla, el campo dejaría de escribir
+            .focusProperties { canFocus = false }
             .accion(clave, 12.dp, alElegir = alElegir)
             .clip(RoundedCornerShape(12.dp)).background(if (enfocada) Color(0xFFF2F4F8) else if (activa) Color(0xFF3B4560) else fondo),
         alineacion = Alignment.Center,

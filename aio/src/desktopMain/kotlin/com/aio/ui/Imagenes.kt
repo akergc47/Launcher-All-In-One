@@ -30,8 +30,8 @@ private val cacheImagenes: MutableMap<String, ImageBitmap> = Collections.synchro
     },
 )
 
-/** Direcciones que no se pudieron bajar en esta sesión (no se vuelven a pedir hasta reabrir AIO). */
-private val fallidas: MutableSet<String> = Collections.synchronizedSet(HashSet())
+/** Las que no se pudieron bajar o leer, y hasta cuándo no se vuelven a pedir. */
+private val fallidas = FallosImagen()
 
 /** A lo más 6 descargas de imágenes a la vez. */
 private val descargas = Semaphore(6)
@@ -39,7 +39,7 @@ private val descargas = Semaphore(6)
 /** Carpeta donde se guardan las imágenes bajadas de internet (portadas de Steam, SteamGridDB…). */
 private val carpetaCache: File by lazy { File(Rutas.datos, "Juegos/Manifiestos/imagenes").apply { mkdirs() } }
 
-private fun esRemota(u: String) = u.startsWith("http://", true) || u.startsWith("https://", true)
+internal fun esRemota(u: String) = u.startsWith("http://", true) || u.startsWith("https://", true)
 
 /** Archivo local de una imagen: el mismo si ya es un archivo; si es una dirección, su copia en la caché. */
 private fun archivoDe(ubicacion: String): File {
@@ -57,19 +57,24 @@ fun leerImagen(archivo: File): ImageBitmap? = runCatching {
 /** La imagen de un archivo o una dirección (la baja una vez y la guarda). null si no hay. */
 suspend fun cargarImagen(ubicacion: String): ImageBitmap? {
     cacheImagenes[ubicacion]?.let { return it }
-    if (ubicacion in fallidas) return null
+    if (fallidas.esperando(ubicacion)) return null
     return withContext(Dispatchers.IO) {
         val archivo = archivoListo(ubicacion) ?: return@withContext null
-        leerImagen(archivo)?.also { cacheImagenes[ubicacion] = it } ?: run { fallidas += ubicacion; null }
+        leerImagen(archivo)?.also { cacheImagenes[ubicacion] = it } ?: run { fallidas.anotar(ubicacion, noExiste = true); null }
     }
 }
 
 /** El archivo de la imagen ya en disco (si es una dirección, la baja una vez). null si no hay. Bloquea: en IO. */
-private suspend fun archivoListo(ubicacion: String): File? {
+private suspend fun archivoListo(ubicacion: String): File? = archivoDeImagen(ubicacion)
+
+internal suspend fun archivoDeImagen(ubicacion: String): File? {
     val archivo = archivoDe(ubicacion)
     if (!archivo.isFile && esRemota(ubicacion)) {
         descargas.withPermit {
-            if (!archivo.isFile) runCatching { Http.download(ubicacion, archivo.toPath()) }.onFailure { fallidas += ubicacion }
+            if (!archivo.isFile) try {
+                bajarConPaciencia(ubicacion) { u -> Http.download(u, archivo.toPath(), connectMs = 10_000, readMs = 20_000) }
+                Miniaturas.bajoUna()
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { fallidas.anotar(ubicacion, FallosImagen.noExiste(e)) }
         }
     }
     // la fecha dice cuándo se usó por última vez (al recortar la caché se van las que ya no se ven)
@@ -81,6 +86,8 @@ private class UltimasImagenes(private val maximo: Int, private val maxBytes: Lon
     private val mapa = LinkedHashMap<String, ImageBitmap>(64, 0.75f, true)
     private var bytes = 0L
     private fun peso(i: ImageBitmap) = i.width.toLong() * i.height * 4
+
+    @Synchronized fun vaciar() { mapa.clear(); bytes = 0L }
 
     @Synchronized operator fun get(clave: String): ImageBitmap? = mapa[clave]
 
@@ -95,14 +102,23 @@ private class UltimasImagenes(private val maximo: Int, private val maxBytes: Lon
 /** Imágenes ya decodificadas y reducidas al tamaño en que se dibujan (clave «ubicación@ancho×alto»). */
 private val cacheEscaladas = UltimasImagenes(200, 96L * 1024 * 1024)
 
+/** Suelta las imágenes de la memoria y olvida las que fallaron (al borrar las guardadas en Configuración). */
+internal fun olvidarImagenes() { cacheImagenes.clear(); cacheEscaladas.vaciar(); fallidas.vaciar(); Miniaturas.vaciarMemoria() }
+
+/** Vuelve a intentar con [cargar] una imagen de internet mientras se siga viendo: a los 21 s, 42 s, 84 s y 168 s. */
+internal suspend fun insistir(ubicacion: String, cargar: suspend () -> Boolean) {
+    var espera = 21_000L
+    while (!cargar() && esRemota(ubicacion) && espera < 200_000L) { kotlinx.coroutines.delay(espera); espera *= 2 }
+}
+
 /** La que ya está lista en la caché (sin leer nada). */
 fun imagenEscaladaEnCache(ubicacion: String, ancho: Int, alto: Int): ImageBitmap? = cacheEscaladas["$ubicacion@${ancho}x$alto"]
 
 /** El archivo de [ubicacion] en el tamaño justo para [ancho] × [alto] (o, si ese no se puede bajar, el que daba el catálogo). */
 private suspend fun archivoNitido(ubicacion: String, ancho: Int, alto: Int): File? {
     val nitida = direccionNitida(ubicacion, ancho, alto)
-    if (nitida != ubicacion && nitida !in fallidas) archivoListo(nitida)?.let { return it }
-    return if (ubicacion in fallidas) null else archivoListo(ubicacion)
+    if (nitida != ubicacion && !fallidas.esperando(nitida)) archivoListo(nitida)?.let { return it }
+    return if (fallidas.esperando(ubicacion)) null else archivoListo(ubicacion)
 }
 
 /** ¿Hay que bajarla? (con su copia chica a la mano, se muestra esa mientras tanto). */
@@ -123,7 +139,7 @@ private suspend fun escalada(ubicacion: String, ancho: Int, alto: Int, exacta: B
     if (ancho <= 0 || alto <= 0) return null
     val clave = "$ubicacion@${ancho}x$alto" + if (exacta) "=" else ""
     cacheEscaladas[clave]?.let { return it }
-    if (ubicacion in fallidas) return null
+    if (fallidas.esperando(ubicacion)) return null
     return withContext(Dispatchers.IO) {
         val archivo = (if (exacta) archivoListo(ubicacion) else archivoNitido(ubicacion, ancho, alto)) ?: return@withContext null
         runCatching {
@@ -135,7 +151,7 @@ private suspend fun escalada(ubicacion: String, ancho: Int, alto: Int, exacta: B
             val lista = reescalar(original, origen, ancho, alto)
             original.close()
             lista.toComposeImageBitmap().also { lista.close(); cacheEscaladas[clave] = it }
-        }.getOrNull() ?: run { fallidas += ubicacion; null }
+        }.getOrNull() ?: run { fallidas.anotar(ubicacion, noExiste = true); null }
     }
 }
 
@@ -154,7 +170,7 @@ class CacheImagenes(maximo: Int, maxBytes: Long = Long.MAX_VALUE) {
      */
     suspend fun cargar(ubicacion: String, variante: String, ancho: Int = 0, alto: Int = 0, preparar: (org.jetbrains.skia.Image) -> org.jetbrains.skia.Image?): ImageBitmap? {
         lista(ubicacion, variante)?.let { return it }
-        if (ubicacion in fallidas) return null
+        if (fallidas.esperando(ubicacion)) return null
         return withContext(Dispatchers.IO) {
             val archivo = (if (ancho > 0) archivoNitido(ubicacion, ancho, alto) else archivoListo(ubicacion)) ?: return@withContext null
             runCatching {
@@ -184,7 +200,7 @@ fun ImagenPortadaEscalada(ubicacion: String, ancho: androidx.compose.ui.unit.Dp,
         if (imagen != null) return@LaunchedEffect
         // la primera vez, la chica (pocos KB) mientras baja la nítida
         miniMientrasBaja(ubicacion, w, h)?.let { m -> escalada(m, w, h, exacta = true)?.let { imagen = it } }
-        cargarImagenEscalada(ubicacion, w, h)?.let { imagen = it }
+        insistir(ubicacion) { cargarImagenEscalada(ubicacion, w, h)?.let { imagen = it } != null }
     }
     imagen?.let {
         // la que es más chica que su lugar se agranda con el filtro bueno
@@ -201,7 +217,7 @@ fun ImagenPortadaEscalada(ubicacion: String, ancho: androidx.compose.ui.unit.Dp,
 fun ImagenPortada(ubicacion: String, modifier: Modifier = Modifier, animada: Boolean = false) {
     var imagen by remember(ubicacion) { mutableStateOf(cacheImagenes[ubicacion]) }
     LaunchedEffect(ubicacion) {
-        if (imagen == null) imagen = cargarImagen(ubicacion)
+        if (imagen == null) insistir(ubicacion) { cargarImagen(ubicacion)?.let { imagen = it } != null }
     }
     // GIF o WebP animado: con [animada], sus cuadros en bucle con sus tiempos (si no, el primero)
     var cuadro by remember(ubicacion) { mutableStateOf<ImageBitmap?>(null) }
@@ -238,7 +254,7 @@ fun ImagenPortada(ubicacion: String, modifier: Modifier = Modifier, animada: Boo
 fun ImagenAjustada(ubicacion: String, modifier: Modifier = Modifier, alineacion: androidx.compose.ui.Alignment = androidx.compose.ui.Alignment.CenterStart) {
     var imagen by remember(ubicacion) { mutableStateOf(cacheImagenes[ubicacion]) }
     LaunchedEffect(ubicacion) {
-        if (imagen == null) imagen = cargarImagen(ubicacion)
+        if (imagen == null) insistir(ubicacion) { cargarImagen(ubicacion)?.let { imagen = it } != null }
     }
     imagen?.let {
         Image(it, contentDescription = null, modifier = modifier, contentScale = ContentScale.Fit, alignment = alineacion)

@@ -32,12 +32,15 @@ class AjustesGenerales {
     var formatoHora by mutableStateOf(FormatoHora.Sistema)
     /** El último día (en México) en que el Inicio mostró la animación de «Hoy se estrena»: sale solo una vez al día. */
     var estrenoAnimado by mutableStateOf<java.time.LocalDate?>(null)
-    /** Configuración › Cine › Vista previa al enfocar: el póster enfocado se abre en su fondo a los 3 s (de fábrica, sí). */
+    /** Configuración › Cine › Tráileres y avisos: el póster enfocado se abre en su fondo a los 3 s (de fábrica, sí). */
     var cineVistaPrevia by mutableStateOf(true)
-    /** Configuración › Cine › Notificaciones: el aviso de la serie que se estrena, arriba a la derecha del Inicio (de fábrica, sí). */
+    /** Configuración › Cine › Tráileres y avisos: el aviso de la serie que se estrena, arriba a la derecha del Inicio (de fábrica, sí). */
     var cineAvisoEstreno by mutableStateOf(true)
     /** Mientras hay un juego abierto, AIO pide al sistema menos prioridad para dejarle el procesador al juego. */
     var prioridadBajaEnJuego by mutableStateOf(false)
+
+    /** Configuración › Sistema › Actualizaciones: buscar y descargar solas las versiones nuevas de AIO. */
+    var actualizarSola by mutableStateOf(true)
 
     // ── Video de inicio
     var videoActivo by mutableStateOf(false)
@@ -58,6 +61,7 @@ class AjustesGenerales {
         cineVistaPrevia = p.getProperty("cine.vistaPrevia")?.toBooleanStrictOrNull() ?: true
         cineAvisoEstreno = p.getProperty("cine.avisoEstreno")?.toBooleanStrictOrNull() ?: true
         prioridadBajaEnJuego = p.getProperty("prioridadBajaEnJuego")?.toBooleanStrictOrNull() ?: false
+        actualizarSola = p.getProperty("actualizarSola")?.toBooleanStrictOrNull() ?: true
         videoActivo = p.getProperty("video.activo")?.toBooleanStrictOrNull() ?: false
         videoAleatorio = p.getProperty("video.aleatorio")?.toBooleanStrictOrNull() ?: false
         videoVolumen = (p.getProperty("video.volumen")?.toIntOrNull() ?: 60).coerceIn(0, 100)
@@ -75,6 +79,7 @@ class AjustesGenerales {
         p.setProperty("cine.vistaPrevia", cineVistaPrevia.toString())
         p.setProperty("cine.avisoEstreno", cineAvisoEstreno.toString())
         p.setProperty("prioridadBajaEnJuego", prioridadBajaEnJuego.toString())
+        p.setProperty("actualizarSola", actualizarSola.toString())
         p.setProperty("video.activo", videoActivo.toString())
         p.setProperty("video.aleatorio", videoAleatorio.toString())
         p.setProperty("video.volumen", videoVolumen.toString())

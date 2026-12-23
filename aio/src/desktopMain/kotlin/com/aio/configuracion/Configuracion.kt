@@ -633,7 +633,7 @@ private fun Resultados(nav: NavegacionAjustes) {
         )
         LazyColumn(state = estado, modifier = Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 90.n)) {
             itemsIndexed(lista) { i, r ->
-                val f = r.fila?.fila ?: FilaIr("apartado", r.titulo, "", null)
+                val f = r.fila?.fila ?: FilaIr("apartado", r.titulo, "")
                 FilaAjusteN(FilaDato(f.clave, r.titulo, r.donde), i == nav.resultado, subtitulo = r.donde, alTocar = { nav.ir(r) }) {
                     ValorTexto(if (r.fila == null) "Apartado" else valorDe(f), flecha = true)
                 }

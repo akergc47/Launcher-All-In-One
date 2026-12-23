@@ -93,9 +93,9 @@ internal fun PantallaFicha(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuego
         val ficha = remember(g.id) {
             val reducir = m.reducirAnimaciones()
             EstadoFicha(g.userRating ?: 0, g.favorite).apply {
-                animarEntrada = p.portadaAlAbrir && !reducir
-                chispas = p.favoritoChispas && !reducir
-                portadaAnimada = p.portadasAnimadas && p.animadasEnFicha && !reducir
+                animarEntrada = p.transiciones != Transiciones.Ninguna && !reducir
+                chispas = p.transiciones == Transiciones.Completas && !reducir
+                portadaAnimada = p.portadasAnimadas && !reducir
                 transiciones = if (reducir) Transiciones.Ninguna else p.transiciones
             }
         }

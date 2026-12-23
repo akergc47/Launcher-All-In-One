@@ -133,7 +133,7 @@ internal class PruebaMusica(
             val m = EstadoMusica()
             val motor = MotorMusicaMuestra(portadas).apply { cambiarAjustes { it.copy(estilo = estilo) } }
             val d = Despachador { reloj[0] }
-            val avisos = ServicioAvisos(aio.avisos)
+            val avisos = ServicioAvisos()
             val e = ImageComposeScene(1440, alto, Density(1f)) {
                 AppAio(cine = null, abrirEnlace = {}, estado = aio, musica = motor, estadoMusica = m, despachador = d, avisos = avisos)
             }

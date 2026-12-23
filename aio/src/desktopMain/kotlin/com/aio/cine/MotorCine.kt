@@ -293,9 +293,8 @@ enum class OrdenReproductor {
 class ServiciosCine(
     /** El atajo que AIO envía a Lossless Scaling («ctrl+alt+s»), el de Configuración › Juegos. */
     val atajoLossless: () -> String = { "ctrl+alt+s" },
-    /** «Activar al empezar una película o serie» y el factor (2 o 3). */
+    /** «Activar al empezar una película o serie». */
     val losslessAlEmpezar: () -> Boolean = { false },
-    val losslessFactor: () -> Int = { 2 },
     /** «Vista previa al enfocar»: el póster enfocado se abre en su fondo a los 3 s (se guarda en AIO). */
     val vistaPrevia: () -> Boolean = { true },
     val ponerVistaPrevia: (Boolean) -> Unit = {},

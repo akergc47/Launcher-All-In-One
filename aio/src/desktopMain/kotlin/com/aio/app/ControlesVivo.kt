@@ -13,11 +13,9 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import com.aio.configuracion.AccionesControles
-import com.aio.configuracion.AccionesPuntero
 import com.aio.configuracion.AccionesTeclado
 import com.aio.configuracion.DatosControles
 import com.aio.configuracion.apartadoControl
-import com.aio.configuracion.apartadoPuntero
 import com.aio.configuracion.apartadoTeclado
 import com.aio.entrada.Aparato
 import com.aio.entrada.AjustesControles
@@ -43,7 +41,6 @@ internal fun controlVivo(estado: EstadoAio, conImagenEnImagen: Boolean = false):
     val aj = estado.controles
     var esperando by remember { mutableStateOf<Boton?>(null) }
     var probando by remember { mutableStateOf(false) }
-    var aviso by remember { mutableStateOf<String?>(null) }
     val activo = controles?.activo
     val presionados = controles?.presionadosDe(activo?.id).orEmpty()
 
@@ -83,7 +80,6 @@ internal fun controlVivo(estado: EstadoAio, conImagenEnImagen: Boolean = false):
             probandoBotones = probando,
             esperando = esperando,
             elegido = aj.controlElegido != null,
-            avisoVibracion = aviso,
             conImagenEnImagen = conImagenEnImagen,
         ),
         AccionesControles(
@@ -95,17 +91,14 @@ internal fun controlVivo(estado: EstadoAio, conImagenEnImagen: Boolean = false):
                 controles?.pulsoDeNavegar()
             },
             alCambiarZona = { aj.zonaMuertaNav = it; estado.guardar() },
-            alProbarVibracion = {
-                aviso = if (controles?.probarVibracion() == true) "Se mandó la vibración (medio segundo) a ${activo?.nombre}." else "No se pudo mandar la vibración a este control."
-            },
-            alProbarBotones = { probando = !probando; aviso = null },
+            alProbarBotones = { probando = !probando },
             alCambiarBoton = { esperando = if (esperando == it) null else it },
             alRestablecerBotones = { aj.remapeo = emptyMap(); estado.guardar() },
         ),
     )
 }
 
-/** Control › Teclado en pantalla. */
+/** Control › Teclado en pantalla y puntero. */
 internal fun tecladoVivo(estado: EstadoAio): com.aio.configuracion.ContenidoPagina {
     val aj = estado.controles
     return apartadoTeclado(
@@ -113,17 +106,7 @@ internal fun tecladoVivo(estado: EstadoAio): com.aio.configuracion.ContenidoPagi
         AccionesTeclado(
             alCambiarAbrirSolo = { aj.tecladoAbrirSolo = it; estado.guardar() },
             alCambiarPosicion = { aj.tecladoPosicion = it; estado.guardar() },
-        ),
-    )
-}
-
-/** Control › Puntero con la palanca. */
-internal fun punteroVivo(estado: EstadoAio): com.aio.configuracion.ContenidoPagina {
-    val aj = estado.controles
-    return apartadoPuntero(
-        aj,
-        AccionesPuntero(
-            alCambiarActivo = { aj.punteroActivo = it; estado.guardar() },
+            alCambiarPuntero = { aj.punteroActivo = it; estado.guardar() },
             alCambiarVelocidad = { aj.punteroVelocidad = it; estado.guardar() },
             alCambiarZona = { aj.punteroZona = it; estado.guardar() },
             alCambiarDesplazamiento = { aj.punteroDesplazamiento = it; estado.guardar() },
@@ -176,21 +159,27 @@ internal fun rememberControlesYTeclado(
         com.aio.teclado.EstadoTeclado(
             posicion = { ajustes.tecladoPosicion },
             abrirSolo = { ajustes.tecladoAbrirSolo },
-            conControl = { despachador.aparato == Aparato.Control && despachador.hayControl },
+            sinTecladoFisico = { despachador.conDedo || (despachador.aparato == Aparato.Control && despachador.hayControl) },
+            conDedo = { despachador.conDedo },
         )
     }
     LaunchedEffect(teclado) { teclado.devolverFoco = { runCatching { foco.requestFocus() } } }
-    return remember(control, teclado) { ControlesYTeclado(control, teclado) }
+    return remember(control, teclado) { estado.teclado = teclado; ControlesYTeclado(control, teclado) }
 }
 
-/** Cualquier tecla o clic del teclado y el ratón: los botones que se muestran pasan a ser los del teclado. */
-internal fun androidx.compose.ui.Modifier.avisarSiUsaTecladoORaton(despachador: com.aio.entrada.Despachador): androidx.compose.ui.Modifier =
+/**
+ * Cualquier tecla o clic del teclado y el ratón: los botones que se muestran pasan a ser los del teclado. Un dedo no los cambia.
+ * Con el teclado en pantalla abierto, tocar fuera de él y de su campo lo cierra; tocar sus teclas, no.
+ */
+internal fun androidx.compose.ui.Modifier.avisarSiUsaTecladoORaton(despachador: com.aio.entrada.Despachador, teclado: com.aio.teclado.EstadoTeclado): androidx.compose.ui.Modifier =
     this.onPreviewKeyEvent { if (it.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) despachador.usoTecladoORaton(); false }
-        .pointerInput(despachador) {
+        .pointerInput(despachador, teclado) {
             awaitPointerEventScope {
                 while (true) {
                     val ev = awaitPointerEvent(PointerEventPass.Initial)
-                    if (ev.type == PointerEventType.Press || ev.type == PointerEventType.Scroll) despachador.raton()
+                    if (ev.type != PointerEventType.Press && ev.type != PointerEventType.Scroll) continue
+                    if (com.aio.entrada.Toque.es(ev)) despachador.dedo() else despachador.raton()
+                    if (ev.type == PointerEventType.Press) ev.changes.firstOrNull()?.let { teclado.alTocarPantalla(it.position) }
                 }
             }
         }

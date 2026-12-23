@@ -27,9 +27,6 @@ data class FuenteAjuste(
     val favorita: Boolean = false,
 )
 
-/** Un servicio de descarga (TorBox, Real-Debrid, AllDebrid). */
-data class ServicioDescarga(val servicio: ServicioClave, val siglas: String, val nombre: String, val conectado: Boolean, val queHace: String)
-
 /** «Al descargar». */
 data class AjustesAlDescargar(val carpeta: String, val aLaVez: Int, val extraer: Boolean)
 
@@ -48,8 +45,6 @@ class AccionesFuentes(
     val alQuitar: (FuenteAjuste) -> Unit = {},
     val alConfianza: (FuenteAjuste, Int) -> Unit = { _, _ -> },
     val alFavorita: (FuenteAjuste) -> Unit = {},
-    val alConectar: (ServicioDescarga) -> Unit = {},
-    val alDesconectar: (ServicioDescarga) -> Unit = {},
     val alCambiarCarpeta: () -> Unit = {},
     val alCambiarALaVez: (Int) -> Unit = {},
     val alExtraer: (Boolean) -> Unit = {},
@@ -61,10 +56,10 @@ private val Confianzas = listOf("Confiable", "Sin evaluar", "Con precaución", "
 
 /**
  * Descargas de otras fuentes: tus listas JSON (agregar, actualizar y, en el panel de cada una, prenderla, su confianza y
- * quitarla), los servicios de descarga y qué pasa al descargar. [ocupado]: «Leyendo Mi fuente 1…» mientras se lee una.
+ * quitarla) y qué pasa al descargar. [ocupado]: «Leyendo Mi fuente 1…» mientras se lee una.
  */
 fun apartadoFuentes(
-    fuentes: List<FuenteAjuste>, servicios: List<ServicioDescarga>, ajustes: AjustesAlDescargar,
+    fuentes: List<FuenteAjuste>, ajustes: AjustesAlDescargar,
     estado: EstadoPaginaFuentes = EstadoPaginaFuentes(), a: AccionesFuentes = AccionesFuentes(), ocupado: String? = null,
 ) = ContenidoPagina(
     listOf(
@@ -91,16 +86,7 @@ fun apartadoFuentes(
             } + listOfNotNull(
                 if (fuentes.isNotEmpty()) FilaBoton("actualizarTodas", "Actualizar todas las fuentes", ocupado ?: "Vuelve a leer todas tus listas.", if (ocupado != null) "Leyendo…" else "Actualizar", hacer = a.alActualizarTodas) else null,
             ),
-            "AIO no trae fuentes incluidas. Solo se usan las listas JSON que tú agregues; tú eres responsable de lo que descargas.",
-        ),
-        GrupoCineAjustes(
-            "Servicios de descarga (opcional)",
-            servicios.map { s ->
-                boton(
-                    "servicio:${s.servicio.name}", s.nombre, if (s.conectado) "Conectado: ${s.queHace}." else "Sin conectar. Su clave se pone en Cuentas.",
-                    if (s.conectado) "Desconectar" else "Conectar", confirmar = if (s.conectado) "Se borra la clave de ${s.nombre} de esta PC, también para Cine." else null,
-                ) { if (s.conectado) a.alDesconectar(s) else a.alConectar(s) }
-            },
+            "AIO no trae fuentes incluidas. Solo se usan las listas JSON que tú agregues; tú eres responsable de lo que descargas. Las claves de TorBox, Real-Debrid y AllDebrid se ponen en Cuentas.",
         ),
         grupo(
             "Al descargar",

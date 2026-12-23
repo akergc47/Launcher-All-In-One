@@ -1,115 +1,76 @@
 package com.aio.avisos
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import java.util.Properties
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import com.aio.ui.AioColores
+import com.aio.ui.AioIconos
 
 /*
- * Avisos de AIO: lo que pasa mientras usas AIO (un control que se conecta, una descarga de un juego lista, algo que
- * falló en Juegos). Cada aviso sale un momento abajo a la izquierda (si AIO está al frente) y se queda en el
- * centro de notificaciones (Notificaciones del menú lateral) hasta que cierras AIO o lo vacías.
+ * Notificaciones de AIO: lo que pasa mientras la usas (un control que se conecta, una descarga lista, algo que falló, una
+ * actualización). No salen encima de nada: se leen en la lista que abre «Notificaciones» en el menú lateral, y mientras haya
+ * sin leer, el acceso al menú lleva un punto rojo. Son las de esta sesión.
  */
 
-/** De dónde viene un aviso: los grupos del centro de notificaciones y lo que se apaga en Configuración › Notificaciones. */
-enum class CategoriaAviso(val titulo: String, val explicacion: String) {
-    Dispositivos("Dispositivos", "Cuando conectas o desconectas un control"),
-    Descargas("Descargas", "Juegos que terminan de bajar o no se pudieron bajar"),
-    Juegos("Juegos", "Un juego que no se pudo abrir o Lossless Scaling que no respondió"),
-    Sistema("Sistema", "Los botones que se mantienen (música, imagen en imagen)"),
+/** El dibujo de la notificación. */
+enum class IconoAviso(val imagen: () -> ImageVector) {
+    Control({ AioIconos.Juegos }), Descarga({ AioIconos.Descargar }), Error({ AioIconos.Info }), Info({ AioIconos.Campana })
 }
 
-/** El dibujo del aviso. */
-enum class IconoAviso { Control, Descarga, Error, Juego, Info }
-
-/** Un aviso. [momento]: cuándo pasó (ms). [abrir]: a dónde lleva A o un clic en el centro (null: a ningún lado). */
+/** Una notificación. [momento]: cuándo pasó (ms). [abrir]: a dónde lleva A o un clic (null: a ningún lado). */
 class Aviso(
     val id: Long,
-    val categoria: CategoriaAviso,
     val titulo: String,
     val detalle: String,
     val icono: IconoAviso,
     val momento: Long,
-    /** Amarillo (batería baja, algo que falló) en lugar del color normal del ícono. */
+    /** Algo que falló o hay que ver: en amarillo. */
     val alerta: Boolean = false,
     val abrir: DestinoAviso? = null,
-)
-
-/** A dónde lleva un aviso. */
-enum class DestinoAviso { DescargasJuegos, Juegos }
-
-/** Cuánto dura un aviso en pantalla (segundos). */
-val DuracionesAviso = listOf(4, 6, 10)
-
-/** Configuración › Pantalla y sonido › Notificaciones (se guarda en aio.properties). */
-class AjustesAvisos {
-    /** Los avisos salen un momento abajo a la izquierda (si no, solo quedan en el centro). */
-    var emergentes by mutableStateOf(true)
-    var duracion by mutableIntStateOf(6)
-    /** Lo que no se avisa ni se guarda. */
-    var apagadas by mutableStateOf<Set<CategoriaAviso>>(emptySet())
-
-    fun leer(p: Properties) {
-        emergentes = p.getProperty("avisos.emergentes")?.toBooleanStrictOrNull() ?: true
-        duracion = p.getProperty("avisos.duracion")?.toIntOrNull()?.takeIf { it in DuracionesAviso } ?: 6
-        apagadas = p.getProperty("avisos.apagadas").orEmpty().split(',').mapNotNull { n -> CategoriaAviso.entries.find { it.name == n } }.toSet()
-    }
-
-    fun escribir(p: Properties) {
-        p.setProperty("avisos.emergentes", emergentes.toString())
-        p.setProperty("avisos.duracion", duracion.toString())
-        p.setProperty("avisos.apagadas", apagadas.joinToString(",") { it.name })
+) {
+    /** Amarillo (alerta), verde (control, descarga lista) o gris claro. */
+    val color: Color get() = when {
+        alerta -> AioColores.Naranja
+        icono == IconoAviso.Control || icono == IconoAviso.Descarga -> AioColores.Verde
+        else -> AioColores.TextoSecundario
     }
 }
 
-/**
- * Recibe los avisos de todo AIO. [historial]: los de esta sesión (el más nuevo primero); [enPantalla]: los que se ven
- * ahora abajo a la izquierda. [alFrente]: AIO está al frente (si no, el aviso solo queda en el centro). [reloj]: la hora
- * (en las pruebas, fija).
- */
-class ServicioAvisos(
-    val ajustes: AjustesAvisos = AjustesAvisos(),
-    private val alFrente: () -> Boolean = { true },
-    private val reloj: () -> Long = System::currentTimeMillis,
-) {
+/** A dónde lleva una notificación. */
+enum class DestinoAviso { DescargasJuegos, Juegos, Actualizaciones }
+
+/** Recibe las notificaciones de todo AIO. [reloj]: la hora (en las pruebas, fija). */
+class ServicioAvisos(private val reloj: () -> Long = System::currentTimeMillis) {
+    /** Las de esta sesión, la más nueva primero. */
     val historial = mutableStateListOf<Aviso>()
-    val enPantalla = mutableStateListOf<Aviso>()
-    /** Avisos que llegaron sin que se viera el centro (el punto de la campana). */
+    /** Las que llegaron desde que se abrió la lista (el punto rojo y el número del menú). */
     var sinLeer by mutableIntStateOf(0)
         private set
     private var siguienteId = 1L
 
-    /** Manda un aviso; null si su categoría está apagada. */
-    fun mandar(
-        categoria: CategoriaAviso,
-        titulo: String,
-        detalle: String = "",
-        icono: IconoAviso = IconoAviso.Info,
-        alerta: Boolean = false,
-        abrir: DestinoAviso? = null,
-        /** false: no sale abajo (la pantalla de donde viene ya lo muestra), solo queda en el centro. */
-        emergente: Boolean = true,
-    ): Aviso? {
-        if (categoria in ajustes.apagadas) return null
-        val a = Aviso(siguienteId++, categoria, titulo, detalle, icono, reloj(), alerta, abrir)
+    fun mandar(titulo: String, detalle: String = "", icono: IconoAviso = IconoAviso.Info, alerta: Boolean = false, abrir: DestinoAviso? = null): Aviso {
+        val a = Aviso(siguienteId++, titulo, detalle, icono, reloj(), alerta, abrir)
         historial.add(0, a)
         while (historial.size > MaxHistorial) historial.removeAt(historial.lastIndex)
-        sinLeer++
-        if (emergente && ajustes.emergentes && alFrente()) {
-            enPantalla.add(a)
-            while (enPantalla.size > MaxEnPantalla) enPantalla.removeAt(0)
-        }
+        sinLeer = (sinLeer + 1).coerceAtMost(historial.size)
         return a
     }
 
-    fun quitarDePantalla(a: Aviso) { enPantalla.remove(a) }
-
     fun vaciar() {
         historial.clear()
-        enPantalla.clear()
         sinLeer = 0
     }
 
@@ -119,8 +80,7 @@ class ServicioAvisos(
     fun hace(a: Aviso): String = textoHace(reloj() - a.momento)
 
     private companion object {
-        const val MaxHistorial = 100
-        const val MaxEnPantalla = 4
+        const val MaxHistorial = 50
     }
 }
 
@@ -134,5 +94,11 @@ fun textoHace(ms: Long): String {
     }
 }
 
-/** El servicio de avisos de AIO (en las capturas no hay: nadie avisa nada). */
+/** Las notificaciones de AIO (en las capturas no hay: nadie avisa nada). */
 val LocalAvisos = staticCompositionLocalOf<ServicioAvisos?> { null }
+
+/** El punto de lo que no se ha leído (sobre el acceso al menú lateral, abajo a la izquierda). */
+@Composable
+fun PuntoSinLeer(modifier: Modifier = Modifier) {
+    Box(modifier.size(8.dp).clip(CircleShape).background(AioColores.Rojo).border(1.dp, AioColores.Fondo, CircleShape))
+}

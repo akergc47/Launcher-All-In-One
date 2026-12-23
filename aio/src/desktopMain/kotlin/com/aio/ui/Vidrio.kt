@@ -39,13 +39,6 @@ class FondoCompartido(val tamano: DpSize, val dibujar: @Composable () -> Unit)
 
 val LocalFondoCompartido = compositionLocalOf<FondoCompartido?> { null }
 
-/** Intensidad del Liquid Glass (Configuración › Pantalla y sonido › Efecto de vidrio). */
-enum class NivelVidrio(val desenfoque: Float, val saturacion: Float, val brillo: Float) {
-    Suave(10f, 1.5f, 1f),
-    Normal(24f, 1.9f, 1.06f),
-    Intenso(40f, 2.3f, 1.12f),
-}
-
 /**
  * «.glass» de las ilustraciones (Liquid Glass): degradado blanco a 135°, borde blanco al 32 %,
  * brillos interiores (::before y ::after), sombra 0 22 50 al 42 % y el fondo desenfocado con saturación y brillo.
@@ -55,7 +48,6 @@ enum class NivelVidrio(val desenfoque: Float, val saturacion: Float, val brillo:
 fun Vidrio(
     modifier: Modifier = Modifier,
     radio: Dp = 18.dp,
-    nivel: NivelVidrio = NivelVidrio.Normal,
     /** Otro fondo en lugar del degradado blanco de 135° (p. ej. las columnas con su color arriba). */
     fondoPropio: Brush? = null,
     /** background-color debajo del degradado (p. ej. rgba(20,24,33,.45) en el Carrusel). */
@@ -80,7 +72,7 @@ fun Vidrio(
             .medida("caja", "glass")
             .clip(forma),
     ) {
-        FondoDesenfocado(fondo, posicion, nivel.desenfoque, nivel.saturacion, nivel.brillo)
+        FondoDesenfocado(fondo, posicion, 24f, 1.9f, 1.06f)
         // fondo de 135°, las sombras «inset» del propio .glass (dentro del borde de 1 px) y el borde
         Box(
             Modifier
@@ -186,69 +178,6 @@ internal fun FondoDesenfocado(fondo: FondoCompartido?, posicion: Offset, desenfo
                     }
                 }
             }
-}
-
-/** Efecto de las capas flotantes (Configuración › Pantalla y sonido › Efecto de vidrio). */
-enum class EfectoCapas(val nombre: String, val descripcion: String) {
-    LiquidGlass("Liquid Glass", "Vidrio con brillo y relieve (recomendado)"),
-    Desenfoque("Desenfoque", "Fondo borroso, sin brillo"),
-    Transparente("Transparente", "Se ve lo de atrás, sin desenfoque"),
-    Solido("Sólido", "Sin transparencia: lo más ligero"),
-}
-
-/** Tinte de las capas con Liquid Glass. */
-enum class TinteCapas(val nombre: String) { Neutro("Neutro"), ColorPrincipal("Color principal"), Oscuro("Oscuro") }
-
-/** El degradado del tinte (Neutro = el degradado blanco de siempre: null). */
-fun brochaTinte(tinte: TinteCapas, acento: Color): Brush? = when (tinte) {
-    TinteCapas.Neutro -> null
-    TinteCapas.ColorPrincipal -> degradadoLinealCss(135f, 0f to acento.copy(alpha = 0x66 / 255f), 1f to acento.copy(alpha = 0x1F / 255f))
-    TinteCapas.Oscuro -> degradadoLinealCss(135f, 0f to Color(10, 12, 18).copy(alpha = 0.55f), 1f to Color(10, 12, 18).copy(alpha = 0.3f))
-}
-
-/**
- * Una capa flotante (aviso, mini reproductor…) con el efecto elegido: Liquid Glass (con su
- * [nivel] de intensidad y el [tinte], que solo cambia el vidrio), Desenfoque (fondo borroso sin brillo),
- * Transparente o Sólido. Con borde de 1 px (dentro del tamaño) y su sombra, como «.fx-blur», «.fx-clear» y «.fx-solid».
- */
-@Composable
-fun CapaFlotante(
-    modifier: Modifier = Modifier,
-    efecto: EfectoCapas = EfectoCapas.LiquidGlass,
-    nivel: NivelVidrio = NivelVidrio.Normal,
-    tinte: TinteCapas = TinteCapas.Neutro,
-    radio: Dp = 22.dp,
-    contenido: @Composable () -> Unit,
-) {
-    if (efecto == EfectoCapas.LiquidGlass) {
-        Vidrio(modifier, radio = radio, nivel = nivel, fondoPropio = brochaTinte(tinte, LocalAioTema.current.acento), contenido = contenido)
-        return
-    }
-    val forma = RoundedCornerShape(radio)
-    var posicion by remember { mutableStateOf(Offset.Zero) }
-    val (fondoColor, borde, sombra) = when (efecto) {
-        EfectoCapas.Desenfoque -> Triple(Color(22, 26, 36).copy(alpha = 0.5f), Color.White.copy(alpha = 0.10f), 0.35f)
-        EfectoCapas.Transparente -> Triple(Color(22, 26, 36).copy(alpha = 0.58f), Color.White.copy(alpha = 0.08f), 0.30f)
-        else -> Triple(Color(0xFF1C2130), Color(0xFF2A3142), 0.45f)
-    }
-    val fondo = LocalFondoCompartido.current
-    CajaCss(
-        modifier
-            .sombras(radio.value, Sombra(Color.Black.copy(alpha = sombra), y = 20f, desenfoque = 50f))
-            .onGloballyPositioned { posicion = it.positionInRoot() }
-            .clip(forma),
-    ) {
-        if (efecto == EfectoCapas.Desenfoque) FondoDesenfocado(fondo, posicion, 22f, 1.2f, 1f)
-        Box(
-            Modifier
-                .absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp)
-                .background(fondoColor)
-                .border(1.dp, borde, forma),
-        )
-        CompositionLocalProvider(LocalSombraTexto provides null) {
-            CajaCss(Modifier.padding(1.dp), contenido = contenido)
-        }
-    }
 }
 
 /** Lo de adentro solo se dibuja: los eventos del ratón se gastan antes de llegarle (paso Initial). */

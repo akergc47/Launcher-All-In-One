@@ -112,14 +112,17 @@ internal object Http {
         headers: Map<String, String> = emptyMap(),
         onProgress: (Float) -> Unit = {},
         isCancelled: () -> Boolean = { false },
+        /** Cuánto se espera a que conteste y entre un pedazo y otro. */
+        connectMs: Int = 20_000,
+        readMs: Int = 60_000,
     ): Path {
         Files.createDirectories(target.toAbsolutePath().parent)
         val temp = target.resolveSibling(target.fileName.toString() + ".part")
         val connection = URI(url).toURL().openConnection() as HttpURLConnection
         try {
             connection.instanceFollowRedirects = true
-            connection.connectTimeout = 20_000
-            connection.readTimeout = 60_000
+            connection.connectTimeout = connectMs
+            connection.readTimeout = readMs
             connection.setRequestProperty("User-Agent", UserAgent)
             headers.forEach { (k, v) -> connection.setRequestProperty(k, v) }
             val status = connection.responseCode

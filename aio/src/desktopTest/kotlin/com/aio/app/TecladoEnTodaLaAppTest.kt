@@ -92,7 +92,7 @@ class TecladoEnTodaLaAppTest {
 
         /** Todo de vuelta al Inicio. */
         fun limpiar() {
-            estado.menuPrincipal = false; estado.centroAvisos = false; estado.encima = Encima.Nada; estado.asistente = false
+            estado.menuPrincipal = false; estado.encima = Encima.Nada; estado.asistente = false
             estado.carrusel.panelAbierto = false; estado.carrusel.zona = ZonaCarrusel.Juegos; estado.ajustes.cerrarBusqueda()
             juegos.ficha = null; juegos.descarga = null; juegos.fuentesDe = null; juegos.descubrir.volverAPrincipal(); juegos.descubrir.deslizando = false; juegos.agregar = null; juegos.lossless = false; juegos.biblioteca.panelAbierto = false
             while (cine.volver()) Unit
@@ -155,7 +155,6 @@ class TecladoEnTodaLaAppTest {
         revisar("Menú lateral") { estado.abrirMenuLateral() }
         revisar("Mini reproductor") { estadoMusica.abrirMini(true) }
         revisar("Mini reproductor, cola") { estadoMusica.abrirMini(true); estadoMusica.miniCola = true }
-        revisar("Notificaciones") { estado.centroAvisos = true }
         revisar("Animación al iniciar un juego") { estado.encima = Encima.AnimacionInicio }
     }
 

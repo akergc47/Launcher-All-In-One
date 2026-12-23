@@ -39,6 +39,10 @@ internal data class InfoSteam(
      * faltan sus géneros, su fecha y sus reseñas, que se piden aparte cuando el juego está en pantalla.
      */
     val completo: Boolean = true,
+    /** Su portada chica: la dirección que dio Steam o, si no está ahí, la de otra tienda («»: ninguna la tiene; null: no se ha buscado). */
+    val portada: String? = null,
+    /** Su imagen a lo ancho, de donde salió la portada. */
+    val fondo: String? = null,
 ) {
     /** % de reseñas positivas (con al menos 10 reseñas). */
     val porcentaje: Int? get() {
@@ -60,6 +64,7 @@ internal data class InfoSteam(
         .put("descripcion", descripcion ?: JSONObject.NULL)
         .put("positivas", positivas ?: JSONObject.NULL).put("negativas", negativas ?: JSONObject.NULL)
         .put("sinSteam", sinSteam).put("revisadoMs", revisadoMs).put("completo", completo)
+        .put("portada", portada ?: JSONObject.NULL).put("fondo", fondo ?: JSONObject.NULL)
 
     companion object {
         fun fromJson(o: JSONObject): InfoSteam = InfoSteam(
@@ -80,6 +85,8 @@ internal data class InfoSteam(
             sinSteam = o.optBoolean("sinSteam"),
             revisadoMs = o.optLong("revisadoMs"),
             completo = o.optBoolean("completo", true),
+            portada = if (o.isNull("portada")) null else o.optString("portada"),
+            fondo = if (o.isNull("fondo")) null else o.optString("fondo"),
         )
     }
 }
@@ -112,7 +119,7 @@ internal data class PreciosJuego(val ofertas: List<OfertaTienda>, val revisadoMs
 internal data class TrailerJuego(val nombre: String, val url: String, val miniatura: String?)
 
 /** Lo que da la búsqueda de Steam de un juego: su app, su nombre y (si se vende) su precio en centavos de peso. */
-internal data class CoincidenciaSteam(val id: String, val nombre: String, val precioCentavos: Int? = null, val descuento: Int = 0)
+internal data class CoincidenciaSteam(val id: String, val nombre: String, val precioCentavos: Int? = null, val descuento: Int = 0, val portada: String? = null, val fondo: String? = null)
 
 /** El precio más bajo entre Steam, GOG, Epic, Fanatical y Humble, en pesos. */
 internal data class PrecioMasBajo(val pesos: Double, val tienda: String, val enOferta: Boolean, val enlace: String)
@@ -143,6 +150,22 @@ internal object LecturaCatalogo {
             }
         }
         return mejor?.first
+    }
+
+    /** SearchSuggestions: el juego que mejor coincide, con su precio en pesos y dónde están de verdad su portada y su fondo. */
+    fun sugerencia(json: JSONObject, nombre: String): CoincidenciaSteam? {
+        val items = json.optJSONObject("response")?.optJSONArray("store_items") ?: return null
+        val buscado = DownloadSourceParser.normalize(nombre)
+        val x = (0 until items.length()).mapNotNull { items.optJSONObject(it) }
+            // solo juegos (no demos, contenido ni bandas sonoras)
+            .filter { it.optInt("type", 0) == 0 && it.optLong("appid") > 0 && MismoJuego.es(it.optString("name"), nombre) }
+            .maxByOrNull { HowLongToBeat.similarity(DownloadSourceParser.normalize(it.optString("name")), buscado) } ?: return null
+        val precio = x.optJSONObject("best_purchase_option")?.takeIf { "Mex" in it.optString("formatted_final_price") }
+        val arte = x.optJSONObject("assets")
+        return CoincidenciaSteam(
+            x.optLong("appid").toString(), x.optString("name"), precio?.optString("final_price_in_cents")?.toIntOrNull() ?: if (x.optBoolean("is_free")) 0 else null,
+            precio?.optInt("discount_pct") ?: 0, LecturaArte.portadaSteam(arte), LecturaArte.fondoSteam(arte),
+        )
     }
 
     /** appdetails (cc=mx, l=spanish). */
@@ -276,7 +299,7 @@ internal object LecturaCatalogo {
 internal object FuentesDatos {
     private val ultimo = ConcurrentHashMap<String, Long>()
     private val candados = ConcurrentHashMap<String, Any>()
-    private val esperas = mapOf("steam" to 1_600L, "spy" to 1_100L, "shark" to 1_000L, "cambio" to 0L)
+    private val esperas = mapOf("steam" to 1_600L, "steam-buscar" to 250L, "spy" to 1_100L, "shark" to 1_000L, "cambio" to 0L)
 
     private fun turno(servicio: String) {
         val espera = esperas[servicio] ?: 1_000L
@@ -290,7 +313,17 @@ internal object FuentesDatos {
 
     fun buscarEnSteam(nombre: String): Pair<String, String>? = buscarCoincidencia(nombre)?.let { it.id to it.nombre }
 
+    /**
+     * El juego en Steam. Primero las sugerencias de su tienda, que contestan rápido y dicen dónde está la portada; la búsqueda de
+     * siempre (una cada 1.6 s) solo si aquellas no contestan.
+     */
     fun buscarCoincidencia(nombre: String): CoincidenciaSteam? {
+        turno("steam-buscar")
+        val pide = JSONObject().put("search_term", nombre).put("max_results", 8).put("use_store_query", true)
+            .put("context", JSONObject().put("language", "spanish").put("country_code", "MX")).put("data_request", JSONObject().put("include_assets", true))
+        try {
+            return LecturaCatalogo.sugerencia(Http.getJson("https://api.steampowered.com/IStoreQueryService/SearchSuggestions/v1/?" + Http.query(mapOf("input_json" to pide.toString()))), nombre)
+        } catch (e: HttpException) { /* cambió o está ocupada: la de siempre */ } catch (e: org.json.JSONException) { }
         turno("steam")
         val url = "https://store.steampowered.com/api/storesearch/?" + Http.query(mapOf("term" to nombre, "l" to "spanish", "cc" to "MX"))
         return LecturaCatalogo.coincidencia(Http.getJson(url), nombre)

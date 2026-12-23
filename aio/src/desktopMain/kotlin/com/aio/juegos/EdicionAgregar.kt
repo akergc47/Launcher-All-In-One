@@ -9,13 +9,10 @@ import com.aio.juegos.motor.ArtworkKind
 import com.aio.juegos.motor.ArtworkRef
 import com.aio.juegos.motor.ArtworkStore
 import com.aio.juegos.motor.Game
-import com.aio.juegos.motor.HowLongToBeat
 import com.aio.juegos.motor.Http
 import com.aio.juegos.motor.MediaType
 import com.aio.juegos.motor.SteamGridDb
-import com.aio.juegos.motor.SteamStoreArtwork
 import com.aio.juegos.motor.tiendas.ExeHeuristics
-import com.aio.juegos.motor.tiendas.SteamLibrary
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -166,43 +163,16 @@ internal object OpcionesImagen {
     }
 }
 
-/** Busca en Steam (sin clave) y en SteamGridDB (con tu clave) las imágenes de un programa por su nombre. */
+/** Las imágenes de un programa por su nombre, de los mismos lugares que «Cambiar imagen» de la página de un juego. */
 internal object BuscadorImagenes {
     fun existe(url: String): Boolean = runCatching { Http.request(url, method = "HEAD", timeoutMs = 8_000).status in 200..299 }.getOrDefault(false)
 
-    fun buscar(nombre: String, claveSgdb: String): Map<TipoImagen, List<ImagenCandidata>> {
-        val salida = TipoImagen.entries.associateWith { mutableListOf<ImagenCandidata>() }
-        val steam = runCatching { SteamStoreArtwork.search(nombre).firstOrNull { HowLongToBeat.similarity(it.name, nombre) > 0.7 } }.getOrNull()
-        if (steam != null) {
-            val id = steam.id
-            listOf(
-                Triple(TipoImagen.Portada, SteamLibrary.coverUrl(id), 600 to 900),
-                Triple(TipoImagen.Fondo, SteamLibrary.heroUrl(id), 1920 to 620),
-                Triple(TipoImagen.Logo, SteamLibrary.logoUrl(id), 640 to 360),
-            ).forEach { (t, url, tam) ->
-                if (existe(url)) {
-                    val mini = if (t == TipoImagen.Portada) SteamLibrary.coverUrlSmall(id) else url
-                    salida.getValue(t) += ImagenCandidata("steam:$id:${t.name}", url, mini, t, MediaType.IMAGE, tam.first, tam.second, SteamStoreArtwork.Provider)
-                }
-            }
-        }
-        if (claveSgdb.isNotBlank()) {
-            val sgdb = SteamGridDb(claveSgdb)
-            val juego = steam?.let { runCatching { sgdb.gameIdForSteamApp(it.id) }.getOrNull() }
-                ?: runCatching { sgdb.search(nombre).firstOrNull()?.id }.getOrNull()
-            if (juego != null) {
-                TipoImagen.entries.forEach { t ->
-                    runCatching { sgdb.artwork(juego, t.clase(), animated = null) }.getOrDefault(emptyList())
-                        .filter { it.mediaType != MediaType.VIDEO }
-                        .take(24)
-                        .forEach { a ->
-                            salida.getValue(t) += ImagenCandidata("sgdb:${a.url}", a.url, a.thumbUrl, t, a.mediaType, a.width, a.height, SteamGridDb.Provider)
-                        }
-                }
-            }
-        }
+    fun buscar(nombre: String, claveSgdb: String, proveedor: ProveedorArte = ProveedorArteReal): Map<TipoImagen, List<ImagenCandidata>> {
+        val juego = com.aio.juegos.motor.Game(id = "agregar:$nombre", source = com.aio.juegos.motor.GameSource.MANUAL, sourceId = nombre, title = nombre)
         // las fijas primero (la primera es «Auto»), después las animadas
-        return salida.mapValues { (_, l) -> l.sortedBy { if (it.medio == MediaType.IMAGE) 0 else 1 } }
+        return TipoImagen.entries.associateWith { t ->
+            runCatching { proveedor.tanda(juego, t, claveSgdb, 0) }.getOrDefault(emptyList()).take(30).filter { runCatching { proveedor.sirve(it) }.getOrDefault(false) }.sortedBy { if (it.medio == MediaType.IMAGE) 0 else 1 }
+        }
     }
 }
 

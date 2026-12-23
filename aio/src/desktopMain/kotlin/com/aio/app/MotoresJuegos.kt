@@ -34,13 +34,14 @@ internal class MotoresJuegos(raiz: Path, val enLinea: Boolean, proveedor: com.ai
     internal val bandas = androidx.compose.runtime.mutableStateMapOf<String, com.aio.juegos.BandaHallada?>()
     /** Ajustes de Juegos (en el mismo Ajustes.json de la carpeta de datos). */
     val ajustes = com.aio.juegos.motor.GamesSettings(descubrir.almacen)
-    /** Configuración › Juegos y Pantalla y sonido › Sonidos y movimiento. */
+    /** Configuración › Juegos y Pantalla y sonido › Sonidos y animaciones. */
     val preferencias = com.aio.juegos.PreferenciasJuegos(descubrir.almacen)
 
     init {
         biblioteca.atajoLossless = { preferencias.atajoLossless }
         com.aio.reproduccion.LosslessScaling.rutaManual = { preferencias.rutaLossless.ifBlank { null } }
         biblioteca.preferencias = preferencias
+        biblioteca.arteEnLinea = enLinea
         // una descarga sin instalador (portable o preinstalada) se agrega sola a la biblioteca con su .exe
         descargas.alTerminar = { j ->
             if (j.installer == null && descargas.ajustes.addToLibrary) {
@@ -62,8 +63,10 @@ internal class MotoresJuegos(raiz: Path, val enLinea: Boolean, proveedor: com.ai
         biblioteca.iniciar(buscarAlEmpezar = enLinea && preferencias.buscarAlIniciar, calificarAlEmpezar = enLinea, amigosEnLinea = enLinea)
         descubrir.iniciar(enLinea)
         descargas.iniciar()
-        // la caché de imágenes no pasa de su límite (Configuración › Sistema › Carpetas y espacio)
-        kotlin.concurrent.thread(isDaemon = true, name = "cache-imagenes") { recortarImagenes(ajustes.coverCacheMb * 1_048_576L) }
+        // la caché de imágenes no pasa de su límite (Configuración › Sistema › Almacenamiento)
+        val recortar = { kotlin.concurrent.thread(isDaemon = true, name = "cache-imagenes") { recortarImagenes(ajustes.coverCacheMb * 1_048_576L) } }
+        recortar()
+        if (enLinea) com.aio.ui.Miniaturas.alLlenarse = { recortar() }
     }
 
     fun detener() {
@@ -92,17 +95,16 @@ internal val MotoresJuegos.carpetaSonidos: java.nio.file.Path
 internal val MotoresJuegos.carpetaImagenes: Path get() = biblioteca.carpetas.manifests.resolve("imagenes")
 
 /**
- * Borra las imágenes bajadas más viejas (por última vez usadas) hasta que las portadas guardadas y las bajadas
- * quepan en [limiteBytes] (0: todas las bajadas). Las portadas que elegiste nunca se borran. Devuelve lo borrado.
+ * Borra las imágenes bajadas más viejas (por última vez usadas) hasta que quepan en [limiteBytes] (0: todas). Las portadas que
+ * elegiste ni se borran ni cuentan: antes contaban, y con muchas elegidas la caché se vaciaba en cada arranque. Devuelve lo borrado.
  */
 internal fun MotoresJuegos.recortarImagenes(limiteBytes: Long): Long = runCatching {
     val dir = carpetaImagenes
     if (!Files.isDirectory(dir)) return@runCatching 0L
-    val guardadas = tamanoCarpeta(biblioteca.carpetas.artwork) ?: 0L
     val archivos = Files.list(dir).use { s -> s.filter { Files.isRegularFile(it) }.toList() }
         .map { Triple(it, runCatching { Files.size(it) }.getOrDefault(0L), runCatching { Files.getLastModifiedTime(it).toMillis() }.getOrDefault(0L)) }
         .sortedBy { it.third }
-    var total = guardadas + archivos.sumOf { it.second }
+    var total = archivos.sumOf { it.second }
     var borrado = 0L
     for ((f, tam, _) in archivos) {
         if (total <= limiteBytes) break
@@ -111,9 +113,8 @@ internal fun MotoresJuegos.recortarImagenes(limiteBytes: Long): Long = runCatchi
     borrado
 }.getOrDefault(0L)
 
-/** Lo que ocupan las portadas guardadas y las imágenes bajadas (bytes). */
-internal fun MotoresJuegos.tamanoImagenes(): Long =
-    listOf(biblioteca.carpetas.artwork, carpetaImagenes).sumOf { if (Files.isDirectory(it)) tamanoCarpeta(it) ?: 0L else 0L }
+/** Lo que ocupan las imágenes bajadas: portadas de Descubrir, pósteres de Cine… (bytes). */
+internal fun MotoresJuegos.tamanoImagenes(): Long = if (Files.isDirectory(carpetaImagenes)) tamanoCarpeta(carpetaImagenes) ?: 0L else 0L
 
 /** Bytes de todos los archivos de [carpeta] (null si no se puede leer). */
 internal fun tamanoCarpeta(carpeta: Path): Long? = runCatching {

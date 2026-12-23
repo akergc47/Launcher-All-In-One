@@ -52,7 +52,7 @@ class DatosTiendas(
     val buscarAlIniciar: Boolean,
     val calificaciones: Boolean,
     val appsComoJuegos: Boolean,
-    /** De dónde salen las horas (Configuración › Juegos › Horas y calificaciones › De dónde salen). */
+    /** De dónde salen las horas (Configuración › Juegos › Biblioteca › De dónde salen). */
     val horas: String,
 )
 
@@ -109,7 +109,7 @@ fun PrimerInicioTiendas(
             InterruptorConTexto("Buscar juegos nuevos al iniciar", datos.buscarAlIniciar, "buscarAlIniciar", acciones.alCambiarBuscar)
             InterruptorConTexto("Traer calificaciones de la comunidad", datos.calificaciones, "calificaciones", acciones.alCambiarCalificaciones)
             InterruptorConTexto("Agregar mis apps como juegos", datos.appsComoJuegos, "appsComoJuegos", acciones.alCambiarApps)
-            // de dónde salen las horas de cada juego (lo mismo que Configuración › Juegos › Biblioteca y portadas › Horas jugadas)
+            // de dónde salen las horas de cada juego (lo mismo que Configuración › Juegos › Biblioteca › De dónde salen las horas jugadas)
             Boton(
                 Modifier.accion("horas", 999.dp, alElegir = acciones.alCambiarHoras),
                 forma = RoundedCornerShape(999.dp), relleno = PaddingValues(vertical = 4.dp, horizontal = 13.dp), clase = "chip",

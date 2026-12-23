@@ -210,7 +210,7 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
         val guardado = if (l.startFromBeginning) null else progreso.progressForVideo(f.videoId, l.parentMetaId, l.seasonNumber, l.episodeNumber)
         val reanudar = resolveStreamResumeState(guardado, l.resumePositionMs, l.resumeProgressFraction, l.startFromBeginning)
         val streams = ui.allStreams
-        // Configuración › Cine › Streams
+        // Configuración › Cine › Al reproducir
         val etiquetado by remember { StreamBadgeSettingsRepository.ensureLoaded(); StreamBadgeSettingsRepository.uiState }.collectAsState()
         val meta = MetaDetailsRepository.uiState.value.meta?.takeIf { it.id == (l.parentMetaId ?: f.videoId) }
         // la fuente automática: mientras busca lo dice y, si ninguna cumple, la mejor va primero con el porqué
@@ -293,7 +293,6 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
         DisposableEffect(clave) {
             ReproductorAio.imagenEnImagenPosible = motor.admiteImagenEnImagen
             ReproductorAio.mantener = null
-            ReproductorAio.losslessFactor = s.losslessFactor()
             ReproductorAio.extra = { mejoras.escribir(this) }
             ReproductorAio.alCrearse = { mejoras.alCrearse() }
             ReproductorAio.alQuitarSubtitulos = { mejoras.revisarSecundario() }
@@ -301,11 +300,9 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
             s.preferenciasReproductor.alCambiar = { mejoras.alCambiarPreferencias() }
             // el motor de video pudo crearse antes que esto
             if (ReproductorAio.conectado) mejoras.alCrearse()
-            actualizarLossless()
             s.alEmpezarReproduccion()
             onDispose {
                 lossless.alSalir(s.atajoLossless())
-                actualizarLossless()
                 ReproductorAio.opcionesVentanita = false
                 ReproductorAio.mantener = null
                 ReproductorAio.alEvento = { _, _, _ -> }
@@ -325,7 +322,6 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
             if (!ReproductorAio.hayImagen()) return@LaunchedEffect
             kotlinx.coroutines.delay(1_500)
             lossless.encender(s.atajoLossless())?.let(s.aviso)
-            actualizarLossless()
         }
         // la imagen en imagen de Nuvio entra o sale (R3, P, o la X de su ventana): AIO lo sabe para mover el reproductor
         LaunchedEffect(clave) {
@@ -352,11 +348,6 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
                 onOpenPartyMedia = {},
             )
         }
-    }
-
-    private fun actualizarLossless() {
-        ReproductorAio.losslessActivo = lossless.activo
-        ReproductorAio.refrescar()
     }
 
     /** Los eventos de la ventanita (imagen en imagen) que manda la página del reproductor. */

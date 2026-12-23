@@ -114,7 +114,7 @@ data class VistaInicioCine(
     val mensaje: String? = null,
     /** Sin complementos instalados: la primera vez se ofrece Cinemeta. */
     val ofrecerCinemeta: Boolean = false,
-    /** El título grande de arriba con sus datos («Portada destacada» en Configuración › Cine › Inicio). Sin él, las filas suben. */
+    /** El título grande de arriba con sus datos («Portada destacada» en Configuración › Cine › Catálogos e Inicio de Cine). Sin él, las filas suben. */
     val conEncabezado: Boolean = true,
     /** Títulos ya vistos (por [TituloCine.clave]): llevan la palomita. */
     val vistos: Set<String> = emptySet(),

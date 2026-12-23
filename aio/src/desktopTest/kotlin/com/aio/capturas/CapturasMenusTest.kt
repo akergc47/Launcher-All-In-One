@@ -16,12 +16,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.aio.avisos.Aviso
-import com.aio.avisos.CategoriaAviso
-import com.aio.avisos.CentroNotificaciones
-import com.aio.avisos.EstiloCapa
 import com.aio.avisos.IconoAviso
-import com.aio.avisos.PilaAvisos
 import com.aio.datos.Tienda
 import com.aio.menus.AccionEnergia
 import com.aio.menus.EntradaPrincipal
@@ -47,8 +42,8 @@ import java.io.File
 import kotlin.test.Test
 
 /**
- * El menú principal y los avisos con el centro de notificaciones, con los datos de
- * sus ilustraciones (solo aquí) para medir.py y comparar.py. Lo de atrás (el juego, AIO) es un fondo parecido al de
+ * El menú principal con los datos de su
+ * ilustración (solo aquí) para medir.py y comparar.py. Lo de atrás (el juego, AIO) es un fondo parecido al de
  * la ilustración: no es parte de lo que se revisa.
  */
 class CapturasMenusTest {
@@ -102,43 +97,26 @@ class CapturasMenusTest {
         }
     }
 
-    @Test fun notificaciones() = capturar("Notificaciones") {
-        CajaCss(Modifier.fillMaxSize()) {
-            Box(
-                Modifier.fillMaxSize()
-                    .fondoMovilCss(125f, 0f to Color(0xFF7A2E2E), 0.35f to Color(0xFF7A5A2E), 0.65f to Color(0xFF2E4A7A), 1f to Color(0xFF3D2E7A))
-                    .drawBehind {
-                        degradadoRadialElipse(0.6f, 0.6f, 0.3f, 0.4f, Color.White.copy(alpha = 0.12f), 0.6f)
-                    }
-                    .background(degradadoLinealCss(180f, 0f to Color(11, 13, 18).copy(alpha = 0.1f), 1f to Color(11, 13, 18).copy(alpha = 0.75f))),
-            )
-            FilaCss(Modifier.absolutoCss(izquierda = 32.dp, arriba = 100.dp), separacion = 14.dp) {
-                listOf(
-                    Triple("Red Dead Redemption 2", Tienda.Steam, 0xFF7A2E2E), Triple("HELLDIVERS 2", Tienda.Steam, 0xFF2E4A7A),
-                    Triple("Bodycam", Tienda.Steam, 0xFF3D2E7A), Triple("Forza Horizon 5", Tienda.Xbox, 0xFF2E6B5A),
-                    Triple("Hades II", Tienda.Steam, 0xFF7A5A2E),
-                ).forEachIndexed { i, (t, tienda, c) -> com.aio.ui.Portada(t, null, Color(c), tienda.insignia, tienda.color, i == 0, ancho = 112.dp, alto = 158.dp) }
+    /** Las notificaciones desplegadas en el menú lateral, con lo de verdad, y vacías. */
+    @Test fun notificaciones() {
+        for ((nombre, vacias) in listOf("App_Notificaciones" to false, "App_NotificacionesVacias" to true)) enHiloUi {
+            var hora = 10_000_000L
+            val avisos = com.aio.avisos.ServicioAvisos(reloj = { hora })
+            if (!vacias) {
+                avisos.mandar("No se pudo bajar Celeste", "Revisa la conexión o la fuente", IconoAviso.Error, alerta = true); hora += 40 * 60_000
+                avisos.mandar("Balatro está listo", "Descarga completa", IconoAviso.Descarga); hora += 12 * 60_000
+                avisos.mandar("Hay una actualización de AIO", "Está lista: reinicia AIO para ponerla.", IconoAviso.Descarga); hora += 8 * 60_000
+                avisos.mandar("Control conectado", "Xbox o compatible", IconoAviso.Control)
             }
-            val ahora = 10_000_000L
-            fun a(id: Long, cat: CategoriaAviso, t: String, d: String, i: IconoAviso, hace: Long, alerta: Boolean = false) =
-                Aviso(id, cat, t, d, i, ahora - hace * 60_000, alerta)
-            PilaAvisos(
-                listOf(
-                    a(1, CategoriaAviso.Dispositivos, "DualSense conectado", "USB-C · batería 70 %", IconoAviso.Control, 0),
-                    a(2, CategoriaAviso.Dispositivos, "Control Xbox conectado", "Bluetooth · batería 40 %", IconoAviso.Control, 0),
-                    a(8, CategoriaAviso.Dispositivos, "Joy-Con emparejados", "(I) y (D) funcionan como un solo control", IconoAviso.Control, 0),
-                    a(9, CategoriaAviso.Dispositivos, "Legion Go", "Controles acoplados", IconoAviso.Control, 0),
-                ),
-                EstiloCapa(),
-            )
-            val avisos = listOf(
-                a(3, CategoriaAviso.Dispositivos, "DualSense conectado", "USB-C · 70 %", IconoAviso.Control, 0),
-                a(4, CategoriaAviso.Dispositivos, "Batería baja del control Xbox", "15 % · conéctalo pronto", IconoAviso.Control, 12, alerta = true),
-                a(5, CategoriaAviso.Descargas, "Bodycam está listo", "Se agregó a tu biblioteca", IconoAviso.Descarga, 20),
-                a(6, CategoriaAviso.Descargas, "Portadas animadas", "Se descargaron 34 portadas (61 MB)", IconoAviso.Info, 60),
-                a(7, CategoriaAviso.Juegos, "No se pudo bajar Bodycam", "Revisa la conexión o la fuente", IconoAviso.Info, 120, alerta = true),
-            )
-            CentroNotificaciones(avisos, { com.aio.avisos.textoHace(ahora - it.momento) }, EstiloCapa())
+            val estado = com.aio.app.EstadoAio(persistir = false)
+            val d = com.aio.entrada.Despachador()
+            val e = ImageComposeScene(1920, 1200, Density(1f)) { com.aio.app.AppAio(cine = com.aio.datos.MotorCineMuestra(), musica = com.aio.datos.MotorMusicaMuestra(), abrirEnlace = {}, estado = estado, despachador = d, avisos = avisos) }
+            fun boton(b: com.aio.entrada.Boton) { for (t in listOf(com.aio.entrada.TipoEvento.Pulsar, com.aio.entrada.TipoEvento.Soltar)) d.enviar(com.aio.entrada.EventoEntrada(b, t, com.aio.entrada.Aparato.Control)); repeat(3) { e.render(0) } }
+            try {
+                repeat(3) { e.render(0) }
+                boton(com.aio.entrada.Boton.Menu); repeat(5) { boton(com.aio.entrada.Boton.Abajo) }; boton(com.aio.entrada.Boton.A)
+                File(salida, "$nombre.png").writeBytes(e.render(900_000_000L).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            } finally { e.close() }
         }
     }
 }

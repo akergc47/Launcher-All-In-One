@@ -39,7 +39,7 @@ import kotlin.math.roundToInt
  * se abre en pausa; empieza a correr justo cuando la tarjeta se abre. Si para entonces no está listo, se queda la imagen y
  * entra con un fundido cuando lo esté; si no hay o falla, la imagen y nada más.
  *
- * Se oye (Configuración › Cine › Vista previa y tráileres), pero cede: si está sonando tu música, si hay una película en la
+ * Se oye (Configuración › Cine › Tráileres y avisos), pero cede: si está sonando tu música, si hay una película en la
  * ventanita o si AIO no está al frente, va sin sonido. Al perder el enfoque el sonido se apaga con un fundido corto y el
  * siguiente no empieza hasta que terminó: nunca se oyen dos.
  */
@@ -201,7 +201,7 @@ internal fun CuadroTrailer(clave: String) {
     )
 }
 
-/** Configuración › Cine › Vista previa y tráileres. [idioma]: el de audio preferido, como se lee («español latino»); null: cualquiera. */
+/** Configuración › Cine › Tráileres y avisos. [idioma]: el de audio preferido, como se lee («español latino»); null: cualquiera. */
 fun gruposDeVistaPrevia(s: ServiciosCine, idioma: String?): List<GrupoCineAjustes> {
     val p = s.preferenciasReproductor
     val vista = s.vistaPrevia()
@@ -212,13 +212,17 @@ fun gruposDeVistaPrevia(s: ServiciosCine, idioma: String?): List<GrupoCineAjuste
     }
     return listOf(
         GrupoCineAjustes(
-            "Vista previa y tráileres",
+            "Tráileres y avisos",
             listOf(
                 FilaInterruptor("vista:previa", "Vista previa al enfocar", "Al detenerte 3 s en un póster del Inicio, se abre a lo ancho con su tráiler", vista, cambiar = s.ponerVistaPrevia),
                 FilaInterruptor("trailer:sonido", "Sonido de los tráileres", "Si está sonando tu música, el tráiler va sin sonido para no interrumpirla", p.datos.sonidoTrailers, vista) { on -> p.cambiar { it.copy(sonidoTrailers = on) } },
                 FilaBarra("trailer:volumen", "Volumen de los tráileres", "Aparte del volumen de las películas", p.datos.volumenTrailers, 5, 100, 5, vista && p.datos.sonidoTrailers) { v -> p.cambiar { it.copy(volumenTrailers = v) } },
             ),
             "$lengua El idioma es el de «Idioma de audio preferido». El tráiler dura hasta 40 segundos; si el título no tiene, se queda su imagen.",
+        ),
+        GrupoCineAjustes(
+            "Avisos",
+            listOf(FilaInterruptor("aviso:estreno", "Aviso de estreno en el Inicio", "Arriba a la derecha, cuando una serie de tu calendario estrena hoy, mañana o pasado mañana", s.avisoEstreno(), cambiar = s.ponerAvisoEstreno)),
         ),
     )
 }

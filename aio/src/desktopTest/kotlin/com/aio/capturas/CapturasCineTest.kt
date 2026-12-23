@@ -90,11 +90,11 @@ class CapturasCineTest {
     @Test fun complementos() = capturar("CineComplementos", preparar = { it.abrir(PantallaCine.Complementos) })
 
     /** Cine dentro de Configuración: los 60 FPS y, debajo, las filas del motor. */
-    @Test fun ajustes() = capturarAjustes("AjustesCine", com.aio.cine.PaginaCine.SesentaFps, "ls:destino")
+    @Test fun ajustes() = capturarAjustes("AjustesCine", com.aio.cine.PaginaCine.SesentaFps, "ls:auto")
 
     @Test fun ajustesPerfil() = capturarAjustes("AjustesCine__perfil", com.aio.cine.PaginaCine.SesentaFps, "ls:perfil", panel = true)
 
-    @Test fun ajustesDeSubtitulos() = capturarAjustes("AjustesCineSubtitulos", com.aio.cine.PaginaCine.Subtitulos, "fuente")
+    @Test fun ajustesDeSubtitulos() = capturarAjustes("AjustesCineSubtitulos", com.aio.cine.PaginaCine.Idiomas, "fuente")
 
     private fun capturarAjustes(nombre: String, pagina: com.aio.cine.PaginaCine, ajuste: String, panel: Boolean = false) = enHiloUi {
         val registro = RegistroMedidas()
@@ -104,7 +104,7 @@ class CapturasCineTest {
             CompositionLocalProvider(LocalRegistroMedidas provides registro) {
                 ConEstiloBase {
                     val paginas = (listOf(pagina) + com.aio.cine.PaginaCine.entries).distinct().associateWith {
-                        if (it == com.aio.cine.PaginaCine.SesentaFps) com.aio.configuracion.apartadoSesentaFps(preferencias, "Ctrl + Alt + S", capturando = false)
+                        if (it == com.aio.cine.PaginaCine.SesentaFps) com.aio.configuracion.apartadoSesentaFps(preferencias)
                         else com.aio.configuracion.ContenidoPagina(motor.ajustes(it))
                     }
                     MarcoEn(paginas, ajuste, panel)

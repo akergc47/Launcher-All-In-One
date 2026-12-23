@@ -7,7 +7,6 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.unit.Density
-import com.aio.avisos.CategoriaAviso
 import com.aio.avisos.ServicioAvisos
 import com.aio.cine.EstadoCine
 import com.aio.cine.PantallaCine
@@ -68,7 +67,7 @@ class AtajosMantenidosTest {
         val musica = MotorMusicaMuestra()
         val estadoMusica = EstadoMusica()
         val d = Despachador { t }
-        val avisos = ServicioAvisos(estado.avisos)
+        val avisos = ServicioAvisos()
         val e = ImageComposeScene(1440, 810, Density(1f)) {
             AppAio(
                 cine = motorCine, abrirEnlace = {}, estado = estado, estadoCine = cine, musica = musica, estadoMusica = estadoMusica,
@@ -123,8 +122,7 @@ class AtajosMantenidosTest {
         assertNull(musica.ahora.actual)
         mantener(Boton.L3)
         assertFalse(miniVisible())
-        val a = assertNotNull(avisos.historial.firstOrNull { it.titulo == "Música no tiene nada cargado" }, "sale un aviso corto")
-        assertEquals(CategoriaAviso.Sistema, a.categoria)
+        assertNotNull(avisos.historial.firstOrNull { it.titulo == "Música no tiene nada cargado" }, "queda en las notificaciones")
     }
 
     @Test fun mMantenidaDelTecladoEsL3() = probar {

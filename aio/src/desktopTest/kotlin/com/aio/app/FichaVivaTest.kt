@@ -146,7 +146,7 @@ class FichaVivaTest {
     }
 
     private fun probar(catalogo: Int = 30, banda: FuenteBanda = Banda(true), enLinea: Boolean = true, proveedor: ProveedorCatalogo = SteamDePrueba(), cuerpo: Prueba.() -> Unit): Unit = enHiloUi {
-        val motores = MotoresJuegos.crear(false, proveedor).apply { proveedorArte = arte; fuenteBanda = banda; fuenteLogros = { com.aio.juegos.LogrosJuego(31, 54) }; preferencias.buscarPortadas = false }
+        val motores = MotoresJuegos.crear(false, proveedor).apply { proveedorArte = arte; fuenteBanda = banda; fuenteLogros = { com.aio.juegos.LogrosJuego(31, 54) } }
         if (catalogo > 0) {
             val nombres = listOf("Hades II", "Dead Cells", "Bastion", "Transistor", "Pyre", "Curse of the Dead Gods", "Children of Morta", "Cult of the Lamb", "Rogue Legacy 2", "Balatro", "Ravenswatch", "Celeste") + (13..catalogo).map { "Juego $it" }
             motores.descubrir.guardadas.upsert(DownloadSource(id = "f1", name = "Mi fuente 1", url = null, trust = com.aio.juegos.motor.SourceTrust.TRUSTED))

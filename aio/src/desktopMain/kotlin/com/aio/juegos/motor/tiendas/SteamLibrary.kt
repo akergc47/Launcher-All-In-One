@@ -35,7 +35,7 @@ internal data class SteamLocalPlay(val minutes: Long, val lastPlayedMs: Long?)
  */
 internal object SteamLibrary {
     const val SteamId64Base = 76561197960265728L
-    private const val CdnBase = "https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps"
+    private const val CdnBase = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps"
 
     /** Steam tools that are not games (runtimes, redistributables, Proton). */
     private val toolNames = Regex(

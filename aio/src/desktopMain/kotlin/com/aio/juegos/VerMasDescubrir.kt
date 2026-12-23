@@ -51,7 +51,7 @@ import com.aio.entrada.TipoEvento
 import com.aio.shell.BarraBotones
 import com.aio.shell.GlifoBoton
 import com.aio.shell.Pista
-import com.aio.ui.ImagenPortadaEscalada
+import com.aio.ui.ImagenMiniatura
 import com.aio.ui.SonidosNavegacion
 import com.aio.ui.Texto
 import com.aio.ui.texto
@@ -284,7 +284,7 @@ private fun detalleTienda(p: PrecioEnTienda): String = when {
 
 @Composable
 internal fun PortadaChica(t: TarjetaDescubrir, ancho: Dp, alto: Dp, radio: Dp) {
-    Box(Modifier.size(ancho, alto).clip(RoundedCornerShape(radio)).arteDeColor(t.color)) { t.portada?.let { ImagenPortadaEscalada(it, ancho, alto, Modifier.fillMaxSize()) } }
+    Box(Modifier.size(ancho, alto).clip(RoundedCornerShape(radio)).arteDeColor(t.color)) { t.portada?.let { ImagenMiniatura(it, cargar = true, Modifier.fillMaxSize()) } }
 }
 
 /** «Comparar precios»: el juego enfocado en cada tienda oficial, con la más barata marcada. */

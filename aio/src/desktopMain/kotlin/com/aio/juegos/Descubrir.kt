@@ -62,6 +62,7 @@ import com.aio.shell.GlifoBoton
 import com.aio.shell.Pista
 import com.aio.ui.AioIcono
 import com.aio.ui.AioIconos
+import com.aio.ui.ImagenMiniatura
 import com.aio.ui.ImagenPortadaEscalada
 import com.aio.ui.SonidosNavegacion
 import com.aio.ui.Texto
@@ -366,7 +367,7 @@ internal fun PortadaDescubrir(t: TarjetaDescubrir, enfocada: Boolean, progreso: 
                 Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(m.Ancho, m.Alto).graphicsLayer { alpha = 1f - progreso.value }) {
                     // el nombre va debajo: si la portada carga, lo tapa
                     Texto(t.nombre, titulo(24.tvsp).copy(lineHeight = 26.tvsp), Modifier.align(Alignment.BottomStart).padding(16.tv), lineas = 5)
-                    t.portada?.let { ImagenPortadaEscalada(it, m.Ancho, m.Alto, Modifier.fillMaxSize()) }
+                    t.portada?.let { ImagenMiniatura(it, cargar = true, Modifier.fillMaxSize()) }
                 }
                 if (abierta) Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(m.Abierta, m.Alto).graphicsLayer { alpha = progreso.value }) {
                     Box(Modifier.fillMaxSize().arteDeColor(t.color))

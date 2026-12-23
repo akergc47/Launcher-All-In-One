@@ -52,21 +52,16 @@ import com.aio.juegos.PaginaJuegos
 import com.aio.juegos.PestanaJuegos
 import com.aio.datos.MuestraCarrusel
 import com.aio.inicio.InicioCarrusel
-import com.aio.configuracion.AjustesApariencia
 import com.aio.configuracion.Clave
 import com.aio.configuracion.EstadoClave
 import com.aio.configuracion.FuenteAjuste
-import com.aio.configuracion.ServicioDescarga
 import com.aio.configuracion.AjustesAlDescargar
 import com.aio.configuracion.PaginaAjustes
 import com.aio.configuracion.apartadoBiblioteca
 import com.aio.configuracion.apartadoClaves
-import com.aio.configuracion.apartadoEfecto
 import com.aio.configuracion.apartadoFuentes
 import com.aio.configuracion.apartadoSonidos
 import com.aio.configuracion.ServicioClave
-import com.aio.ui.EfectoCapas
-import com.aio.ui.TinteCapas
 import com.aio.ui.ConEstiloBase
 import com.aio.ui.LocalRegistroMedidas
 import com.aio.ui.RegistroMedidas
@@ -133,28 +128,11 @@ class CapturasTest {
         }
     }
 
-    private fun apariencia(nombre: String, a: AjustesApariencia) =
-        capturar(nombre, 1440, 810) { MarcoEn(PaginaAjustes.Efecto, apartadoEfecto(a), "efecto") }
-
-    @Test fun ajustesApariencia() {
-        apariencia("AjustesApariencia", AjustesApariencia())
-        apariencia("AjustesApariencia__efecto1", AjustesApariencia(efecto = EfectoCapas.Desenfoque))
-        apariencia("AjustesApariencia__efecto2", AjustesApariencia(efecto = EfectoCapas.Transparente))
-        apariencia("AjustesApariencia__efecto3", AjustesApariencia(efecto = EfectoCapas.Solido))
-        apariencia("AjustesApariencia__tinte1", AjustesApariencia(tinte = TinteCapas.ColorPrincipal))
-        apariencia("AjustesApariencia__tinte2", AjustesApariencia(tinte = TinteCapas.Oscuro))
-    }
-
     private val fuentes = apartadoFuentes(
         listOf(
             FuenteAjuste("1", "Mi fuente 1", "https://ejemplo.com/fuente-1.json", "2 431 juegos · hace 3 h"),
             FuenteAjuste("2", "Mi fuente 2", "D:\\AIO\\Juegos\\fuentes\\mi-lista.json", "812 juegos · hace 1 día"),
             FuenteAjuste("3", "Fuente de prueba", "https://ejemplo.org/lista.json", "No se pudo leer", error = true),
-        ),
-        listOf(
-            ServicioDescarga(ServicioClave.TorBox, "TO", "TorBox", true, "descargas en la nube"),
-            ServicioDescarga(ServicioClave.RealDebrid, "RE", "Real-Debrid", false, ""),
-            ServicioDescarga(ServicioClave.AllDebrid, "AL", "AllDebrid", false, ""),
         ),
         AjustesAlDescargar("D:\\AIO\\Juegos", 2, true),
     )
@@ -171,7 +149,7 @@ class CapturasTest {
 
     @Test fun ajustesAnimInicio() = capturar("AjustesAnimInicio", 1440, 1240) { PaginaAnimacionInicio(elegida = 1) }
 
-    /** Sin ilustración: se revisan a ojo (Tiendas, Mientras juegas, Horas y calificaciones). */
+    /** Sin ilustración: se revisan a ojo (Tiendas, Mientras juegas). */
     @Test fun ajustesTiendas() = capturar("App_AjustesTiendas", 1440, 810) {
         val p = com.aio.juegos.PreferenciasJuegos().apply { tiendasApagadas = setOf("UBISOFT", "BATTLENET") }
         MarcoEn(
@@ -197,10 +175,6 @@ class CapturasTest {
         MarcoEn(PaginaAjustes.AlJugar, com.aio.configuracion.apartadoAlJugar(com.aio.juegos.PreferenciasJuegos(), "Ctrl+Alt+S", capturando = false, prioridadBaja = false))
     }
 
-    @Test fun ajustesEstadisticasCalificaciones() = capturar("App_AjustesHoras", 1440, 810) {
-        MarcoEn(PaginaAjustes.Horas, com.aio.configuracion.apartadoHoras(com.aio.juegos.PreferenciasJuegos()))
-    }
-
     /** Sin ilustración: se revisa a ojo. */
     @Test fun ajustesCarpetas() = capturar("App_AjustesCarpetas", 1440, 810) {
         MarcoEn(
@@ -211,7 +185,7 @@ class CapturasTest {
                     com.aio.configuracion.CarpetaAio("Juegos", "Tu biblioteca, portadas elegidas, sonidos y fuentes", "C:\\Users\\Ana\\AppData\\Roaming\\AIO\\Juegos", "1.5 GB"),
                     com.aio.configuracion.CarpetaAio("Descargas de juegos", "Donde se guardan los juegos que bajas", "D:\\Juegos", "212.4 GB"),
                 ),
-                "48 MB de 200 MB", 200, false,
+                "48 MB", 200, false,
             ),
         )
     }
