@@ -36,6 +36,39 @@ internal object MismoJuego {
         val cx = corto(x)
         return cx.isNotEmpty() && cx == corto(y)
     }
+
+    private val accesorio = Regex("""\b(soundtrack|ost|banda sonora|dlc|season pass|expansion|demo|artbook|art book|pack|skins?|sfx|bundle|assets|wallpapers?|playtest|beta|coins|points|credits|currency)\b""")
+
+    /**
+     * Qué tanto es [titulo] (el de la tienda) lo que se escribió, para cuando se elige viendo las imágenes: 3 el mismo; 2 el mismo con
+     * su subtítulo («Gwent» y «GWENT: The Witcher Card Game»); 1 lleva todas las palabras y algo más («Minecraft Dungeons», que solo
+     * sirve si no hay nada mejor); 0 otro juego. Con otro número, o si es un complemento, nunca es el mismo.
+     */
+    fun nota(titulo: String, escrito: String): Int {
+        if (es(titulo, escrito)) return 3
+        val a = palabras(titulo); val b = palabras(escrito)
+        if (b.isEmpty() || b.joinToString("").length < 3 || numeros(titulo) != numeros(escrito)) return 0
+        if (accesorio.containsMatchIn(titulo.lowercase(Locale.ROOT)) && !accesorio.containsMatchIn(escrito.lowercase(Locale.ROOT))) return 0
+        val principal = titulo.split(':', '–', '—', '|').first().split(" - ").first()
+        if (principal.length < titulo.length && es(principal, escrito)) return 2
+        return if (a.take(b.size) == b) 1 else 0
+    }
+
+    /** De [titulos], el que mejor responde a [escrito]. Sin [flexible], solo el mismo juego. Entre iguales, el que la tienda puso primero. */
+    fun <T> elegir(l: List<T>, escrito: String, flexible: Boolean, titulo: (T) -> String): T? =
+        if (!flexible) l.firstOrNull { es(titulo(it), escrito) }
+        else l.map { it to nota(titulo(it), escrito) }.filter { it.second > 0 }.maxByOrNull { it.second }?.first
+
+    /** El nombre de una carpeta o de un archivo como se busca en una tienda: «EldenRing_v1.10 [x64]» → «Elden Ring». */
+    fun paraBuscar(t: String): String {
+        val s = t.replace(Regex("""\[[^\]]*]|\([^)]*\)|\{[^}]*\}"""), " ").replace(Regex("""[_™®©]"""), " ").replace(Regex("""(?<=\p{L})\.(?=\p{L})"""), " ")
+            // el nombre de un archivo, todo junto: «EldenRing», «Hades2»
+            .trim().let { if (' ' in it) it else it.replace(Regex("""(?<=\p{Ll})(?=[\p{Lu}\d])"""), " ") }
+            .replace(Regex("""(?i)\b(?:v|ver|version|build)[\s.]*\d[\w.]*\b|\b\d+(?:\.\d+){1,}\w*\b"""), " ")
+            .replace(Regex("""(?i)\b(?:x64|x86|win(?:32|64|dows)?|64\s?bits?|32\s?bits?|launcher|setup|installer|portable|shipping)\b"""), " ")
+            .replace(Regex("""\s+"""), " ").trim(' ', '-', '.', '+')
+        return s.ifBlank { t.trim() }
+    }
 }
 
 /** Lectura de lo que contestan las tiendas (aparte, para probarla sin red). */
@@ -73,8 +106,8 @@ internal object LecturaArte {
     private fun gogChica(u: String, tamano: String): String = u.replace(Regex("""\.(jpg|png|webp)$"""), "_$tamano.jpg")
 
     /** catalog.gog.com: el que se llama igual. */
-    fun gogCatalogo(json: JSONObject, nombre: String): ArteDeTienda? {
-        val p = json.optJSONArray("products").objetos().firstOrNull { MismoJuego.es(it.optString("title"), nombre) } ?: return null
+    fun gogCatalogo(json: JSONObject, nombre: String, flexible: Boolean = false): ArteDeTienda? {
+        val p = MismoJuego.elegir(json.optJSONArray("products").objetos(), nombre, flexible) { it.optString("title") } ?: return null
         val portada = https(p.optString("coverVertical"))
         val capturas = p.optJSONArray("screenshots")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty().filter { "{formatter}" in it }
         return ArteDeTienda(
@@ -134,9 +167,8 @@ internal object LecturaArte {
     }
 
     /** autosuggest de la tienda de Microsoft (Xbox): el id del que se llama igual. */
-    fun idXbox(json: JSONObject, nombre: String): String? =
-        json.optJSONArray("Results").objetos().flatMap { it.optJSONArray("Products").objetos() }
-            .filter { it.optString("Type").equals("Game", true) }.firstOrNull { MismoJuego.es(it.optString("Title"), nombre) }?.optString("ProductId")?.takeIf { it.isNotBlank() }
+    fun idXbox(json: JSONObject, nombre: String, flexible: Boolean = false): String? =
+        MismoJuego.elegir(json.optJSONArray("Results").objetos().flatMap { it.optJSONArray("Products").objetos() }.filter { it.optString("Type").equals("Game", true) }, nombre, flexible) { it.optString("Title") }?.optString("ProductId")?.takeIf { it.isNotBlank() }
 
     /** El producto de la tienda de Microsoft. */
     fun xbox(json: JSONObject): ArteDeTienda? {
@@ -170,14 +202,14 @@ internal object ArteTiendas {
     }
 
     /** [id]: el de tu biblioteca de GOG; sin él se busca por nombre. */
-    fun gog(nombre: String, id: String? = null): ArteDeTienda? {
+    fun gog(nombre: String, id: String? = null, flexible: Boolean = false): ArteDeTienda? {
         if (id != null && id.isNotEmpty() && id.all(Char::isDigit)) {
             val r = try { LecturaArte.gogJuego(json("https://api.gog.com/v2/games/$id?locale=en-US")) } catch (e: HttpException) { null }
             if (r != null) return r
         }
         return LecturaArte.gogCatalogo(
             json("https://catalog.gog.com/v1/catalog?" + Http.query(mapOf("limit" to "12", "query" to "like:$nombre", "order" to "desc:score", "productType" to "in:game,pack", "countryCode" to "MX", "locale" to "en-US", "currencyCode" to "USD"))),
-            nombre,
+            nombre, flexible,
         )
     }
 
@@ -190,8 +222,8 @@ internal object ArteTiendas {
         return try { LecturaArte.epic(json("https://store-content.ak.epicgames.com/api/en-US/content/products/${Http.encode(pagina)}")) } catch (e: HttpException) { if (e.status == 404) null else throw e }
     }
 
-    fun xbox(nombre: String): ArteDeTienda? {
-        val id = LecturaArte.idXbox(json("https://displaycatalog.mp.microsoft.com/v7.0/productFamilies/autosuggest?" + Http.query(mapOf("market" to "US", "languages" to "en-US", "query" to nombre, "mediaType" to "games", "productFamilyNames" to "Games"))), nombre) ?: return null
+    fun xbox(nombre: String, flexible: Boolean = false): ArteDeTienda? {
+        val id = LecturaArte.idXbox(json("https://displaycatalog.mp.microsoft.com/v7.0/productFamilies/autosuggest?" + Http.query(mapOf("market" to "US", "languages" to "en-US", "query" to nombre, "mediaType" to "games", "productFamilyNames" to "Games"))), nombre, flexible) ?: return null
         return LecturaArte.xbox(json("https://displaycatalog.mp.microsoft.com/v7.0/products?" + Http.query(mapOf("bigIds" to id, "market" to "US", "languages" to "en-US"))))
     }
 

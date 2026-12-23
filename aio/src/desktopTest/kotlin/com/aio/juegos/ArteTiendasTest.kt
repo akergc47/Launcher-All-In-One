@@ -28,6 +28,26 @@ class ArteTiendasTest {
         assertFalse(MismoJuego.es("Cyberpunk SFX", "Cyberpunk 2077"))
     }
 
+    /** Donde se elige viendo las imágenes, el nombre puede venir a medias o ser el de la carpeta. */
+    @Test fun elNombreAMediasTambienSirveParaElegir() {
+        assertEquals(3, MismoJuego.nota("Hades II", "Hades 2"))
+        assertEquals(2, MismoJuego.nota("GWENT: The Witcher Card Game", "Gwent"))
+        assertEquals(2, MismoJuego.nota("Minecraft: Java & Bedrock Edition for PC", "Minecraft"))
+        assertEquals(1, MismoJuego.nota("Minecraft Dungeons", "Minecraft"), "solo si no hay nada mejor")
+        assertEquals(0, MismoJuego.nota("Hades II", "Hades"), "otra entrega nunca")
+        assertEquals(0, MismoJuego.nota("GWENT: Rogue Mage (Single-Player Expansion)", "Gwent")); assertEquals(0, MismoJuego.nota("Hades Original Soundtrack", "Hades")); assertEquals(0, MismoJuego.nota("Sonic Racing", "Minecraft"))
+        assertFalse(MismoJuego.es("GWENT: The Witcher Card Game", "Gwent"), "lo automático sigue igual de estricto")
+        val j = JSONObject("""{"products":[{"title":"Gwen The Hen","coverVertical":"https://x/a.jpg"},{"title":"GWENT: The Witcher Card Game","coverVertical":"https://x/g.jpg"}]}""")
+        assertNull(LecturaArte.gogCatalogo(j, "Gwent")); assertEquals("https://x/g.jpg", LecturaArte.gogCatalogo(j, "Gwent", flexible = true)!!.portadas.single().url)
+        // con el de verdad en una tienda, el que solo se parece en otra no cuenta
+        fun a(tienda: String, n: String) = com.aio.juegos.motor.ArteDeTienda(tienda, n)
+        val g = Game(id = "m", source = GameSource.MANUAL, sourceId = "m", title = "Minecraft")
+        assertEquals(listOf("Xbox"), ProveedorArteReal.soloElMejor(g, listOf(a("Steam", "Minecraft Dungeons"), a("Xbox", "Minecraft: Java & Bedrock Edition for PC"))).map { it.tienda })
+        assertEquals(1, ProveedorArteReal.soloElMejor(g, listOf(a("Steam", "Minecraft Dungeons"))).size)
+        assertEquals("Elden Ring", MismoJuego.paraBuscar("EldenRing")); assertEquals("Hades 2", MismoJuego.paraBuscar("Hades2")); assertEquals("Elden Ring", MismoJuego.paraBuscar("Elden_Ring v1.10.2 [x64]"))
+        assertEquals("DiRT Rally 2.0".substringBefore(" 2.0"), MismoJuego.paraBuscar("DiRT Rally")); assertEquals("Cyberpunk 2077", MismoJuego.paraBuscar("Cyberpunk 2077 (64-bit)")); assertEquals("Among Us", MismoJuego.paraBuscar("Among Us Launcher"))
+    }
+
     private val steam = """{"response":{"store_items":[{"appid":3527290,"name":"PEAK","type":0,"best_purchase_option":{"final_price_in_cents":"5579","formatted_final_price":"Mex${'$'} 55.79","discount_pct":38},
         "assets":{"asset_url_format":"steam/apps/3527290/${'$'}{FILENAME}?t=17","library_capsule":"480b/library_600x900.jpg","library_capsule_2x":"480b/library_600x900_2x.jpg","library_hero":"d751/library_hero.jpg","header":"31ba/header.jpg"},
         "screenshots":{"all_ages_screenshots":[{"filename":"steam/apps/3527290/aa39/ss_aa39.jpg?t=17"}]}},{"appid":9,"name":"PEAK Soundtrack","type":11}]}}"""

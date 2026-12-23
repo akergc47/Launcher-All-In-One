@@ -19,7 +19,7 @@ fun PaginaJuegos(
     pestana: PestanaJuegos,
     modifier: Modifier = Modifier,
     alElegirPestana: (PestanaJuegos) -> Unit = {},
-    /** Con una edición abierta, la pestaña «Agregar» al final. */
+    /** Con una edición abierta, la pestaña «Agregar juegos» al final. */
     conAgregar: Boolean = false,
     contenido: @Composable (Modifier) -> Unit,
 ) {

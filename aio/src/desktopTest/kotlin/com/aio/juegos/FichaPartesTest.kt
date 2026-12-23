@@ -244,22 +244,43 @@ class FichaPartesTest {
     private fun selector(p: ProveedorArte, clave: String = "k", enLinea: Boolean = true, guardar: suspend (ImagenCandidata) -> String? = { null }) =
         SelectorArte({ juegoDe }, { clave }, p, CoroutineScope(Dispatchers.Unconfined), guardar, enLinea, Dispatchers.Unconfined)
 
-    @Test fun cuatroOpcionesYOtrasCuatroCadaVez() {
+    @Test fun diezOpcionesYOtrasDiezCadaVez() {
         for (t in TipoImagen.entries) {
-            val s = selector(Arte(11, rotas = setOf("${t}2"), hacer = ::candidata))
+            val s = selector(Arte(27, rotas = setOf("${t}2"), hacer = ::candidata))
             s.abrir(t)
             val primeras = s.vista(t).opciones.map { it.id }
-            assertEquals(listOf("${t}0", "${t}1", "${t}3", "${t}4"), primeras, "4, saltando la que no existe")
+            assertEquals(listOf(0, 1, 3, 4, 5, 6, 7, 8, 9, 10).map { "$t$it" }, primeras, "10, saltando la que no existe")
             s.otras(t)
             val segundas = s.vista(t).opciones.map { it.id }
-            assertEquals(4, segundas.size)
-            assertTrue(segundas.none { it in primeras }, "otras 4")
+            assertEquals(10, segundas.size)
+            assertTrue(segundas.none { it in primeras }, "otras 10")
             assertNull(s.vista(t).mensaje)
             s.otras(t)
-            assertEquals(4, s.vista(t).opciones.size, "las que quedan y se empieza otra vez")
+            assertEquals(10, s.vista(t).opciones.size, "las que quedan y se empieza otra vez")
             assertTrue(s.vista(t).mensaje!!.startsWith("Ya viste todas"))
-            repeat(4) { s.otras(t); assertEquals(4, s.vista(t).opciones.map { it.id }.distinct().size) }
+            repeat(4) { s.otras(t); assertEquals(10, s.vista(t).opciones.map { it.id }.distinct().size) }
         }
+    }
+
+    /** Salen conforme se revisan, y se puede elegir una sin esperar a las demás. */
+    @Test fun lasImagenesLleganPocoAPoco() = enHiloUi {
+        val pase = java.util.concurrent.Semaphore(5)
+        val p = object : ProveedorArte {
+            override fun tanda(juego: Game, tipo: TipoImagen, clave: String, pagina: Int) = if (pagina == 0) List(10) { candidata(tipo, it) } else emptyList()
+            override fun sirve(c: ImagenCandidata): Boolean { pase.acquire(); return true }
+        }
+        val alcance = CoroutineScope(Dispatchers.Main)
+        val s = SelectorArte({ juegoDe }, { "k" }, p, alcance, { null })
+        fun hasta(si: () -> Boolean) { val f = System.currentTimeMillis() + 5_000; val cola = java.awt.Toolkit.getDefaultToolkit().systemEventQueue; while (!si()) { check(System.currentTimeMillis() < f); while (cola.peekEvent() != null) (cola.nextEvent as? java.awt.ActiveEvent)?.dispatch(); Thread.sleep(5) } }
+        val t = TipoImagen.Portada
+        s.abrir(t); assertTrue(s.vista(t).buscando)
+        hasta { s.vista(t).opciones.size == 5 }; assertTrue(s.vista(t).buscando, "faltan las demás")
+        s.elegir(t, "${t}1"); hasta { s.vista(t).opciones.any { it.enUso } }
+        pase.release(5); hasta { !s.vista(t).buscando }
+        assertEquals(10, s.vista(t).opciones.size); assertEquals("${t}1", s.vista(t).opciones.single { it.enUso }.id)
+        // otro nombre a media búsqueda: lo de antes ya no llega
+        s.otras(t); s.olvidar(); pase.release(20)
+        assertTrue(s.vista(t).opciones.isEmpty()); assertFalse(s.vista(t).buscando)
     }
 
     @Test fun sinRedOSinClaveLoDice() {

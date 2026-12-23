@@ -93,7 +93,7 @@ internal fun AtajosMantenidos(
 
     // el mini reproductor se guarda solo (queda su etiqueta) donde no puede estar desplegado: con el menú lateral o el
     // asistente abiertos (tienen su propio enfoque) y con una película a pantalla completa (quedaría debajo del video)
-    val estorba = estado.menuPrincipal || estado.asistente || viendoPelicula(estado, estadoCine)
+    val estorba = estado.menuPrincipal || estado.asistente || viendoPelicula(estado, estadoCine) || bloqueado()
     LaunchedEffect(estorba) { if (estorba) estadoMusica.cerrarMini() }
 
     // R3 y P: la imagen en imagen de Cine

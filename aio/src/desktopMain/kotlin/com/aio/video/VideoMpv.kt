@@ -179,6 +179,32 @@ class VideoMpv(
         pausar(false)
     }
 
+    /**
+     * Salta [ms] adelante o atrás, dentro de lo que ya bajó: en los tráileres de Steam (HLS), un salto más allá lo mandaba al
+     * final. Con [adelantarDescarga], en unos segundos está casi todo.
+     */
+    fun saltar(ms: Long) {
+        val c = ctx ?: return
+        val l = lib ?: return
+        val va = leer(l, c, "time-pos")?.toDoubleOrNull() ?: return
+        val hasta = leer(l, c, "demuxer-cache-time")?.toDoubleOrNull() ?: return
+        val a = (va + ms / 1000.0).coerceAtMost(hasta - 1).coerceAtLeast(0.0)
+        if (ms > 0 && a <= va) return
+        l.mpv_command(c, arrayOf("seek", a.toString(), "absolute", null))
+    }
+
+    /** Baja lo que falta del video en lugar de solo unos segundos: para poder saltar en él. */
+    fun adelantarDescarga() { poner("cache-secs", "300"); poner("demuxer-max-bytes", "96MiB"); poner("demuxer-max-back-bytes", "96MiB") }
+
+    /** true: llena el cuadro aunque se recorte; false: el video entero. */
+    fun llenar(si: Boolean) = poner("panscan", if (si) "1.0" else "0.0")
+
+    /** Le pone el sonido de [url] a lo que ya corre (se abrió sin él). Espera a que abra: fuera de la interfaz. */
+    fun agregarAudio(url: String) {
+        val c = ctx ?: return
+        lib?.mpv_command(c, arrayOf("audio-add", url, "select", null))
+    }
+
     fun detener() {
         val c = ctx ?: return
         lib?.mpv_command(c, arrayOf("stop", null))

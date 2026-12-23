@@ -80,6 +80,37 @@ class CadenaTrailersTest {
         assertEquals(1, f.busquedas.size, "se recuerda")
         f.youtube = { listOf(VideoEncontrado("inglesingle", "Celeste - Official Trailer", "x", 90)) }
         assertEquals(emptyList(), runBlocking { c.buscarJuego("Celeste", 2018, "es-419") }, "sin uno en español queda el de Steam")
+        // con latino, uno de España no cuenta: ni si lo dice el título ni si lo dice el canal
+        f.youtube = { listOf(VideoEncontrado("espanaespan", "Astro Bot - Tráiler oficial en ESPAÑOL", "PlayStation España", 90), VideoEncontrado("castellanoo", "Astro Bot | Tráiler oficial castellano", "x", 90)) }
+        assertEquals(emptyList(), runBlocking { c.buscarJuego("Astro Bot", 2024, "es-419") })
+        assertEquals(listOf("espanaespan", "castellanoo"), runBlocking { c.buscarJuego("Astro Bot", 2024, "es") }.sortedDescending())
+        f.youtube = { listOf(VideoEncontrado("latinoameri", "Astro Bot - Tráiler oficial", "PlayStation Latinoamérica", 90)) }
+        assertEquals(listOf("latinoameri"), runBlocking { CadenaTrailers(f).buscarJuego("Astro Bot", 2024, "es-419") })
+    }
+
+    @Test fun sinLatinoElDelVideojuegoVaEnInglesConSubtitulos() {
+        val f = Falsas(youtube = {
+            listOf(
+                VideoEncontrado("espanaespan", "Celeste - Tráiler oficial en español", "PlayStation España", 90), VideoEncontrado("reaccionrea", "Celeste official trailer REACTION", "x", 90),
+                VideoEncontrado("inglesingle", "Celeste - Official Trailer | Nintendo Switch", "Nintendo", 90), VideoEncontrado("subtitulado", "Celeste - Tráiler subtitulado en español", "x", 90),
+            )
+        })
+        val c = CadenaTrailers(f)
+        assertEquals(listOf("subtitulado", "inglesingle"), runBlocking { c.buscarJuegoEnIngles("Celeste", 2018, "es-419") })
+        assertEquals("Celeste official trailer", f.busquedas.single())
+    }
+
+    @Test fun losSubtitulosAutomaticosSoloSiNoHayOtros() {
+        val x = com.nuvio.app.features.trailer.InAppYouTubeExtractor()
+        fun respuesta(vararg pistas: String) = kotlinx.serialization.json.Json.parseToJsonElement("""{"captions":{"playerCaptionsTracklistRenderer":{"captionTracks":[${pistas.joinToString(",")}]}}}""").jsonObject
+        val asr = """{"baseUrl":"https://y/asr?a=1","languageCode":"en","kind":"asr","isTranslatable":true}"""
+        val humana = """{"baseUrl":"https://y/en?a=1","languageCode":"en","isTranslatable":true}"""
+        val latina = """{"baseUrl":"https://y/mx?a=1","languageCode":"es-MX","isTranslatable":true}"""
+        val es = listOf("es-419", "es")
+        assertEquals(null, x.pickSubtitles(respuesta(asr), es))
+        assertEquals("https://y/asr?a=1&tlang=es-419&fmt=vtt", x.pickSubtitles(respuesta(asr), es, autoCaptions = true))
+        assertEquals("https://y/en?a=1&tlang=es-419&fmt=vtt", x.pickSubtitles(respuesta(asr, humana), es, autoCaptions = true))
+        assertEquals("https://y/mx?a=1&fmt=vtt", x.pickSubtitles(respuesta(asr, humana, latina), es, autoCaptions = true))
     }
 
     @Test fun seRecuerdaTambienQueNoTiene() {

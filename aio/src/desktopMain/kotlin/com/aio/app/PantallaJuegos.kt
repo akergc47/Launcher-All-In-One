@@ -116,6 +116,7 @@ internal fun CapasDeJuegos(
     m.descubrir.juego(estado.fuentesDe)?.let { j -> PantallaDescarga(app, m, estado, j, abrirEnlace) }
     m.biblioteca.juego(estado.ficha)?.let { g -> PantallaFicha(app, m, estado, g, musica, rutaLibmpv) }
     estado.agregar?.takeIf { estado.lossless }?.let { e -> PantallaLossless(m, estado, e) }
+    if (app.seccion == Seccion.Juegos && estado.pestana == PestanaJuegos.Agregar) estado.agregar?.let { ExploradorDeAgregar(it) }
     m.biblioteca.juego(estado.iniciandoConStart)?.let { g ->
         // «Reducir animaciones sin cargador»: sin cargador, se abre sin animación
         val reducir = remember(g.id) { m.reducirAnimaciones() }
@@ -186,7 +187,15 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
         b.menuOrden = false
         runCatching { focoRaiz?.requestFocus() }
     }
-    ManejarMapa(mapa, activa = libre && !menuBiblioteca) { e ->
+    val pedirNombre = remember { FocusRequester() }
+    val explorando = enAgregar && estado.agregar?.explorador != null
+    // Agregar juegos: el enfoque empieza en «Elegir ejecutable» y, al elegir uno, sigue donde estaba
+    LaunchedEffect(estado.pestana, estado.agregar?.actual?.ruta) {
+        if (!enAgregar) return@LaunchedEffect
+        repeat(3) { androidx.compose.runtime.withFrameNanos { } }
+        if (mapa.enfocado == null) mapa.enfocado = "elegirExe"
+    }
+    ManejarMapa(mapa, activa = libre && !menuBiblioteca && !explorando) { e ->
         if (e.tipo != TipoEvento.Pulsar) return@ManejarMapa false
         when (e.boton) {
             // ↑ en lo más alto de la Biblioteca: el Inicio baja otra vez (con un toque nuevo: mantener ↑ se detiene aquí)
@@ -197,6 +206,8 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
                 val dir = if (e.boton == Boton.LB) -1 else 1
                 when {
                     enBiblioteca -> b.moverOrden(dir)
+                    // Agregar juegos: portada, fondo o logo
+                    enAgregar -> { estado.agregar?.ui?.moverTipo(dir); com.aio.ui.SonidosNavegacion.mover() }
                     else -> return@ManejarMapa false
                 }
                 true
@@ -210,8 +221,8 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
                         mapa.enfocado = "buscarDescargas"
                         runCatching { estado.descargas.pedirBusqueda.requestFocus() }
                     }
-                    // Agregar: Y cambia la vista de las imágenes (lista, cuadrícula, mosaico)
-                    PestanaJuegos.Agregar -> estado.agregar?.ui?.moverVista()
+                    // Agregar juegos: Y escribe el nombre del que se ve
+                    PestanaJuegos.Agregar -> if (estado.agregar?.actual != null) { mapa.enfocado = "nombre"; runCatching { pedirNombre.requestFocus() } }
                     else -> {}
                 }
                 true
@@ -227,8 +238,8 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
                         val id = k.removePrefix("resultado:").substringBefore(':')
                         estado.descargas.detalle = if (estado.descargas.detalle == id) null else id
                     }
-                    // Agregar: X omite las imágenes del programa en curso
-                    PestanaJuegos.Agregar -> estado.agregar?.takeIf { it.enCurso != null }?.omitir() ?: return@ManejarMapa false
+                    // Agregar juegos: X busca otras 10 imágenes
+                    PestanaJuegos.Agregar -> { com.aio.ui.SonidosNavegacion.elegir(); estado.agregar?.otrasImagenes() }
                     else -> return@ManejarMapa false
                 }
                 true
@@ -266,7 +277,7 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
                     val aviso = when {
                         !motor.cargado -> "Leyendo tu biblioteca…"
                         todos.isEmpty() && motor.buscando -> motor.estadoBusqueda ?: "Buscando tus juegos…"
-                        todos.isEmpty() -> "No encontramos juegos en esta PC. Abre Steam, Epic u otra tienda e inicia sesión, o usa «Agregar app»."
+                        todos.isEmpty() -> "No encontramos juegos en esta PC. Abre Steam, Epic u otra tienda e inicia sesión, o usa «Agregar juegos»."
                         visibles.isEmpty() -> "Ningún juego coincide con estos filtros."
                         else -> null
                     }
@@ -289,7 +300,7 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
                     PestanaEstadisticas(m, estado.estadisticas, Modifier.pesoCss(1f))
                     BarraBotones(com.aio.shell.PistasEstadisticas)
                 }
-                PestanaJuegos.Agregar -> estado.agregar?.let { PestanaAgregar(app, m, estado, it, mod) }
+                PestanaJuegos.Agregar -> estado.agregar?.let { PestanaAgregar(app, m, estado, it, mod, pedirNombre) }
                     ?: androidx.compose.runtime.SideEffect { estado.pestana = PestanaJuegos.Biblioteca }
             }
         }

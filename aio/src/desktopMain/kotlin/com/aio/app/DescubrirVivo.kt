@@ -67,11 +67,13 @@ internal val LocalTrailersJuegos = staticCompositionLocalOf<TrailersDeJuegos?> {
 internal val LocalPausadoPorTrailer = staticCompositionLocalOf<() -> Set<String>> { { emptySet() } }
 
 /**
- * El tráiler de un juego: el que está hablado en tu idioma (YouTube, como en Cine) si aparece pronto; si no, el de Steam. Los dos
- * se buscan a la vez para que empiece enseguida.
+ * El tráiler de un juego: el que está hablado en tu idioma o, si no hay, en inglés con subtítulos (YouTube, como en Cine) si aparece
+ * pronto; si no, el de Steam. Los dos se buscan a la vez, y desde antes de que se abra la portada, para que empiece enseguida.
  */
 internal class BuscadorTrailerJuego(private val m: MotoresJuegos, private val alcance: CoroutineScope, private val enMiIdioma: suspend (String, Int?) -> TrailerHallado?, private val esperaMs: Long = 2_500L) {
     private val deSteam = java.util.concurrent.ConcurrentHashMap<String, TrailerHallado>()
+
+    private val enCurso = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Deferred<TrailerHallado?>>()
 
     suspend fun buscar(clave: String): TrailerHallado? {
         if (!m.fichaEnLinea) return null
@@ -80,7 +82,8 @@ internal class BuscadorTrailerJuego(private val m: MotoresJuegos, private val al
         val anio = md.datos[clave]?.let { it.lanzamiento?.year ?: it.anio }
         // en el alcance de la app: lo que se pidió termina (y queda guardado) aunque ya se haya pasado a otra portada
         val steam = alcance.async(Dispatchers.IO) { deSteam[clave] ?: runCatching { md.trailerDe(clave) }.getOrNull()?.let { TrailerHallado(TrailerCorto(it.url)) }?.also { deSteam[clave] = it } }
-        val mio = alcance.async(Dispatchers.IO) { runCatching { enMiIdioma(nombre, anio) }.getOrNull() }
+        // si ya se está buscando (la portada aún no se abría), se espera esa misma búsqueda
+        val mio = enCurso.compute(clave) { _, antes -> antes?.takeIf { it.isActive } ?: alcance.async(Dispatchers.IO) { runCatching { enMiIdioma(nombre, anio) }.getOrNull() } }!!
         return withTimeoutOrNull(esperaMs) { mio.await() } ?: steam.await() ?: mio.await()
     }
 }
@@ -136,7 +139,8 @@ internal fun PestanaDescubrir(app: EstadoAio, m: MotoresJuegos, estado: EstadoJu
     val alFrente = libre && enPrincipal && !app.menuPrincipal
     val pedido = if (!alFrente) null else if (trailerDestacado) destacado?.id else abierta?.id
     val densidad = LocalDensity.current
-    LaunchedEffect(trailers, pedido, trailerDestacado) {
+    val grande = com.aio.cine.LocalTrailerGrande.current
+    LaunchedEffect(trailers, pedido, trailerDestacado, grande?.intento) {
         if (trailers == null || pedido == null) return@LaunchedEffect
         val (w, h) = with(densidad) { if (trailerDestacado) 1920.tv.roundToPx() to 600.tv.roundToPx() else MedidasDescubrir.Abierta.roundToPx() to MedidasDescubrir.Alto.roundToPx() }
         // el destacado es ancho: a 1280 basta
@@ -166,8 +170,13 @@ internal fun PestanaDescubrir(app: EstadoAio, m: MotoresJuegos, estado: EstadoJu
         primera = {
             PantallaDescubrir(
                 d, filas, destacado, activa = libre && enPrincipal, trailers = trailers, trailerDestacado = trailerDestacado, aviso = sinJuegos, totalJuegos = catalogo.todas.size,
-                pausado = textoPausado(LocalPausadoPorTrailer.current()), alAbrirPortada = { abierta = it },
+                pausado = textoPausado(LocalPausadoPorTrailer.current()), conAgregar = estado.agregar != null, alAbrirPortada = { abierta = it },
                 acciones = AccionesDescubrir(
+                    alPantallaCompleta = {
+                        if (trailerDestacado) destacado?.let { x -> x.id?.let { trailers?.agrandar(it, x.titulo, x.fondo) } }
+                        else abierta?.let { p -> filas.firstOrNull { it.clave == p.fila }?.juegos?.getOrNull(p.indice) }?.let { trailers?.agrandar(it.id, it.nombre, it.fondo) }
+                    },
+                    alIrAPestana = { estado.pestana = it },
                     alVer = { t -> abrir(t, filas.firstOrNull { it.clave == d.foco.fila }?.juegos ?: listOf(t)) },
                     alVerDestacado = { destacado?.id?.let { id -> estado.abrirDescarga(id, catalogo.destacados.mapNotNull { it.id }) } },
                     alMoverDestacado = { x -> val n = catalogo.destacados.size; if (n > 0) { trailerDestacado = false; d.destacado = (d.destacado + x + n) % n } },
@@ -194,12 +203,12 @@ internal fun PestanaDescubrir(app: EstadoAio, m: MotoresJuegos, estado: EstadoJu
             LaunchedEffect(d.menu) { opcionPuesta(d, catalogo.todas)?.let { mapaPanel.enfocado = it } }
             VerMasDescubrir(
                 d, catalogo.visibles, comparar = { t -> md.preciosEnTiendas(t.id) }, activa = libre && d.vista == VistaDescubrir.VerMas && !d.deslizando,
-                aviso = sinJuegos, catalogo = catalogo.todas, fuentesDisponibles = md.fuentes.filter { it.enabled }.map { it.name }, mapaPanel = mapaPanel,
+                aviso = sinJuegos, catalogo = catalogo.todas, fuentesDisponibles = md.fuentes.filter { it.enabled }.map { it.name }, mapaPanel = mapaPanel, conAgregar = estado.agregar != null,
                 acciones = AccionesVerMas(
                     alVer = { t -> abrir(t, catalogo.visibles) },
                     alTienda = { p -> abrirEnlace(p.enlace) },
                     alVolver = { d.volverAPrincipal() },
-                    alCambiarPestana = cambiarPestana,
+                    alCambiarPestana = cambiarPestana, alIrAPestana = { estado.pestana = it },
                     alSoltarTexto = { runCatching { focoRaiz?.requestFocus() } },
                     alPedirDatos = { ids -> pedirDatos(ids, if (d.usaSteam()) 120 else 0) },
                 ),
@@ -276,7 +285,8 @@ internal fun PantallaPaginaFuente(m: MotoresJuegos, estado: EstadoJuegos, j: Jue
     // el mini tráiler: solo al abrir, dos veces y quieto; con el cuadro (A) empieza otra vez
     var intento by remember(j.clave) { mutableIntStateOf(0) }
     val densidad = LocalDensity.current
-    LaunchedEffect(trailers, j.clave, intento, alFrente) {
+    val grande = com.aio.cine.LocalTrailerGrande.current
+    LaunchedEffect(trailers, j.clave, intento, alFrente, grande?.intento) {
         if (trailers == null || !alFrente) return@LaunchedEffect
         val (w, h) = with(densidad) { 656.tv.roundToPx() to 369.tv.roundToPx() }
         trailers.ver(j.clave, w, h, MiniTrailerPaginaMs, veces = VecesMiniTrailer, quedarse = true)
@@ -284,12 +294,14 @@ internal fun PantallaPaginaFuente(m: MotoresJuegos, estado: EstadoJuegos, j: Jue
     DisposableEffect(trailers) { onDispose { trailers?.soltarSonido() } }
     val datos = datosDePagina(m, j, similares)
     fun pasarA(d: Int) { estado.juegoAlLado(j.clave, d)?.takeIf { md.juego(it) != null }?.let { estado.descarga = it; SonidosNavegacion.mover() } }
+    fun enGrande() { trailers?.agrandar(j.clave, datos.nombre, datos.fondo) }
     ManejarMapa(mapa, activa = alFrente && e.panel == PanelFuente.Ninguno && e.captura < 0) { ev ->
         if (ev.tipo != TipoEvento.Pulsar) return@ManejarMapa false
         when (ev.boton) {
             Boton.X -> { estado.fuentesDe = j.clave; SonidosNavegacion.elegir(); true }
             Boton.LB, Boton.RB -> { pasarA(if (ev.boton == Boton.LB) -1 else 1); true }
             Boton.LT, Boton.RT, Boton.Y -> true
+            Boton.Vista -> if (trailers != null && trailers.sinTrailer != j.clave) { enGrande(); SonidosNavegacion.elegir(); true } else false
             Boton.B -> { estado.descarga = null; true }
             else -> false
         }
@@ -319,7 +331,7 @@ internal fun PantallaPaginaFuente(m: MotoresJuegos, estado: EstadoJuegos, j: Jue
                 alFuentes = { estado.fuentesDe = j.clave },
                 alElegirRenglon = { r -> estado.abrirDescarga(r.id, similares.orEmpty().map { it.id }) },
                 alTienda = { abrirEnlace(it.enlace) },
-                alTrailer = { intento++ },
+                alTrailer = { intento++ }, alPantallaCompleta = ::enGrande,
                 alIrACaptura = ::irACaptura, alCerrarCaptura = ::cerrarCaptura,
             ),
         )

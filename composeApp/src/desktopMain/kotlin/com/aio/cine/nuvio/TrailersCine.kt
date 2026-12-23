@@ -105,18 +105,28 @@ internal class CadenaTrailers(private val fuentes: FuentesTrailer, private val a
 
     /**
      * Los videos que pueden ser el tráiler del videojuego [nombre] hablado en [idioma], del mejor al peor. Solo los que dicen
-     * estarlo: si no hay, el de Steam ya sirve. Se recuerda como los demás.
+     * estarlo; con español latino, uno doblado en España no cuenta (se prefiere en inglés con subtítulos). Se recuerda.
      */
-    suspend fun buscarJuego(nombre: String, anio: Int?, idioma: String): List<String> {
-        val clave = "juego:${llano(nombre)}|$idioma"
+    suspend fun buscarJuego(nombre: String, anio: Int?, idioma: String): List<String> =
+        deJuego("juego2:${llano(nombre)}|$idioma", "$nombre ${palabrasDeTrailer(idioma)} videojuego", nombre, anio) { l ->
+            ordenar(l.filter { notaIdioma(it, idioma, null) >= if (esLatino(idioma)) 5 else 4 }, idioma, null)
+        }
+
+    /** Los que están en inglés (o en su idioma original): primero los que dicen traer subtítulos en [idioma]. A los demás se les ponen los de YouTube. */
+    suspend fun buscarJuegoEnIngles(nombre: String, anio: Int?, idioma: String): List<String> =
+        deJuego("juego-en:${llano(nombre)}|$idioma", "$nombre official trailer", nombre, anio) { l ->
+            val conSubtitulos = l.filter { notaIdioma(it, idioma, null) == 3 }
+            conSubtitulos + l.filter { it !in conSubtitulos && (it.idioma == null || it.idioma == "en") }.sortedWith(compareByDescending<CandidatoTrailer> { it.tipo == "Trailer" }.thenByDescending { it.oficial })
+        }
+
+    private suspend fun deJuego(clave: String, texto: String, nombre: String, anio: Int?, elegir: (List<CandidatoTrailer>) -> List<CandidatoTrailer>): List<String> {
         guardados[clave]?.takeIf { it.hasta > ahora() }?.let { return it.ids }
         if (ahora() < sinYouTubeHasta) return emptyList()
-        val vistos = try { withTimeoutOrNull(8_000L) { fuentes.buscar("$nombre ${palabrasDeTrailer(idioma)} videojuego") } } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+        val vistos = try { withTimeoutOrNull(8_000L) { fuentes.buscar(texto) } } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
         if (vistos == null) { sinYouTubeHasta = ahora() + 3 * Minuto; return emptyList() }
         val utiles = vistos.map { VideoEncontrado(it.id, it.titulo.replace(DeVideojuego, " "), it.canal, it.segundos) }
             .aceptar(listOf(nombre), anio, serie = false).map { it.copy(idioma = idiomaDelNombre(it.nombre)) }
-            .filter { notaIdioma(it, idioma, null) >= 4 }
-        val ids = ordenar(utiles, idioma, null).map { it.id }.take(4)
+        val ids = elegir(utiles).map { it.id }.take(4)
         guardados[clave] = Guardado(ids, ahora() + (if (ids.isEmpty()) 3 * 24 else 14 * 24) * Hora)
         guardar()
         return ids
@@ -152,6 +162,13 @@ internal class CadenaTrailers(private val fuentes: FuentesTrailer, private val a
 
         /** Lo que llevan los tráileres de juegos además de su nombre («PS5», «PC Games», «videojuego»). */
         private val DeVideojuego = Regex("""(?i)\b(?:videojuegos?|video\s?games?|juego|games?|ps\s?[45]|playstation(?:\s?[45])?|xbox(?: series(?: x\|?s?)?| one)?|nintendo|switch(?: 2)?|pc|steam|epic games|lanzamiento|launch|cinem[aá]tico|cinematic|anuncio|announcement|historia|story)\b""")
+
+        /** «PlayStation España» sube doblajes de España y «Xbox Latinoamérica», latinos. null: el canal no lo dice. */
+        fun regionDelCanal(canal: String): String? = when {
+            Regex("""(?i)\bespa[ñn]a\b|\bspain\b""").containsMatchIn(canal) -> "ES"
+            Regex("""(?i)latino|\blatam\b|\bm[eé]xico\b|\blatin america\b""").containsMatchIn(canal) -> "MX"
+            else -> null
+        }
 
         fun mismoIdioma(a: String, b: String) = a.substringBefore('-').equals(b.substringBefore('-'), true)
         private fun esLatino(idioma: String) = idioma.equals("es-419", true) || idioma.equals("es-MX", true)
@@ -241,7 +258,7 @@ internal class CadenaTrailers(private val fuentes: FuentesTrailer, private val a
                 val sigue = resto.firstOrNull()
                 if (!serie && visto.startsWith(nombre) && (sigue?.toIntOrNull()?.let { it in 2..12 } == true || sigue in DeUnaParte)) return@mapNotNull null
                 val demas = resto.count { it !in DeRelleno && it.toIntOrNull() == null }
-                CandidatoTrailer(v.id, v.titulo, tipo = if ("teaser" in visto) "Teaser" else "Trailer", oficial = "oficial" in visto || "official" in visto) to demas
+                CandidatoTrailer(v.id, v.titulo, region = regionDelCanal(v.canal), tipo = if ("teaser" in visto) "Teaser" else "Trailer", oficial = "oficial" in visto || "official" in visto) to demas
             }
             return (if (validos.any { it.second == 0 }) validos.filter { it.second == 0 } else validos).map { it.first }
         }

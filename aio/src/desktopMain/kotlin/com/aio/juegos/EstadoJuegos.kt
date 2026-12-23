@@ -14,7 +14,7 @@ class EstadoJuegos {
     val descubrir = EstadoDescubrir()
     val descargas = EstadoDescargas()
     val estadisticas = EstadoEstadisticas()
-    /** La edición abierta de «Agregar» (null: no hay; la pestaña no se ve). */
+    /** La edición abierta de «Agregar juegos» (null: no hay; la pestaña no se ve). */
     internal var agregar by mutableStateOf<EdicionAgregar?>(null)
     /** El juego que se está abriendo con Start: su animación de inicio se ve encima (null: ninguno). */
     var iniciandoConStart by mutableStateOf<String?>(null)

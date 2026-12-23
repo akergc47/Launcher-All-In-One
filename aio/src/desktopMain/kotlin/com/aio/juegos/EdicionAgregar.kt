@@ -1,22 +1,22 @@
 package com.aio.juegos
 
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
 import com.aio.juegos.motor.ArtworkKind
 import com.aio.juegos.motor.ArtworkRef
 import com.aio.juegos.motor.ArtworkStore
 import com.aio.juegos.motor.Game
 import com.aio.juegos.motor.Http
 import com.aio.juegos.motor.MediaType
-import com.aio.juegos.motor.SteamGridDb
 import com.aio.juegos.motor.tiendas.ExeHeuristics
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.nio.file.Files
@@ -89,13 +89,8 @@ internal object EscanerProgramas {
     }
 }
 
-/** Cómo se presenta cada imagen: su insignia, lo que dice de su tamaño y si se recorta. */
+/** Lo que se dice de cada imagen: su tamaño y si se recorta. */
 internal object OpcionesImagen {
-    private val Auto = Color(0xFF475569)
-    private val Tienda = Color(0xFF1B2838)
-    private val Animada = Color(0xFF2A2A2A)
-    private val Hd = Color(0xFF2E6B5A)
-
     /** Ancho ÷ alto al que se adapta cada tipo (el logo no se recorta). */
     fun proporcion(t: TipoImagen): Float? = when (t) {
         TipoImagen.Portada -> 2f / 3f
@@ -128,97 +123,70 @@ internal object OpcionesImagen {
         }
         return if (antes == null) ajuste else "$antes · $ajuste"
     }
-
-    private fun esHd(c: ImagenCandidata) = when (c.tipo) {
-        TipoImagen.Portada -> c.ancho >= 1200
-        TipoImagen.Fondo -> c.ancho >= 3000
-        TipoImagen.Logo -> c.ancho >= 1600
-    }
-
-    /** «Auto» la primera, «Tuya» las tuyas, el formato las animadas, «HD» las grandes y si no, de dónde viene. */
-    fun insignia(c: ImagenCandidata, primera: Boolean): Pair<String, Color> = when {
-        c.local -> "Tuya" to Auto
-        primera -> "Auto" to Auto
-        c.medio != MediaType.IMAGE -> formatoAnimado(c) to Animada
-        esHd(c) -> "HD" to Hd
-        c.proveedor == SteamGridDb.Provider -> "SGDB" to Tienda
-        else -> c.proveedor to Tienda
-    }
-
-    /** Las que se ofrecen: sin animadas si están apagadas; la primera fija es «Auto» (las tuyas van antes). */
-    fun opciones(candidatas: List<ImagenCandidata>, animadas: Boolean): List<OpcionImagen> {
-        val visibles = candidatas.filter { animadas || it.medio == MediaType.IMAGE || it.local }
-        val auto = visibles.firstOrNull { !it.local && it.medio == MediaType.IMAGE }?.id
-        return visibles.map { c ->
-            val (texto, color) = insignia(c, c.id == auto)
-            OpcionImagen(c.id, texto, color, detalle(c), colorDe(c.id), c.miniatura)
-        }
-    }
-
-    /** Las animadas se ofrecen en la portada si «Portada animada» está encendida y en el fondo con «Fondo animado». */
-    fun animadasEn(t: TipoImagen, e: EstadoAgregar): Boolean = when (t) {
-        TipoImagen.Portada -> e.portadaAnimada
-        TipoImagen.Fondo -> e.fondoAnimado
-        TipoImagen.Logo -> false
-    }
 }
 
-/** Las imágenes de un programa por su nombre, de los mismos lugares que «Cambiar imagen» de la página de un juego. */
+/** ¿Existe una imagen? */
 internal object BuscadorImagenes {
     fun existe(url: String): Boolean = runCatching { Http.request(url, method = "HEAD", timeoutMs = 8_000).status in 200..299 }.getOrDefault(false)
-
-    fun buscar(nombre: String, claveSgdb: String, proveedor: ProveedorArte = ProveedorArteReal): Map<TipoImagen, List<ImagenCandidata>> {
-        val juego = com.aio.juegos.motor.Game(id = "agregar:$nombre", source = com.aio.juegos.motor.GameSource.MANUAL, sourceId = nombre, title = nombre)
-        // las fijas primero (la primera es «Auto»), después las animadas
-        return TipoImagen.entries.associateWith { t ->
-            runCatching { proveedor.tanda(juego, t, claveSgdb, 0) }.getOrDefault(emptyList()).take(30).filter { runCatching { proveedor.sirve(it) }.getOrDefault(false) }.sortedBy { if (it.medio == MediaType.IMAGE) 0 else 1 }
-        }
-    }
 }
 
 /**
- * Una edición de «Agregar»: los programas encontrados o elegidos, la cola para elegir sus imágenes y lo elegido.
- * Sigue abierta al cambiar de pestaña, hasta Guardar o Cancelar. [claveSgdb]: la clave de SteamGridDB (o vacía).
+ * Una edición de «Agregar juegos»: los ejecutables encontrados o elegidos y las imágenes de cada uno, que se buscan solas con su
+ * nombre (el mismo [SelectorArte] de «Cambiar imagen»). Sigue abierta al cambiar de pestaña, hasta Agregar o Cancelar.
+ * [claveSgdb]: la clave de SteamGridDB (o vacía).
  */
-internal class EdicionAgregar(private val claveSgdb: () -> String, private val enLinea: Boolean = true) {
+internal class EdicionAgregar(
+    private val claveSgdb: () -> String,
+    private val enLinea: Boolean = true,
+    private val proveedor: ProveedorArte = ProveedorArteReal,
+    private val alcance: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
+    private val hilo: CoroutineDispatcher = Dispatchers.IO,
+) {
     val ui = EstadoAgregar()
-    private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     var programas by mutableStateOf<List<ProgramaAgregar>>(emptyList())
     var carpeta by mutableStateOf<String?>(null)
     var escaneando by mutableStateOf(false)
-    /** Las rutas en cola para elegir imágenes (null: todavía no se buscan). */
-    var cola by mutableStateOf<List<String>?>(null)
-    var posicion by mutableIntStateOf(0)
-    /** Las imágenes de cada programa (por ruta), ya buscadas. */
-    var candidatas by mutableStateOf<Map<String, Map<TipoImagen, List<ImagenCandidata>>>>(emptyMap())
-    var buscando by mutableStateOf<Set<String>>(emptySet())
-    /** Lo elegido de cada programa (por ruta); un programa omitido no está (se le buscan solas al agregarlo). */
+    /** Lo que elegiste para cada juego (por ruta). De lo que no elegiste se usa la primera que se encontró. */
     var elegidas by mutableStateOf<Map<String, Map<TipoImagen, ImagenCandidata>>>(emptyMap())
-    /** Programas que abren Lossless Scaling al jugar. */
+    /** Las imágenes tuyas de cada juego (por ruta). */
+    private var propias by mutableStateOf<Map<String, List<ImagenCandidata>>>(emptyMap())
+    /** Juegos que abren Lossless Scaling al jugar. */
     var lossless by mutableStateOf<Set<String>>(emptySet())
-    /** Aviso para quien mira (p. ej. «Marca al menos un programa»). */
-    var aviso by mutableStateOf<String?>(null)
+    /** El explorador de archivos abierto encima (null: ninguno). */
+    var explorador by mutableStateOf<EstadoExplorador?>(null)
+
+    /** Dónde se eligió lo último: ahí empieza el explorador. */
+    var ultimaCarpeta: Path? = null
 
     val actual: ProgramaAgregar? get() = programas.getOrNull(ui.actual)
-    val enCurso: String? get() = cola?.getOrNull(posicion)
-    val terminado: Boolean get() = cola != null && posicion >= (cola?.size ?: 0)
+    val marcados: List<ProgramaAgregar> get() = programas.filter { it.marcado }
+
+    /** El buscador de imágenes de cada juego y con qué nombre buscó. */
+    private val selectores = HashMap<String, SelectorArte>()
+    private var buscados by mutableStateOf<Map<String, String>>(emptyMap())
+    private var cambiando: Job? = null
 
     fun cerrar() = alcance.cancel()
+
+    private fun selector(ruta: String): SelectorArte = selectores.getOrPut(ruta) {
+        SelectorArte({ juegoPara(ruta) }, claveSgdb, proveedor, alcance, guardar = { null }, enLinea = enLinea, hilo = hilo)
+    }
+
+    /** El juego como se busca en las tiendas: todavía no está en la biblioteca. */
+    private fun juegoPara(ruta: String): Game? = (buscados[ruta] ?: programas.firstOrNull { it.ruta == ruta }?.nombre)?.takeIf { it.isNotBlank() }
+        ?.let { Game(id = "agregar:$it", source = com.aio.juegos.motor.GameSource.MANUAL, sourceId = it, title = it) }
 
     fun escanear(dir: Path, ya: Set<String>) {
         escaneando = true
         carpeta = dir.toString()
         alcance.launch {
-            val encontrados = EscanerProgramas.escanear(dir, ya)
-            withContext(Dispatchers.Main) {
-                // los elegidos a mano se quedan; los de la carpeta se reemplazan
-                val aMano = programas.filter { p -> !p.ruta.startsWith(dir.toString(), ignoreCase = true) && cola?.contains(p.ruta) != true && p.ruta !in encontrados.map { it.ruta } }
-                programas = aMano + encontrados
-                ui.actual = programas.indexOfFirst { it.marcado }.coerceAtLeast(0)
-                escaneando = false
-                actualizarEstados()
-            }
+            val encontrados = withContext(hilo) { EscanerProgramas.escanear(dir, ya) }
+            // los elegidos a mano se quedan; los de la carpeta se reemplazan
+            val aMano = programas.filter { p -> !p.ruta.startsWith(dir.toString(), ignoreCase = true) && p.ruta !in encontrados.map { it.ruta } }
+            programas = aMano + encontrados
+            ui.actual = programas.indexOfFirst { it.marcado }.coerceAtLeast(0)
+            escaneando = false
         }
     }
 
@@ -233,16 +201,32 @@ internal class EdicionAgregar(private val claveSgdb: () -> String, private val e
         if (programas.isEmpty()) carpeta = null
         programas = programas + EscanerProgramas.elegido(exe)
         ui.actual = programas.lastIndex
-        actualizarEstados()
     }
+
+    /** A en un juego de la lista: se ven sus imágenes; en el que ya se ve, se marca o se desmarca. */
+    fun elegirPrograma(i: Int) { if (i == ui.actual) marcar(i) else { ui.actual = i; ui.tipo = TipoImagen.Portada } }
 
     fun marcar(i: Int) {
         val p = programas.getOrNull(i) ?: return
         programas = programas.toMutableList().also { it[i] = p.copy(marcado = !p.marcado) }
-        actualizarEstados()
     }
 
-    fun cambiarNombre(t: String) = cambiarActual { it.copy(nombre = t) }
+    /** Con otro nombre, otras imágenes: se buscan al dejar de escribir. */
+    fun cambiarNombre(t: String) {
+        val ruta = actual?.ruta ?: return
+        cambiarActual { it.copy(nombre = t) }
+        cambiando?.cancel()
+        cambiando = alcance.launch {
+            delay(EsperaNombreMs)
+            if (buscados[ruta]?.trim() == t.trim()) return@launch
+            // las de la búsqueda de antes eran de otro juego; las tuyas se quedan
+            elegidas = elegidas + (ruta to elegidas[ruta].orEmpty().filterValues { it.local })
+            buscados = buscados + (ruta to t.trim())
+            selector(ruta).olvidar()
+            verImagenes()
+        }
+    }
+
     fun cambiarArgumentos(t: String) = cambiarActual { it.copy(argumentos = t) }
 
     private fun cambiarActual(f: (ProgramaAgregar) -> ProgramaAgregar) {
@@ -251,124 +235,55 @@ internal class EdicionAgregar(private val claveSgdb: () -> String, private val e
         programas = programas.toMutableList().also { it[i] = f(p) }
     }
 
-    /** «Buscar portadas automáticamente»: la cola son los marcados que no tienen sus imágenes elegidas todavía. */
-    fun buscarPortadas() {
-        val marcados = programas.filter { it.marcado }.map { it.ruta }
-        if (marcados.isEmpty()) {
-            aviso = "Marca al menos un programa para buscar sus imágenes."
-            return
-        }
-        val listos = cola.orEmpty().take(posicion).filter { it in marcados }
-        val pendientes = marcados.filter { it !in listos }
-        cola = listos + pendientes
-        posicion = listos.size
-        ui.reiniciarImagenes()
-        enCurso?.let { cargar(it) }
-        actualizarEstados()
+    /** Busca (si no lo hizo) lo que se ve ahora: las imágenes de ese tipo del juego elegido. */
+    fun verImagenes() {
+        val p = actual ?: return
+        if (p.ruta !in buscados) buscados = buscados + (p.ruta to p.nombre.trim())
+        if (juegoPara(p.ruta) != null) selector(p.ruta).abrir(ui.tipo)
     }
 
-    private fun cargar(ruta: String) {
-        if (ruta in candidatas || ruta in buscando || !enLinea) return
-        val nombre = programas.firstOrNull { it.ruta == ruta }?.nombre ?: return
-        buscando = buscando + ruta
-        alcance.launch {
-            val r = runCatching { BuscadorImagenes.buscar(nombre, claveSgdb()) }.getOrDefault(emptyMap())
-            withContext(Dispatchers.Main) {
-                // las que subiste mientras se buscaba se quedan adelante
-                val propias = candidatas[ruta].orEmpty().mapValues { (_, l) -> l.filter { it.local } }
-                candidatas = candidatas + (ruta to TipoImagen.entries.associateWith { t -> propias[t].orEmpty() + r[t].orEmpty() })
-                buscando = buscando - ruta
-                actualizarEstados()
-            }
-        }
-    }
+    /** X: otras 10. */
+    fun otrasImagenes() { actual?.let { if (juegoPara(it.ruta) != null) selector(it.ruta).otras(ui.tipo) } }
 
-    /** Las opciones del tipo que se ve ahora, para el programa en curso. */
-    fun opcionesActuales(): List<OpcionImagen> {
-        val ruta = enCurso ?: return emptyList()
-        val l = candidatas[ruta]?.get(ui.tipo).orEmpty()
-        return OpcionesImagen.opciones(l, OpcionesImagen.animadasEn(ui.tipo, ui))
-    }
-
-    /** «+ Subir GIF»: una imagen tuya (GIF, PNG, JPG o WebP) para el tipo que se ve; queda elegida. */
-    fun subir(archivo: Path) {
-        val ruta = enCurso ?: return
+    /** Las imágenes para elegir del juego que se ve: primero las tuyas y luego las encontradas. */
+    fun arte(): VistaArte {
+        val ruta = actual?.ruta ?: return VistaArte()
+        if (juegoPara(ruta) == null) return VistaArte(mensaje = "Escribe el nombre del juego para buscar sus imágenes.")
         val t = ui.tipo
+        val s = selector(ruta)
+        val v = s.vista(t)
+        val tuyas = propias[ruta].orEmpty().filter { it.tipo == t }.map { OpcionArte(it.id, it.miniatura, "Tu archivo", OpcionesImagen.detalle(it), color = colorDe(it.id)) }
+        val puesta = imagenDe(ruta, t)?.id
+        return v.copy(opciones = (tuyas + v.opciones).take(SelectorArte.Cuantas).map { it.copy(enUso = it.id == puesta) })
+    }
+
+    private fun imagenDe(ruta: String, t: TipoImagen): ImagenCandidata? = elegidas[ruta]?.get(t) ?: selector(ruta).primera(t)
+
+    /** Lo que se guarda para el juego [ruta]. Los tipos que no viste no están: a esos AIO les busca imagen al agregarlo. */
+    fun imagenesDe(ruta: String): Map<TipoImagen, ImagenCandidata> = TipoImagen.entries.mapNotNull { t -> imagenDe(ruta, t)?.let { t to it } }.toMap()
+
+    fun elegirImagen(id: String) {
+        val ruta = actual?.ruta ?: return
+        val c = propias[ruta].orEmpty().firstOrNull { it.id == id } ?: selector(ruta).candidata(ui.tipo, id) ?: return
+        elegidas = elegidas + (ruta to (elegidas[ruta].orEmpty() + (ui.tipo to c)))
+    }
+
+    /** Una imagen tuya (GIF, PNG, JPG o WebP) para el tipo que se ve; queda elegida. */
+    fun subir(archivo: Path) {
+        val ruta = actual?.ruta ?: return
         val medio = MediaType.guess(archivo.toString())
         val (w, h) = tamanoDe(archivo)
-        val c = ImagenCandidata("local:$archivo", archivo.toString(), archivo.toString(), t, if (medio == MediaType.VIDEO) MediaType.IMAGE else medio, w, h, "Tuya", local = true)
-        val actuales = candidatas[ruta].orEmpty()
-        candidatas = candidatas + (ruta to (actuales + (t to (listOf(c) + actuales[t].orEmpty().filter { it.id != c.id }))))
-        ui.elegidas = ui.elegidas + (t to c.id)
-        ui.lote = 0
+        val c = ImagenCandidata("local:${ui.tipo}:$archivo", archivo.toString(), archivo.toString(), ui.tipo, if (medio == MediaType.VIDEO) MediaType.IMAGE else medio, w, h, "Tuya", local = true)
+        propias = propias + (ruta to (listOf(c) + propias[ruta].orEmpty().filter { it.id != c.id }))
+        elegirImagen(c.id)
     }
 
-    /** «Guardar y siguiente»: lo elegido de cada tipo (o «Auto») queda para este programa y sigue el siguiente. */
-    fun guardarYSiguiente() {
-        val ruta = enCurso ?: return
-        val todas = candidatas[ruta].orEmpty()
-        val elegido = TipoImagen.entries.mapNotNull { t ->
-            val opciones = OpcionesImagen.opciones(todas[t].orEmpty(), OpcionesImagen.animadasEn(t, ui))
-            val id = ui.elegidas[t]?.takeIf { i -> opciones.any { it.id == i } } ?: opciones.firstOrNull()?.id
-            todas[t].orEmpty().firstOrNull { it.id == id }?.let { t to it }
-        }.toMap()
-        elegidas = elegidas + (ruta to elegido)
-        avanzar()
-    }
-
-    /** «Omitir» (X): sin elegir; al agregarlo, AIO le busca sus imágenes solo. */
-    fun omitir() {
-        val ruta = enCurso ?: return
-        elegidas = elegidas - ruta
-        avanzar()
-    }
-
-    private fun avanzar() {
-        posicion += 1
-        ui.reiniciarImagenes()
-        enCurso?.let { r ->
-            cargar(r)
-            programas.indexOfFirst { it.ruta == r }.takeIf { it >= 0 }?.let { ui.actual = it }
-        }
-        actualizarEstados()
-    }
-
-    /** Lista (ya tiene sus imágenes o se están eligiendo con opciones ya encontradas) o Pendiente; sin marcar, nada. */
-    private fun actualizarEstados() {
-        val c = cola.orEmpty()
-        programas = programas.map { p ->
-            val i = c.indexOf(p.ruta)
-            val estado = when {
-                !p.marcado -> null
-                i in 0 until posicion -> EstadoPrograma.Lista
-                i == posicion && p.ruta in candidatas -> EstadoPrograma.Lista
-                else -> EstadoPrograma.Pendiente
-            }
-            if (p.estado == estado) p else p.copy(estado = estado)
-        }
-    }
-
-    /** Lo que dibuja la pestaña. */
-    fun datos(cache: String): DatosAgregar {
-        val c = cola
-        val ruta = enCurso
-        val enCola = when {
-            c == null -> null
-            ruta == null -> "Listo: ${c.size} ${if (c.size == 1) "programa" else "programas"} con sus imágenes"
-            else -> "${programas.firstOrNull { it.ruta == ruta }?.nombre ?: ""} · ${posicion + 1} de ${c.size} en cola"
-        }
-        val opciones = opcionesActuales()
-        val avisoOpciones = when {
-            terminado -> "Ya elegiste las imágenes de todos. Elige Guardar (arriba) para agregarlos a tu biblioteca."
-            ruta != null && ruta in buscando -> "Buscando imágenes de ${programas.firstOrNull { it.ruta == ruta }?.nombre.orEmpty()}…"
-            !enLinea -> "Sin internet: elige «+ Subir GIF» para usar una imagen tuya."
-            opciones.isEmpty() -> "No encontramos imágenes con este nombre. Corrige el nombre a la izquierda, sube una tuya o elige Omitir."
-            else -> null
-        }
-        return DatosAgregar(programas, carpeta, enCola, if (terminado) emptyList() else opciones, cache, aviso = avisoOpciones, siguiente = !terminado)
-    }
+    /** Se puso la clave de SteamGridDB: se busca otra vez, ahora también ahí. */
+    fun olvidarBusquedas() { selectores.values.forEach { it.olvidar() } }
 
     companion object {
+        const val EsperaNombreMs = 900L
+
         /** Ancho y alto de una imagen (0 si no se puede leer). */
         fun tamanoDe(archivo: Path): Pair<Int, Int> = runCatching {
             javax.imageio.ImageIO.createImageInputStream(archivo.toFile()).use { entrada ->

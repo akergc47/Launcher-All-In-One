@@ -5,6 +5,10 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -25,6 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -144,7 +149,7 @@ private fun PanelLiso(nombre: String, debajo: String, ancho: Dp, cerrar: () -> U
 
 /** Al abrir (y cuando llega lo que se esperaba, [cuando]) el enfoque va a lo primero que cumpla [cuales], si no hay nada enfocado. */
 @Composable
-private fun EnfocarAlAbrir(cuando: Any?, listo: Boolean = true, cuales: (Any) -> Boolean = { true }) {
+internal fun EnfocarAlAbrir(cuando: Any?, listo: Boolean = true, cuales: (Any) -> Boolean = { true }) {
     val mapa = LocalMapaEnfoque.current ?: return
     LaunchedEffect(cuando, listo) {
         if (!listo) return@LaunchedEffect
@@ -223,47 +228,55 @@ private fun Campo(etiqueta: String, valor: String, alCambiar: (String) -> Unit, 
 
 // ───────────── Cambiar imagen (diseño Y)
 
-/** El tamaño en que se ve cada opción: 4 en fila. */
-private fun tamanoOpcion(t: TipoImagen): Pair<Dp, Dp> = if (t == TipoImagen.Portada) 330.tv to 440.tv else 408.tv to 230.tv
+/** Las opciones van en dos filas de cinco. */
+internal const val ColumnasArte = 5
 
-/** «Cambiar imagen»: portada, fondo o logo (LB y RB), 4 opciones a la vez y «Buscar otras 4» (X). La elegida se guarda en el juego. */
+/** El tamaño en que se ve cada opción de «Cambiar imagen». */
+private fun tamanoOpcion(t: TipoImagen): Pair<Dp, Dp> = if (t == TipoImagen.Portada) 206.tv to 309.tv else 328.tv to 185.tv
+
+internal fun pluralDe(t: TipoImagen) = when (t) { TipoImagen.Portada -> "portadas"; TipoImagen.Fondo -> "fondos"; TipoImagen.Logo -> "logos" }
+
+/** «Cambiar imagen»: portada, fondo o logo (LB y RB), 10 opciones a la vez y «Buscar otras 10» (X). La elegida se guarda en el juego. */
 @Composable
 internal fun CambiarImagen(d: FichaDatos, estado: EstadoFicha, acciones: AccionesFicha, cambiarTipo: (TipoImagen) -> Unit) {
     val t = estado.tipoArte
     val v = d.arte[t] ?: VistaArte()
-    Box(Modifier.fillMaxSize().background(Color(0xFF08090E).copy(alpha = 0.78f)).tapaElRaton()) {
-        Row(Modifier.padding(start = 84.tv, top = 70.tv), horizontalArrangement = Arrangement.spacedBy(24.tv), verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.fillMaxSize().background(Color(0xFF08090E).copy(alpha = 0.86f)).tapaElRaton()) {
+        Row(Modifier.padding(start = 84.tv, top = 56.tv), horizontalArrangement = Arrangement.spacedBy(24.tv), verticalAlignment = Alignment.CenterVertically) {
             Texto("Cambiar imagen", titulo(44.tvsp), sinCorte = true)
             Row(horizontalArrangement = Arrangement.spacedBy(10.tv)) {
                 TipoImagen.entries.forEach { x -> PastillaCategoria(x.titulo, elegida = x == t, enfocada = false, Modifier.medida("caja", "tipo").clicFicha { cambiarTipo(x) }) }
             }
         }
-        val (_, alto) = tamanoOpcion(t)
-        when {
-            v.buscando -> MensajeArte("Buscando ${when (t) { TipoImagen.Portada -> "portadas"; TipoImagen.Fondo -> "fondos"; TipoImagen.Logo -> "logos" }}…", "En Steam y, con tu clave, en SteamGridDB.")
-            v.opciones.isEmpty() -> MensajeArte("No hay imágenes para elegir", v.mensaje ?: "Busca otras 4 para intentarlo de nuevo.")
-            else -> {
-                // otras 4 (u otra pestaña) aparecen con un fundido
-                val entrada = remember(t, v.opciones.map { it.id }) { Animatable(0f) }
-                LaunchedEffect(entrada) { entrada.animateTo(1f, tween(220)) }
-                Row(Modifier.padding(start = 84.tv, top = 210.tv).graphicsLayer { alpha = entrada.value }, horizontalArrangement = Arrangement.spacedBy(40.tv)) {
-                    v.opciones.forEachIndexed { i, o -> key(o.id) { OpcionDeArte(t, i, o, v.guardando == o.id) { acciones.alElegirImagen(t, o.id) } } }
+        val (ancho, alto) = tamanoOpcion(t)
+        val arriba = if (t == TipoImagen.Portada) 146.tv else 200.tv
+        if (v.opciones.isEmpty() && !v.buscando) MensajeArte("No hay imágenes para elegir", v.mensaje ?: "Busca otras ${SelectorArte.Cuantas} para intentarlo de nuevo.")
+        else {
+            RejillaArte(v, t, ancho, alto, 28.tv, 16.tv, Modifier.padding(start = 84.tv, top = arriba)) { acciones.alElegirImagen(t, it) }
+            // las portadas dejan lugar a la derecha: la enfocada, en grande (la misma imagen chica, sin bajar otra)
+            if (t == TipoImagen.Portada) v.opciones.firstOrNull { enfocada("arte:${it.id}") }?.let { o ->
+                Column(Modifier.align(Alignment.TopEnd).padding(end = 84.tv, top = arriba).width(440.tv)) {
+                    Box(Modifier.size(440.tv, 660.tv).clip(RoundedCornerShape(18.tv)).arteDeColor(o.color)) {
+                        o.miniatura?.let { m -> ImagenPortadaEscalada(m, 440.tv, 660.tv, Modifier.fillMaxSize()) }
+                    }
+                    Texto("${o.fuente} · ${o.detalle}", texto(18.tvsp, color = TextoTenue), Modifier.padding(top = 14.tv), lineas = 1)
                 }
             }
         }
-        // debajo de las opciones (a la altura del diseño con las portadas)
+        // debajo de las opciones
         Row(
-            Modifier.padding(start = 84.tv, top = if (t == TipoImagen.Portada) 760.tv else 210.tv + alto + 110.tv).height(60.tv),
+            Modifier.padding(start = 84.tv, top = arriba + (alto + PieOpcion) * 2 + 16.tv + 18.tv).height(60.tv),
             horizontalArrangement = Arrangement.spacedBy(16.tv), verticalAlignment = Alignment.CenterVertically,
         ) {
-            BotonGrande("Buscar otras 4", TonoBoton.Vidrio, false, Modifier.accion("otras4", 30.tv, 4.tv) { acciones.alOtrasImagenes(t) }, glifo = "X", relleno = 30, puntos = 20)
+            BotonGrande("Buscar otras ${SelectorArte.Cuantas}", TonoBoton.Vidrio, false, Modifier.accion("otras", 30.tv, 4.tv) { acciones.alOtrasImagenes(t) }, glifo = "X", relleno = 30, puntos = 20, apagado = v.buscando)
             if (v.faltaClave) BotonGrande("Poner mi clave de SteamGridDB", TonoBoton.Vidrio, false, Modifier.accion("ponerClave", 30.tv, 4.tv, alElegir = acciones.alPonerClave), relleno = 30, puntos = 20)
-            if (v.mensaje != null && v.opciones.isNotEmpty()) Texto(v.mensaje, texto(18.tvsp, color = TextoTenue), Modifier.padding(start = 12.tv).widthIn(max = 900.tv), lineas = 2)
+            val aviso = if (v.buscando) "Buscando ${pluralDe(t)}…" else v.mensaje
+            if (aviso != null && (v.opciones.isNotEmpty() || v.buscando)) Texto(aviso, texto(18.tvsp, color = TextoTenue), Modifier.padding(start = 12.tv).widthIn(max = if (v.faltaClave) 480.tv else 800.tv), lineas = 2)
         }
     }
-    // el enfoque empieza en la que está puesta
+    // el enfoque empieza en la que está puesta (y no se mueve al llegar las demás)
     val actual = v.opciones.firstOrNull { it.enUso } ?: v.opciones.firstOrNull()
-    EnfocarAlAbrir(t to v.opciones.map { it.id }, listo = !v.buscando) { it == "arte:${actual?.id}" }
+    EnfocarAlAbrir(Triple(t, v.buscando, actual?.id), listo = v.opciones.isNotEmpty() || !v.buscando) { it == "arte:${actual?.id}" }
 }
 
 @Composable
@@ -274,23 +287,57 @@ private fun MensajeArte(nombre: String, detalle: String) {
     }
 }
 
-/** Una opción: «Opción 1» o «Actual · Opción 2»; enfocada, con el anillo lila de 4 a 6 del borde. */
+/** Lo que ocupa el nombre de debajo de cada opción. */
+internal val PieOpcion = 34.tv
+
+/**
+ * Las opciones de [v] en dos filas de cinco (la misma en «Cambiar imagen» y en «Agregar juegos»). Mientras se busca, los lugares
+ * que faltan son marcadores: cada imagen entra con un fundido en el suyo. [marca]: lo que dice la que está puesta.
+ */
 @Composable
-private fun OpcionDeArte(t: TipoImagen, i: Int, o: OpcionArte, guardando: Boolean, alElegir: () -> Unit) {
+internal fun RejillaArte(
+    v: VistaArte, t: TipoImagen, ancho: Dp, alto: Dp, entre: Dp, entreFilas: Dp, modifier: Modifier = Modifier, marca: String = "Actual", alElegir: (String) -> Unit,
+) {
+    val lugares = if (v.buscando) SelectorArte.Cuantas else v.opciones.size
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(entreFilas)) {
+        for (fila in 0 until (lugares + ColumnasArte - 1) / ColumnasArte) Row(horizontalArrangement = Arrangement.spacedBy(entre)) {
+            for (i in fila * ColumnasArte until minOf(lugares, (fila + 1) * ColumnasArte)) {
+                val o = v.opciones.getOrNull(i)
+                if (o == null) Marcador(ancho, alto) else key(o.id) { OpcionDeArte(t, i, o, v.guardando == o.id, ancho, alto, marca) { alElegir(o.id) } }
+            }
+        }
+    }
+}
+
+/** El lugar de una imagen que todavía no llega. */
+@Composable
+private fun Marcador(ancho: Dp, alto: Dp) {
+    val brillo = rememberInfiniteTransition(label = "marcador").animateFloat(0.05f, 0.13f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "brillo")
+    Box(Modifier.padding(bottom = PieOpcion).size(ancho, alto).clip(RoundedCornerShape(14.tv)).drawBehind { drawRect(Color.White.copy(alpha = brillo.value)) })
+}
+
+/** Una opción: «Opción 1» o «Actual · Opción 2»; enfocada, con el anillo lila de 4 a 5 del borde. */
+@Composable
+private fun OpcionDeArte(t: TipoImagen, i: Int, o: OpcionArte, guardando: Boolean, ancho: Dp, alto: Dp, marca: String, alElegir: () -> Unit) {
     val clave = "arte:${o.id}"
     val si = enfocada(clave)
-    val (ancho, alto) = tamanoOpcion(t)
-    val forma = RoundedCornerShape(18.tv)
-    Column(Modifier.width(ancho).accionFicha(clave, 18.tv, alElegir = alElegir)) {
-        Box(Modifier.anilloFoco(si, 18.tv, 6.tv, 4.tv, Lila).medida("caja", "opcionArte").size(ancho, alto).clip(forma).arteDeColor(if (t == TipoImagen.Logo) Color(0xFF232838) else o.color)) {
+    val forma = RoundedCornerShape(14.tv)
+    val entrada = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { entrada.animateTo(1f, tween(220)) }
+    Column(Modifier.width(ancho).height(alto + PieOpcion).graphicsLayer { alpha = entrada.value }.accionFicha(clave, 14.tv, alElegir = alElegir)) {
+        Box(Modifier.anilloFoco(si, 14.tv, 5.tv, 4.tv, Lila).medida("caja", "opcionArte").size(ancho, alto).clip(forma).arteDeColor(if (t == TipoImagen.Logo) Color(0xFF232838) else o.color)) {
             if (o.miniatura != null) {
-                if (t == TipoImagen.Logo) ImagenAjustada(o.miniatura, Modifier.fillMaxSize().padding(24.tv), Alignment.Center)
+                if (t == TipoImagen.Logo) ImagenAjustada(o.miniatura, Modifier.fillMaxSize().padding(20.tv), Alignment.Center)
                 else ImagenPortadaEscalada(o.miniatura, ancho, alto, Modifier.fillMaxSize())
             }
-            if (guardando) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) { Texto("Guardando…", texto(20.tvsp, FontWeight.Bold), sinCorte = true) }
+            if (guardando) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) { Texto("Guardando…", texto(18.tvsp, FontWeight.Bold), sinCorte = true) }
+            if (o.enUso) Box(Modifier.align(Alignment.TopEnd).padding(8.tv).size(30.tv).clip(CircleShape).background(Color(0xFF1AAE57)), contentAlignment = Alignment.Center) { AioIcono(AioIconos.Palomita, Color.White, 18.tv) }
         }
         val destaca = o.enUso || si
-        Texto((if (o.enUso) "Actual · " else "") + "Opción ${i + 1}", texto(19.tvsp, if (destaca) FontWeight.SemiBold else FontWeight.Medium, if (destaca) Color.White else Color(0xFFC9D0DD)), Modifier.padding(top = 14.tv), sinCorte = true)
+        Texto(
+            (if (o.enUso) "$marca · " else "") + "Opción ${i + 1}" + if (o.enUso) "" else " · ${o.fuente}",
+            texto(16.tvsp, if (destaca) FontWeight.SemiBold else FontWeight.Medium, if (destaca) Color.White else Color(0xFFC9D0DD)), Modifier.padding(top = 9.tv), lineas = 1,
+        )
     }
 }
 

@@ -87,9 +87,13 @@ internal fun InicioCine(c: ContextoCine, foco: EnfoqueFilas) {
             is CarpetaCine -> c.estado.abrir(PantallaCine.Carpeta(x.coleccion, x.id))
         }
     }
+    val grande = LocalTrailerGrande.current
+    var verEnGrande by remember { mutableStateOf<(() -> Boolean)?>(null) }
     ManejarFilas(foco, activa = menu == null, alElegir = ::abrir) { e ->
         if (e.tipo != TipoEvento.Pulsar) return@ManejarFilas false
         when (e.boton) {
+            // Vista: el tráiler de la tarjeta abierta, a pantalla completa
+            Boton.Vista -> verEnGrande?.invoke() ?: false
             Boton.X -> {
                 val f = foco.fila ?: return@ManejarFilas false
                 val i = foco.indice(f)
@@ -106,7 +110,13 @@ internal fun InicioCine(c: ContextoCine, foco: EnfoqueFilas) {
     val heroe = heroeAsentado(v, filas, foco)
     val (abiertaFila, abiertaEn) = posterAbierto(v, filas, foco, menu == null && LocalVistaPreviaCine.current)
     val enfocado = foco.fila?.takeIf { menu == null && LocalVistaPreviaCine.current }?.let { f -> elemento(f, foco.indice(f)) as? TituloCine }?.takeIf { !it.apaisado }
-    val trailer = rememberTrailerTarjeta(c.motor, enfocado, abiertaFila != null && abiertaFila == foco.fila && abiertaEn == foco.indice(abiertaFila), LocalVolumenTrailer.current)
+    val abierta = abiertaFila != null && abiertaFila == foco.fila && abiertaEn == foco.indice(abiertaFila)
+    val trailer = rememberTrailerTarjeta(c.motor, enfocado, abierta, LocalVolumenTrailer.current)
+    val conTrailer = abierta && grande != null && enfocado != null && trailer.sinTrailer != enfocado.clave
+    androidx.compose.runtime.SideEffect {
+        trailer.alAgrandar = { t -> grande?.abrir(t.clave, t.nombre, t.fondo, comoCine = true, corriendo = trailer.video.takeIf { trailer.clave == t.clave }); SonidosNavegacion.elegir() }
+        verEnGrande = if (!conTrailer) null else ({ trailer.alAgrandar(enfocado!!); true })
+    }
     androidx.compose.runtime.CompositionLocalProvider(LocalTrailerTarjeta provides trailer) { BoxWithConstraints(Modifier.fillMaxSize().ruedaCine { if (menu == null && foco.mover(it)) SonidosNavegacion.mover() }) {
         // en 16:10 sobra alto: la mitad para el encabezado y la mitad para que se vea más de la fila de abajo
         val altoHeroe = if (v.conEncabezado) 500.tv + ((maxHeight - 810.dp).coerceAtLeast(0.dp) / 2) else 170.tv
@@ -119,7 +129,7 @@ internal fun InicioCine(c: ContextoCine, foco: EnfoqueFilas) {
             if (foco.fila == FilaPrimeraVez) listOf(Pista("A", "Elegir"), Pista("LT", "/ RT Pestañas"), Pista("B", "Menú"))
             else if (foco.fila == FilaPestanas) listOf(Pista("A", "Entrar"), Pista("LT", "/ RT Pestañas"), Pista("B", "Menú"))
             else listOfNotNull(
-                Pista("A", if (foco.fila == FilaSeguir) "Seguir viendo" else "Abrir"), Pista("X", "Más opciones"), Pista("Y", "Buscar"), Pista("LT", "/ RT Pestañas"), Pista("B", "Atrás"),
+                Pista("A", if (foco.fila == FilaSeguir) "Seguir viendo" else "Abrir"), Pista("X", "Más opciones"), Pista("Vista", "Tráiler en pantalla completa").takeIf { conTrailer }, Pista("Y", "Buscar"), Pista("LT", "/ RT Pestañas"), Pista("B", "Atrás"),
             ),
         )
         menu?.let { m -> MenuCine(m) { menu = null } }

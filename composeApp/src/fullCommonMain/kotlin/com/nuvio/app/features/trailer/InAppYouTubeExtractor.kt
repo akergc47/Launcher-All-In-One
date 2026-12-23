@@ -160,9 +160,15 @@ class InAppYouTubeExtractor {
      * the studio dub in the first of [languages] that has one, or the original. The first client that offers a video is
      * enough, so it opens sooner than [extractPlaybackSource]. Without a dub, the subtitles in those languages if there are.
      */
-    suspend fun extractPreview(youtubeUrl: String, maxHeight: Int, languages: List<String> = emptyList()): TrailerPreview? {
+    suspend fun extractPreview(
+        youtubeUrl: String,
+        maxHeight: Int,
+        languages: List<String> = emptyList(),
+        /** With no captions written by a person, use YouTube's automatic ones translated to the first language. */
+        autoCaptions: Boolean = false,
+    ): TrailerPreview? {
         var details: TrailerPreview? = null
-        val source = extract(youtubeUrl, singleUrl = false, previewMaxHeight = maxHeight, languages = languages) { details = it } ?: return null
+        val source = extract(youtubeUrl, singleUrl = false, previewMaxHeight = maxHeight, languages = languages, autoCaptions = autoCaptions) { details = it } ?: return null
         return TrailerPreview(source.videoUrl, source.audioUrl, details?.audioLanguage, details?.subtitlesUrl)
     }
 
@@ -171,6 +177,7 @@ class InAppYouTubeExtractor {
         singleUrl: Boolean,
         previewMaxHeight: Int? = null,
         languages: List<String> = emptyList(),
+        autoCaptions: Boolean = false,
         onPreview: (TrailerPreview) -> Unit = {},
     ): TrailerPlaybackSource? = withContext(Dispatchers.Default) {
         if (youtubeUrl.isBlank()) {
@@ -180,7 +187,7 @@ class InAppYouTubeExtractor {
 
         runCatching {
             withTimeout(EXTRACTOR_TIMEOUT_MS) {
-                extractPlaybackSourceInternal(youtubeUrl, singleUrl, previewMaxHeight, languages, onPreview)
+                extractPlaybackSourceInternal(youtubeUrl, singleUrl, previewMaxHeight, languages, autoCaptions, onPreview)
             }
         }.onFailure {
             TrailerExtractionPlatform.diagnostic(
@@ -195,6 +202,7 @@ class InAppYouTubeExtractor {
         singleUrl: Boolean,
         previewMaxHeight: Int? = null,
         languages: List<String> = emptyList(),
+        autoCaptions: Boolean = false,
         onPreview: (TrailerPreview) -> Unit = {},
     ): TrailerPlaybackSource? {
         val videoId = extractVideoId(youtubeUrl)
@@ -242,7 +250,7 @@ class InAppYouTubeExtractor {
                     visitorData = watchConfig.visitorData,
                 )
 
-                if (subtitlesUrl == null) subtitlesUrl = pickSubtitles(playerResponse, languages)
+                if (subtitlesUrl == null) subtitlesUrl = pickSubtitles(playerResponse, languages, autoCaptions)
                 val streamingData = playerResponse.objectValue("streamingData")
                     ?: throw IllegalStateException("missing streamingData")
                 val hlsManifestUrl = streamingData.stringValue("hlsManifestUrl")
@@ -464,11 +472,11 @@ class InAppYouTubeExtractor {
         }
     }
 
-    /** Captions written by a person, in one of [languages] or, failing that, translated to the first of them. */
-    private fun pickSubtitles(playerResponse: JsonObject, languages: List<String>): String? {
+    /** Captions written by a person (or, with [autoCaptions] and no others, the automatic ones), in one of [languages] or, failing that, translated to the first of them. */
+    internal fun pickSubtitles(playerResponse: JsonObject, languages: List<String>, autoCaptions: Boolean = false): String? {
         if (languages.isEmpty()) return null
         val tracks = playerResponse.objectValue("captions")?.objectValue("playerCaptionsTracklistRenderer")?.listObjectValue("captionTracks").orEmpty()
-            .filter { it.stringValue("kind") != "asr" && !it.stringValue("baseUrl").isNullOrBlank() }
+            .filter { !it.stringValue("baseUrl").isNullOrBlank() }.let { all -> all.filter { it.stringValue("kind") != "asr" }.ifEmpty { if (autoCaptions) all else emptyList() } }
         val own = languages.firstNotNullOfOrNull { wanted -> tracks.firstOrNull { languageMatches(it.stringValue("languageCode").orEmpty(), wanted) } }
         val url = own?.stringValue("baseUrl")
             ?: tracks.firstOrNull { it.booleanValue("isTranslatable") == true }?.stringValue("baseUrl")?.let { "$it&tlang=${languages.first()}" }

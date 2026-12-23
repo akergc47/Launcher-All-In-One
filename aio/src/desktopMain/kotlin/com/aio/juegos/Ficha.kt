@@ -92,7 +92,7 @@ class AccionesFicha(
     /** Banda sonora: tocar desde una pista (la que suena: pausa o sigue) y buscarla otra vez. */
     val alReproducirPista: (Int) -> Unit = {},
     val alBuscarBanda: () -> Unit = {},
-    /** Portada, fondo y logo: otras 4, poner una y agregar la clave de SteamGridDB. */
+    /** Portada, fondo y logo: otras 10, poner una y agregar la clave de SteamGridDB. */
     val alOtrasImagenes: (TipoImagen) -> Unit = {},
     val alElegirImagen: (TipoImagen, String) -> Unit = { _, _ -> },
     val alPonerClave: () -> Unit = {},
@@ -121,7 +121,7 @@ internal fun pistasFicha(estado: EstadoFicha, enfocada: Any?, d: FichaDatos): Li
     }
     return when (estado.panel) {
         PanelFicha.Portadas -> listOf(
-            Pista("← →", "Moverse"), Pista("A", when (k) { "otras4" -> "Buscar"; "ponerClave" -> "Poner mi clave"; else -> "Elegir esta" }), Pista("X", "Buscar otras 4"),
+            Pista("↑ ↓ ← →", "Moverse"), Pista("A", when (k) { "otras" -> "Buscar"; "ponerClave" -> "Poner mi clave"; else -> "Elegir esta" }), Pista("X", "Buscar otras 10"),
             Pista("LB · RB", "Portada / Fondo / Logo"), Pista("B", "Regresar"),
         )
         PanelFicha.Similares -> listOfNotNull(

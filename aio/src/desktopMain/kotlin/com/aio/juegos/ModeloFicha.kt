@@ -78,7 +78,7 @@ data class OpcionArte(
     val color: Color = AioColores.Circulo,
 )
 
-/** Las opciones que se ven de una imagen: 4 a la vez. */
+/** Las opciones que se ven de una imagen: 10 a la vez. Con [buscando] y opciones, faltan de llegar. */
 data class VistaArte(
     val opciones: List<OpcionArte> = emptyList(),
     val buscando: Boolean = false,

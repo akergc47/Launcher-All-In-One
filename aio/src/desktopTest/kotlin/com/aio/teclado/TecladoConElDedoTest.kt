@@ -126,6 +126,15 @@ class TecladoConElDedoTest {
 
     @Test fun enDescubrir() = probar { escribirEn("Descubrir", { juegos.descubrir.busqueda }) { estado.seccion = Seccion.Juegos; juegos.pestana = PestanaJuegos.Descubrir; juegos.descubrir.abrirVerMas(buscar = true) } }
 
+    /** El nombre con que se buscan las imágenes. */
+    @Test fun enAgregarJuegos() = probar {
+        estado.seccion = Seccion.Juegos
+        escribirEn("Agregar juegos", { juegos.agregar!!.actual!!.nombre }) {
+            juegos.agregar = com.aio.juegos.EdicionAgregar({ "" }, enLinea = false).apply { agregarEjecutable(java.nio.file.Path.of("/tmp/Juegos/Celeste/Celeste.exe")) }
+            juegos.pestana = PestanaJuegos.Agregar
+        }
+    }
+
     @Test fun conElRatonTampocoSeCierraAlTocarSusTeclasYConElTecladoSi() = probar {
         estado.abrirConfiguracion(PaginaAjustes.Aspecto); pintar(12)
         boton(Boton.Y); pintar(30)

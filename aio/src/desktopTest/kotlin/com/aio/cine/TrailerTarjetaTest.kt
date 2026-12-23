@@ -39,6 +39,10 @@ class TrailerTarjetaTest {
             s.makeImageSnapshot().toComposeImageBitmap()
         }
         override fun correr() { corrioEn = System.nanoTime() }
+        var grande = false; var audioPuesto = false
+        override fun agrandar(ancho: Int, alto: Int) { grande = true }
+        override fun achicar() { grande = false }
+        override fun ponerAudio(t: TrailerCorto) { audioPuesto = true }
         override fun cerrar() { cerrado = true; abiertos.decrementAndGet() }
     }
 
@@ -75,6 +79,39 @@ class TrailerTarjetaTest {
             guardar(File("build/aio-capturas/CineTarjetaImagen.png"))
             esperar(3_000)
             assertTrue(videos.single().listo)
+        }
+    }
+
+    /** El mismo video: al volver, la tarjeta sigue abierta y enfocada, y él, donde iba. Cine sigue abriendo a los 3 s. */
+    @Test fun aPantallaCompletaYDeVuelta() {
+        val videos = mutableListOf<Falso>(); val pasos = mutableListOf<String>()
+        var musica = true
+        val motor = MotorCineMuestra().apply { trailer = { "v:${it.id}" }; video = { Falso().also(videos::add) } }
+        val g = TrailerGrande({ 70 }, alEmpezar = { pasos += "empieza"; musica = false }, alTerminar = { pasos += "termina"; musica = true }, pausoAlgo = { true })
+        // suena música: el de la tarjeta va callado y ni se pide su sonido
+        conCine(motor, volumenTrailer = { if (musica) 0 else 50 }, grande = g) {
+            aUnPoster(); esperar(4_600)
+            val v = videos.single(); val donde = this.donde
+            assertFalse(v.conAudio); assertTrue(v.corrioEn > 0)
+            guardar(File("build/aio-capturas/CineTarjetaBotonTrailer.png"))
+            val corrio = v.corrioEn
+            boton(Boton.Vista); esperar(1_200)
+            assertTrue(v.grande); assertTrue(v.audioPuesto, "ya se pide su sonido"); assertEquals(70, v.volumenes.last()); assertEquals(listOf("empieza"), pasos)
+            guardar(File("build/aio-capturas/CineTrailerGrande.png"))
+            boton(Boton.Derecha, Boton.LB, Boton.RT); assertEquals(donde, this.donde, "lo de atrás no se mueve")
+            boton(Boton.B); esperar(300)
+            assertFalse(v.grande); assertFalse(v.cerrado); assertEquals(1, videos.size); assertEquals(corrio, v.corrioEn, "no se detuvo ni empezó otra vez")
+            assertEquals(listOf("empieza", "termina"), pasos); assertEquals(0, v.volumenes.last(), "la música vuelve y él se calla")
+            assertEquals(donde, this.donde); assertEquals(0, salidas)
+            boton(Boton.Derecha); esperar(400); assertTrue(v.cerrado); assertEquals(2, pasos.size)
+        }
+    }
+
+    @Test fun sinTrailerNoSeOfreceLaPantallaCompleta() {
+        val g = TrailerGrande()
+        conCine(MotorCineMuestra().apply { trailer = { null }; video = { Falso() } }, grande = g) {
+            aUnPoster(); boton(Boton.Vista); assertFalse(g.abierto, "todavía cerrada"); esperar(4_600)
+            boton(Boton.Vista); assertFalse(g.abierto)
         }
     }
 

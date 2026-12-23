@@ -333,8 +333,7 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
         return Calificaciones(steam?.percent, steam?.total, gog, oc, idSteam)
     }
 
-    /** Agrega un programa o juego a mano (Agregar app). */
-    /** Agrega un programa a mano; [esJuego] marca los juegos (los descargados con AIO) para que no salgan como «App». */
+    /** Agrega un programa a mano («Agregar juegos»); [esJuego] marca los juegos (los descargados con AIO) para que no salgan como «App». */
     fun agregar(nombre: String, exe: Path, argumentos: String = "", esJuego: Boolean = false): Game {
         val ahora = System.currentTimeMillis()
         val g = Game(

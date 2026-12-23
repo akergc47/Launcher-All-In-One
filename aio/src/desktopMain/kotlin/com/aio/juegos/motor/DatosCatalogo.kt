@@ -153,13 +153,13 @@ internal object LecturaCatalogo {
     }
 
     /** SearchSuggestions: el juego que mejor coincide, con su precio en pesos y dónde están de verdad su portada y su fondo. */
-    fun sugerencia(json: JSONObject, nombre: String): CoincidenciaSteam? {
+    fun sugerencia(json: JSONObject, nombre: String, flexible: Boolean = false): CoincidenciaSteam? {
         val items = json.optJSONObject("response")?.optJSONArray("store_items") ?: return null
         val buscado = DownloadSourceParser.normalize(nombre)
-        val x = (0 until items.length()).mapNotNull { items.optJSONObject(it) }
-            // solo juegos (no demos, contenido ni bandas sonoras)
-            .filter { it.optInt("type", 0) == 0 && it.optLong("appid") > 0 && MismoJuego.es(it.optString("name"), nombre) }
-            .maxByOrNull { HowLongToBeat.similarity(DownloadSourceParser.normalize(it.optString("name")), buscado) } ?: return null
+        // solo juegos (no demos, contenido ni bandas sonoras)
+        val juegos = (0 until items.length()).mapNotNull { items.optJSONObject(it) }.filter { it.optInt("type", 0) == 0 && it.optLong("appid") > 0 }
+        val x = juegos.filter { MismoJuego.es(it.optString("name"), nombre) }.maxByOrNull { HowLongToBeat.similarity(DownloadSourceParser.normalize(it.optString("name")), buscado) }
+            ?: (if (flexible) MismoJuego.elegir(juegos, nombre, true) { it.optString("name") } else null) ?: return null
         val precio = x.optJSONObject("best_purchase_option")?.takeIf { "Mex" in it.optString("formatted_final_price") }
         val arte = x.optJSONObject("assets")
         return CoincidenciaSteam(
@@ -317,12 +317,12 @@ internal object FuentesDatos {
      * El juego en Steam. Primero las sugerencias de su tienda, que contestan rápido y dicen dónde está la portada; la búsqueda de
      * siempre (una cada 1.6 s) solo si aquellas no contestan.
      */
-    fun buscarCoincidencia(nombre: String): CoincidenciaSteam? {
+    fun buscarCoincidencia(nombre: String, /** También «GWENT: The Witcher Card Game» para «Gwent» (ver [MismoJuego.nota]). */ flexible: Boolean = false): CoincidenciaSteam? {
         turno("steam-buscar")
         val pide = JSONObject().put("search_term", nombre).put("max_results", 8).put("use_store_query", true)
             .put("context", JSONObject().put("language", "spanish").put("country_code", "MX")).put("data_request", JSONObject().put("include_assets", true))
         try {
-            return LecturaCatalogo.sugerencia(Http.getJson("https://api.steampowered.com/IStoreQueryService/SearchSuggestions/v1/?" + Http.query(mapOf("input_json" to pide.toString()))), nombre)
+            return LecturaCatalogo.sugerencia(Http.getJson("https://api.steampowered.com/IStoreQueryService/SearchSuggestions/v1/?" + Http.query(mapOf("input_json" to pide.toString()))), nombre, flexible)
         } catch (e: HttpException) { /* cambió o está ocupada: la de siempre */ } catch (e: org.json.JSONException) { }
         turno("steam")
         val url = "https://store.steampowered.com/api/storesearch/?" + Http.query(mapOf("term" to nombre, "l" to "spanish", "cc" to "MX"))

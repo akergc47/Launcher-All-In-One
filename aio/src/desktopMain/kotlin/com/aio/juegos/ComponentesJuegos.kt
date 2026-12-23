@@ -93,11 +93,13 @@ fun BarraPestanasJuegos(
     alElegir: (PestanaJuegos) -> Unit = {},
     conAgregar: Boolean = false,
     conGlifos: Boolean = true,
+    /** La enfocada, en las pantallas que llevan su propio enfoque (Descubrir); −1: ninguna, o la lleva el mapa de la pantalla. */
+    enfocada: Int = -1,
     final: (@Composable () -> Unit)? = null,
 ) {
     ColumnaCss(modifier.fillMaxWidth().background(AioColores.Fondo)) {
         Spacer(Modifier.height(com.aio.shell.MargenSuperior))
-        PestanasJuegos(activa, alElegir = alElegir, conAgregar = conAgregar, conGlifos = conGlifos, final = final)
+        PestanasJuegos(activa, alElegir = alElegir, conAgregar = conAgregar, conGlifos = conGlifos, enfocada = enfocada, final = final)
     }
 }
 
@@ -111,15 +113,16 @@ fun PestanasJuegos(
     activa: PestanaJuegos,
     modifier: Modifier = Modifier,
     alElegir: (PestanaJuegos) -> Unit = {},
-    /** «Agregar» aparece al final mientras hay una edición abierta (se queda hasta Guardar o Cancelar). */
+    /** «Agregar juegos» aparece al final mientras hay una edición abierta (se queda hasta Guardar o Cancelar). */
     conAgregar: Boolean = false,
     conGlifos: Boolean = true,
+    enfocada: Int = -1,
     final: (@Composable () -> Unit)? = null,
 ) {
     FilaCss(modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, bottom = 10.dp), separacion = 8.dp, envolver = true) {
         if (conGlifos) GlifoBoton("LT")
-        PestanaJuegos.visibles(conAgregar).forEach { p ->
-            ChipJuegos(p.titulo, p == activa, Modifier.accion("pestana:${p.name}", 999.dp) { alElegir(p) })
+        PestanaJuegos.visibles(conAgregar).forEachIndexed { i, p ->
+            ChipJuegos(p.titulo, p == activa, Modifier.anilloFoco(i == enfocada, 15.dp, 2.dp, 3.dp).accion("pestana:${p.name}", 999.dp) { alElegir(p) })
         }
         if (conGlifos) GlifoBoton("RT")
         if (final != null) {

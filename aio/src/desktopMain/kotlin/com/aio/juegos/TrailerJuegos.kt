@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.aio.cine.MovimientoCine
 import com.aio.cine.TrailerCorto
+import com.aio.cine.TrailerGrande
 import com.aio.cine.VideoTarjeta
 import com.aio.cine.apagar
 import com.aio.cine.unVideoALaVez
@@ -38,8 +39,10 @@ internal const val TrailerPortadaMs = 40_000L
 internal const val MiniTrailerPaginaMs = 30_000L
 /** Cuántas veces se ve el mini tráiler de la página; después se queda quieto en su último cuadro. */
 internal const val VecesMiniTrailer = 2
-/** Lo que hay que quedarse en una portada: al pasar rápido no se busca nada. */
-internal const val EsperaTrailerMs = 250L
+/** Lo que hay que quedarse en una portada de Descubrir para que pase de vertical a horizontal con su tráiler (en Cine son 3 s). */
+internal const val EsperaPortadaMs = 5_000L
+/** Desde cuándo se busca su tráiler, para que empiece justo al abrirse. Al pasar rápido no se busca nada. */
+internal const val BuscarTrailerPortadaMs = 700L
 
 /**
  * Los tráileres de Descubrir y de la página de un juego: uno a la vez (contando los de Cine), con el sonido que diga [volumen]
@@ -55,6 +58,8 @@ internal class TrailersDeJuegos(
     private val alEmpezar: () -> Unit,
     private val alTerminar: () -> Unit,
     private val pausaEntreMs: Long = 1_500L,
+    /** El de pantalla completa: agranda el mismo video, que por eso sigue donde iba. */
+    private val grande: TrailerGrande? = null,
 ) {
     /** De qué juego es lo que se ve; null: ninguno. */
     var clave by mutableStateOf<String?>(null)
@@ -80,7 +85,17 @@ internal class TrailersDeJuegos(
     val alfa = Animatable(0f)
     private var cediendo: Job? = null
 
-    private fun nivel() = if (silenciado) 0 else volumen()
+    private fun nivel() = when { grande?.esta(clave) == true -> grande.volumen(); silenciado -> 0; else -> volumen() }
+
+    /** Un juego del que ya se sabe que no tiene tráiler. */
+    var sinTrailer by mutableStateOf<String?>(null)
+        private set
+
+    /** Lo busca desde antes (queda guardado): al abrirse la portada ya se sabe cuál es. */
+    suspend fun preparar(de: String) { try { if (buscar(de) == null) sinTrailer = de } catch (e: CancellationException) { throw e } catch (_: Throwable) { } }
+
+    /** Pasa a pantalla completa el tráiler de [de]: el que corre o, si ya terminó, desde el principio. */
+    fun agrandar(de: String, titulo: String, fondo: String?) { grande?.abrir(de, titulo, fondo, comoCine = false, corriendo = video.takeIf { clave == de && !quieto }) }
 
     private fun oir() {
         cediendo?.cancel(); cediendo = null
@@ -99,7 +114,10 @@ internal class TrailersDeJuegos(
      * Busca, abre y ve el tráiler de [de] hasta [hastaMs], [veces] veces. [quedarse]: al acabar se queda en su último cuadro (si
      * no, se funde y vuelve la imagen). Termina al cancelarse (otro enfoque, otra pantalla). false: no había o no abrió.
      */
-    suspend fun ver(de: String, ancho: Int, alto: Int, hastaMs: Long, veces: Int = 1, quedarse: Boolean = false): Boolean {
+    suspend fun ver(de: String, ancho: Int, alto: Int, hastaMs: Long, veces: Int = 1, quedarse: Boolean = false): Boolean =
+        abrirYVer(de, ancho, alto, hastaMs, veces, quedarse).also { if (!it) { sinTrailer = de; grande?.noHay(de) } }
+
+    private suspend fun abrirYVer(de: String, ancho: Int, alto: Int, hastaMs: Long, veces: Int, quedarse: Boolean): Boolean {
         val hallado = try { buscar(de) } catch (e: CancellationException) { throw e } catch (_: Throwable) { null } ?: return false
         unVideoALaVez.lock()
         var v: VideoTarjeta? = null
@@ -120,6 +138,10 @@ internal class TrailersDeJuegos(
             vuelta = 1
             video = x
             clave = de
+            sinTrailer = null
+            grande?.poner(de, x)
+            // visto a pantalla completa ya no es un tráiler corto: sigue hasta su final
+            var completo = grande?.esta(de) == true
             coroutineScope {
                 val sonido = launch {
                     while (true) {
@@ -134,13 +156,16 @@ internal class TrailersDeJuegos(
                 }
                 alfa.animateTo(1f, tween(320, easing = MovimientoCine.EaseInOut))
                 for (n in 1..veces) {
+                    // al terminar a pantalla completa se vuelve a la página: no empieza otra vuelta
+                    if (n > 1 && completo) break
                     vuelta = n
                     while (true) {
-                        if (x.duracionMs in 1 until hastaMs) largo = x.duracionMs
-                        if (x.acabado || x.posicionMs >= hastaMs) break
+                        completo = completo || grande?.esta(de) == true
+                        if (x.duracionMs > 0 && (completo || x.duracionMs < hastaMs)) largo = x.duracionMs
+                        if (x.acabado || (!completo && x.posicionMs >= hastaMs)) break
                         delay(50)
                     }
-                    if (n < veces && !x.fallo) {
+                    if (n < veces && !x.fallo && !completo) {
                         x.volverAlInicio()
                         var e = 0
                         while ((x.acabado || x.posicionMs > hastaMs / 2) && e < 3_000) { delay(20); e += 20 }
@@ -148,6 +173,7 @@ internal class TrailersDeJuegos(
                 }
                 sonido.cancel()
             }
+            grande?.termino(de)
             x.pausar()
             if (suena > 0) { withContext(Dispatchers.IO) { apagar(x, suena) }; suena = 0 }
             conSonido = false
@@ -156,6 +182,7 @@ internal class TrailersDeJuegos(
             alfa.animateTo(0f, tween(320, easing = MovimientoCine.EaseInOut))
             return true
         } finally {
+            grande?.termino(de)
             clave = null; video = null; quieto = false; conSonido = false; idioma = null
             if (oido) cederDespues()
             val cerrar = v

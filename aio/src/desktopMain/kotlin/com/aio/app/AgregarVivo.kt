@@ -3,8 +3,6 @@ package com.aio.app
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import com.aio.configuracion.AlmacenClaves
 import com.aio.configuracion.ServicioClave
@@ -15,14 +13,18 @@ import com.aio.entrada.TipoEvento
 import com.aio.entrada.rememberMapaEnfoque
 import com.aio.juegos.AccionesAgregar
 import com.aio.juegos.AgregarJuegos
+import com.aio.juegos.CalidadImagen
+import com.aio.juegos.DatosAgregar
 import com.aio.juegos.EdicionAgregar
+import com.aio.juegos.EstadoExplorador
 import com.aio.juegos.EstadoJuegos
+import com.aio.juegos.ExploradorArchivos
 import com.aio.juegos.GuardarImagen
 import com.aio.juegos.LosslessJuego
 import com.aio.juegos.PestanaJuegos
+import com.aio.juegos.QueElegir
 import com.aio.juegos.conImagenes
 import com.aio.juegos.motor.ArtworkStore
-import com.aio.juegos.motor.tiendas.ExeHeuristics
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,10 +35,10 @@ import java.nio.file.Paths
 import java.util.Locale
 import kotlin.io.path.nameWithoutExtension
 
-/** Abre la edición de «Agregar» (o la que ya estaba abierta) y va a su pestaña. */
+/** Abre la edición de «Agregar juegos» (o la que ya estaba abierta) y va a su pestaña. */
 internal fun abrirAgregar(m: MotoresJuegos, estado: EstadoJuegos) {
     if (estado.agregar == null) {
-        estado.agregar = EdicionAgregar({ AlmacenClaves.cargar()[ServicioClave.SteamGridDB]?.valor.orEmpty() }, enLinea = m.enLinea)
+        estado.agregar = EdicionAgregar({ AlmacenClaves.cargar()[ServicioClave.SteamGridDB]?.valor.orEmpty() }, enLinea = m.fichaEnLinea, proveedor = m.proveedorArte)
     }
     estado.pestana = PestanaJuegos.Agregar
 }
@@ -49,74 +51,77 @@ internal fun cerrarAgregar(estado: EstadoJuegos) {
     if (estado.pestana == PestanaJuegos.Agregar) estado.pestana = PestanaJuegos.Biblioteca
 }
 
-/** «Juegos\Hades II»… «48 MB». */
-private fun megas(bytes: Long): String = "${Math.round(bytes / 1_048_576.0)} MB"
-
-/** La pestaña Agregar con su edición: elegir carpeta, ejecutables e imágenes, y Guardar o Cancelar. */
+/** La pestaña «Agregar juegos» con su edición: ejecutables, nombre e imágenes, y Agregar o Cancelar. */
 @Composable
-internal fun PestanaAgregar(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuegos, e: EdicionAgregar, mod: Modifier) {
-    val cache by produceState("…", e.cola, e.posicion, m.biblioteca.juegos) {
-        value = withContext(Dispatchers.IO) { "${megas(m.tamanoImagenes())} de ${m.ajustes.coverCacheMb} MB" }
+internal fun PestanaAgregar(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuegos, e: EdicionAgregar, mod: Modifier, pedirNombre: androidx.compose.ui.focus.FocusRequester) {
+    // las imágenes del juego que se ve se buscan solas (y las de otro tipo, al verlo)
+    androidx.compose.runtime.LaunchedEffect(e, e.actual?.ruta, e.ui.tipo) { e.verImagenes() }
+    fun explorar(que: QueElegir, alElegir: (Path) -> Unit) {
+        e.explorador = EstadoExplorador(que, e.ultimaCarpeta?.toFile()) { f ->
+            e.explorador = null
+            e.ultimaCarpeta = (if (f.isDirectory) f else f.parentFile)?.toPath()
+            alElegir(f.toPath())
+        }
     }
     AgregarJuegos(
-        e.datos(cache), e.ui, mod,
+        DatosAgregar(e.programas, e.carpeta, e.escaneando, e.arte(), conLossless = e.actual?.ruta in e.lossless), e.ui, mod,
         AccionesAgregar(
             alCancelar = { cerrarAgregar(estado) },
             alGuardar = { guardarAgregados(m, estado, e) },
             alEscanear = {
-                elegirCarpeta("Elige la carpeta donde están tus programas", e.carpeta)?.let { dir ->
-                    val ya = m.biblioteca.juegos.mapNotNull { it.exePath?.lowercase(Locale.ROOT) }.toSet()
-                    e.escanear(dir, ya)
-                }
+                explorar(QueElegir.Carpeta) { dir -> e.escanear(dir, m.biblioteca.juegos.mapNotNull { it.exePath?.lowercase(Locale.ROOT) }.toSet()) }
             },
-            alElegirEjecutable = { elegirArchivo("Elige el programa", listOf("exe", "bat", "cmd"))?.let { e.agregarEjecutable(it) } },
-            alMarcar = { e.marcar(it) },
-            alCambiarNombre = { e.cambiarNombre(it) },
-            alCambiarArgumentos = { e.cambiarArgumentos(it) },
-            alBuscarPortadas = { e.buscarPortadas(); e.aviso?.let { estado.aviso = it; e.aviso = null } },
-            alSubirImagen = {
-                if (e.enCurso == null) estado.aviso = "Primero elige «Buscar portadas automáticamente»."
-                else elegirArchivo("Elige una imagen o un GIF", listOf("gif", "png", "jpg", "jpeg", "webp"))?.let { e.subir(it) }
-            },
-            alLiberarEspacio = {
-                app.abrirConfiguracion(com.aio.configuracion.PaginaAjustes.Carpetas, ajuste = "liberarCache")
-            },
-            alLossless = {
-                if (e.enCurso == null && e.actual == null) estado.aviso = "Primero escanea una carpeta o elige un programa."
-                else estado.lossless = true
-            },
-            alOmitir = { e.omitir() },
-            alGuardarYSiguiente = { e.guardarYSiguiente() },
+            alElegirEjecutable = { explorar(QueElegir.Ejecutable) { e.agregarEjecutable(it) } },
+            alElegirPrograma = e::elegirPrograma,
+            alMarcar = e::marcar,
+            alCambiarNombre = e::cambiarNombre,
+            alCambiarArgumentos = e::cambiarArgumentos,
+            alElegirImagen = e::elegirImagen,
+            alOtrasImagenes = e::otrasImagenes,
+            alSubirImagen = { explorar(QueElegir.Imagen) { e.subir(it) } },
+            // al volver se busca otra vez, ya con la clave
+            alPonerClave = { e.olvidarBusquedas(); app.abrirConfiguracion(com.aio.configuracion.PaginaAjustes.Claves, ajuste = "clave:SteamGridDB") },
+            alLossless = { if (e.actual != null) estado.lossless = true },
         ),
+        pedirNombre,
+    )
+}
+
+/** El explorador de archivos de «Agregar juegos», encima de todo Juegos. */
+@Composable
+internal fun ExploradorDeAgregar(e: EdicionAgregar) {
+    val x = e.explorador ?: return
+    ExploradorArchivos(
+        x, alCerrar = { e.explorador = null },
+        alVentana = { (if (x.que == QueElegir.Carpeta) elegirCarpeta(x.que.titulo, x.carpeta?.path) else elegirArchivo(x.que.titulo, x.que.extensiones))?.let { x.alElegir(it.toFile()) } },
     )
 }
 
 /**
- * Guardar: agrega a la biblioteca los programas marcados, cada uno con las imágenes que elegiste (guardadas en la
- * calidad elegida) y con Lossless Scaling si lo activaste; a los omitidos AIO les busca sus imágenes solo.
+ * Agregar: a la biblioteca los juegos marcados, cada uno con sus imágenes (las elegidas o las primeras que se encontraron) y con
+ * Lossless Scaling si lo activaste. Las que no se vieron, AIO las busca solo.
  */
 internal fun guardarAgregados(m: MotoresJuegos, estado: EstadoJuegos, e: EdicionAgregar) {
-    val marcados = e.programas.filter { it.marcado }
+    val marcados = e.marcados
     if (marcados.isEmpty()) {
-        estado.aviso = "Marca al menos un programa para agregarlo."
+        estado.aviso = if (e.programas.isEmpty()) "Primero elige el ejecutable de un juego." else "Marca al menos un juego para agregarlo."
         return
     }
-    val elegidas = e.elegidas
+    val elegidas = marcados.associate { it.ruta to e.imagenesDe(it.ruta) }
     val lossless = e.lossless
-    val calidad = e.ui.calidad
     val store = ArtworkStore(m.biblioteca.carpetas.artwork)
     cerrarAgregar(estado)
-    estado.aviso = "Agregando ${marcados.size} ${if (marcados.size == 1) "programa" else "programas"} a tu biblioteca…"
+    fun cuantos(n: Int) = "$n ${if (n == 1) "juego" else "juegos"}"
+    estado.aviso = "Agregando ${cuantos(marcados.size)} a tu biblioteca…"
     CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-        var n = 0
+        var sinBajar = 0
         for (p in marcados) {
             val exe = Paths.get(p.ruta)
-            val esJuego = runCatching { exe.parent?.let { ExeHeuristics.looksLikeGame(it) } ?: false }.getOrDefault(false)
             val g = withContext(Dispatchers.Main) {
-                m.biblioteca.agregar(p.nombre.trim().ifBlank { exe.nameWithoutExtension }, exe, p.argumentos.trim(), esJuego)
+                m.biblioteca.agregar(p.nombre.trim().ifBlank { exe.nameWithoutExtension }, exe, p.argumentos.trim(), esJuego = !p.noEsJuego)
             }
             val imagenes = elegidas[p.ruta].orEmpty().mapNotNull { (t, c) ->
-                runCatching { t to GuardarImagen.guardar(c, g.id, calidad, store) }.getOrNull()
+                runCatching { t to GuardarImagen.guardar(c, g.id, CalidadImagen.Buena, store) }.onFailure { sinBajar++ }.getOrNull()
             }.toMap()
             withContext(Dispatchers.Main) {
                 m.biblioteca.juego(g.id)?.let { actual ->
@@ -125,16 +130,18 @@ internal fun guardarAgregados(m: MotoresJuegos, estado: EstadoJuegos, e: Edicion
                     if (nuevo != actual) m.biblioteca.actualizar(nuevo)
                 }
             }
-            n++
         }
-        withContext(Dispatchers.Main) { estado.aviso = "Listo: agregamos $n ${if (n == 1) "programa" else "programas"} a tu biblioteca." }
+        withContext(Dispatchers.Main) {
+            estado.aviso = "Listo: agregamos ${cuantos(marcados.size)} a tu biblioteca." +
+                if (sinBajar > 0) " ${if (sinBajar == 1) "Una imagen no se pudo" else "$sinBajar imágenes no se pudieron"} descargar: ponla desde su página, en «Portadas»." else ""
+        }
     }
 }
 
 /** «Lossless Scaling para este juego» encima de Juegos, para el programa en edición (B o Volver regresan). */
 @Composable
 internal fun PantallaLossless(m: MotoresJuegos, estado: EstadoJuegos, e: EdicionAgregar) {
-    val ruta = e.enCurso ?: e.actual?.ruta ?: return
+    val ruta = e.actual?.ruta ?: return
     val mapa = rememberMapaEnfoque()
     val focoRaiz = LocalFocoRaiz.current
     fun cerrar() {

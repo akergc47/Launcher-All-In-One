@@ -482,21 +482,31 @@ class MotorCineNuvio : MotorCine {
     )
 
     /**
-     * El tráiler de un videojuego hablado en tu idioma, de YouTube. Con inglés (o sin preferencia) el de Steam ya sirve: no se busca.
+     * El tráiler de un videojuego, de YouTube: hablado en tu idioma (sin preferencia, español latino) y, si no lo hay, en inglés con
+     * subtítulos en tu idioma. Con inglés el de Steam ya sirve: no se busca. null: ninguno de los dos (queda el de Steam).
      */
     override suspend fun trailerDeJuego(nombre: String, anio: Int?): com.aio.juegos.TrailerHallado? {
-        val idioma = idiomaDeTrailers()?.takeIf { !it.startsWith("en") } ?: return null
+        val idioma = (idiomaDeTrailers() ?: "es-419").takeIf { !it.startsWith("en") } ?: return null
+        val idiomas = listOf(idioma, idioma.substringBefore('-')).distinct()
         val clave = "juego:$nombre|$idioma"
         val ahora = System.currentTimeMillis()
-        fun listo(t: com.aio.cine.TrailerCorto?) = t?.let { com.aio.juegos.TrailerHallado(it, nombreDeIdioma(idioma)) }
-        trailersCortos[clave]?.takeIf { ahora < it.first }?.let { return listo(it.second) }
-        val ids = cadena.buscarJuego(nombre, anio, idioma)
-        val t = ids.take(2).firstNotNullOfOrNull { id ->
-            extractor.extractPreview("https://www.youtube.com/watch?v=$id", 720, idiomasDeTrailers())?.let { com.aio.cine.TrailerCorto(it.videoUrl, it.audioUrl, it.subtitlesUrl) }
+        trailersDeJuegos[clave]?.takeIf { ahora < it.first }?.let { return it.second }
+        suspend fun abrir(id: String, automaticos: Boolean = false) = extractor.extractPreview("https://www.youtube.com/watch?v=$id", 720, idiomas, automaticos)?.let { com.aio.cine.TrailerCorto(it.videoUrl, it.audioUrl, it.subtitlesUrl) }
+        val propios = cadena.buscarJuego(nombre, anio, idioma)
+        var hallado = propios.take(2).firstNotNullOfOrNull { abrir(it) }?.let { com.aio.juegos.TrailerHallado(it, nombreDeIdioma(idioma)) }
+        var habia = propios.isNotEmpty()
+        if (hallado == null) {
+            val enIngles = cadena.buscarJuegoEnIngles(nombre, anio, idioma)
+            habia = habia || enIngles.isNotEmpty()
+            // sin subtítulos no gana nada sobre el de Steam, que abre más rápido
+            hallado = enIngles.take(3).firstNotNullOfOrNull { id -> abrir(id, automaticos = true)?.takeIf { it.subtitulos != null } }
+                ?.let { com.aio.juegos.TrailerHallado(it, "Inglés · subtítulos en ${nombreDeIdioma(idioma).substringBefore(' ').lowercase()}") }
         }
-        trailersCortos[clave] = ahora + (if (t != null || ids.isEmpty()) 30 else 5) * 60_000L to t
-        return listo(t)
+        trailersDeJuegos[clave] = ahora + (if (hallado != null || !habia) 30 else 5) * 60_000L to hallado
+        return hallado
     }
+
+    private val trailersDeJuegos = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, com.aio.juegos.TrailerHallado?>>()
 
     private fun nombreDeIdioma(i: String): String = when {
         i.equals("es-419", true) -> "Español latino"
@@ -505,7 +515,7 @@ class MotorCineNuvio : MotorCine {
     }
 
     override fun videoDeJuego(): com.aio.cine.VideoTarjeta = com.aio.cine.VideoTarjetaMpv(
-        { com.nuvio.app.rutaLibmpvAio() }, mapOf("keep-open" to "yes") + com.nuvio.app.features.trailer.agenteDeTrailers()?.let { mapOf("user-agent" to it) }.orEmpty(), idiomasDeTrailers(),
+        { com.nuvio.app.rutaLibmpvAio() }, mapOf("keep-open" to "yes") + com.nuvio.app.features.trailer.agenteDeTrailers()?.let { mapOf("user-agent" to it) }.orEmpty(), idiomasDeTrailers().ifEmpty { listOf("es-419", "es") },
     )
 
     // ───────────── La fuente automática y los idiomas ─────────────

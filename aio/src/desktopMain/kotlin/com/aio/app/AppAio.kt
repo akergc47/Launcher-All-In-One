@@ -161,6 +161,14 @@ fun AppAio(
             if (!d.sonidoTrailers || musica?.ahora?.sonando == true || cine?.enImagenEnImagen == true || !despachador.paraAio()) 0 else d.volumenTrailers
         }
     }
+    // el tráiler a pantalla completa, de Cine o de un juego: siempre con sonido
+    val trailerGrande = remember(reglas, preferenciasReproductor) {
+        com.aio.cine.TrailerGrande(
+            nivel = { if (despachador.paraAio()) preferenciasReproductor.datos.volumenTrailers else 0 },
+            alEmpezar = reglas::alEmpezarTrailer, alTerminar = reglas::alTerminarTrailer, pausoAlgo = { reglas.pausadoPorTrailer.isNotEmpty() },
+            alVolumen = { paso -> preferenciasReproductor.cambiar { it.copy(volumenTrailers = (it.volumenTrailers + 5 * paso).coerceIn(5, 100)) } },
+        )
+    }
     // los tráileres de los juegos: con su sonido, y lo que suena se pausa mientras tanto (el ajuste es el mismo de Cine)
     val trailersJuegos = remember(motores, cine, musica) {
         val buscador = BuscadorTrailerJuego(motores, alcance, { nombre, anio -> cine?.trailerDeJuego(nombre, anio) })
@@ -172,7 +180,7 @@ fun AppAio(
                 // si pusiste música a la mitad del tráiler, manda ella
                 if (!d.sonidoTrailers || !despachador.paraAio() || (reglas.enTrailer && musica?.ahora?.sonando == true && "Música" !in reglas.pausadoPorTrailer)) 0 else d.volumenTrailers
             },
-            alEmpezar = reglas::alEmpezarTrailer, alTerminar = reglas::alTerminarTrailer,
+            alEmpezar = reglas::alEmpezarTrailer, alTerminar = reglas::alTerminarTrailer, grande = trailerGrande,
         )
     }
     // Cine: lo que AIO le da (atajo de Lossless Scaling, avisos)
@@ -266,10 +274,10 @@ fun AppAio(
         if (v.disponible) reproduccion = ReproduccionVideo(archivo, v) else v.cerrar()
     }
     // L3 y R3 (y M y P) mantenidos: la música y la imagen en imagen
-    AtajosMantenidos(estado, despachador, musica, estadoMusica, cine, estadoCine, avisos, bloqueado = { reproduccion != null })
+    AtajosMantenidos(estado, despachador, musica, estadoMusica, cine, estadoCine, avisos, bloqueado = { reproduccion != null || trailerGrande.abierto })
     // el volumen con el control (Vista mantenida y ↑ ↓) y con + y −
     val volumen = remember { EstadoVolumen() }
-    VolumenConMando(volumen, despachador, estado, musica, cine, estadoCine, bloqueado = { reproduccion != null })
+    VolumenConMando(volumen, despachador, estado, musica, cine, estadoCine, bloqueado = { reproduccion != null || trailerGrande.abierto })
     LaunchedEffect(Unit) {
         if (!estado.persistir) return@LaunchedEffect
         val g = estado.generales
@@ -309,6 +317,7 @@ fun AppAio(
             com.aio.cine.LocalVistaPreviaCine provides estado.generales.cineVistaPrevia,
             com.aio.cine.LocalVolumenTrailer provides volumenTrailer,
             LocalTrailersJuegos provides trailersJuegos,
+            com.aio.cine.LocalTrailerGrande provides trailerGrande,
             LocalPausadoPorTrailer provides { reglas.pausadoPorTrailer },
         ) {
             ConEstiloBase {
@@ -378,6 +387,7 @@ fun AppAio(
                     if (estadoCine.enImagenEnImagen && !viendoPelicula(estado, estadoCine) && !estado.menuPrincipal) {
                         PildoraImagenEnImagen(alVolver = { cine?.alternarImagenEnImagen() })
                     }
+                    com.aio.cine.CapaTrailerGrande(trailerGrande)
                     // el círculo de lo que se está manteniendo (L3, R3, M, P…)
                     com.aio.entrada.CapaMantener(despachador.mantenedor) { corridoPorVentanita(cine?.ventanita, ventanaAio()?.bounds).dp }
                     }

@@ -78,7 +78,7 @@ fun claveJuego(j: JuegoBiblioteca) = "juego:${j.id}"
 
 /**
  * Biblioteca de Juegos (lo de abajo de las pestañas). Ilustración: diseno/ilustraciones/JuegosBiblioteca.dc.html.
- * Barra (buscar, filtros, orden, tamaño, agregar app), la línea de lo que se está viendo, las portadas y, si está
+ * Barra (buscar, filtros, orden, tamaño, agregar juegos), la línea de lo que se está viendo, las portadas y, si está
  * abierto, el panel «Filtrar y ordenar» de 390 a la derecha.
  *
  * [visibles] ya viene filtrado y ordenado ([EstadoBiblioteca.aplicar]); [total] es cuántos hay con estos filtros.
@@ -151,7 +151,7 @@ fun BibliotecaJuegos(
     }
 }
 
-/** Fila de arriba: buscar (crece), Filtros con cuántos hay, orden, S/M/L y Agregar app. */
+/** Fila de arriba: buscar (crece), Filtros con cuántos hay, orden, S/M/L y Agregar juegos. */
 @Composable
 private fun BarraBiblioteca(estado: EstadoBiblioteca, acciones: AccionesBiblioteca, alAnclarMenu: (Offset) -> Unit) {
     val acento = LocalAioTema.current.acento
@@ -190,7 +190,7 @@ private fun BarraBiblioteca(estado: EstadoBiblioteca, acciones: AccionesBibliote
         }
         Boton(Modifier.accion("agregarApp", 12.dp, alElegir = acciones.alAgregarApp)) {
             AioIcono(AioIconos.Mas, AioColores.Texto, 17.dp)
-            Texto("Agregar app", texto(14.sp), sinCorte = true)
+            Texto("Agregar juegos", texto(14.sp), sinCorte = true)
         }
     }
 }

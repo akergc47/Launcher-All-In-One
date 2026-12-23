@@ -58,7 +58,7 @@ fun FilaPistas(
     relleno: PaddingValues = PaddingValues(vertical = 10.dp, horizontal = 32.dp),
     /** justify-content (centradas en las páginas de un juego). */
     justificar: Justificar = Justificar.Inicio,
-    /** Entre pistas: 18; 10 en Agregar apps. */
+    /** Entre pistas: 18. */
     separacion: androidx.compose.ui.unit.Dp = 18.dp,
     /** Algo al final de la fila, empujado a la derecha (un span con flex:1 antes). */
     final: (@Composable () -> Unit)? = null,

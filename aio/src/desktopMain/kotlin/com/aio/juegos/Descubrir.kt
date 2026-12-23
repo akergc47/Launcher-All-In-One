@@ -69,6 +69,7 @@ import com.aio.ui.Texto
 import com.aio.ui.texto
 import com.aio.ui.titulo
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /*
@@ -77,7 +78,8 @@ import kotlin.math.roundToInt
  * corre su tráiler con sonido. Al final, «Ver más» (diseño R).
  */
 
-/** Las filas del enfoque que no son de juegos. */
+/** Las filas del enfoque que no son de juegos. La de pestañas es la barra de toda la sección (Biblioteca, Descubrir…). */
+internal const val FilaPestanasJuegos = "pestanas"
 internal const val FilaCategorias = "categorias"
 internal const val FilaDestacado = "destacado"
 internal const val FilaVerMas = "vermas"
@@ -92,8 +94,11 @@ internal object MedidasDescubrir {
     /** Alto de una fila con su título. */
     val Fila = 44.tv + Alto + AltoMeta + 34.tv
     /** Dónde empieza la primera fila y dónde queda la enfocada al bajar (debajo de las categorías). */
-    val PrimeraFila = 650.tv
-    val FilaArriba = 128.tv
+    val PrimeraFila = 572.tv
+    val FilaArriba = 100.tv
+    /** El destacado: el alto de su arte y dónde empieza su texto. */
+    val Destacado = 524.tv
+    val TextoDestacado = 104.tv
 }
 
 /** Lo que hacen los controles de Descubrir. */
@@ -106,10 +111,13 @@ class AccionesDescubrir(
     val alTrailerDestacado: () -> Unit = {},
     /** X en una portada: el sonido de los tráileres. */
     val alSonido: () -> Unit = {},
+    /** Vista: el tráiler que se ve (el de la portada abierta o el del destacado), a pantalla completa. */
+    val alPantallaCompleta: () -> Unit = {},
     /** Baja a «Ver más»; true: a su caja de búsqueda. */
     val alVerMas: (Boolean) -> Unit = {},
     val alAtras: () -> Unit = {},
     val alCambiarPestana: (Int) -> Unit = {},
+    val alIrAPestana: (PestanaJuegos) -> Unit = {},
     /** Los juegos que se ven (y un margen): hay que pedir sus datos a Steam, y a nadie más. */
     val alPedirDatos: (List<String>) -> Unit = {},
 )
@@ -132,23 +140,29 @@ internal fun PantallaDescubrir(
     totalJuegos: Int = 0,
     /** «Música en pausa…» mientras suena un tráiler. */
     pausado: String? = null,
+    /** Hay una edición abierta: la barra lleva también «Agregar juegos». */
+    conAgregar: Boolean = false,
     alAbrirPortada: (PortadaAbierta?) -> Unit = {},
 ) {
     val foco = estado.foco
-    val categorias = CategoriaDescubrir.entries
-    val lista = remember(filas, estado.categoria, destacado != null) {
+    val pestanas = PestanaJuegos.visibles(conAgregar)
+    val lista = remember(filas, destacado != null, pestanas) {
         buildList {
-            add(FilaFoco(FilaCategorias, categorias.size + 1, entrada = estado.categoria.ordinal, siempreEntrada = true))
+            add(FilaFoco(FilaPestanasJuegos, pestanas.size, entrada = pestanas.indexOf(PestanaJuegos.Descubrir), siempreEntrada = true))
+            add(FilaFoco(FilaCategorias, 2))
             add(FilaFoco(FilaDestacado, if (destacado != null) 2 else 0))
             filas.forEach { add(FilaFoco(it.clave, it.juegos.size)) }
             add(FilaFoco(FilaVerMas, if (filas.isNotEmpty()) 1 else 0))
         }
     }
     PonerFilas(foco, lista, inicial = filas.firstOrNull()?.clave ?: FilaCategorias)
+    var abiertaAhora by remember { mutableStateOf<PortadaAbierta?>(null) }
     fun enfocada(): TarjetaDescubrir? = filas.firstOrNull { it.clave == foco.fila }?.let { it.juegos.getOrNull(foco.indice(it.clave)) }
     fun elegir(fila: String, i: Int) {
         when (fila) {
-            FilaCategorias -> categorias.getOrNull(i)?.let { estado.categoria = it } ?: acciones.alVerMas(true)
+            FilaPestanasJuegos -> pestanas.getOrNull(i)?.let { if (it == PestanaJuegos.Descubrir) foco.mover(Boton.Abajo) else acciones.alIrAPestana(it) }
+            // A en la categoría pasa a la siguiente (LB y RB, desde cualquier lugar)
+            FilaCategorias -> if (i == 0) estado.moverCategoria(1) else acciones.alVerMas(true)
             FilaDestacado -> if (i == 0) acciones.alVerDestacado() else acciones.alTrailerDestacado()
             FilaVerMas -> acciones.alVerMas(false)
             else -> filas.firstOrNull { it.clave == fila }?.juegos?.getOrNull(i)?.let(acciones.alVer)
@@ -163,6 +177,7 @@ internal fun PantallaDescubrir(
             Boton.LT, Boton.RT -> { acciones.alCambiarPestana(if (e.boton == Boton.LT) -1 else 1); true }
             Boton.X -> { if (enfocada() != null) acciones.alSonido() else acciones.alTrailerDestacado(); SonidosNavegacion.elegir(); true }
             Boton.Y -> { acciones.alVerMas(true); true }
+            Boton.Vista -> if (abiertaAhora != null || trailerDestacado) { acciones.alPantallaCompleta(); SonidosNavegacion.elegir(); true } else false
             // B: de una fila de abajo, a la primera; ahí, a donde estabas
             Boton.B -> { filas.firstOrNull()?.takeIf { p -> foco.fila != p.clave && (filas.any { it.clave == foco.fila } || foco.fila == FilaVerMas) }?.let { foco.enfocar(it.clave, foco.indice(it.clave)) } ?: acciones.alAtras(); true }
             else -> false
@@ -175,7 +190,9 @@ internal fun PantallaDescubrir(
         if (f != null) foco.enfocar(f.clave, f.juegos.indexOfFirst { it.id == id })
         estado.enfocarId = null
     }
-    val abierta = portadaAbierta(filas, foco, activa)
+    val espera = remember { Animatable(0f) }
+    val abierta = portadaAbierta(filas, foco, activa, espera) { trailers?.preparar(it) }
+    SideEffect { abiertaAhora = abierta?.takeIf { trailers?.sinTrailer != it.id } }
     val avisar by rememberUpdatedState(alAbrirPortada)
     LaunchedEffect(abierta) { avisar(abierta) }
     // los datos de Steam, solo de lo que se ve: la fila enfocada desde donde está y el principio de las de al lado
@@ -186,6 +203,11 @@ internal fun PantallaDescubrir(
     }
 
     Column(Modifier.fillMaxSize().background(FondoDescubrir)) {
+        // la misma barra de Biblioteca, Descargas y Estadísticas
+        BarraPestanasJuegos(
+            PestanaJuegos.Descubrir, alElegir = { if (it != PestanaJuegos.Descubrir) acciones.alIrAPestana(it) }, conAgregar = conAgregar,
+            enfocada = if (foco.fila == FilaPestanasJuegos) foco.indice(FilaPestanasJuegos) else -1,
+        )
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds().ruedaCine { if (activa && foco.mover(it)) SonidosNavegacion.mover() }) {
             val n = filas.indexOfFirst { it.clave == foco.fila }
             // 0: arriba, con el destacado; al bajar de la primera fila, la enfocada queda debajo de las categorías
@@ -198,85 +220,88 @@ internal fun PantallaDescubrir(
             LaunchedEffect(destino) { if (corrida.targetValue != destino) corrida.animateTo(destino, MovimientoCine.Vertical) }
             val d = LocalDensity.current.density
             androidx.compose.runtime.CompositionLocalProvider(LocalAnchoCine provides maxWidth) {
-                Box(Modifier.fillMaxWidth().height(640.tv).graphicsLayer { translationY = -corrida.value * d; alpha = (1f - corrida.value / 420f).coerceIn(0f, 1f) }) {
-                    Destacado(destacado, foco, trailers, trailerDestacado, ::elegir)
+                Box(Modifier.fillMaxWidth().height(MedidasDescubrir.PrimeraFila - 10.tv).graphicsLayer { translationY = -corrida.value * d; alpha = (1f - corrida.value / 420f).coerceIn(0f, 1f) }) {
+                    Destacado(destacado, foco, trailers, trailerDestacado, acciones.alPantallaCompleta, ::elegir)
                 }
-                if (aviso != null) Texto(aviso, texto(22.tvsp, color = TextoTenue, interlineado = 32.tvsp), Modifier.padding(start = 72.tv, top = if (destacado == null) 220.tv else 660.tv).widthIn(max = 1100.tv))
-                else FilasDePortadas(filas, foco, abierta, trailers, { corrida.value }, totalJuegos, ::elegir)
+                if (aviso != null) Texto(aviso, texto(22.tvsp, color = TextoTenue, interlineado = 32.tvsp), Modifier.padding(start = 72.tv, top = if (destacado == null) 140.tv else MedidasDescubrir.PrimeraFila + 10.tv).widthIn(max = 1100.tv))
+                else FilasDePortadas(filas, foco, abierta, trailers, espera.asState(), { corrida.value }, totalJuegos, acciones.alPantallaCompleta, ::elegir)
             }
-            Encabezado(estado, foco, { (corrida.value / 200f).coerceIn(0f, 1f) }, ::elegir)
-            pausado?.let { AvisoPausado(it, Modifier.align(Alignment.TopEnd).padding(top = 110.tv, end = 64.tv)) }
+            Encabezado(estado, foco, { (corrida.value / 160f).coerceIn(0f, 1f) }, ::elegir)
+            pausado?.let { AvisoPausado(it, Modifier.align(Alignment.TopEnd).padding(top = 22.tv, end = 64.tv)) }
         }
         BarraBotones(
-            pistasDescubrir(foco.fila, trailers), alto = AltoBarraDescubrir, linea = true, separacion = 40.tv,
+            pistasDescubrir(foco.fila, trailers, conTrailer = abiertaAhora != null || trailerDestacado), alto = AltoBarraDescubrir, linea = true, separacion = 40.tv,
             relleno = androidx.compose.foundation.layout.PaddingValues(horizontal = 64.tv),
         )
     }
 }
 
-private fun pistasDescubrir(fila: String?, t: TrailersDeJuegos?): List<Pista> {
-    val enPortada = fila != null && fila !in setOf(FilaCategorias, FilaDestacado, FilaVerMas)
-    return listOf(
+private fun pistasDescubrir(fila: String?, t: TrailersDeJuegos?, conTrailer: Boolean): List<Pista> {
+    val enPortada = fila != null && fila !in setOf(FilaPestanasJuegos, FilaCategorias, FilaDestacado, FilaVerMas)
+    return listOfNotNull(
         PistaMoverse,
-        Pista("A", when (fila) { FilaCategorias -> "Elegir"; FilaVerMas -> "Ver más"; else -> "Ver juego" }),
+        Pista("A", when (fila) { FilaPestanasJuegos, FilaCategorias -> "Elegir"; FilaVerMas -> "Ver más"; else -> "Ver juego" }),
+        Pista("Vista", "Pantalla completa").takeIf { conTrailer },
         if (enPortada) Pista("X", if (t?.silenciado == true) "Activar sonido" else "Quitar sonido") else Pista("X", "Mini tráiler"),
         Pista("Y", "Buscar"), Pista("LB · RB", "Categoría"), Pista("LT · RT", "Pestañas"), Pista("B", "Atrás"),
     )
 }
 
-/** La portada enfocada, tras quedarse un momento en ella (al pasar rápido no se abre ninguna). */
+/**
+ * La portada enfocada, tras quedarse [EsperaPortadaMs] en ella; pasar a otra empieza la cuenta de nuevo. [espera], de 0 a 1:
+ * cuánto lleva (la rayita de abajo). [preparar]: su tráiler se busca desde antes, para que empiece justo al abrirse.
+ */
 @Composable
-private fun portadaAbierta(filas: List<FilaDescubrir>, foco: EnfoqueFilas, activa: Boolean): PortadaAbierta? {
+private fun portadaAbierta(filas: List<FilaDescubrir>, foco: EnfoqueFilas, activa: Boolean, espera: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>, preparar: suspend (String) -> Unit): PortadaAbierta? {
     val fila = foco.fila
     val i = fila?.let { foco.indice(it) } ?: 0
     val id = filas.firstOrNull { it.clave == fila }?.juegos?.getOrNull(i)?.id
     var abierta by remember { mutableStateOf<PortadaAbierta?>(null) }
+    val buscar by rememberUpdatedState(preparar)
     LaunchedEffect(fila, i, id, activa) {
         abierta = null
+        espera.snapTo(0f)
         if (!activa || id == null) return@LaunchedEffect
-        delay(EsperaTrailerMs)
+        launch { espera.animateTo(1f, tween(EsperaPortadaMs.toInt(), easing = androidx.compose.animation.core.LinearEasing)) }
+        launch { delay(BuscarTrailerPortadaMs); buscar(id) }
+        delay(EsperaPortadaMs)
         abierta = PortadaAbierta(fila!!, i, id)
     }
     return abierta?.takeIf { it.id == id && it.fila == fila }
 }
 
-/** «Descubrir», las categorías y Buscar. Al bajar por las filas se queda, con fondo liso. */
+/** La categoría que se ve (LB y RB la cambian) y Buscar. Al bajar por las filas se queda, con fondo liso. */
 @Composable
 private fun BoxScope.Encabezado(estado: EstadoDescubrir, foco: EnfoqueFilas, solido: () -> Float, alElegir: (String, Int) -> Unit) {
     Row(
-        Modifier.align(Alignment.TopStart).fillMaxWidth().height(116.tv).drawBehind { drawRect(FondoDescubrir.copy(alpha = solido())) }.padding(horizontal = 64.tv),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(28.tv),
+        Modifier.align(Alignment.TopStart).fillMaxWidth().height(88.tv).drawBehind { drawRect(FondoDescubrir.copy(alpha = solido())) }.padding(horizontal = 64.tv),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.tv),
     ) {
-        Texto("Descubrir", titulo(36.tvsp), sinCorte = true)
-        CategoriaDescubrir.entries.forEachIndexed { i, c ->
-            PastillaCategoria(c.titulo, estado.categoria == c, foco.esta(FilaCategorias, i), Modifier.controlRaton(foco, FilaCategorias, i) { alElegir(FilaCategorias, i) })
-        }
-        Spacer(Modifier.weight(1f))
-        val i = CategoriaDescubrir.entries.size
+        SelectorConBotones(estado.categoria.titulo, foco.esta(FilaCategorias, 0), Modifier.controlRaton(foco, FilaCategorias, 0) { alElegir(FilaCategorias, 0) }) { estado.moverCategoria(it); SonidosNavegacion.mover() }
         Row(
-            Modifier.controlRaton(foco, FilaCategorias, i) { alElegir(FilaCategorias, i) }.anilloFoco(foco.esta(FilaCategorias, i), 24.tv)
-                .width(300.tv).height(48.tv).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).padding(horizontal = 20.tv),
+            Modifier.controlRaton(foco, FilaCategorias, 1) { alElegir(FilaCategorias, 1) }.anilloFoco(foco.esta(FilaCategorias, 1), 24.tv)
+                .height(48.tv).clip(CircleShape).background(Color.Black.copy(alpha = 0.42f)).padding(horizontal = 20.tv),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.tv),
         ) {
-            Texto("Buscar", texto(19.tvsp), sinCorte = true)
             GlifoBoton("Y")
+            Texto("Buscar", texto(19.tvsp), sinCorte = true)
         }
     }
 }
 
 /** El destacado: su arte de lado a lado, título grande, de qué trata y sus dos botones. */
 @Composable
-private fun Destacado(d: DestacadoDescubrir?, foco: EnfoqueFilas, trailers: TrailersDeJuegos?, conTrailer: Boolean, alElegir: (String, Int) -> Unit) {
+private fun Destacado(d: DestacadoDescubrir?, foco: EnfoqueFilas, trailers: TrailersDeJuegos?, conTrailer: Boolean, alPantallaCompleta: () -> Unit, alElegir: (String, Int) -> Unit) {
     Crossfade(d?.id, animationSpec = tween(500), label = "destacado") { id ->
         // el que se va conserva sus datos mientras se desvanece
         var ultimo by remember { mutableStateOf(d) }
         SideEffect { if (id == d?.id) ultimo = d }
         val x = if (id == d?.id) d else ultimo
         Box(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxWidth().height(600.tv).clipToBounds()) {
+            Box(Modifier.fillMaxWidth().height(MedidasDescubrir.Destacado).clipToBounds()) {
                 if (x != null) {
                     Box(Modifier.fillMaxSize().arteDeColor(x.degradado.first().second))
-                    x.fondo?.let { ImagenPortadaEscalada(it, LocalAnchoCine.current, 600.tv, Modifier.fillMaxSize()) }
+                    x.fondo?.let { ImagenPortadaEscalada(it, LocalAnchoCine.current, MedidasDescubrir.Destacado, Modifier.fillMaxSize()) }
                     if (conTrailer && x.id != null) CuadroTrailerJuego(trailers, x.id)
                 }
                 Box(
@@ -288,20 +313,21 @@ private fun Destacado(d: DestacadoDescubrir?, foco: EnfoqueFilas, trailers: Trai
                     },
                 )
             }
-            if (x != null) Column(Modifier.padding(start = 64.tv, top = 196.tv)) {
+            if (x != null) Column(Modifier.padding(start = 64.tv, top = MedidasDescubrir.TextoDestacado)) {
                 Texto(x.etiqueta.uppercase(), texto(17.tvsp, FontWeight.Bold, Color(0xFFC9B8FF), espaciado = 2.38f.tvsp()), sinCorte = true)
                 // los nombres largos, más chicos: caben en dos líneas
-                val puntos = when { x.titulo.length > 34 -> 54; x.titulo.length > 24 -> 66; else -> 84 }
+                val puntos = when { x.titulo.length > 34 -> 50; x.titulo.length > 24 -> 60; else -> 76 }
                 Texto(x.titulo, titulo(puntos.tvsp).copy(lineHeight = (puntos * 0.98f).roundToInt().tvsp), Modifier.padding(vertical = 14.tv).widthIn(max = 760.tv), lineas = 2)
                 x.descripcion?.let { Texto(it, texto(23.tvsp, color = Color(0xFFE6E9F0), interlineado = 33.tvsp), Modifier.widthIn(max = 620.tv), lineas = 2) }
-                Row(Modifier.padding(top = 30.tv), horizontalArrangement = Arrangement.spacedBy(16.tv)) {
+                Row(Modifier.padding(top = 24.tv), horizontalArrangement = Arrangement.spacedBy(16.tv)) {
                     BotonGrande("Ver juego", TonoBoton.Blanco, foco.esta(FilaDestacado, 0), Modifier.controlRaton(foco, FilaDestacado, 0) { alElegir(FilaDestacado, 0) }, "A", alto = 64, relleno = 36)
                     BotonGrande("Mini tráiler", TonoBoton.Vidrio, foco.esta(FilaDestacado, 1), Modifier.controlRaton(foco, FilaDestacado, 1) { alElegir(FilaDestacado, 1) }, "X", alto = 64, relleno = 30)
+                    if (conTrailer && trailers?.clave == x.id) com.aio.cine.BotonPantallaCompleta(comoCine = false, Modifier.align(Alignment.CenterVertically), alPantallaCompleta)
                 }
             }
         }
     }
-    if (d != null && d.total > 1) Row(Modifier.padding(start = 64.tv, top = 612.tv), horizontalArrangement = Arrangement.spacedBy(10.tv)) {
+    if (d != null && d.total > 1) Row(Modifier.padding(start = 64.tv, top = MedidasDescubrir.Destacado + 12.tv), horizontalArrangement = Arrangement.spacedBy(10.tv)) {
         repeat(d.total) { i -> Box(Modifier.size(if (i == d.actual) 44.tv else 22.tv, 6.tv).clip(CircleShape).background(if (i == d.actual) Color.White else Color(0xFF5A6380))) }
     }
 }
@@ -311,7 +337,8 @@ private fun Float.tvsp() = androidx.compose.ui.unit.TextUnit(this * 0.75f, andro
 /** Las filas, una debajo de otra; solo se componen las que caben. */
 @Composable
 private fun FilasDePortadas(
-    filas: List<FilaDescubrir>, foco: EnfoqueFilas, abierta: PortadaAbierta?, trailers: TrailersDeJuegos?, corrida: () -> Float, total: Int, alElegir: (String, Int) -> Unit,
+    filas: List<FilaDescubrir>, foco: EnfoqueFilas, abierta: PortadaAbierta?, trailers: TrailersDeJuegos?, espera: State<Float>, corrida: () -> Float, total: Int,
+    alPantallaCompleta: () -> Unit, alElegir: (String, Int) -> Unit,
 ) {
     val m = MedidasDescubrir
     val elegir by rememberUpdatedState(alElegir)
@@ -333,7 +360,7 @@ private fun FilasDePortadas(
                         alTocar = { i -> if (foco.esta(f.clave, i)) elegir(f.clave, i) else { foco.enfocar(f.clave, i); SonidosNavegacion.mover() } },
                         alPasar = { d -> val j = foco.indice(f.clave) + d; if (j in f.juegos.indices) { foco.enfocar(f.clave, j); SonidosNavegacion.mover() } },
                         clave = { i -> f.juegos[i].id },
-                    ) { i, progreso -> PortadaDescubrir(f.juegos[i], enfocada && i == foco.indice(f.clave), progreso, trailers) }
+                    ) { i, progreso -> PortadaDescubrir(f.juegos[i], enfocada && i == foco.indice(f.clave), progreso, trailers, espera, alPantallaCompleta) }
                 }
             }
             Box(Modifier.fillMaxWidth().padding(start = 72.tv, end = 72.tv), contentAlignment = Alignment.CenterStart) {
@@ -358,7 +385,7 @@ private fun FilasDePortadas(
 
 /** Una portada: vertical y, al abrirse ([progreso] 0 a 1), horizontal con su tráiler, su nombre y sus datos. */
 @Composable
-internal fun PortadaDescubrir(t: TarjetaDescubrir, enfocada: Boolean, progreso: State<Float>, trailers: TrailersDeJuegos?) {
+internal fun PortadaDescubrir(t: TarjetaDescubrir, enfocada: Boolean, progreso: State<Float>, trailers: TrailersDeJuegos?, espera: State<Float>? = null, alPantallaCompleta: () -> Unit = {}) {
     val m = MedidasDescubrir
     val abierta = remember(progreso) { derivedStateOf { progreso.value > 0f } }.value
     Column(Modifier.fillMaxSize()) {
@@ -376,10 +403,18 @@ internal fun PortadaDescubrir(t: TarjetaDescubrir, enfocada: Boolean, progreso: 
                     Box(Modifier.fillMaxSize().drawBehind { drawRect(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.72f))) })
                     Texto(t.nombre, titulo(28.tvsp).copy(lineHeight = 30.tvsp), Modifier.align(Alignment.BottomStart).padding(start = 22.tv, end = 22.tv, bottom = 20.tv), lineas = 2)
                     if (trailers?.clave == t.id) {
-                        EtiquetaSonido(trailers, Modifier.align(Alignment.TopEnd).padding(12.tv))
+                        // debajo del botón: «Inglés · subtítulos en español» no cabe a su lado
+                        EtiquetaSonido(trailers, Modifier.align(Alignment.TopStart).padding(start = 12.tv, top = 58.tv))
                         BarraTrailer(trailers, Modifier.align(Alignment.BottomStart))
                     }
+                    // cuando no hay tráiler no se ofrece
+                    if (enfocada && trailers != null && trailers.sinTrailer != t.id) com.aio.cine.BotonPantallaCompleta(comoCine = false, Modifier.align(Alignment.TopStart).padding(12.tv), alPantallaCompleta)
                 }
+                // cuánto falta para que se abra: una rayita, y solo si de verdad te quedaste
+                if (enfocada && espera != null) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.tv).drawBehind {
+                    val x = espera.value
+                    if (x > 0.12f && progreso.value == 0f) drawRect(Color.White.copy(alpha = ((x - 0.12f) / 0.1f).coerceIn(0f, 0.7f)), size = size.copy(width = size.width * x))
+                })
             }
         }
         // cerrada, lo que cabe; abierta, también el año y el precio

@@ -115,8 +115,8 @@ class FichaVivaTest {
     private val arte = object : ProveedorArte {
         override fun tanda(juego: Game, tipo: TipoImagen, clave: String, pagina: Int): List<ImagenCandidata> {
             val (w, h) = when (tipo) { TipoImagen.Portada -> 600 to 900; TipoImagen.Fondo -> 1920 to 620; TipoImagen.Logo -> 640 to 240 }
-            return if (pagina > 0) emptyList() else (0 until 9).map { i ->
-                val u = imagen("$tipo$i", w, h, i / 9f)
+            return if (pagina > 0) emptyList() else (0 until 14).map { i ->
+                val u = imagen("$tipo$i", w, h, i / 14f)
                 ImagenCandidata("$tipo$i", u, u, tipo, MediaType.IMAGE, w, h, if (i == 0) "Steam" else "SteamGridDB", local = true)
             }
         }
@@ -374,7 +374,7 @@ class FichaVivaTest {
         hasta("la portada") { motores.biblioteca.juego(id)!!.artwork.cover != null }
         cuadros(10); captura("App_CambiarPortada_elegida")
         boton(Boton.RB); repeat(40) { Thread.sleep(5); cuadros(1) }
-        // otras 4 con X
+        // otras 10 con X
         boton(Boton.X); repeat(40) { Thread.sleep(5); cuadros(1) }
         captura("App_CambiarFondo")
         boton(Boton.A)
@@ -387,7 +387,7 @@ class FichaVivaTest {
         assertTrue(listOf(g.artwork.cover, g.artwork.hero, g.artwork.logo).all { File(it!!.location).isFile })
         // cada juego tiene las suyas
         assertTrue(motores.biblioteca.juegos.filter { it.id != id }.all { it.artwork.cover == null && it.artwork.hero == null && it.artwork.logo == null })
-        // LB regresa al fondo y con ↓ se llega a «Buscar otras 4»; con el mouse, la pestaña Portada
+        // LB regresa al fondo y con ↓ se llega a «Buscar otras 10»; con el mouse, la pestaña Portada
         boton(Boton.LB); cuadros(10); boton(Boton.Abajo); boton(Boton.A); repeat(40) { Thread.sleep(5); cuadros(1) }
         clic(380f, 72f); repeat(10) { Thread.sleep(5); cuadros(1) }
         captura("App_CambiarPortada_conMouse")

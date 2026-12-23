@@ -19,6 +19,7 @@ import com.aio.entrada.Despachador
 import com.aio.entrada.EventoEntrada
 import com.aio.entrada.TipoEvento
 import com.aio.juegos.CategoriaDescubrir
+import com.aio.juegos.EsperaPortadaMs
 import com.aio.juegos.EstadoJuegos
 import com.aio.juegos.FilaVerMas
 import com.aio.juegos.GeneroJuego
@@ -51,7 +52,7 @@ import kotlin.test.assertTrue
 class DescubrirVivoTest {
     /** Un video de mentira: corre [rapidez] veces más rápido que el reloj y al llegar al final se queda ahí. */
     private class VideoFalso(val rapidez: Int, override val duracionMs: Long = 60_000L) : VideoTarjeta {
-        var abiertos = 0; var vueltas = 0; var cerrado = false; var volumen = 0; var enPausa = true
+        var abiertos = 0; var vueltas = 0; var cerrado = false; var volumen = 0; var enPausa = true; var grande = false; var saltos = 0L
         private var desde = 0L; private var base = 0L
         override fun abrir(t: TrailerCorto, ancho: Int, alto: Int, conSonido: Boolean): Boolean { abiertos++; base = 0; return true }
         override fun volumen(v: Int) { volumen = v }
@@ -62,6 +63,9 @@ class DescubrirVivoTest {
         override fun correr() { desde = System.nanoTime(); enPausa = false }
         override fun pausar() { base = posicionMs; enPausa = true }
         override fun volverAlInicio() { vueltas++; base = 0; desde = System.nanoTime(); enPausa = false }
+        override fun agrandar(ancho: Int, alto: Int) { grande = true }
+        override fun achicar() { grande = false }
+        override fun saltar(ms: Long) { val p = posicionMs; base = (p + ms).coerceAtLeast(0); desde = System.nanoTime(); saltos += ms }
         override fun cerrar() { cerrado = true }
     }
 
@@ -97,7 +101,7 @@ class DescubrirVivoTest {
         }
         fun tecla(k: Key) { e.sendKeyEvent(KeyEvent(k, KeyEventType.KeyDown)); e.sendKeyEvent(KeyEvent(k, KeyEventType.KeyUp)); cuadros() }
         fun atender() { val cola = java.awt.Toolkit.getDefaultToolkit().systemEventQueue; while (cola.peekEvent() != null) (cola.nextEvent as? java.awt.ActiveEvent)?.dispatch() }
-        fun hasta(que: String, ms: Long = 10_000, si: () -> Boolean) {
+        fun hasta(que: String, ms: Long = 20_000, si: () -> Boolean) {
             val limite = System.currentTimeMillis() + ms
             while (!si()) { check(System.currentTimeMillis() < limite) { "no llegó: $que" }; atender(); Thread.sleep(8); cuadros(1) }
             cuadros(2)
@@ -113,7 +117,7 @@ class DescubrirVivoTest {
         companion object {
             val Teclas = mapOf(
                 Boton.Arriba to Key.DirectionUp, Boton.Abajo to Key.DirectionDown, Boton.Izquierda to Key.DirectionLeft, Boton.Derecha to Key.DirectionRight, Boton.A to Key.Enter, Boton.B to Key.Escape,
-                Boton.X to Key.X, Boton.Y to Key.F, Boton.LB to Key.Q, Boton.RB to Key.E,
+                Boton.X to Key.X, Boton.Y to Key.F, Boton.LB to Key.Q, Boton.RB to Key.E, Boton.Vista to Key.V,
             )
         }
     }
@@ -239,8 +243,95 @@ class DescubrirVivoTest {
         hasta("cerrado y con música", 3_000) { videos.last().cerrado && musica.ahora.sonando }
     }
 
+    /** Quieto 5 s en una portada; pasar a otra empieza la cuenta de nuevo. */
+    @Test fun laPortadaEsperaCincoSegundosYMoverseLaCancela() = probar(enLinea = true) {
+        assertEquals(5_000L, EsperaPortadaMs); assertEquals(3_000L, com.aio.cine.MovimientoCine.ExpandirMs, "en Cine siguen siendo 3")
+        abrirDescubrir()
+        esperar(3_500); assertTrue(videos.isEmpty(), "todavía no")
+        boton(Boton.Derecha); val desde = System.currentTimeMillis()
+        esperar(3_500); assertTrue(videos.isEmpty(), "la cuenta empezó otra vez")
+        captura("App_DescubrirEspera")
+        hasta("se abre") { videos.isNotEmpty() }
+        assertTrue(System.currentTimeMillis() - desde >= 4_900, "${System.currentTimeMillis() - desde} ms")
+    }
+
+    private fun Prueba.clic(x: Float, y: Float) {
+        val p = androidx.compose.ui.geometry.Offset(x, y)
+        e.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Move, p); cuadros(1)
+        e.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Press, p, button = androidx.compose.ui.input.pointer.PointerButton.Primary); cuadros(1)
+        e.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Release, p, button = androidx.compose.ui.input.pointer.PointerButton.Primary); cuadros()
+    }
+
+    /** A pantalla completa es el mismo video: al volver sigue donde iba, con la portada enfocada y abierta. */
+    private fun Prueba.irYVolver() {
+        conMusica(); abrirDescubrir()
+        boton(Boton.Derecha)
+        hasta("el tráiler") { videos.isNotEmpty() && videos.last().volumen > 0 }
+        val v = videos.single(); esperar(600)
+        val antes = v.posicionMs
+        boton(Boton.Vista); cuadros(20)
+        assertTrue(v.grande, "Vista lo agranda"); captura("App_TrailerGrande")
+        // lo de atrás no recibe ningún botón
+        boton(Boton.RB); assertEquals(CategoriaDescubrir.Destacados, dd.categoria)
+        boton(Boton.Derecha); assertEquals(10_000L, v.saltos); assertEquals(1, dd.foco.indice("recientes"))
+        boton(Boton.A); assertTrue(v.enPausa); val quieto = v.posicionMs; esperar(2_200); assertEquals(quieto, v.posicionMs)
+        captura("App_TrailerGrandePausa")
+        assertFalse(musica.ahora.sonando, "en pausa la música no regresa")
+        boton(Boton.B)
+        assertFalse(v.grande); assertFalse(v.enPausa, "sigue corriendo"); assertFalse(v.cerrado)
+        assertEquals(1, videos.size); assertEquals(1, v.abiertos); assertEquals(0, v.vueltas, "no empezó otra vez")
+        assertTrue(v.posicionMs >= quieto && quieto >= antes + 10_000)
+        assertEquals("recientes", dd.foco.fila); assertEquals(1, dd.foco.indice("recientes")); assertFalse(estado.menuPrincipal); assertNull(juegos.descarga)
+        esperar(800); captura("App_TrailerDeVuelta")
+        assertFalse(musica.ahora.sonando); assertTrue(v.volumen > 0)
+        juegos.pestana = PestanaJuegos.Biblioteca
+        hasta("cerrado y con música", 4_000) { v.cerrado && musica.ahora.sonando }
+    }
+    @Test fun elTrailerAPantallaCompletaVuelveDondeIba() = probar(enLinea = true) { irYVolver() }
+    @Test fun elTrailerAPantallaCompletaConElTeclado() = probar(enLinea = true) { conTeclado = true; irYVolver() }
+
+    @Test fun elTrailerAPantallaCompletaConElRaton() = probar(enLinea = true) {
+        abrirDescubrir()
+        hasta("el tráiler") { videos.lastOrNull()?.let { it.volumen > 0 } == true }; esperar(500)
+        val v = videos.single()
+        clic(120f, 60f + (572 + 44 + 8 + 32) * 0.75f)
+        assertTrue(v.grande, "un clic en «Pantalla completa»"); assertNull(juegos.descarga, "y no abre el juego")
+        cuadros(20); clic(700f, 400f); assertTrue(v.enPausa, "un clic en el video lo pausa"); clic(700f, 400f); assertFalse(v.enPausa)
+        clic(90f, 54f); assertFalse(v.grande, "«Volver»"); assertFalse(v.cerrado); assertEquals(1, v.abiertos)
+    }
+
+    /** Ya pasó su parte corta: se abre otra vez, completo, y al terminar regresa solo. */
+    @Test fun elTrailerQueYaTerminoSeAbreOtraVez() = probar(enLinea = true, rapidez = 40) {
+        abrirDescubrir()
+        hasta("terminó su parte corta") { videos.firstOrNull()?.cerrado == true }
+        assertEquals(1, videos.size)
+        boton(Boton.Vista)
+        hasta("a pantalla completa") { videos.size == 2 && videos.last().grande }
+        hasta("terminó") { videos.last().cerrado }
+        assertTrue(videos.last().posicionMs >= 60_000, "hasta el final, no solo 40 s"); assertFalse(videos.last().grande)
+        boton(Boton.Derecha); assertEquals(1, dd.foco.indice("recientes"), "los botones ya son de Descubrir")
+    }
+
+    /** La misma barra de Biblioteca, Descargas y Estadísticas. */
+    @Test fun laBarraDePestanasEsLaDeSiempre() = probar {
+        abrirDescubrir()
+        d.enviar(EventoEntrada(Boton.LT, TipoEvento.Pulsar, Aparato.Control)); cuadros(); assertEquals(PestanaJuegos.Biblioteca, juegos.pestana)
+        abrirDescubrir()
+        repeat(6) { boton(Boton.Arriba) }
+        assertEquals("pestanas", dd.foco.fila); assertEquals(1, dd.foco.indice("pestanas"), "se entra a Descubrir")
+        captura("App_DescubrirBarra")
+        boton(Boton.Derecha); boton(Boton.A); assertEquals(PestanaJuegos.Descargas, juegos.pestana)
+        abrirDescubrir(); clic(125f, 35f); assertEquals(PestanaJuegos.Biblioteca, juegos.pestana, "con el ratón")
+        // la categoría, sin LB y RB: A en su botón
+        abrirDescubrir(); dd.foco.enfocar("categorias", 0); cuadros(); val antes = dd.categoria; boton(Boton.A); assertTrue(antes != dd.categoria)
+        // y en «Ver más»
+        dd.abrirVerMas(); cuadros(40); repeat(6) { boton(Boton.Arriba) }; assertEquals("pestanas", dd.focoVerMas.fila)
+        captura("App_VerMasBarra")
+        boton(Boton.Izquierda); boton(Boton.A); assertEquals(PestanaJuegos.Biblioteca, juegos.pestana)
+    }
+
     @Test fun sinTrailerSeQuedaLaPortada() = probar(enLinea = true, nombres = (0..9).map { "Juego %d3".format(it) }) {
-        conMusica(); abrirDescubrir(); esperar(1_500)
+        conMusica(); abrirDescubrir(); esperar(EsperaPortadaMs + 1_500)
         assertTrue(videos.isEmpty()); assertTrue(musica.ahora.sonando)
     }
 
@@ -286,13 +377,20 @@ class DescubrirVivoTest {
     /** Con internet de verdad (solo «-Paio.red=true»): Steam, GOG y HowLongToBeat, el tráiler de Steam con libmpv y sus capturas. */
     @Test fun conInternet() {
         if (System.getProperty("aio.red") != "true") return
+        val trailersVistos = mutableListOf<VideoTarjeta>()
         val nombres = listOf("Curse of the Dead Gods", "Cult of the Lamb", "Pyre", "Transistor", "Bastion", "Hades II", "Dead Cells", "Hollow Knight", "Children of Morta", "Dave the Diver", "Balatro", "Celeste")
-        probar(ProveedorReal, enLinea = true, nombres = nombres, video = { com.aio.cine.VideoTarjetaMpv({ null }, mapOf("keep-open" to "yes", "ao" to "null")) }) {
+        probar(ProveedorReal, enLinea = true, nombres = nombres, video = { com.aio.cine.VideoTarjetaMpv({ null }, mapOf("keep-open" to "yes", "ao" to "null")).also { trailersVistos += it } }) {
             // las consultas a Steam de Descubrir, a mano (el motor de prueba no las hace solo)
             motores.descubrir.pedir(motores.descubrir.juegos.map { it.clave })
             val hilo = kotlin.concurrent.thread { kotlinx.coroutines.runBlocking { while (motores.descubrir.procesarUno()) Unit } }
             hasta("los datos de Steam", 120_000) { !hilo.isAlive }
             abrirDescubrir(); esperar(12_000); captura("Red_Descubrir")
+            // libmpv de verdad: a pantalla completa y de vuelta, el mismo video en el segundo en que iba
+            val t = trailersVistos.last(); val antes = t.posicionMs; boton(Boton.Vista); esperar(4_000); captura("Red_TrailerGrande")
+            boton(Boton.Derecha); esperar(3_000); val lejos = t.posicionMs; println("RED tráiler: $antes → $lejos de ${t.duracionMs} ms, cuadro ${t.cuadro?.width}×${t.cuadro?.height}")
+            boton(Boton.A); esperar(700); val quieto = t.posicionMs; esperar(1_000); assertEquals(quieto, t.posicionMs)
+            boton(Boton.B); esperar(1_500); println("RED de vuelta: ${t.posicionMs} ms, cuadro ${t.cuadro?.width}×${t.cuadro?.height}"); captura("Red_TrailerDeVuelta")
+            assertTrue(lejos > antes + 12_000 && t.posicionMs > quieto && t.posicionMs < quieto + 6_000, "$antes $lejos $quieto ${t.posicionMs}")
             boton(Boton.Abajo); esperar(6_000); captura("Red_DescubrirFila2")
             dd.abrirVerMas(); esperar(4_000); captura("Red_VerMas")
             juegos.abrirDescarga(motores.descubrir.juegos.first { it.nombre == "Hades II" }.clave, motores.descubrir.juegos.map { it.clave })

@@ -68,6 +68,14 @@ interface VideoTarjeta {
     fun pausar() = Unit
     /** Otra vez desde el principio (solo los de los juegos, que no se cierran al llegar al final). */
     fun volverAlInicio() = Unit
+    /** Pasa a pantalla completa: cuadros de [ancho] × [alto] y el video entero. Sigue corriendo donde va. */
+    fun agrandar(ancho: Int, alto: Int) = Unit
+    /** Regresa al tamaño con que se abrió. */
+    fun achicar() = Unit
+    /** Adelanta o atrasa. */
+    fun saltar(ms: Long) = Unit
+    /** Se había abierto sin sonido: se le pone el de [t] (puede tardar: fuera de la interfaz). */
+    fun ponerAudio(t: TrailerCorto) = Unit
     /** Suelta todo (puede tardar: fuera de la interfaz). */
     fun cerrar()
 }
@@ -76,14 +84,17 @@ interface VideoTarjeta {
 class VideoTarjetaMpv(rutaLibmpv: () -> String?, opciones: Map<String, String> = emptyMap(), idiomas: List<String> = emptyList()) : VideoTarjeta {
     private val video = VideoMpv(
         rutaLibmpv,
-        // ligero: sin precargar minutos y llenando la tarjeta aunque el tráiler no sea 16:9
+        // ligero (hasta 720p: los de Steam son de 2.6 Mb/s): sin precargar minutos y llenando la tarjeta aunque el tráiler no sea 16:9
         mapOf(
             "alang" to idiomas.joinToString(","), "sid" to "auto", "sub-auto" to "no", "sub-font-size" to "46", "pause" to "yes", "panscan" to "1.0", "network-timeout" to "10", "cache-secs" to "8", "demuxer-max-bytes" to "12MiB",
-            "demuxer-max-back-bytes" to "1MiB", "vd-lavc-threads" to "2", "hls-bitrate" to "2500000",
+            "demuxer-max-back-bytes" to "24MiB", "vd-lavc-threads" to "2", "hls-bitrate" to "2800000",
         ) + opciones,
     )
 
+    private var chico = 0 to 0
+
     override fun abrir(t: TrailerCorto, ancho: Int, alto: Int, conSonido: Boolean): Boolean {
+        chico = ancho to alto
         video.tamano(ancho, alto)
         return video.abrir(t.video, 0, audio = t.audio.takeIf { conSonido }, subtitulos = t.subtitulos)
     }
@@ -97,6 +108,10 @@ class VideoTarjetaMpv(rutaLibmpv: () -> String?, opciones: Map<String, String> =
     override fun correr() = video.pausar(false)
     override fun pausar() = video.pausar(true)
     override fun volverAlInicio() = video.volverAlInicio()
+    override fun agrandar(ancho: Int, alto: Int) { video.tamano(ancho, alto); video.llenar(false); video.adelantarDescarga() }
+    override fun achicar() { video.tamano(chico.first, chico.second); video.llenar(true) }
+    override fun saltar(ms: Long) = video.saltar(ms)
+    override fun ponerAudio(t: TrailerCorto) { t.audio?.let(video::agregarAudio) }
     override fun cerrar() = video.cerrar()
 }
 
@@ -107,6 +122,10 @@ internal class TrailerEnTarjeta {
     var clave by mutableStateOf<String?>(null)
     var video by mutableStateOf<VideoTarjeta?>(null)
     val alfa = Animatable(0f)
+    /** El título del que ya se sabe que no tiene. */
+    var sinTrailer by mutableStateOf<String?>(null)
+    /** «Pantalla completa» en la tarjeta abierta. */
+    var alAgrandar: (TituloCine) -> Unit = {}
 }
 
 internal val LocalTrailerTarjeta = staticCompositionLocalOf<TrailerEnTarjeta?> { null }
@@ -131,41 +150,70 @@ internal fun rememberTrailerTarjeta(motor: MotorCine, titulo: TituloCine?, abier
     val ancho = with(d) { MedidasCine.AnchoFondo.roundToPx() }.coerceAtMost(1280)
     val alto = with(d) { MedidasCine.AltoPoster.roundToPx() }.let { h -> (h * (ancho / with(d) { MedidasCine.AnchoFondo.toPx() })).roundToInt() }
     val clave = titulo?.clave
-    LaunchedEffect(motor, clave) {
-        if (titulo == null) return@LaunchedEffect
-        delay(BuscarTrailerMs)
-        val corto = try { withContext(Dispatchers.IO) { motor.trailerCorto(titulo) } } catch (e: CancellationException) { throw e } catch (_: Throwable) { null } ?: return@LaunchedEffect
+    val grande = LocalTrailerGrande.current
+    // a pantalla completa con el de esta tarjeta ya terminado (o aún sin abrir): se abre otra vez
+    val intento = grande?.intento ?: 0
+    LaunchedEffect(motor, clave, intento) {
+        if (titulo == null || clave == null) return@LaunchedEffect
+        fun enGrande() = grande?.esta(clave) == true
+        fun nada() { t.sinTrailer = clave; grande?.noHay(clave) }
+        if (!enGrande()) delay(BuscarTrailerMs)
+        val corto = try { withContext(Dispatchers.IO) { motor.trailerCorto(titulo) } } catch (e: CancellationException) { throw e } catch (_: Throwable) { null } ?: return@LaunchedEffect nada()
         unVideoALaVez.lock()
         var v: VideoTarjeta? = null
         var suena = 0
+        // la música se pausó por verlo a pantalla completa
+        var pausando = false
         try {
-            v = motor.videoDeTarjeta() ?: return@LaunchedEffect
+            v = motor.videoDeTarjeta() ?: return@LaunchedEffect nada()
             val video = v
-            val conSonido = nivel() > 0
-            if (!withContext(Dispatchers.IO) { video.abrir(corto, ancho, alto, conSonido) }) return@LaunchedEffect
+            var conSonido = nivel() > 0 || enGrande()
+            if (!withContext(Dispatchers.IO) { video.abrir(corto, ancho, alto, conSonido) }) return@LaunchedEffect nada()
             // en pausa hasta que la tarjeta se abre
             snapshotFlow { ya }.first { it }
             video.correr()
             withTimeoutOrNull(15_000L) { while (!video.listo && !video.acabado) delay(16) }
-            if (!video.listo) return@LaunchedEffect
+            if (!video.listo) return@LaunchedEffect nada()
             t.alfa.snapTo(0f)
             t.video = video
             t.clave = clave
+            t.sinTrailer = null
+            grande?.poner(clave, video)
+            // si se vio a pantalla completa ya no es un tráiler corto: sigue hasta su final
+            var completo = enGrande()
             // la imagen entra con un fundido y el sonido también; si a la mitad pones música, baja hasta callarse
             coroutineScope {
                 val sonido = launch {
-                    while (conSonido) {
-                        val quiere = if (video.acabado || video.posicionMs > TrailerCortoMs - FundidoSonidoMs) 0 else nivel()
+                    while (true) {
+                        val g = enGrande()
+                        if (g && !pausando) {
+                            pausando = true; grande!!.alEmpezar()
+                            if (!conSonido) { conSonido = true; launch(Dispatchers.IO) { video.ponerAudio(corto) } }
+                        }
+                        if (!g && pausando) {
+                            // si va a seguir tu música, el tráiler se calla antes: nunca se oyen los dos
+                            if (grande!!.pausoAlgo()) { suena = 0; video.volumen(0) }
+                            pausando = false; grande.alTerminar()
+                        }
+                        val quiere = when {
+                            video.acabado || !conSonido -> 0
+                            g -> grande!!.volumen()
+                            !completo && video.posicionMs > TrailerCortoMs - FundidoSonidoMs -> 0
+                            else -> nivel()
+                        }
                         if (suena != quiere) { suena = if (suena < quiere) minOf(quiere, suena + PasoSonido) else maxOf(quiere, suena - PasoSonido); video.volumen(suena) }
                         delay(40)
                     }
                 }
                 t.alfa.animateTo(1f, tween(420, easing = MovimientoCine.EaseInOut))
-                while (!video.acabado && video.posicionMs < TrailerCortoMs) delay(100)
+                while (!video.acabado && (completo || video.posicionMs < TrailerCortoMs)) { completo = completo || enGrande(); delay(50) }
                 sonido.cancel()
+                grande?.termino(clave)
                 t.alfa.animateTo(0f, tween(420, easing = MovimientoCine.EaseInOut))
             }
         } finally {
+            grande?.termino(clave)
+            if (pausando) grande?.alTerminar?.invoke()
             t.clave = null
             t.video = null
             val cerrar = v

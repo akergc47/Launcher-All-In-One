@@ -28,6 +28,7 @@ internal class EscenaCine(
     /** false: el póster enfocado no se abre a los 3 s (de reloj de verdad: en una máquina lenta caería a media medida). */
     vistaPrevia: Boolean = true,
     volumenTrailer: () -> Int = { 0 },
+    grande: TrailerGrande? = null,
 ) : AutoCloseable {
     val d = Despachador()
     var salidas = 0
@@ -35,8 +36,8 @@ internal class EscenaCine(
     /** El tiempo de la escena (ns): nunca regresa. */
     var t = 0L
     val escena = ImageComposeScene(ancho, alto, Density(1f)) {
-        CompositionLocalProvider(LocalDespachador provides d, LocalVistaPreviaCine provides vistaPrevia, LocalVolumenTrailer provides volumenTrailer) {
-            ConEstiloBase { SeccionCine(motor, estado, calendario, alSalir = { salidas++ }, abrirAjustes = { ajustes++ }, hora = "7:24 p. m.") }
+        CompositionLocalProvider(LocalDespachador provides d, LocalVistaPreviaCine provides vistaPrevia, LocalVolumenTrailer provides volumenTrailer, LocalTrailerGrande provides grande) {
+            ConEstiloBase { SeccionCine(motor, estado, calendario, alSalir = { salidas++ }, abrirAjustes = { ajustes++ }, hora = "7:24 p. m."); grande?.let { CapaTrailerGrande(it) } }
         }
     }
 
@@ -70,8 +71,8 @@ internal class EscenaCine(
 
 internal fun conCine(
     motor: MotorCineMuestra = MotorCineMuestra(), calendario: CalendarioCine = CalendarioCine(motor.fuentesCalendario, SeguidosCine(null), null),
-    preparar: (EstadoCine) -> Unit = {}, vistaPrevia: Boolean = true, volumenTrailer: () -> Int = { 0 }, cuerpo: EscenaCine.() -> Unit,
-) = enHiloUi { EscenaCine(motor, EstadoCine().also(preparar), calendario, vistaPrevia = vistaPrevia, volumenTrailer = volumenTrailer).use { it.cuerpo() } }
+    preparar: (EstadoCine) -> Unit = {}, vistaPrevia: Boolean = true, volumenTrailer: () -> Int = { 0 }, grande: TrailerGrande? = null, cuerpo: EscenaCine.() -> Unit,
+) = enHiloUi { EscenaCine(motor, EstadoCine().also(preparar), calendario, vistaPrevia = vistaPrevia, volumenTrailer = volumenTrailer, grande = grande).use { it.cuerpo() } }
 
 /** Un calendario con [fuentes] y la hora fija de [ahora], ya actualizado. */
 internal fun calendarioDe(fuentes: FuentesCalendario, ahora: String, seguidos: SeguidosCine = SeguidosCine(null), archivo: File? = null): CalendarioCine =

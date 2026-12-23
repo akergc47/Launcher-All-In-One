@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -97,5 +98,18 @@ internal fun BotonGrande(
             glifo?.let { GlifoBoton(it) }
             Texto(t, texto(puntos.tvsp, FontWeight.Bold, tono.tinta), sinCorte = true)
         }
+    }
+}
+
+/** Lo que LB y RB cambian (la categoría): «LB ‹valor› RB». Con el ratón o el dedo, cada botón va hacia su lado. [alMover]: −1 o 1. */
+@Composable
+internal fun SelectorConBotones(valor: String, enfocado: Boolean, modifier: Modifier = Modifier, alMover: (Int) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.tv)) {
+        Box(Modifier.clicFicha { alMover(-1) }) { GlifoBoton("LB") }
+        Box(
+            modifier.anilloFoco(enfocado, 24.tv).height(48.tv).widthIn(min = 190.tv).clip(CircleShape).background(Color.White).padding(horizontal = 24.tv),
+            contentAlignment = Alignment.Center,
+        ) { Texto(valor, texto(19.tvsp, FontWeight.SemiBold, Color(0xFF0C0E14)), sinCorte = true) }
+        Box(Modifier.clicFicha { alMover(1) }) { GlifoBoton("RB") }
     }
 }

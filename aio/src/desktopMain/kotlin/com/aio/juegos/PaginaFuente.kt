@@ -117,6 +117,7 @@ class AccionesPaginaFuente(
     val alElegirRenglon: (RenglonPanel) -> Unit = {},
     val alTienda: (PrecioEnTienda) -> Unit = {},
     val alTrailer: () -> Unit = {},
+    val alPantallaCompleta: () -> Unit = {},
     /** El visor de capturas, con el mouse. */
     val alIrACaptura: (Int) -> Unit = {},
     val alCerrarCaptura: () -> Unit = {},
@@ -163,10 +164,10 @@ internal fun PaginaFuente(
             }
             if (d.tiendas.isNotEmpty()) Tiendas(d.tiendas, acciones.alTienda)
         }
-        if (d.id.isNotEmpty()) CuadroMiniTrailer(d, trailers, Modifier.align(Alignment.TopEnd).padding(end = 84.tv, top = 130.tv), acciones.alTrailer)
+        if (d.id.isNotEmpty()) CuadroMiniTrailer(d, trailers, Modifier.align(Alignment.TopEnd).padding(end = 84.tv, top = 130.tv), acciones.alPantallaCompleta, acciones.alTrailer)
         pausado?.let { AvisoPausado(it, Modifier.align(Alignment.TopEnd).padding(top = 48.tv, end = 84.tv)) }
         val mapa = LocalMapaEnfoque.current
-        BarraPagina(listOf(PistaMoverse, Pista("A", queHaceA(mapa?.enfocado as? String)), Pista("X", "Fuentes"), Pista("≡", "Menú inicio"), Pista("B", "Descubrir")), Modifier.align(Alignment.BottomEnd))
+        BarraPagina(listOfNotNull(PistaMoverse, Pista("A", queHaceA(mapa?.enfocado as? String)), Pista("X", "Fuentes"), Pista("Vista", "Tráiler completo").takeIf { trailers != null && trailers.clave == d.id }, Pista("≡", "Menú inicio"), Pista("B", "Descubrir")), Modifier.align(Alignment.BottomEnd))
         if (estado.panel != PanelFuente.Ninguno) CompositionLocalProvider(LocalMapaEnfoque provides mapaPanel) {
             when (estado.panel) {
                 PanelFuente.Acerca -> PanelLateral("De qué trata", d.nombre) { Texto(d.acerca.orEmpty(), texto(20.tvsp, color = Color(0xFFE6E9F0), interlineado = 31.tvsp), Modifier.verticalScroll(LocalDesplazarAcerca.current ?: rememberScrollState())) }
@@ -259,7 +260,7 @@ private fun Tiendas(l: List<PrecioEnTienda>, alElegir: (PrecioEnTienda) -> Unit)
 
 /** El cuadro del mini tráiler: 656 × 369 con su barra; quieto, el triángulo para verlo otra vez. */
 @Composable
-private fun CuadroMiniTrailer(d: DatosPaginaFuente, trailers: TrailersDeJuegos?, modifier: Modifier, alElegir: () -> Unit) {
+private fun CuadroMiniTrailer(d: DatosPaginaFuente, trailers: TrailersDeJuegos?, modifier: Modifier, alPantallaCompleta: () -> Unit, alElegir: () -> Unit) {
     val puesto = trailers?.clave == d.id
     // sin tráiler ni imagen no hay cuadro que mostrar
     if (!puesto && d.miniaturaTrailer == null) return
@@ -271,6 +272,7 @@ private fun CuadroMiniTrailer(d: DatosPaginaFuente, trailers: TrailersDeJuegos?,
         if (puesto && trailers != null) {
             if (!trailers.quieto) EtiquetaSonido(trailers, Modifier.align(Alignment.TopEnd).padding(14.tv))
             BarraTrailer(trailers, Modifier.align(Alignment.BottomStart))
+            com.aio.cine.BotonPantallaCompleta(comoCine = false, Modifier.align(Alignment.TopStart).padding(14.tv), alPantallaCompleta)
         }
     }
 }

@@ -175,6 +175,8 @@ private fun BoxScope.TarjetaAbierta(t: TituloCine, seguir: SeguirViendoCine?, pr
             Texto(t.nombre, letra(28, FontWeight.SemiBold), lineas = 1)
             seguir.tituloEpisodio?.takeIf { it.isNotBlank() }?.let { Texto(it, letra(23, FontWeight.Medium, Color.White.copy(alpha = 0.66f)), lineas = 1) }
         } else LogoTitulo(t.logo, t.nombre, 275.tv, 84.tv, 34, abajo.padding(22.tv))
+        val trailer = LocalTrailerTarjeta.current
+        if (trailer != null && LocalTrailerGrande.current != null && trailer.sinTrailer != t.clave) BotonPantallaCompleta(comoCine = true, Modifier.align(Alignment.TopStart).padding(16.tv)) { trailer.alAgrandar(t) }
     }
 }
 

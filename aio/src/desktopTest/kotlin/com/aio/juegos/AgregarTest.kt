@@ -34,52 +34,77 @@ class AgregarTest {
         assertEquals("Mi juego", EscanerProgramas.elegido(java.nio.file.Paths.get("D:/Cosas/mi_juego.exe")).nombre)
     }
 
-    private fun cand(id: String, t: TipoImagen = TipoImagen.Portada, w: Int = 600, h: Int = 900, medio: MediaType = MediaType.IMAGE, prov: String = "SteamGridDB", url: String = "https://x/$id.png") =
-        ImagenCandidata(id, url, url, t, medio, w, h, prov)
+    private fun cand(t: TipoImagen = TipoImagen.Portada, w: Int = 600, h: Int = 900, medio: MediaType = MediaType.IMAGE, url: String = "https://x/a.png") = ImagenCandidata("a", url, url, t, medio, w, h, "Steam")
 
-    @Test fun opcionesConSusInsigniasYDetalles() {
-        val l = listOf(
-            cand("a", prov = "Steam"),
-            cand("b"),
-            cand("c", w = 500, h = 500, medio = MediaType.ANIMATED, url = "https://x/c.gif"),
-            cand("d", w = 1200, h = 1800),
-            cand("e", w = 920, h = 430),
-        )
-        val o = OpcionesImagen.opciones(l, animadas = true)
-        assertEquals(listOf("Auto", "SGDB", "GIF", "HD", "SGDB"), o.map { it.insignia })
-        assertEquals("600×900 · Se adapta bien", o[0].detalle)
-        assertEquals("GIF · Recortado a 2:3 automáticamente", o[2].detalle)
-        assertEquals("1200×1800 · Se adapta bien", o[3].detalle)
-        assertEquals("920×430 · Recortado a 2:3 automáticamente", o[4].detalle)
-        // sin animadas, la GIF no sale
-        assertEquals(listOf("a", "b", "d", "e"), OpcionesImagen.opciones(l, animadas = false).map { it.id })
-        // el logo nunca se recorta
-        assertEquals("640×360 · Se adapta bien", OpcionesImagen.detalle(cand("l", TipoImagen.Logo, 640, 360)))
+    @Test fun loQueSeDiceDeCadaImagen() {
+        assertEquals("600×900 · Se adapta bien", OpcionesImagen.detalle(cand()))
+        assertEquals("GIF · Recortado a 2:3 automáticamente", OpcionesImagen.detalle(cand(w = 500, h = 500, medio = MediaType.ANIMATED, url = "https://x/c.gif")))
+        assertEquals("920×430 · Recortado a 2:3 automáticamente", OpcionesImagen.detalle(cand(w = 920, h = 430)))
+        assertEquals("640×360 · Se adapta bien", OpcionesImagen.detalle(cand(TipoImagen.Logo, 640, 360)), "el logo nunca se recorta")
     }
 
-    @Test fun colaDeImagenesSinInternet() {
-        val e = EdicionAgregar({ "" }, enLinea = false)
-        val dir = Files.createTempDirectory("aio-agregar2")
-        exe(dir.resolve("A/a.exe")); exe(dir.resolve("B/b.exe"))
-        e.programas = EscanerProgramas.escanear(dir)
-        e.buscarPortadas()
-        assertEquals(2, e.cola?.size)
-        assertEquals("A · 1 de 2 en cola", e.datos("0 MB de 200 MB").enCola)
-        assertEquals(EstadoPrograma.Pendiente, e.programas[0].estado)
-        // una imagen tuya queda elegida y se guarda con «Guardar y siguiente»
-        val img = Files.createTempFile("portada", ".png")
-        javax.imageio.ImageIO.write(BufferedImage(300, 450, BufferedImage.TYPE_INT_RGB), "png", img.toFile())
-        e.subir(img)
-        assertEquals("Tuya", e.opcionesActuales().single().insignia)
-        assertEquals("300×450 · Se adapta bien", e.opcionesActuales().single().detalle)
-        e.guardarYSiguiente()
-        assertNotNull(e.elegidas[e.programas[0].ruta]?.get(TipoImagen.Portada))
-        assertEquals(EstadoPrograma.Lista, e.programas[0].estado)
-        assertEquals("B · 2 de 2 en cola", e.datos("").enCola)
-        e.omitir()
-        assertTrue(e.terminado)
-        assertEquals(false, e.datos("").siguiente)
-        assertEquals(null, e.elegidas[e.programas[1].ruta])
+    /** Da [hay] imágenes de cada tipo con el nombre buscado adentro. */
+    private class Tiendas(val hay: Int = 14) : ProveedorArte {
+        val nombres = mutableListOf<String>()
+        override fun tanda(juego: com.aio.juegos.motor.Game, tipo: TipoImagen, clave: String, pagina: Int): List<ImagenCandidata> {
+            nombres += juego.title
+            return if (pagina == 0 && juego.title != "Nada") List(hay) { ImagenCandidata("${juego.title}:$tipo$it", "/no/$it.png", "/no/$it.png", tipo, MediaType.IMAGE, 600, 900, "Steam") } else emptyList()
+        }
+        override fun sirve(c: ImagenCandidata) = true
+    }
+    private val aqui = kotlinx.coroutines.Dispatchers.Unconfined
+    private fun edicion(p: ProveedorArte, enLinea: Boolean = true) = EdicionAgregar({ "" }, enLinea, p, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + aqui), aqui)
+
+    @Test fun lasImagenesDeCadaJuegoSeBuscanSolasPorSuNombre() {
+        val t = Tiendas(); val e = edicion(t)
+        e.agregarEjecutable(java.nio.file.Paths.get("/juegos/Hades II/Hades2.exe")); e.verImagenes()
+        assertEquals(listOf("Hades II"), t.nombres)
+        assertEquals(10, e.arte().opciones.size)
+        assertEquals("Hades II:Portada0", e.arte().opciones.single { it.enUso }.id, "si no eliges, la primera")
+        e.elegirImagen("Hades II:Portada3"); assertEquals("Hades II:Portada3", e.arte().opciones.single { it.enUso }.id)
+        e.otrasImagenes(); assertTrue(e.arte().opciones.any { it.id == "Hades II:Portada12" })
+        e.ui.moverTipo(1); e.verImagenes(); assertTrue(e.arte().opciones.all { "Fondo" in it.id })
+        // otro juego tiene las suyas; al volver al primero sigue lo elegido
+        e.agregarEjecutable(java.nio.file.Paths.get("/juegos/Celeste/Celeste.exe")); e.ui.tipo = TipoImagen.Portada; e.verImagenes()
+        assertEquals("Celeste:Portada0", e.arte().opciones.first().id)
+        assertEquals(mapOf(TipoImagen.Portada to "Hades II:Portada3", TipoImagen.Fondo to "Hades II:Fondo0"), e.imagenesDe(e.programas[0].ruta).mapValues { it.value.id })
+        // A en otro lo muestra; en el mismo, lo desmarca
+        e.elegirPrograma(0); assertEquals(0, e.ui.actual); assertTrue(e.programas[0].marcado); e.elegirPrograma(0); assertEquals(listOf("Celeste"), e.marcados.map { it.nombre })
+        e.cerrar()
+    }
+
+    @Test fun conOtroNombreSeBuscaOtraVezYLoTuyoSeQueda() {
+        val t = Tiendas(); val e = edicion(t)
+        e.agregarEjecutable(java.nio.file.Paths.get("/juegos/Hades/hades.exe")); e.verImagenes(); e.elegirImagen("Hades:Portada2")
+        val img = Files.createTempFile("logo", ".png").also { javax.imageio.ImageIO.write(BufferedImage(300, 450, BufferedImage.TYPE_INT_RGB), "png", it.toFile()) }
+        e.ui.tipo = TipoImagen.Logo; e.subir(img)
+        assertEquals("Tu archivo", e.arte().opciones.first().fuente); assertTrue(e.arte().opciones.first().enUso)
+        e.ui.tipo = TipoImagen.Portada
+        for (n in listOf("C", "Ce", "Celeste")) e.cambiarNombre(n)
+        Thread.sleep(EdicionAgregar.EsperaNombreMs + 400)
+        assertEquals("Celeste", t.nombres.last()); assertTrue("Ce" !in t.nombres, "se espera a que termines de escribir")
+        assertEquals("Celeste:Portada0", e.arte().opciones.single { it.enUso }.id, "la de Hades ya no se usa")
+        assertEquals("Celeste", e.programas.single().nombre)
+        assertTrue(e.imagenesDe(e.programas.single().ruta)[TipoImagen.Logo]!!.local)
+        e.cambiarNombre("Nada"); Thread.sleep(EdicionAgregar.EsperaNombreMs + 400)
+        assertTrue(e.arte().opciones.isEmpty()); assertTrue("No se encontraron portadas" in e.arte().mensaje!!)
+        e.cambiarNombre(""); Thread.sleep(EdicionAgregar.EsperaNombreMs + 400); assertTrue("Escribe el nombre" in e.arte().mensaje!!)
+        e.cerrar()
+    }
+
+    @Test fun sinInternetLoDiceYSePuedeUsarUnaTuya() {
+        val e = edicion(Tiendas(), enLinea = false)
+        e.agregarEjecutable(java.nio.file.Paths.get("/juegos/Hades/hades.exe")); e.verImagenes()
+        assertEquals(SelectorArte.SinRed, e.arte().mensaje); assertTrue(e.imagenesDe(e.programas.single().ruta).isEmpty())
+        e.cerrar()
+    }
+
+    @Test fun elExploradorSoloMuestraLoQueSirve() {
+        val dir = Files.createTempDirectory("aio-explorar"); exe(dir.resolve("juego.exe"), 3_000_000); exe(dir.resolve("leeme.txt")); exe(dir.resolve("sub/x.exe")); exe(dir.resolve("foto.png"))
+        assertEquals(listOf("sub", "juego.exe"), EstadoExplorador.leer(dir.toFile(), QueElegir.Ejecutable).map { it.nombre })
+        assertEquals(listOf("sub"), EstadoExplorador.leer(dir.toFile(), QueElegir.Carpeta).map { it.nombre })
+        assertEquals(listOf("sub", "foto.png"), EstadoExplorador.leer(dir.toFile(), QueElegir.Imagen).map { it.nombre })
+        assertTrue(EstadoExplorador.leer(null, QueElegir.Ejecutable).isNotEmpty())
     }
 
     @Test fun recorteInteligente() {

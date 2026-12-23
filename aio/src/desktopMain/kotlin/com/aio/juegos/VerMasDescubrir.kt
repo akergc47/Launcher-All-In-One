@@ -63,7 +63,6 @@ import java.time.LocalDate
  * que cuesta el juego enfocado en las tiendas oficiales. X lleva el enfoque a esa comparación.
  */
 
-internal const val FilaGeneros = "generos"
 internal const val FilaBarra = "barra"
 internal const val FilaTarjetas = "tarjetas"
 internal const val FilaTiendas = "tiendas"
@@ -76,6 +75,7 @@ internal class AccionesVerMas(
     val alTienda: (PrecioEnTienda) -> Unit = {},
     val alVolver: () -> Unit = {},
     val alCambiarPestana: (Int) -> Unit = {},
+    val alIrAPestana: (PestanaJuegos) -> Unit = {},
     val alSoltarTexto: () -> Unit = {},
     val alPedirDatos: (List<String>) -> Unit = {},
 )
@@ -93,16 +93,17 @@ internal fun VerMasDescubrir(
     fuentesDisponibles: List<String> = emptyList(),
     mapaPanel: MapaEnfoque? = null,
     hoy: LocalDate = LocalDate.now(),
+    conAgregar: Boolean = false,
 ) {
     val foco = estado.focoVerMas
     val lado = estado.focoComparar
     val tarjetas = estado.paginados(todas)
-    val generos = remember { listOf<GeneroJuego?>(null) + GeneroJuego.entries }
+    val pestanas = PestanaJuegos.visibles(conAgregar)
     val pedirCampo = remember { FocusRequester() }
     PonerFilas(
         foco, listOf(
-            FilaFoco(FilaGeneros, generos.size, entrada = generos.indexOf(estado.generos.singleOrNull()).coerceAtLeast(0), siempreEntrada = true),
-            FilaFoco(FilaBarra, 5), FilaFoco(FilaTarjetas, tarjetas.size, columnas = ColumnasVerMas),
+            FilaFoco(FilaPestanasJuegos, pestanas.size, entrada = pestanas.indexOf(PestanaJuegos.Descubrir), siempreEntrada = true),
+            FilaFoco(FilaBarra, 6), FilaFoco(FilaTarjetas, tarjetas.size, columnas = ColumnasVerMas),
         ), inicial = FilaTarjetas,
     )
     val i = foco.indice(FilaTarjetas)
@@ -127,10 +128,11 @@ internal fun VerMasDescubrir(
     fun abrirMenu(m: MenuVerMas) { estado.panelFiltros = false; estado.menu = if (estado.menu == m) null else m }
     fun elegir(fila: String, n: Int) {
         when (fila) {
-            FilaGeneros -> estado.generos = setOfNotNull(generos[n])
+            FilaPestanasJuegos -> pestanas.getOrNull(n)?.let { if (it == PestanaJuegos.Descubrir) foco.mover(Boton.Abajo) else acciones.alIrAPestana(it) }
             FilaBarra -> when (n) {
                 0 -> runCatching { pedirCampo.requestFocus() }
                 1 -> abrirMenu(MenuVerMas.Fuente); 2 -> abrirMenu(MenuVerMas.Tamano); 3 -> abrirMenu(MenuVerMas.Orden)
+                5 -> estado.moverGenero(1)
                 else -> { estado.menu = null; estado.panelFiltros = true }
             }
             FilaTarjetas -> tarjetas.getOrNull(n)?.let(acciones.alVer)
@@ -173,17 +175,11 @@ internal fun VerMasDescubrir(
 
     Box(Modifier.fillMaxSize().background(FondoDescubrir)) {
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().height(112.tv).padding(horizontal = 64.tv), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(28.tv)) {
-                Texto("Descubrir", titulo(44.tvsp), sinCorte = true)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.tv)) {
-                    generos.forEachIndexed { n, g ->
-                        PastillaCategoria(
-                            g?.titulo ?: "Todo", if (g == null) estado.generos.isEmpty() else estado.generos == setOf(g), !estado.comparando && foco.esta(FilaGeneros, n),
-                            Modifier.controlRaton(foco, FilaGeneros, n) { estado.comparando = false; elegir(FilaGeneros, n) },
-                        )
-                    }
-                }
-            }
+            BarraPestanasJuegos(
+                PestanaJuegos.Descubrir, alElegir = { if (it != PestanaJuegos.Descubrir) acciones.alIrAPestana(it) }, conAgregar = conAgregar,
+                enfocada = if (foco.fila == FilaPestanasJuegos && !estado.comparando) foco.indice(FilaPestanasJuegos) else -1,
+            )
+            Spacer(Modifier.height(10.tv))
             Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 64.tv), horizontalArrangement = Arrangement.spacedBy(32.tv)) {
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     BarraBuscar(estado, foco, pedirCampo, ::elegir)
@@ -209,7 +205,7 @@ internal fun VerMasDescubrir(
             BarraBotones(
                 when {
                     estado.comparando -> listOf(PistaMoverse, Pista("A", if (lado.fila == FilaVerJuego) "Ver juego" else "Abrir la tienda"), Pista("B", "Volver a los juegos"))
-                    else -> listOf(PistaMoverse, Pista("A", if (enTarjeta) "Ver juego" else "Elegir"), Pista("X", "Comparar"), Pista("Y", "Buscar"), Pista("LB · RB", "Categoría"), Pista("B", "Atrás"))
+                    else -> listOf(PistaMoverse, Pista("A", if (enTarjeta) "Ver juego" else "Elegir"), Pista("X", "Comparar"), Pista("Y", "Buscar"), Pista("LB · RB", "Categoría"), Pista("LT · RT", "Pestañas"), Pista("B", "Atrás"))
                 },
                 alto = AltoBarraDescubrir, linea = true, separacion = 40.tv, relleno = PaddingValues(horizontal = 64.tv),
             )
@@ -252,6 +248,10 @@ private fun BarraBuscar(estado: EstadoDescubrir, foco: com.aio.cine.EnfoqueFilas
         chips.forEachIndexed { n, t ->
             EtiquetaDato(t, Modifier.controlRaton(foco, FilaBarra, n + 1) { estado.comparando = false; alElegir(FilaBarra, n + 1) }.anilloFoco(aca && foco.esta(FilaBarra, n + 1), 8.tv, separacion = 2.tv))
         }
+        SelectorConBotones(
+            when (estado.generos.size) { 0 -> "Todo"; 1 -> estado.generos.first().titulo; else -> "${estado.generos.size} categorías" }, aca && foco.esta(FilaBarra, 5),
+            Modifier.controlRaton(foco, FilaBarra, 5) { estado.comparando = false; alElegir(FilaBarra, 5) },
+        ) { estado.moverGenero(it); SonidosNavegacion.mover() }
     }
 }
 
