@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.aio.cine.reproductor.ObjetivoFuente
 import com.aio.entrada.Boton
 import com.aio.entrada.TipoEvento
 import com.aio.shell.Pista
@@ -53,8 +54,12 @@ import java.util.Locale
 /** Las filas de la ficha en el enfoque. */
 internal object FilasFicha {
     const val Acciones = "acciones"
+    /** «4K Latino» y «1080p Latino», debajo de los botones. */
+    const val Rapidos = "rapidos"
     const val Temporadas = "temporadas"
     const val Episodios = "episodios"
+    /** Los mismos dos, para el episodio en el que estás. */
+    const val RapidosEpisodio = "rapidosEpisodio"
     const val Guia = "guia"
     /** «Creador y elenco | Tráiler». */
     const val Encabezados = "encabezados"
@@ -142,9 +147,11 @@ private fun CuerpoFicha(c: ContextoCine, p: PantallaCine.Ficha, f: FichaCine, fo
     val tipoCal = if (t.esSerie) "series" else "movie"
     val enCalendario = c.calendario.sigue(tipoCal, t.id)
     var menu by remember { mutableStateOf<OpcionesMenu?>(null) }
-    fun reproducir(ep: EpisodioCine?, desdeMs: Long? = null, elegir: Boolean = false, deCero: Boolean = false) =
-        c.reproducir(PedidoReproduccion(t, ep, desdeMs, desdeElPrincipio = deCero, elegirFuente = elegir))
-    fun verEpisodio(ep: EpisodioCine) = reproducir(ep, f.reanudar?.takeIf { it.videoId == ep.videoId }?.posicionMs?.takeIf { it > 0 })
+    // las dos calidades y el idioma de Configuración › Cine
+    val objetivos = c.motor.eleccion.objetivos
+    fun reproducir(ep: EpisodioCine?, desdeMs: Long? = null, elegir: Boolean = false, deCero: Boolean = false, objetivo: ObjetivoFuente? = null) =
+        c.reproducir(PedidoReproduccion(t, ep, desdeMs, desdeElPrincipio = deCero, elegirFuente = elegir, objetivo = objetivo))
+    fun verEpisodio(ep: EpisodioCine, objetivo: ObjetivoFuente? = null) = reproducir(ep, f.reanudar?.takeIf { it.videoId == ep.videoId }?.posicionMs?.takeIf { it > 0 }, objetivo = objetivo)
     val acciones = remember(f, enCalendario) {
         listOfNotNull(
             AccionFicha("ver", siguiente.texto, rellenar(AioIconos.Reproducir)) { reproducir(siguiente.episodio, siguiente.desdeMs) },
@@ -159,8 +166,10 @@ private fun CuerpoFicha(c: ContextoCine, p: PantallaCine.Ficha, f: FichaCine, fo
     val entradaEpisodio = remember(episodios) { episodios.indexOfFirst { it.videoId == siguiente.episodio?.videoId }.coerceAtLeast(0) }
     val filas = listOf(
         FilaFoco(FilasFicha.Acciones, acciones.size),
+        FilaFoco(FilasFicha.Rapidos, objetivos.size),
         FilaFoco(FilasFicha.Temporadas, if (f.temporadas.size > 1) f.temporadas.size else 0, entrada = f.temporadas.indexOf(temporada).coerceAtLeast(0), siempreEntrada = true),
         FilaFoco(FilasFicha.Episodios, episodios.size, entrada = entradaEpisodio),
+        FilaFoco(FilasFicha.RapidosEpisodio, if (episodios.isEmpty()) 0 else objetivos.size),
         FilaFoco(FilasFicha.Guia, guia.size),
         FilaFoco(FilasFicha.Encabezados, if (conTrailers) 2 else 0),
         FilaFoco(FilasFicha.Reparto, if (enTrailers) 0 else f.reparto.size),
@@ -187,6 +196,8 @@ private fun CuerpoFicha(c: ContextoCine, p: PantallaCine.Ficha, f: FichaCine, fo
     fun elegir(fila: String, i: Int) {
         when (fila) {
             FilasFicha.Acciones -> acciones.getOrNull(i)?.hacer?.invoke()
+            FilasFicha.Rapidos -> objetivos.getOrNull(i)?.let { reproducir(siguiente.episodio, siguiente.desdeMs, objetivo = it) }
+            FilasFicha.RapidosEpisodio -> objetivos.getOrNull(i)?.let { o -> episodios.getOrNull(foco.indice(FilasFicha.Episodios))?.let { verEpisodio(it, o) } }
             FilasFicha.Temporadas -> if (f.temporadas.getOrNull(i) == temporada) foco.mover(Boton.Abajo) else ponerTemporada(i)
             FilasFicha.Episodios -> episodios.getOrNull(i)?.let(::verEpisodio)
             FilasFicha.Encabezados -> foco.mover(Boton.Abajo)
@@ -201,14 +212,14 @@ private fun CuerpoFicha(c: ContextoCine, p: PantallaCine.Ficha, f: FichaCine, fo
     fun opciones(): OpcionesMenu? {
         val i = foco.indice(foco.fila ?: return null)
         return when (foco.fila) {
-            FilasFicha.Acciones -> OpcionesMenu(
+            FilasFicha.Acciones, FilasFicha.Rapidos -> OpcionesMenu(
                 t.nombre,
                 listOfNotNull(
                     OpcionMenu("Elegir la fuente", AioIconos.Lista) { reproducir(siguiente.episodio, siguiente.desdeMs, elegir = true) },
                     if (siguiente.desdeMs != null) OpcionMenu("Ver desde el principio", AioIconos.Reiniciar) { reproducir(siguiente.episodio, deCero = true) } else null,
                 ) + f.trailers.take(4).map { tr -> OpcionMenu(tr.nombre, IconosCine.Trailer) { c.motor.reproducirTrailer(tr) } },
             )
-            FilasFicha.Episodios -> episodios.getOrNull(i)?.let { menuDeEpisodio(c, t, it, f, episodios, ::reproducir) }
+            FilasFicha.Episodios, FilasFicha.RapidosEpisodio -> episodios.getOrNull(foco.indice(FilasFicha.Episodios))?.let { ep -> menuDeEpisodio(c, t, ep, f, episodios, objetivos, { verEpisodio(ep, it) }) { e, ms, elegir, cero -> reproducir(e, ms, elegir, cero) } }
             FilasFicha.Mas -> f.masComoEsto.getOrNull(i)?.let { menuDeTitulo(c, it) }
             FilasFicha.Saga -> f.deLaSaga.getOrNull(i)?.let { menuDeTitulo(c, it) }
             else -> null
@@ -221,22 +232,22 @@ private fun CuerpoFicha(c: ContextoCine, p: PantallaCine.Ficha, f: FichaCine, fo
             Boton.Y -> f.trailers.firstOrNull()?.let { c.motor.reproducirTrailer(it); true } ?: false
             Boton.LB, Boton.RB -> {
                 // con los episodios enfocados: la temporada de antes o la que sigue
-                if (foco.fila != FilasFicha.Episodios && foco.fila != FilasFicha.Temporadas) return@ManejarFilas false
+                if (foco.fila != FilasFicha.Episodios && foco.fila != FilasFicha.RapidosEpisodio && foco.fila != FilasFicha.Temporadas) return@ManejarFilas false
                 val n = f.temporadas.indexOf(temporada) + if (e.boton == Boton.LB) -1 else 1
                 if (n in f.temporadas.indices) { ponerTemporada(n); SonidosNavegacion.mover() }
                 true
             }
             // más abajo, B regresa a los botones; ahí, cierra la ficha
-            Boton.B -> if (foco.fila != FilasFicha.Acciones && p.episodio == null) { foco.enfocar(FilasFicha.Acciones, 0); true } else false
+            Boton.B -> if (foco.fila != FilasFicha.Acciones && foco.fila != FilasFicha.Rapidos && p.episodio == null) { foco.enfocar(FilasFicha.Acciones, 0); true } else false
             else -> false
         }
     }
     BoxWithConstraints(Modifier.fillMaxSize().ruedaCine { if (menu == null && foco.mover(it)) SonidosNavegacion.mover() }) {
         val altoPantalla = maxHeight
         val secciones = buildList {
-            add(SeccionPagina("arriba", 0.dp) { EncabezadoFicha(f, acciones, foco, altoPantalla) { i -> elegir(FilasFicha.Acciones, i) } })
+            add(SeccionPagina("arriba", 0.dp) { EncabezadoFicha(f, acciones, objetivos, foco, altoPantalla, ::elegir) })
             if (episodios.isNotEmpty()) add(SeccionPagina("episodios", 0.dp) {
-                SeccionEpisodios(f, temporada, episodios, foco, alTemporada = { elegir(FilasFicha.Temporadas, it) }, alEpisodio = { elegir(FilasFicha.Episodios, it) })
+                SeccionEpisodios(f, temporada, episodios, objetivos, foco, ::elegir)
             })
             if (guia.isNotEmpty()) add(SeccionPagina("guia", 34.tv) { SeccionGuia(guia, foco) })
             if (f.reparto.isNotEmpty() || f.trailers.isNotEmpty()) add(SeccionPagina("reparto", 40.tv) {
@@ -251,11 +262,11 @@ private fun CuerpoFicha(c: ContextoCine, p: PantallaCine.Ficha, f: FichaCine, fo
         PaginaSecciones(secciones, seccionDe(foco.fila), margen = 130.tv, alBajar = alBajar, seguir = !foco.porRaton)
         PistasCine(
             listOfNotNull(
-                Pista("A", when (foco.fila) { FilasFicha.Episodios -> "Reproducir"; FilasFicha.Temporadas -> "Ver esta temporada"; FilasFicha.Reparto, FilasFicha.Cadenas, FilasFicha.Productoras, FilasFicha.Mas, FilasFicha.Saga -> "Abrir"; else -> "Elegir" })
+                Pista("A", when (foco.fila) { FilasFicha.Episodios -> "Reproducir"; FilasFicha.Rapidos, FilasFicha.RapidosEpisodio -> "Reproducir ${objetivos.getOrNull(foco.indice(foco.fila!!))?.nombre.orEmpty()}"; FilasFicha.Temporadas -> "Ver esta temporada"; FilasFicha.Reparto, FilasFicha.Cadenas, FilasFicha.Productoras, FilasFicha.Mas, FilasFicha.Saga -> "Abrir"; else -> "Elegir" })
                     .takeIf { foco.fila != FilasFicha.Guia && foco.fila != FilasFicha.Comentarios },
-                Pista("X", "Más opciones").takeIf { foco.fila in setOf(FilasFicha.Acciones, FilasFicha.Episodios, FilasFicha.Mas, FilasFicha.Saga) },
+                Pista("X", "Más opciones").takeIf { foco.fila in setOf(FilasFicha.Acciones, FilasFicha.Rapidos, FilasFicha.Episodios, FilasFicha.RapidosEpisodio, FilasFicha.Mas, FilasFicha.Saga) },
                 Pista("Y", "Tráiler").takeIf { f.trailers.isNotEmpty() },
-                Pista("LB", "/ RB Temporada").takeIf { f.temporadas.size > 1 && (foco.fila == FilasFicha.Episodios || foco.fila == FilasFicha.Temporadas) },
+                Pista("LB", "/ RB Temporada").takeIf { f.temporadas.size > 1 && foco.fila in setOf(FilasFicha.Episodios, FilasFicha.RapidosEpisodio, FilasFicha.Temporadas) },
                 Pista("B", "Atrás"),
             ),
         )
@@ -265,21 +276,22 @@ private fun CuerpoFicha(c: ContextoCine, p: PantallaCine.Ficha, f: FichaCine, fo
 
 /** La sección donde está cada fila del enfoque (null: arriba del todo). */
 private fun seccionDe(fila: String?): String? = when (fila) {
-    null, FilasFicha.Acciones -> null
-    FilasFicha.Temporadas, FilasFicha.Episodios -> "episodios"
+    null, FilasFicha.Acciones, FilasFicha.Rapidos -> null
+    FilasFicha.Temporadas, FilasFicha.Episodios, FilasFicha.RapidosEpisodio -> "episodios"
     FilasFicha.Encabezados, FilasFicha.Reparto, FilasFicha.Trailers -> "reparto"
     else -> fila
 }
 
 /** «Más opciones» de un episodio: la fuente, y marcarlo como visto a él, hasta él o a toda la temporada. */
 private fun menuDeEpisodio(
-    c: ContextoCine, t: TituloCine, ep: EpisodioCine, f: FichaCine, temporada: List<EpisodioCine>, reproducir: (EpisodioCine?, Long?, Boolean, Boolean) -> Unit,
+    c: ContextoCine, t: TituloCine, ep: EpisodioCine, f: FichaCine, temporada: List<EpisodioCine>,
+    objetivos: List<ObjetivoFuente>, rapido: (ObjetivoFuente) -> Unit, reproducir: (EpisodioCine?, Long?, Boolean, Boolean) -> Unit,
 ): OpcionesMenu {
     val toda = temporada.all { it.visto }
     val hasta = f.episodios.filter { it.temporada > 0 && (it.temporada < ep.temporada || (it.temporada == ep.temporada && it.episodio <= ep.episodio)) }
     return OpcionesMenu(
         "${ep.episodio}. ${ep.titulo}",
-        listOf(
+        objetivos.map { o -> OpcionMenu("Reproducir ${o.nombre}", rellenar(AioIconos.Reproducir)) { rapido(o) } } + listOf(
             OpcionMenu("Elegir la fuente", AioIconos.Lista) { reproducir(ep, f.reanudar?.takeIf { it.videoId == ep.videoId }?.posicionMs, true, false) },
             OpcionMenu("Ver desde el principio", AioIconos.Reiniciar) { reproducir(ep, null, false, true) },
             OpcionMenu(if (ep.visto) "Marcar como no visto" else "Marcar como visto", if (ep.visto) IconosCine.SinVer else AioIconos.Ojo) { c.motor.alternarVisto(t, ep) },
@@ -292,7 +304,7 @@ private fun menuDeEpisodio(
 
 /** Lo de arriba: el logo, los botones, quién la hizo, la descripción y los datos; a la derecha, el póster. */
 @Composable
-private fun EncabezadoFicha(f: FichaCine, acciones: List<AccionFicha>, foco: EnfoqueFilas, alto: Dp, alElegir: (Int) -> Unit) {
+private fun EncabezadoFicha(f: FichaCine, acciones: List<AccionFicha>, objetivos: List<ObjetivoFuente>, foco: EnfoqueFilas, alto: Dp, alElegir: (String, Int) -> Unit) {
     val t = f.titulo
     Box(Modifier.fillMaxWidth().height(alto)) {
         Column(Modifier.align(Alignment.BottomStart).padding(start = MargenFicha, bottom = 76.tv).widthIn(max = 1060.tv), verticalArrangement = Arrangement.spacedBy(30.tv)) {
@@ -302,16 +314,30 @@ private fun EncabezadoFicha(f: FichaCine, acciones: List<AccionFicha>, foco: Enf
                 acciones.forEachIndexed { i, a ->
                     BotonFicha(
                         a.texto, a.icono, enFila && foco.indice(FilasFicha.Acciones) == i,
-                        Modifier.controlRaton(foco, FilasFicha.Acciones, i) { alElegir(i) }, principal = i == 0, siempreNombre = i == 0 && !enFila,
+                        Modifier.controlRaton(foco, FilasFicha.Acciones, i) { alElegir(FilasFicha.Acciones, i) }, principal = i == 0, siempreNombre = i == 0 && !enFila,
                     )
                 }
             }
+            BotonesRapidos(FilasFicha.Rapidos, objetivos, foco, alElegir)
             DatosFicha(f)
         }
         val poster = t.poster
         if (!poster.isNullOrBlank()) Box(
             Modifier.align(Alignment.BottomEnd).padding(end = 76.tv, bottom = 76.tv).size(460.tv, 690.tv).marcoCine(false, sombra = false).background(t.colorFondo),
         ) { ImagenPortadaEscalada(poster, 460.tv, 690.tv, Modifier.fillMaxSize()) }
+    }
+}
+
+/** «4K Latino» y «1080p Latino»: cada uno abre solo la mejor fuente en esa calidad y ese idioma. */
+@Composable
+private fun BotonesRapidos(fila: String, objetivos: List<ObjetivoFuente>, foco: EnfoqueFilas, alElegir: (String, Int) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(26.tv)) {
+        objetivos.forEachIndexed { i, o ->
+            BotonFicha(
+                o.nombre, rellenar(AioIconos.Reproducir), foco.esta(fila, i), Modifier.controlRaton(foco, fila, i) { alElegir(fila, i) },
+                principal = true, siempreNombre = true,
+            )
+        }
     }
 }
 
@@ -342,7 +368,7 @@ private fun TituloSeccion(t: String, modifier: Modifier = Modifier) =
 
 /** Cuántos episodios se han visto, las temporadas y los episodios de la elegida. */
 @Composable
-private fun SeccionEpisodios(f: FichaCine, temporada: Int?, episodios: List<EpisodioCine>, foco: EnfoqueFilas, alTemporada: (Int) -> Unit, alEpisodio: (Int) -> Unit) {
+private fun SeccionEpisodios(f: FichaCine, temporada: Int?, episodios: List<EpisodioCine>, objetivos: List<ObjetivoFuente>, foco: EnfoqueFilas, alElegir: (String, Int) -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         val contados = f.episodios.filter { it.temporada > 0 }
         if (contados.isNotEmpty()) Row(
@@ -362,7 +388,7 @@ private fun SeccionEpisodios(f: FichaCine, temporada: Int?, episodios: List<Epis
             // las pastillas miden lo que dice cada una; la fila solo se corre si no caben
             TiraPildoras(f.temporadas.map(::nombreTemporada), i) { k, t ->
                 val aqui = foco.fila == FilasFicha.Temporadas && i == k
-                PildoraTemporada(t, elegida = f.temporadas[k] == temporada, enfocada = aqui, Modifier.controlRaton(foco, FilasFicha.Temporadas, k) { alTemporada(k) })
+                PildoraTemporada(t, elegida = f.temporadas[k] == temporada, enfocada = aqui, Modifier.controlRaton(foco, FilasFicha.Temporadas, k) { alElegir(FilasFicha.Temporadas, k) })
             }
         } else Box(Modifier.padding(start = MargenFicha)) { PildoraTemporada(temporada?.let(::nombreTemporada) ?: "Episodios", elegida = true, enfocada = false, Modifier) }
         val enfocada = foco.fila == FilasFicha.Episodios
@@ -370,10 +396,16 @@ private fun SeccionEpisodios(f: FichaCine, temporada: Int?, episodios: List<Epis
         val anchos = remember(episodios.size) { List(episodios.size) { AnchoEpisodio } }
         TiraCine(
             anchos, indice, AltoEpisodio, Modifier.padding(top = 4.tv), separacion = 40.tv, margen = MargenFicha, aire = 28.tv,
-            alTocar = { i -> if (foco.esta(FilasFicha.Episodios, i)) alEpisodio(i) else { foco.enfocar(FilasFicha.Episodios, i); SonidosNavegacion.mover() } },
+            alTocar = { i -> if (foco.esta(FilasFicha.Episodios, i)) alElegir(FilasFicha.Episodios, i) else { foco.enfocar(FilasFicha.Episodios, i); SonidosNavegacion.mover() } },
             alPasar = { d -> foco.enfocar(FilasFicha.Episodios, (indice + d).coerceIn(0, episodios.lastIndex)); SonidosNavegacion.mover() },
             clave = { episodios[it].videoId },
         ) { i, _ -> TarjetaEpisodio(episodios[i], f.titulo, enfocada && i == indice) }
+        episodios.getOrNull(indice)?.let { ep ->
+            Row(Modifier.padding(start = MargenFicha, top = 12.tv), horizontalArrangement = Arrangement.spacedBy(30.tv), verticalAlignment = Alignment.CenterVertically) {
+                Texto("T${ep.temporada} E${ep.episodio}", letra(32, FontWeight.SemiBold, Color.White.copy(alpha = 0.8f)), sinCorte = true)
+                BotonesRapidos(FilasFicha.RapidosEpisodio, objetivos, foco, alElegir)
+            }
+        }
     }
 }
 

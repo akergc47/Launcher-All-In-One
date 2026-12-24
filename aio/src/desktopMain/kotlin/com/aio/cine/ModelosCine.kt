@@ -392,7 +392,15 @@ data class PedidoReproduccion(
     val desdeElPrincipio: Boolean = false,
     /** Mostrar siempre la lista de fuentes (sin reproducción automática ni último enlace). */
     val elegirFuente: Boolean = false,
+    /** Un botón «4K Latino»: abre sola la mejor en esa calidad y ese idioma, y nada más. */
+    val objetivo: com.aio.cine.reproductor.ObjetivoFuente? = null,
 )
+
+/** Lo que se ofrece cuando no hay lo que pedía el botón: [titulo] («1080p Latino») y cuántas fuentes. */
+data class AlternativaCine(val titulo: String, val detalle: String, val hacer: () -> Unit)
+
+/** No se abrió lo que pedía el botón («No hay 4K en Latino») y qué se puede hacer. «Elegir la fuente» la pone la pantalla. */
+data class SinCoincidenciaCine(val titulo: String, val detalle: String, val alternativas: List<AlternativaCine>)
 
 /** Un grupo de fuentes: un complemento, los plugins, un servidor, Usenet… */
 data class GrupoFuentesCine(val id: String, val nombre: String, val cantidad: Int, val cargando: Boolean = false, val error: String? = null)
@@ -453,4 +461,6 @@ data class VistaFuentesCine(
     val motivoSugerida: String? = null,
     /** Hay un reproductor externo (Y). Nuvio no lo tiene en Windows. */
     val externoDisponible: Boolean = false,
+    /** Se pidió una calidad y un idioma con un botón y no hay (se tapa la lista hasta elegir). */
+    val sinCoincidencia: SinCoincidenciaCine? = null,
 )

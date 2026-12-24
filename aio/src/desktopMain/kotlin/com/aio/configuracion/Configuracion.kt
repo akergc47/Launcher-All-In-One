@@ -5,9 +5,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -43,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -57,6 +60,10 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -159,7 +166,7 @@ fun PantallaAjustes(nav: NavegacionAjustes, modifier: Modifier = Modifier, solta
                     Ayuda(nav, Modifier.padding(top = 24.n).width(560.n))
                 }
             }
-            if (nav.paneles.isNotEmpty()) Panel(nav, soltarFoco)
+            if (nav.desplegable != null) Desplegable(nav) else if (nav.paneles.isNotEmpty()) Panel(nav, soltarFoco)
         }
         Barra(nav)
     }
@@ -175,7 +182,8 @@ private fun Barra(nav: NavegacionAjustes) = BarraBotones(
 internal fun pistasDe(nav: NavegacionAjustes, teclado: Boolean = false): List<Pista> {
     fun de(f: FilaCineAjuste?): List<Pista> = buildList {
         val cambia = when (f) {
-            is FilaOpciones, is FilaBarra -> true
+            is FilaOpciones -> !f.desplegable
+            is FilaBarra -> true
             is FilaInterruptor -> true
             else -> false
         }
@@ -326,9 +334,10 @@ private fun Lista(nav: NavegacionAjustes) {
                     val flota = levantada && nav.llevando?.mouse == true
                     // las que se hacen a un lado se deslizan; la que lleva el mouse lo sigue
                     val lugar = if (moviendo && !flota) Modifier.animateItem(fadeInSpec = null, placementSpec = tween(150), fadeOutSpec = null) else Modifier
+                    val ancla = if (enfocada && (e.fila as? FilaOpciones)?.desplegable == true) Modifier.onGloballyPositioned { nav.anclaDesplegable = it.boundsInWindow() } else Modifier
                     if (levantada) FilaLevantada(e, lugar, if (flota) arrastre else null, estado)
                     else FilaAjusteN(
-                        e.fila, enfocada, lugar, resaltada = nav.resaltado == e.clave,
+                        e.fila, enfocada, lugar.then(ancla), resaltada = nav.resaltado == e.clave,
                         alOpciones = { nav.enfocar(e.clave); nav.abrirPanel(e.fila.clave) },
                         alTocar = { nav.enfocar(e.clave); nav.elegir(e.fila) },
                         alCambiar = { d -> nav.enfocar(e.clave); nav.cambiarValor(e.fila, d) },
@@ -466,7 +475,7 @@ private fun ValorFila(f: FilaCineAjuste, alCambiar: (Int) -> Unit, alPoner: (Int
             if (f.valor.isNotEmpty()) Texto(f.valor, texto(17.ns, color = ColoresAjustes.Detalle), sinCorte = true)
             InterruptorN(f.encendido, f.parcial)
         }
-        is FilaOpciones -> Selector(f.opciones.getOrNull(f.elegida) ?: "—", alCambiar)
+        is FilaOpciones -> if (f.desplegable) ValorDesplegable(f.opciones.getOrNull(f.elegida) ?: "—") else Selector(f.opciones.getOrNull(f.elegida) ?: "—", alCambiar)
         is FilaBarra -> BarraN(f, alCambiar, alPoner)
         is FilaMarca -> {
             if (f.valor.isNotEmpty()) ValorTexto(f.valor)
@@ -495,6 +504,73 @@ private fun ValorTexto(t: String, tono: TonoFila = TonoFila.Normal, flecha: Bool
     Row(horizontalArrangement = Arrangement.spacedBy(14.n), verticalAlignment = Alignment.CenterVertically) {
         if (t.isNotEmpty()) Texto(t, texto(20.ns, FontWeight.SemiBold, color).copy(textAlign = TextAlign.End), Modifier.widthIn(max = 420.n), lineas = 1)
         if (flecha) Texto("›", texto(20.ns, FontWeight.SemiBold, ColoresAjustes.Valor.copy(alpha = 0.7f)), sinCorte = true)
+    }
+}
+
+/** La caja de un menú desplegable: el valor y su flecha hacia abajo. */
+@Composable
+private fun ValorDesplegable(valor: String) {
+    val forma = RoundedCornerShape(12.n)
+    Row(
+        Modifier.medida("caja", "desplegable").widthIn(min = 200.n, max = 420.n).clip(forma).background(ColoresAjustes.Caja).border(1.dp, ColoresAjustes.Riel, forma).padding(horizontal = 18.n, vertical = 10.n),
+        horizontalArrangement = Arrangement.spacedBy(14.n), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Texto(valor, texto(20.ns, FontWeight.SemiBold, ColoresAjustes.Valor), Modifier.weight(1f, fill = false).widthIn(min = 130.n), lineas = 1)
+        Texto("▾", texto(18.ns, FontWeight.Bold, ColoresAjustes.Detalle), sinCorte = true)
+    }
+}
+
+/**
+ * El menú de una fila desplegable: pegado a ella, del lado del valor, con seis o siete opciones a la vista (las demás, bajando).
+ * Si abajo no cabe se abre hacia arriba. Los botones son los de un panel; un clic afuera lo cierra.
+ */
+@Composable
+private fun Desplegable(nav: NavegacionAjustes) {
+    val panel = nav.paneles.last()
+    val grupos = nav.gruposDelPanel()
+    val opciones = grupos.flatMap { it.filas }.filterIsInstance<FilaMarca>()
+    val foco = nav.focoDelPanel(grupos)
+    val i = opciones.indexOfFirst { it.clave == foco?.clave }.coerceAtLeast(0)
+    var origen by remember { mutableStateOf(Offset.Zero) }
+    val d = LocalDensity.current
+    // solo se tapa lo necesario: lo de atrás se sigue viendo
+    BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { origen = it.positionInWindow() }.clic { nav.cerrarPanel() }) {
+        // con más de siete, la última se ve a medias: hay más abajo
+        val alto = (if (opciones.size <= 7) 56 * opciones.size + 16 else 56 * 6 + 36).n
+        val ancho = 440.n
+        val fila = nav.anclaDesplegable.translate(-origen)
+        val (abajo, arriba, derecha) = with(d) { Triple(fila.bottom.toDp() + 6.n, fila.top.toDp() - 6.n - alto, fila.right.toDp()) }
+        val y = (if (abajo + alto <= maxHeight - 12.n || arriba < 0.dp) abajo else arriba).coerceIn(0.dp, (maxHeight - alto).coerceAtLeast(0.dp))
+        val forma = RoundedCornerShape(18.n)
+        val estado = rememberLazyListState((i - 3).coerceAtLeast(0))
+        LaunchedEffect(i) {
+            val x = estado.layoutInfo.visibleItemsInfo.firstOrNull { it.index == i }
+            val info = estado.layoutInfo
+            when {
+                info.visibleItemsInfo.isEmpty() -> Unit
+                x == null -> estado.requestScrollToItem((i - 3).coerceAtLeast(0))
+                x.offset < 0 -> estado.scrollToItem(i)
+                x.offset + x.size > info.viewportEndOffset - info.afterContentPadding -> estado.scrollBy((x.offset + x.size - info.viewportEndOffset + info.afterContentPadding).toFloat())
+            }
+        }
+        LazyColumn(
+            state = estado, contentPadding = PaddingValues(8.n),
+            modifier = Modifier.offset(derecha - ancho - 12.n, y).size(ancho, alto).medida("caja", "menuDesplegable")
+                .shadow(24.n, forma).clip(forma).background(ColoresAjustes.Panel).border(1.5.dp, ColoresAjustes.Riel, forma).clic {},
+        ) {
+            itemsIndexed(opciones, key = { _, o -> o.clave }) { n, o ->
+                val enfocada = n == i
+                val f = RoundedCornerShape(12.n)
+                Row(
+                    Modifier.fillMaxWidth().height(56.n).clip(f).background(if (enfocada) ColoresAjustes.foco else Color.Transparent)
+                        .let { if (enfocada) it.border(1.5.dp, ColoresAjustes.acento, f) else it }.clic { panel.foco = o.clave; nav.elegir(o) }.padding(horizontal = 18.n),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.n),
+                ) {
+                    Texto(o.titulo, texto(20.ns, if (o.marcada) FontWeight.Bold else FontWeight.Normal, ColoresAjustes.Valor), Modifier.weight(1f), lineas = 1)
+                    if (o.marcada) AioIcono(AioIconos.Palomita, ColoresAjustes.acento, 22.n)
+                }
+            }
+        }
     }
 }
 

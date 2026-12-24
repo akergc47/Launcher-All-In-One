@@ -307,7 +307,7 @@ fun gruposDeVistaPrevia(s: ServiciosCine, idioma: String?): List<GrupoCineAjuste
                 FilaInterruptor("trailer:sonido", "Sonido de los tráileres", "Si está sonando tu música, va sin sonido. En la tarjeta, L3 (M en el teclado) lo quita o lo pone solo por esta vez", p.datos.sonidoTrailers, vista) { on -> p.cambiar { it.copy(sonidoTrailers = on) } },
                 FilaBarra("trailer:volumen", "Volumen de los tráileres", "Aparte del volumen de las películas", p.datos.volumenTrailers, 5, 100, 5, vista && p.datos.sonidoTrailers) { v -> p.cambiar { it.copy(volumenTrailers = v) } },
             ),
-            "$lengua El idioma es el de «Idioma de audio preferido». El tráiler dura hasta 40 segundos; si el título no tiene, se queda su imagen.",
+            "$lengua El idioma es el de «Idioma favorito». El tráiler dura hasta 40 segundos; si el título no tiene, se queda su imagen.",
         ),
         GrupoCineAjustes(
             "Avisos",

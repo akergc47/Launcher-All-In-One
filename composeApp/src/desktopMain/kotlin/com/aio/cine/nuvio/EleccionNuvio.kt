@@ -7,10 +7,13 @@ import com.aio.cine.reproductor.DatosFuente
 import com.aio.cine.reproductor.DatosReproductor
 import com.aio.cine.reproductor.EleccionCine
 import com.aio.cine.reproductor.FuenteAutomatica
+import com.aio.cine.reproductor.IdiomaOriginal
 import com.aio.cine.reproductor.IdiomasDeFabrica
+import com.aio.cine.reproductor.ObjetivoFuente
 import com.aio.cine.reproductor.PreferenciaFuente
 import com.aio.cine.reproductor.PreferenciasReproductor
-import com.aio.cine.reproductor.idiomasOfrecidos
+import com.aio.cine.reproductor.idiomasParaElegir
+import com.aio.sistema.PantallaHdr
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.player.AudioLanguageOption
 import com.nuvio.app.features.player.AvailableLanguageOptions
@@ -49,24 +52,32 @@ internal object EleccionNuvio {
         else -> codigo
     }
 
+    private fun ofrecidos(mios: List<String>, todos: Boolean) = idiomasParaElegir(Codigos, mios, todos)
+
     fun leer(p: PreferenciasReproductor): EleccionCine {
-        enEspera?.let { return it.copy(idiomas = idiomasOfrecidos(Codigos, it.mios, it.todosLosIdiomas, null)) }
+        enEspera?.let { return it.copy(idiomas = ofrecidos(it.mios, it.todosLosIdiomas)) }
         val d = p.datos
-        if (!ArranqueCine.listo.value) return EleccionCine(calidad = d.calidadFuente, todosLosIdiomas = d.todosLosIdiomas, idiomas = idiomasOfrecidos(Codigos, d.idiomas, d.todosLosIdiomas, null), mios = d.idiomas)
+        val base = EleccionCine(calidades = d.calidades, todosLosIdiomas = d.todosLosIdiomas, idiomas = ofrecidos(d.idiomas, d.todosLosIdiomas), mios = d.idiomas)
+        if (!ArranqueCine.listo.value) return base
         val a = PlayerSettingsRepository.uiState.value
-        val audio = idiomaDe(a.preferredAudioLanguage) ?: IdiomasDeFabrica.first()
-        return EleccionCine(
-            automatica = a.streamAutoPlayMode != StreamAutoPlayMode.MANUAL, calidad = d.calidadFuente, audio = audio,
+        val audio = favorito(a.preferredAudioLanguage)
+        return base.copy(
+            automatica = a.streamAutoPlayMode != StreamAutoPlayMode.MANUAL, audio = audio,
             conSubtitulos = a.preferredSubtitleLanguage != SubtitleLanguageOption.NONE,
-            subtitulos = idiomaDe(a.preferredSubtitleLanguage) ?: d.idiomaSubtitulos ?: audio,
-            todosLosIdiomas = d.todosLosIdiomas, idiomas = idiomasOfrecidos(Codigos, d.idiomas, d.todosLosIdiomas, null), mios = d.idiomas,
+            subtitulos = idiomaDe(a.preferredSubtitleLanguage) ?: d.idiomaSubtitulos ?: IdiomasDeFabrica.first(),
         )
+    }
+
+    /** El idioma favorito guardado en Nuvio como lo enseña AIO: un idioma o [IdiomaOriginal]. */
+    private fun favorito(codigo: String?): String = when (codigo) {
+        AudioLanguageOption.ORIGINAL, AudioLanguageOption.DEFAULT -> IdiomaOriginal
+        else -> idiomaDe(codigo) ?: IdiomasDeFabrica.first()
     }
 
     fun guardar(e: EleccionCine, p: PreferenciasReproductor) {
         // elegir un idioma que no era de los tuyos lo agrega
-        val mios = (e.mios + e.audio + e.subtitulos).distinct()
-        p.cambiar { it.copy(calidadFuente = e.calidad, idiomas = mios, todosLosIdiomas = e.todosLosIdiomas, idiomaSubtitulos = e.subtitulos) }
+        val mios = (e.mios + listOf(e.audio, e.subtitulos).filter { it in Codigos }).distinct()
+        p.cambiar { it.copy(calidades = e.calidades, idiomas = mios, todosLosIdiomas = e.todosLosIdiomas, idiomaSubtitulos = e.subtitulos) }
         if (ArranqueCine.listo.value) { enEspera = null; aplicar(e); return }
         val habia = enEspera != null
         enEspera = e.copy(mios = mios)
@@ -84,24 +95,47 @@ internal object EleccionNuvio {
         if (!e.automatica) r.setStreamAutoPlayMode(StreamAutoPlayMode.MANUAL)
         else if (modo == StreamAutoPlayMode.MANUAL) r.setStreamAutoPlayMode(StreamAutoPlayMode.BEST_MATCH)
         r.setPreferredAudioLanguage(e.audio)
+        val antes = r.uiState.value.preferredSubtitleLanguage
         r.setPreferredSubtitleLanguage(if (e.conSubtitulos) e.subtitulos else SubtitleLanguageOption.NONE)
+        // «siempre» es siempre: con los forzados encendidos, si el audio ya está en tu idioma no saldrían
+        if (e.conSubtitulos && antes == SubtitleLanguageOption.NONE) forzados(false)
     }
 
-    /** Enciende o apaga los subtítulos; al encenderlos vuelve el idioma de antes. */
-    fun ponerSubtitulos(si: Boolean, p: PreferenciasReproductor) {
-        val antes = PlayerSettingsRepository.uiState.value.preferredSubtitleLanguage
-        if (si) PlayerSettingsRepository.setPreferredSubtitleLanguage(p.datos.idiomaSubtitulos ?: idiomaDe(PlayerSettingsRepository.uiState.value.preferredAudioLanguage) ?: IdiomasDeFabrica.first())
-        else {
-            idiomaDe(antes)?.let { x -> p.cambiar { it.copy(idiomaSubtitulos = x) } }
-            PlayerSettingsRepository.setPreferredSubtitleLanguage(SubtitleLanguageOption.NONE)
-        }
+    private fun forzados(si: Boolean) {
+        val r = PlayerSettingsRepository
+        val estilo = r.uiState.value.subtitleStyle
+        if (estilo.useForcedSubtitles != si) r.setSubtitleStyle(estilo.copy(useForcedSubtitles = si))
     }
 
-    /** Quien nunca eligió cómo se escoge la fuente empieza con la automática. Se llama con el perfil ya puesto. */
+    /**
+     * Pone los valores de fábrica de AIO en lo que nunca se eligió (fuente automática, audio latino y subtítulos en español) y
+     * traduce lo que AIO ya no ofrece. Se llama en cada arranque, con el perfil ya puesto; lo que elegiste no se toca.
+     */
     fun deFabrica() {
-        PlayerSettingsRepository.ensureLoaded()
-        if (PlayerSettingsStorage.loadStreamAutoPlayMode() == null) PlayerSettingsRepository.setStreamAutoPlayMode(StreamAutoPlayMode.BEST_MATCH)
+        val r = PlayerSettingsRepository
+        r.ensureLoaded()
+        val g = PlayerSettingsStorage
+        if (g.loadStreamAutoPlayMode() == null) r.setStreamAutoPlayMode(StreamAutoPlayMode.BEST_MATCH)
+        if (g.loadPreferredAudioLanguage() == null) r.setPreferredAudioLanguage(IdiomasDeFabrica.first())
+        else if (r.uiState.value.preferredAudioLanguage == AudioLanguageOption.DEFAULT) r.setPreferredAudioLanguage(AudioLanguageOption.ORIGINAL)
+        eraForzados = r.uiState.value.preferredSubtitleLanguage == SubtitleLanguageOption.FORCED
+        if (g.loadPreferredSubtitleLanguage() == null) r.setPreferredSubtitleLanguage(IdiomasDeFabrica.first())
+        else if (eraForzados) { r.setPreferredSubtitleLanguage(SubtitleLanguageOption.NONE); forzados(true) }
     }
+
+    private var eraForzados = false
+
+    /**
+     * Una sola vez por instalación, con Nuvio listo: de fábrica Nuvio pone solo los subtítulos forzados cuando el audio ya está en
+     * tu idioma, que no es ni «siempre» ni «nunca». Después de esto, los forzados son los que tú enciendas.
+     */
+    fun ponerAlDia(p: PreferenciasReproductor) {
+        if (p.datos.alDia >= AlDia) return
+        if (!eraForzados) forzados(false)
+        p.cambiar { it.copy(alDia = AlDia) }
+    }
+
+    private const val AlDia = 20
 
     /** Los idiomas que el reproductor enseña en sus subtítulos. */
     fun idiomasDeSubtitulos(d: DatosReproductor): List<String> = buildList {
@@ -115,14 +149,22 @@ internal object EleccionNuvio {
 
     fun preferencia(d: DatosReproductor): PreferenciaFuente {
         val a = PlayerSettingsRepository.uiState.value
-        return PreferenciaFuente(d.calidadFuente, idiomaDe(a.preferredAudioLanguage), idiomaDe(a.preferredSubtitleLanguage))
+        return PreferenciaFuente(d.calidades[0], favorito(a.preferredAudioLanguage), idiomaDe(a.preferredSubtitleLanguage), segunda = d.calidades[1], hdr = PantallaHdr.activo)
+    }
+
+    /** Lo que se busca con un botón «4K Latino» ([objetivo]) o, sin él, con Reproducir. */
+    fun preferencia(d: DatosReproductor, objetivo: String?): PreferenciaFuente {
+        val normal = preferencia(d)
+        val o = ObjetivoFuente.de(objetivo) ?: return normal
+        return normal.copy(calidad = o.calidad, segunda = null, idioma = o.idioma)
     }
 
     /** Las que cumplen, de la mejor a la peor, para la reproducción automática de Nuvio. */
-    fun conectar(datos: () -> DatosReproductor) {
-        StreamBestMatch.matching = { l ->
+    fun conectar(datos: () -> DatosReproductor, preferencias: PreferenciasReproductor? = null) {
+        if (preferencias != null) alcance.launch { ArranqueCine.listo.first { it }; ponerAlDia(preferencias) }
+        StreamBestMatch.matching = { l, objetivo ->
             val original = MetaDetailsRepository.uiState.value.meta?.language
-            FuenteAutomatica.ordenar(l, preferencia(datos())) { it.datos(original) }.filter { it.second.cumple }.map { it.first }
+            FuenteAutomatica.ordenar(l, preferencia(datos(), objetivo)) { it.datos(original) }.filter { it.second.cumple }.map { it.first }
         }
     }
 }

@@ -88,6 +88,28 @@ internal fun aplicarCarpetaPrincipal(principal: Path, motores: MotoresJuegos, es
 }
 
 /**
+ * «Traer mis ajustes de otra PC»: deja listo [f] para la próxima vez que se abra AIO y dice qué pasó. Vale el respaldo (.zip) y
+ * la configuración exportada (.json), que se combina entera con lo que haya; si tiene contraseña se importa desde Configuración.
+ */
+internal fun traerAjustes(datos: java.io.File, f: java.io.File): String {
+    val listo = "Listo: tus ajustes se ponen la próxima vez que abras AIO."
+    if (!f.name.endsWith(".json", ignoreCase = true)) return when {
+        !Respaldo.esRespaldo(f) -> "Ese archivo no es un respaldo de AIO."
+        !Respaldo.programarImportacion(datos, f) -> "No se pudo preparar el respaldo."
+        else -> listo
+    }
+    return try {
+        if (f.length() > com.aio.datos.ConfiguracionAio.MaximoBytes) return "Ese archivo es demasiado grande para ser una configuración."
+        val p = com.aio.datos.ConfiguracionAio.leer(f.readText())
+        com.aio.datos.ConfiguracionPendiente.programar(datos, p, p.partes.keys, com.aio.datos.ModoImportar.Combinar)
+        "$listo Trae: ${p.partes.keys.joinToString(", ") { it.nombre.replaceFirstChar(Char::lowercase) }}."
+    } catch (e: com.aio.datos.ErrorConfig) {
+        if (e.motivo == com.aio.datos.ErrorConfig.Motivo.PideContrasena) "Ese archivo tiene contraseña: termina estos pasos e impórtalo en Configuración › Sistema › Respaldo y configuración."
+        else e.message ?: "No se pudo leer ese archivo."
+    } catch (e: Exception) { "No se pudo leer ese archivo. No se cambió nada." }
+}
+
+/**
  * El asistente de primer inicio (los 8 pasos; los de diseno/ilustraciones/PrimerInicio*.dc.html) con lo de verdad: cada
  * paso aplica lo que eliges al momento (carpeta, color y fondo, tiendas, música, control). Con B
  * se vuelve al paso de antes. «Entrar a AIO» deja guardado que ya se hizo; si se cierra AIO antes, vuelve a salir.
@@ -141,12 +163,7 @@ internal fun AsistenteVivo(
                 0 -> PrimerInicioBienvenida(
                     avisoRespaldo = avisoRespaldo,
                     alTraerAjustes = {
-                        val f = elegirArchivo("Respaldo de AIO", listOf("zip"))?.toFile()
-                        if (f != null) avisoRespaldo = when {
-                            !Respaldo.esRespaldo(f) -> "Ese archivo no es un respaldo de AIO."
-                            !Respaldo.programarImportacion(Rutas.datos, f) -> "No se pudo preparar el respaldo."
-                            else -> "Listo: tus ajustes se ponen la próxima vez que abras AIO."
-                        }
+                        elegirArchivo("Respaldo o configuración de AIO", listOf("zip", "json"))?.toFile()?.let { avisoRespaldo = traerAjustes(Rutas.datos, it) }
                     },
                     nav = NavegacionPaso(alAtras = null, alOmitir = { siguiente() }, alSiguiente = { siguiente() }),
                 )
@@ -210,8 +227,8 @@ internal fun AsistenteVivo(
                     )
                 }
                 5 -> if (cine != null) {
-                    // la primera vez se proponen los subtítulos encendidos; se guarda con cada cambio y con Siguiente
-                    var e by remember { mutableStateOf(cine.eleccion.let { x -> if (g.primerInicioHecho) x else x.copy(conSubtitulos = true) }) }
+                    // ya vienen con los valores de fábrica; se guarda con cada cambio y con Siguiente
+                    var e by remember { mutableStateOf(cine.eleccion) }
                     com.aio.asistente.PrimerInicioCine(
                         e, alCambiar = { n -> cine.elegir(n); e = n.copy(idiomas = cine.eleccion.idiomas, mios = cine.eleccion.mios) },
                         nav = nav(alSiguiente = { cine.elegir(e); siguiente() }),
@@ -259,7 +276,7 @@ internal fun AsistenteVivo(
                             add(FilaResumen("Juegos encontrados", if (visibles.isEmpty()) "Ninguno todavía" else "${visibles.size} en $tiendasConJuegos ${if (tiendasConJuegos == 1) "tienda" else "tiendas"}"))
                             add(FilaResumen("Portadas animadas", if (p.portadasAnimadas) "Activadas" else "Apagadas"))
                             if (musicaAjustes != null) add(FilaResumen("Música", "YouTube Music · ${musicaAjustes.carpetasPc.size} ${if (musicaAjustes.carpetasPc.size == 1) "carpeta" else "carpetas"} de tu PC"))
-                            cine?.eleccion?.let { c -> add(FilaResumen("Cine", (if (c.automatica) "Fuente automática ${c.calidad.nombre}" else "Eliges la fuente") + " · ${com.aio.cine.reproductor.nombreIdioma(c.audio)} · " + if (c.conSubtitulos) "con subtítulos" else "sin subtítulos")) }
+                            cine?.eleccion?.let { c -> add(FilaResumen("Cine", c.objetivos.joinToString(" y ") { it.nombre } + " · " + if (c.conSubtitulos) "con subtítulos" else "sin subtítulos")) }
                             add(FilaResumen("Control", if (despachador?.hayControl == true) (if (probado) "Conectado · probado" else "Conectado") else "Sin control conectado"))
                         },
                         trabajando = if (b.buscando) (b.estadoBusqueda ?: "Buscando tus juegos…") + " Puedes entrar: sigue en segundo plano." else null,

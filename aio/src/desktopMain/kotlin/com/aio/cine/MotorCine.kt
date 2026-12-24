@@ -256,6 +256,9 @@ interface NavegacionCine {
     /** Cambia la pantalla de ahora por el reproductor (reproducción automática). */
     fun reemplazarPorReproductor(clave: Long)
 
+    /** Cambia la pantalla de Fuentes de ahora por otra (la misma película, buscando otra calidad u otro idioma). */
+    fun reemplazarPorFuentes(clave: Long) = Unit
+
     /** Atrás (cierra Fuentes o el reproductor). */
     fun volver()
 

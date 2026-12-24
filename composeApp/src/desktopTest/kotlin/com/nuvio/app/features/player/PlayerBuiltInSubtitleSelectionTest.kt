@@ -78,6 +78,33 @@ class PlayerBuiltInSubtitleSelectionTest {
         assertEquals(listOf(frenchAddon.url), controller.subtitleUrls)
     }
 
+    /** AIO: «Reproducir siempre con subtítulos» en «Latino / Español». */
+    @Test
+    fun latinAmericanSubtitlesFallBackToGenericSpanishOnlyWithAio() {
+        fun choose(vararg languages: String, aio: Boolean = true, preferred: String = "es-419"): PlayerScreenRuntime {
+            OwnSubtitleLanguages.languages = if (aio) listOf("es-419") else null
+            return runtime(RecordingController()).apply {
+                playerSettingsUiState = PlayerSettingsUiState(
+                    preferredSubtitleLanguage = preferred,
+                    subtitleStyle = SubtitleStyleState.DEFAULT.copy(useForcedSubtitles = false),
+                )
+                addonSubtitles = languages.map(::addonSubtitle)
+                playbackSnapshot = PlayerPlaybackSnapshot(isLoading = false)
+                hasScannedTextTracksOnce = true
+                trackPreferenceRestoreApplied = true
+                refreshTracks()
+            }
+        }
+        try {
+            assertEquals("es-419", choose("en", "spa", "es-419").selectedAddonSubtitle?.language)
+            assertEquals("spa", choose("en", "spa").selectedAddonSubtitle?.language)
+            assertEquals(null, choose("en", "fr").selectedAddonSubtitle, "no se inventa otro idioma")
+            assertEquals(null, choose("spa", preferred = SubtitleLanguageOption.NONE).selectedAddonSubtitle, "apagados no se ponen solos")
+        } finally {
+            OwnSubtitleLanguages.languages = null
+        }
+    }
+
     private fun addonSubtitle(language: String) = AddonSubtitle(
         id = "addon-$language",
         url = "https://example.com/episode-1-$language.srt",

@@ -643,7 +643,7 @@ class MotorCineNuvio : MotorCine {
 
     override fun conectar(servicios: ServiciosCine) {
         this.servicios = servicios
-        EleccionNuvio.conectar { this.servicios.preferenciasReproductor.datos }
+        EleccionNuvio.conectar({ this.servicios.preferenciasReproductor.datos }, servicios.preferenciasReproductor)
     }
 
     // ───────────── Configuración › Cine ─────────────

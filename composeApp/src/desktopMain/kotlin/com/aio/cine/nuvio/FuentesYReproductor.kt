@@ -19,7 +19,13 @@ import com.aio.cine.OrdenReproductor
 import com.aio.cine.PantallaCine
 import com.aio.cine.PedidoReproduccion
 import com.aio.cine.VistaFuentesCine
+import com.aio.cine.AlternativaCine
+import com.aio.cine.SinCoincidenciaCine
+import com.aio.cine.reproductor.DatosFuente
 import com.aio.cine.reproductor.FuenteAutomatica
+import com.aio.cine.reproductor.ObjetivoFuente
+import com.aio.cine.reproductor.PreferenciaFuente
+import com.aio.cine.reproductor.nombreCorto
 import com.aio.reproduccion.LosslessCine
 import com.aio.reproduccion.LosslessScaling
 import com.nuvio.app.AioFuentes
@@ -81,6 +87,7 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
                 resumePositionMs = p.reanudarMs?.takeIf { it > 0 },
                 manualSelection = p.elegirFuente,
                 startFromBeginning = p.desdeElPrincipio,
+                bestMatchTarget = p.objetivo?.texto,
             ),
         )
     }
@@ -88,6 +95,7 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
     fun reproducirDescarga(id: String): Long? {
         val item = DownloadsRepository.uiState.value.items.firstOrNull { it.id == id } ?: return null
         val url = DownloadsRepository.playableLocalFileUri(item) ?: return null
+        com.nuvio.app.features.streams.StreamBestMatch.sessionTarget = null
         val guardado = item.videoId.takeIf { it.isNotBlank() }?.let(WatchProgressRepository::progressForVideo)?.takeIf { it.isResumable }
         return PlayerLaunchStore.put(
             PlayerLaunch(
@@ -188,20 +196,20 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
                 openExternalStreamUrl = { motor.servicios.abrirEnlace(it); true },
                 onLandscapeLoadingChanged = {},
                 aioContenido = { f ->
-                    CompositionLocalProvider(LocalDensity provides densidadAio) { ListaFuentes(f, contenido) }
+                    CompositionLocalProvider(LocalDensity provides densidadAio) { ListaFuentes(f, nav, contenido) }
                 },
             )
         }
     }
 
     @Composable
-    private fun ListaFuentes(f: AioFuentes, contenido: @Composable (VistaFuentesCine, AccionesFuentesCine) -> Unit) {
+    private fun ListaFuentes(f: AioFuentes, nav: NavegacionCine, contenido: @Composable (VistaFuentesCine, AccionesFuentesCine) -> Unit) {
         val l = f.launch
         if (f.videoResuelto) {
-            LaunchedEffect(l.type, f.videoId, l.seasonNumber, l.episodeNumber, l.manualSelection) {
+            LaunchedEffect(l.type, f.videoId, l.seasonNumber, l.episodeNumber, l.manualSelection, l.bestMatchTarget) {
                 StreamsRepository.load(
                     type = l.type, videoId = f.videoId, parentMetaId = l.parentMetaId ?: f.videoId,
-                    season = l.seasonNumber, episode = l.episodeNumber, manualSelection = l.manualSelection,
+                    season = l.seasonNumber, episode = l.episodeNumber, manualSelection = l.manualSelection, bestMatchTarget = l.bestMatchTarget,
                 )
             }
         }
@@ -215,14 +223,21 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
         val meta = MetaDetailsRepository.uiState.value.meta?.takeIf { it.id == (l.parentMetaId ?: f.videoId) }
         // la fuente automática: mientras busca lo dice y, si ninguna cumple, la mejor va primero con el porqué
         val ajustes by PlayerSettingsRepository.uiState.collectAsState()
-        val automatica = ajustes.streamAutoPlayMode == com.nuvio.app.features.streams.StreamAutoPlayMode.BEST_MATCH && !l.manualSelection
+        val objetivo = ObjetivoFuente.de(l.bestMatchTarget)
+        val automatica = objetivo != null || ajustes.streamAutoPlayMode == com.nuvio.app.features.streams.StreamAutoPlayMode.BEST_MATCH && !l.manualSelection
         val datosReproductor = motor.servicios.preferenciasReproductor.datos
-        val sugerida = remember(streams, automatica, ui.isDirectAutoPlayFlow, datosReproductor.calidadFuente, ajustes.preferredAudioLanguage, ajustes.preferredSubtitleLanguage, meta) {
+        val sugerida = remember(streams, automatica, ui.isDirectAutoPlayFlow, datosReproductor.calidades, ajustes.preferredAudioLanguage, ajustes.preferredSubtitleLanguage, meta) {
             if (!automatica || ui.isDirectAutoPlayFlow || streams.isEmpty() || ui.groups.all { it.addonId == "embedded" }) null
             else {
-                val p = EleccionNuvio.preferencia(datosReproductor)
+                val p = EleccionNuvio.preferencia(datosReproductor, l.bestMatchTarget)
                 val d = streams.map { it.datos(meta?.language) }
                 FuenteAutomatica.ordenar(streams.indices.toList(), p) { d[it] }.first().first.let { i -> i to FuenteAutomatica.motivo(d[i], p) }
+            }
+        }
+        val sinCoincidencia = remember(ui.groups, ui.isDirectAutoPlayFlow, objetivo, meta) {
+            if (objetivo == null || ui.isDirectAutoPlayFlow || ui.autoPlayStream != null) null
+            else sinCoincidencia(objetivo, ui.groups.flatMap { it.streams }.map { it.datos(meta?.language) }, com.aio.sistema.PantallaHdr.activo) { o ->
+                nav.reemplazarPorFuentes(StreamLaunchStore.put(l.copy(bestMatchTarget = o.texto)))
             }
         }
         val vista = VistaFuentesCine(
@@ -252,7 +267,8 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
             motivoSugerida = sugerida?.second,
             preparando = f.preparando,
             mensajePreparando = f.mensajePreparando
-                ?: if (automatica && ui.isDirectAutoPlayFlow && ui.autoPlayStream == null) "Buscando la mejor fuente…" else null,
+                ?: if (!automatica || ui.autoPlayStream != null) null else if (objetivo != null) "Buscando ${objetivo.nombre}…" else if (ui.isDirectAutoPlayFlow) "Buscando la mejor fuente…" else null,
+            sinCoincidencia = sinCoincidencia,
             mensaje = ui.emptyStateReason?.let { motivoFuentes(it) },
             anio = meta?.releaseInfo?.take(4)?.takeIf { a -> a.length == 4 && a.all(Char::isDigit) },
             duracion = meta?.let { m -> m.videos.firstOrNull { it.id == f.videoId }?.runtime?.let { min -> tiempoTexto(min * 60_000L) } ?: m.runtime },
@@ -269,7 +285,7 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
             },
             alFiltrar = { StreamsRepository.selectFilter(it) },
             alRecargar = {
-                StreamsRepository.reload(l.type, f.videoId, l.parentMetaId ?: f.videoId, l.seasonNumber, l.episodeNumber, l.manualSelection)
+                StreamsRepository.reload(l.type, f.videoId, l.parentMetaId ?: f.videoId, l.seasonNumber, l.episodeNumber, l.manualSelection, l.bestMatchTarget)
             },
             alVolver = f.onBack,
         )
@@ -369,6 +385,24 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
         }
         return ReproductorAio.conectado
     }
+}
+
+/**
+ * No se abrió nada con el botón [pedido]: qué se dice y qué se ofrece. Nunca se reproduce otra cosa sin preguntar. null: no hay ni
+ * una fuente (eso lo dice la lista vacía).
+ */
+internal fun sinCoincidencia(pedido: ObjetivoFuente, fuentes: List<DatosFuente>, hdr: Boolean, buscar: (ObjetivoFuente) -> Unit): SinCoincidenciaCine? {
+    if (fuentes.isEmpty()) return null
+    fun cuantas(n: Int) = if (n == 1) "1 fuente" else "$n fuentes"
+    val buenas = fuentes.count { FuenteAutomatica.puntuar(it, PreferenciaFuente(pedido.calidad, pedido.idioma)).cumple }
+    val otras = FuenteAutomatica.alternativas(fuentes, pedido, hdr).map { (o, n) -> AlternativaCine(if (o.idioma == null) "${o.calidad.nombre} con varios audios" else o.nombre, cuantas(n)) { buscar(o) } }
+    val enIdioma = pedido.idioma?.let { " en ${nombreCorto(it)}" }.orEmpty()
+    return if (buenas > 0) SinCoincidenciaCine(
+        "No se pudo abrir ${pedido.calidad.nombre}$enIdioma", "Hay ${cuantas(buenas)}, pero tardó en contestar o no se pudo abrir sola.",
+        listOf(AlternativaCine("Intentar otra vez: ${pedido.nombre}", cuantas(buenas)) { buscar(pedido) }) + otras,
+    ) else SinCoincidenciaCine(
+        "No hay ${pedido.calidad.nombre}$enIdioma", if (otras.isEmpty()) "Tampoco hay en otra calidad o idioma que se pueda abrir sola." else "Esto es lo más parecido que encontraron tus complementos:", otras,
+    )
 }
 
 private fun StreamItem.aFuente(i: Int): FuenteCine {

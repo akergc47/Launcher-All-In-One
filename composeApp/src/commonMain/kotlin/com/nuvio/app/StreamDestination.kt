@@ -325,7 +325,8 @@ internal fun StreamDestination(
         if (!hasResolvedVideoId) return@LaunchedEffect
         if (reuseHandled) return@LaunchedEffect
         reuseHandled = true
-        if (launch.manualSelection) return@LaunchedEffect
+        // "4K Latino" looks again: the last link may be of another quality or language
+        if (launch.manualSelection || launch.bestMatchTarget != null) return@LaunchedEffect
         if (!playerSettings.streamReuseLastLinkEnabled) return@LaunchedEffect
         val cacheKey = StreamLinkCacheRepository.contentKey(
             type = launch.type,
@@ -517,11 +518,13 @@ internal fun StreamDestination(
         season = launch.seasonNumber,
         episode = launch.episodeNumber,
         manualSelection = launch.manualSelection,
+        bestMatchTarget = launch.bestMatchTarget,
     )
     val showLoadingScreen = autoPlayNavigationStarted || resolvingDebridStream || resolvingYouTubeStream || preparingServerStream || streamsUiState.shouldShowAutoPlayLoading(
         expectedRequestToken = expectedStreamsRequestToken,
         settings = playerSettings,
         manualSelection = launch.manualSelection,
+        bestMatchTarget = launch.bestMatchTarget,
     )
     val useLandscapeLoading = autoPlayNavigationStarted || streamsUiState.shouldUseLandscapeAutoPlayLoading(
         expectedRequestToken = expectedStreamsRequestToken,
@@ -611,6 +614,7 @@ internal fun StreamDestination(
                             season = launch.seasonNumber,
                             episode = launch.episodeNumber,
                             manualSelection = launch.manualSelection,
+                            bestMatchTarget = launch.bestMatchTarget,
                         )
                     }
                     return@LaunchedEffect
@@ -865,6 +869,7 @@ internal fun StreamDestination(
                                 season = launch.seasonNumber,
                                 episode = launch.episodeNumber,
                                 manualSelection = launch.manualSelection,
+                                bestMatchTarget = launch.bestMatchTarget,
                             )
                         }
                     }

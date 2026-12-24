@@ -47,6 +47,18 @@ class PreferenciasReproductorTest {
         assertEquals(DatosReproductor(), PreferenciasReproductor(archivo).datos)
     }
 
+    @Test fun lasDosCalidadesYLoQueSeTeniaAntes() {
+        fun de(j: String): List<CalidadFuente> { archivo.writeText(j); return PreferenciasReproductor(archivo).datos.calidades }
+        val fabrica = listOf(CalidadFuente.CuatroK, CalidadFuente.FullHd)
+        assertEquals(fabrica, DatosReproductor().calidades)
+        for (antes in listOf("1080p", "4k", "otra")) assertEquals(fabrica, de("""{"calidadFuente": "$antes", "idiomas": ["en"]}"""), "de una sola calidad: $antes")
+        assertEquals(listOf("en"), PreferenciasReproductor(archivo).datos.idiomas, "lo demás se queda")
+        assertEquals(listOf(CalidadFuente.Hd, CalidadFuente.CuatroK), de("""{"calidades": ["720p", "720p"]}"""), "siempre dos distintas")
+        val p = PreferenciasReproductor(archivo)
+        p.cambiar { it.copy(calidades = listOf(CalidadFuente.FullHd, CalidadFuente.Hd), alDia = 20) }
+        assertEquals(p.datos, PreferenciasReproductor(archivo).datos)
+    }
+
     @Test fun losBotonesSeOrdenanYSeOcultan() {
         val d = DatosReproductor()
         assertEquals(d, d.moverBoton(d.botones.first(), -1), "el primero no sube más")

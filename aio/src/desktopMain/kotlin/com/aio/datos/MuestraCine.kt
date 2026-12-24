@@ -339,10 +339,7 @@ class MotorCineMuestra(
 
     @Composable
     override fun ajustes(pagina: com.aio.cine.PaginaCine): List<com.aio.cine.GrupoCineAjustes> = when (pagina) {
-        com.aio.cine.PaginaCine.Fuentes -> eleccion.let { e ->
-            fun cine(clave: String) = com.aio.asistente.filasDeCine(e, ::elegir).first { it.clave == "cine:$clave" }
-            listOf(com.aio.cine.GrupoCineAjustes("Al pulsar Reproducir", listOf("fuente", "audio", "subs", "idiomaSubs").map(::cine)), com.aio.cine.GrupoCineAjustes("Tus idiomas", listOf(cine("todos"))))
-        }
+        com.aio.cine.PaginaCine.Fuentes -> com.aio.asistente.gruposDeEleccion(eleccion, ::elegir)
         com.aio.cine.PaginaCine.VistaPrevia -> com.aio.cine.gruposDeVistaPrevia(servicios ?: com.aio.cine.ServiciosCine(), "español latino")
         com.aio.cine.PaginaCine.Idiomas -> listOf(
             com.aio.cine.GrupoCineAjustes(
@@ -369,8 +366,7 @@ class MotorCineMuestra(
     override var eleccion by mutableStateOf(com.aio.cine.reproductor.EleccionCine())
         private set
     override fun elegir(e: com.aio.cine.reproductor.EleccionCine) {
-        val todos = listOf("es-419", "es", "en", "fr", "pt-BR", "ja")
-        eleccion = e.copy(idiomas = com.aio.cine.reproductor.idiomasOfrecidos(todos, e.mios, e.todosLosIdiomas, null))
+        eleccion = e
     }
     /** El tráiler que da a las tarjetas del Inicio (las pruebas ponen uno). */
     var trailer: (TituloCine) -> String? = { null }
@@ -426,7 +422,7 @@ class MotorCineMuestra(
 
     override fun pedirFuentes(pedido: PedidoReproduccion): Long {
         val c = siguiente++
-        pedidos += "fuentes:${pedido.titulo.id}" + (pedido.episodio?.let { ":${it.temporada}x${it.episodio}" } ?: "")
+        pedidos += "fuentes:${pedido.titulo.id}" + (pedido.episodio?.let { ":${it.temporada}x${it.episodio}" } ?: "") + (pedido.objetivo?.let { ":${it.nombre}" } ?: "")
         if (directoAlReproductor) pendientes += c
         return c
     }

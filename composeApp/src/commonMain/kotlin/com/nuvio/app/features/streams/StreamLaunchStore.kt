@@ -19,6 +19,8 @@ data class StreamLaunch(
     val resumeProgressFraction: Float? = null,
     val manualSelection: Boolean = false,
     val startFromBeginning: Boolean = false,
+    /** AIO: play the best source of this quality and language at once ("4k|es-419"); null: as the settings say. */
+    val bestMatchTarget: String? = null,
 )
 
 object StreamLaunchStore {

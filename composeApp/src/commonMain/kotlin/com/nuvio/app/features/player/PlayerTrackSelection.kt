@@ -448,6 +448,16 @@ private fun subtitleHasAnyTag(track: SubtitleTrack, tags: List<String>): Boolean
 internal object OwnSubtitleLanguages {
     var languages by androidx.compose.runtime.mutableStateOf<List<String>?>(null)
     var showAll by androidx.compose.runtime.mutableStateOf(false)
+
+    /** Se llama una vez por video si no hubo subtítulos en el idioma preferido (el código) y se sigue sin ellos. */
+    var onMissing: ((String) -> Unit)? = null
+
+    /** Con AIO, «Latino / Español»: casi todos los subtítulos latinos dicen solo «spa»; si no hay uno latino vale ese. */
+    fun withGenericSpanish(targets: List<String>): List<String> {
+        if (languages == null) return targets
+        val i = targets.indexOfFirst { it.equals("es-419", ignoreCase = true) }
+        return if (i < 0 || targets.any { it.equals("es", ignoreCase = true) }) targets else targets.take(i + 1) + "es" + targets.drop(i + 1)
+    }
 }
 
 internal fun filterAddonSubtitlesForSettings(
@@ -496,7 +506,17 @@ internal fun findPreferredAudioTrackIndex(
     languages: List<String>,
 ): Int {
     for (language in languages) {
-        val index = tracks.indexOfFirst { languageMatchesPreference(it.language, language) }
+        val index = tracks.indices.filter { languageMatchesPreference(tracks[it].language, language) }.let { same ->
+            // Several Spanish tracks (Latin American and Castilian) are often all tagged "spa": their names tell them apart
+            if (same.size < 2 || !language.startsWith("es", ignoreCase = true)) return@let same.firstOrNull()
+            val target = SubtitleLanguageMatching.normalizeLanguageCode(language)
+            fun has(i: Int, tags: List<String>) = SubtitleLanguageMatching.subtitleHasAnyTag(tracks[i].label, tracks[i].language, null, tags)
+            val (own, other) = SubtitleLanguageMatching.LATINO_TAGS.let { latin ->
+                val castilian = SubtitleLanguageMatching.CASTILIAN_TAGS
+                if (target == "es-419") latin to castilian else castilian to latin
+            }
+            same.firstOrNull { has(it, own) } ?: same.firstOrNull { !has(it, other) } ?: same.first()
+        } ?: -1
         if (index >= 0) return index
         val byLabel = tracks.indexOfFirst {
             normalizeLanguageCode(it.language) == null && audioTrackMatchesLanguage(it, language)

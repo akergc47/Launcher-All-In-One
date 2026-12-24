@@ -6,11 +6,12 @@ internal fun StreamsUiState.shouldShowAutoPlayLoading(
     expectedRequestToken: String,
     settings: PlayerSettingsUiState,
     manualSelection: Boolean,
+    bestMatchTarget: String? = null,
 ): Boolean =
     if (requestToken == expectedRequestToken && autoPlayDecided) {
         showDirectAutoPlayOverlay
     } else {
-        !manualSelection && StreamAutoPlayPolicy.isEffectivelyEnabled(settings)
+        !manualSelection && (bestMatchTarget != null || StreamAutoPlayPolicy.isEffectivelyEnabled(settings))
     }
 
 internal fun StreamsUiState.shouldUseLandscapeAutoPlayLoading(

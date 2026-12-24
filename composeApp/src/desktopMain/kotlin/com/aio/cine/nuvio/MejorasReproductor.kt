@@ -69,6 +69,10 @@ internal fun AspectoVideo.deNuvio(): PlayerResizeMode = when (this) {
     AspectoVideo.Estirar -> PlayerResizeMode.Stretch
 }
 
+/** «No hay subtítulos en español»: lo que se dice una vez al empezar sin ellos. */
+internal fun sinSubtitulos(codigo: String): String =
+    "No hay subtítulos en ${if (codigo.equals("es-419", true)) "español" else com.aio.cine.reproductor.nombreCorto(codigo).lowercase(Locale.ROOT)}"
+
 /**
  * Lo que el reproductor de Cine tiene además de lo de Nuvio, hecho sobre mpv: el retardo y la amplificación del sonido,
  * reducir los sonidos fuertes, realzar el diálogo, el audio de otra fuente, la salida de audio, el subtítulo secundario,
@@ -112,6 +116,7 @@ internal class MejorasReproductor(
     init {
         com.nuvio.app.features.player.OwnSubtitleLanguages.showAll = d.todosLosIdiomas
         aplicarIdiomas()
+        com.nuvio.app.features.player.OwnSubtitleLanguages.onMissing = { codigo -> avisar(sinSubtitulos(EleccionNuvio.idiomaDe(codigo) ?: codigo)) }
     }
 
     private class AudioExterno(val nombre: String, val estado: String)
@@ -218,6 +223,7 @@ internal class MejorasReproductor(
     fun alCambiarPreferencias() { aplicarSonido(); aplicarIdiomas() }
 
     fun cerrar() {
+        com.nuvio.app.features.player.OwnSubtitleLanguages.onMissing = null
         trabajoInfo?.cancel()
         trabajoLossless?.cancel()
         envio.cerrar()

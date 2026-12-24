@@ -147,7 +147,7 @@ const val SOURCE_STARTUP_TIMEOUT_SECONDS_STEP = 5
  */
 val PlayerSettingsUiState.streamAutoPlayFallbackActive: Boolean
     get() = streamAutoPlayFallbackOnFailure &&
-        streamAutoPlayMode != StreamAutoPlayMode.MANUAL &&
+        (streamAutoPlayMode != StreamAutoPlayMode.MANUAL || com.nuvio.app.features.streams.StreamBestMatch.sessionTarget != null) &&
         !externalPlayerEnabled
 
 object PlayerSettingsRepository {

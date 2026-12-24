@@ -107,28 +107,26 @@ class AsistenteVivoTest {
             mapa.enfocado = "siguiente"; tecla(escena, Key.Enter)
             assertEquals(5, paso, "sin Música, de Tiendas a Cine")
             escena.render(3_000_000L)
-            mapa.enfocado = "cine:fuente"; tecla(escena, Key.DirectionRight)
-            assertEquals(com.aio.cine.reproductor.CalidadFuente.CuatroK, cine.eleccion.calidad, "→ cambia el valor")
-            assertEquals("cine:fuente", mapa.enfocado, "y no mueve el enfoque")
-            tecla(escena, Key.DirectionRight)
-            assertFalse(cine.eleccion.automatica, "«La elijo yo»")
+            assertEquals(listOf("4K Latino", "1080p Latino"), cine.eleccion.objetivos.map { it.nombre }, "ya viene elegido")
+            assertTrue(cine.eleccion.conSubtitulos)
+            foto("App_AsistenteCine")
+            mapa.enfocado = "cine:calidad1"; tecla(escena, Key.DirectionRight)
+            assertEquals(listOf("1080p Latino", "4K Latino"), cine.eleccion.objetivos.map { it.nombre }, "→ cambia el valor y nunca quedan dos iguales")
+            assertEquals("cine:calidad1", mapa.enfocado, "y no mueve el enfoque")
             tecla(escena, Key.DirectionLeft)
-            assertTrue(cine.eleccion.automatica)
+            tecla(escena, Key.DirectionDown); assertEquals("cine:calidad2", mapa.enfocado)
+            tecla(escena, Key.DirectionRight)
+            assertEquals(com.aio.cine.reproductor.CalidadFuente.Hd, cine.eleccion.calidades[1])
             tecla(escena, Key.DirectionDown)
             assertEquals("cine:audio", mapa.enfocado)
             tecla(escena, Key.Enter)
-            assertEquals("es", cine.eleccion.audio, "A pasa al siguiente; solo se ofrecen los tuyos")
+            assertEquals("es", cine.eleccion.audio, "A pasa al siguiente")
             tecla(escena, Key.DirectionLeft)
-            foto("App_AsistenteCine")
-            tecla(escena, Key.DirectionDown); tecla(escena, Key.Enter)
+            tecla(escena, Key.DirectionDown); tecla(escena, Key.DirectionDown); assertEquals("cine:idiomaSubs", mapa.enfocado)
+            tecla(escena, Key.DirectionUp); tecla(escena, Key.Enter)
             assertFalse(cine.eleccion.conSubtitulos)
-            // apagados, su idioma no cambia
-            val antes = cine.eleccion.subtitulos
-            tecla(escena, Key.DirectionDown); assertEquals("cine:idiomaSubs", mapa.enfocado); tecla(escena, Key.DirectionRight)
-            assertEquals(antes, cine.eleccion.subtitulos)
-            tecla(escena, Key.DirectionDown); tecla(escena, Key.Enter)
-            assertTrue(cine.eleccion.todosLosIdiomas)
-            assertTrue("fr" in cine.eleccion.idiomas)
+            mapa.enfocado = "cine:subs"
+            tecla(escena, Key.DirectionDown); assertFalse(mapa.enfocado == "cine:idiomaSubs", "apagados, su idioma no sale")
             tecla(escena, Key.Escape)
             assertEquals(3, paso, "Esc regresa")
             mapa.enfocado = "siguiente"; tecla(escena, Key.Enter); assertEquals(5, paso)
@@ -137,6 +135,24 @@ class AsistenteVivoTest {
             mapa.enfocado = "siguiente"; tecla(escena, Key.Enter); assertEquals(7, paso)
             foto("App_AsistenteListo")
         } finally { escena.close() }
+    }
+
+    @Test fun losAjustesDeOtraPcVienenEnZipOEnJson() {
+        val datos = Files.createTempDirectory("aio-traer").toFile(); val otra = Files.createTempDirectory("aio-otra").toFile()
+        java.io.File(otra, "cine-reproductor.json").writeText("""{"calidades": ["720p", "1080p"], "paso": 30}""")
+        val config = com.aio.datos.ConfiguracionAio(otra, java.io.File(otra, "nuvio"))
+        fun archivo(n: String, t: String) = java.io.File(otra, n).apply { writeText(t) }
+        val dice = com.aio.app.traerAjustes(datos, archivo("aio.json", config.exportar(com.aio.datos.ParteConfig.entries.toSet())))
+        assertTrue(dice.startsWith("Listo"), dice)
+        com.aio.datos.ConfiguracionPendiente.alEmpezar(datos, java.io.File(datos, "nuvio"))
+        val d = com.aio.cine.reproductor.PreferenciasReproductor(java.io.File(datos, "cine-reproductor.json")).datos
+        assertEquals(listOf("720p Latino", "1080p Latino"), d.calidades.map { com.aio.cine.reproductor.ObjetivoFuente(it, "es-419").nombre }, "las calidades viajan"); assertEquals(30, d.paso)
+        // con contraseña, dañado o cualquier otra cosa: se dice y no queda nada pendiente
+        assertTrue("contraseña" in com.aio.app.traerAjustes(datos, archivo("c.json", config.exportar(com.aio.datos.ParteConfig.entries.toSet(), "secreta123"))))
+        for (malo in listOf("{}", "no", "[1]")) assertFalse(com.aio.app.traerAjustes(datos, archivo("m.json", malo)).startsWith("Listo"), malo)
+        assertEquals("Ese archivo no es un respaldo de AIO.", com.aio.app.traerAjustes(datos, archivo("x.zip", "no")))
+        assertFalse(com.aio.datos.ConfiguracionPendiente.hay(datos))
+        datos.deleteRecursively(); otra.deleteRecursively()
     }
 
     @Test fun laCarpetaPrincipalCreaLoSuyoYMandaLasDescargas() {

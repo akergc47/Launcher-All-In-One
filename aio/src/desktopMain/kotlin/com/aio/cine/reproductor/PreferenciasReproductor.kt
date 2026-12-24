@@ -106,8 +106,10 @@ data class DatosReproductor(
     val estilos: List<EstiloSubtitulos> = EstiloSubtitulos.DeFabrica,
     val estiloElegido: String? = null,
     val lugarSecundario: LugarSecundario = LugarSecundario.Arriba,
-    /** La calidad que busca la fuente automática. */
-    val calidadFuente: CalidadFuente = CalidadFuente.FullHd,
+    /** Las dos calidades preferidas (los botones «4K Latino» y «1080p Latino», y lo que busca Reproducir). */
+    val calidades: List<CalidadFuente> = CalidadFuente.DeFabrica,
+    /** Hasta qué cambio de los ajustes de Nuvio se puso al día (EleccionNuvio.deFabrica). */
+    val alDia: Int = 0,
     /** Tus idiomas: los únicos que salen en las listas de idiomas y de subtítulos, menos con [todosLosIdiomas]. */
     val idiomas: List<String> = IdiomasDeFabrica,
     val todosLosIdiomas: Boolean = false,
@@ -219,7 +221,7 @@ class PreferenciasReproductor(private val archivo: File? = null) {
             .put("botones", JSONArray(d.botones.map { it.id })).put("ocultos", JSONArray(d.botonesOcultos.map { it.id }))
             .put("recorteAutomatico", d.recorteAutomatico).put("retardoAudio", d.retardoAudio).put("recordarAudio", d.recordarAudio)
             .put("porDispositivo", d.porDispositivo).put("retardos", JSONObject(d.retardos)).put("ganancia", d.ganancia)
-            .put("calidadFuente", d.calidadFuente.id).put("idiomas", JSONArray(d.idiomas)).put("todosLosIdiomas", d.todosLosIdiomas)
+            .put("calidades", JSONArray(d.calidades.map { it.id })).put("alDia", d.alDia).put("idiomas", JSONArray(d.idiomas)).put("todosLosIdiomas", d.todosLosIdiomas)
             .put("idiomaSubtitulos", d.idiomaSubtitulos ?: JSONObject.NULL)
             .put("sonidoTrailers", d.sonidoTrailers).put("volumenTrailers", d.volumenTrailers)
             .put("suave", d.suave).put("dialogo", d.dialogo).put("lugarSecundario", d.lugarSecundario.id)
@@ -266,7 +268,9 @@ class PreferenciasReproductor(private val archivo: File? = null) {
                 estilos = estilos.ifEmpty { b.estilos },
                 estiloElegido = j.optString("estiloElegido", "").takeIf { x -> x.isNotEmpty() && x != "null" },
                 lugarSecundario = LugarSecundario.de(j.optString("lugarSecundario")),
-                calidadFuente = CalidadFuente.de(j.optString("calidadFuente")),
+                // antes era una sola («calidadFuente»): quien la tenía empieza con las dos de fábrica, que la incluyen
+                calidades = textos("calidades")?.mapNotNull(CalidadFuente::de)?.distinct().orEmpty().let { c -> (c + CalidadFuente.DeFabrica).distinct().take(2) },
+                alDia = j.optInt("alDia", 0),
                 idiomas = textos("idiomas")?.filter { it.isNotBlank() }?.distinct()?.ifEmpty { null } ?: b.idiomas,
                 todosLosIdiomas = j.optBoolean("todosLosIdiomas", b.todosLosIdiomas),
                 idiomaSubtitulos = j.optString("idiomaSubtitulos", "").takeIf { x -> x.isNotEmpty() && x != "null" },

@@ -14,6 +14,7 @@ import com.nuvio.app.features.streams.StreamAutoPlaySource
 import com.nuvio.app.features.streams.StreamBehaviorHints
 import com.nuvio.app.features.streams.StreamBestMatch
 import com.nuvio.app.features.streams.StreamItem
+import kotlinx.coroutines.flow.first
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,11 +27,11 @@ class FuenteAutomaticaNuvioTest {
         StreamItem(name = nombre, description = descripcion, url = url, addonName = addon, addonId = addon, behaviorHints = StreamBehaviorHints(filename = null))
 
     private fun elegir(l: List<StreamItem>, p: PreferenciaFuente) = StreamAutoPlaySelector.run {
-        StreamBestMatch.matching = { x -> FuenteAutomatica.ordenar(x, p) { it.datos("en") }.filter { it.second.cumple }.map { it.first } }
+        StreamBestMatch.matching = { x, _ -> FuenteAutomatica.ordenar(x, p) { it.datos("en") }.filter { it.second.cumple }.map { it.first } }
         evaluateAutoPlayStream(l, StreamAutoPlayMode.BEST_MATCH, "", StreamAutoPlaySource.ALL_SOURCES, setOf("A"), emptySet(), emptySet())
     }
 
-    @AfterTest fun limpiar() { StreamBestMatch.matching = { emptyList() }; OwnSubtitleLanguages.languages = null; OwnSubtitleLanguages.showAll = false }
+    @AfterTest fun limpiar() { StreamBestMatch.matching = { _, _ -> emptyList() }; OwnSubtitleLanguages.languages = null; OwnSubtitleLanguages.showAll = false }
 
     @Test fun abreLaMejorQueCumpleYDejaLasDemasDeRespaldo() {
         val ingles = s("4K", "Dune 2160p English 💾 20 GB")
@@ -67,6 +68,9 @@ class FuenteAutomaticaNuvioTest {
 /** Las filas nuevas de Configuración › Cine, armadas con los ajustes de Nuvio (solo cambia lo que guarda AIO). */
 class AjustesFuenteTest {
     @Test fun lasPaginasSeArmanYOfrecenSoloTusIdiomas() {
+        // antes de que Nuvio arranque, lo elegido solo se guarda para después
+        ArranqueCine.arrancar()
+        kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeout(20_000) { ArranqueCine.listo.first { it } } }
         val servicios = com.aio.cine.ServiciosCine()
         val muestra = com.aio.datos.MotorCineMuestra()
         val ajustes = AjustesCineNuvio({ muestra }) { servicios }
@@ -74,24 +78,41 @@ class AjustesFuenteTest {
         val filas = HashMap<com.aio.cine.PaginaCine, List<com.aio.cine.FilaCineAjuste>>()
         val escena = androidx.compose.ui.ImageComposeScene(10, 10) { for (p in paginas) filas[p] = ajustes.pagina(p).flatMap { it.filas } }
         val modo = com.nuvio.app.features.player.PlayerSettingsRepository
-        val modoAntes = modo.uiState.value.streamAutoPlayMode
+        modo.ensureLoaded()
+        val modoAntes = modo.uiState.value.streamAutoPlayMode; val antes = modo.uiState.value
         try {
             modo.setStreamAutoPlayMode(com.nuvio.app.features.streams.StreamAutoPlayMode.MANUAL)
             escena.render(0)
             for ((p, f) in filas) assertEquals(f.size, f.map { it.clave }.toSet().size, "claves repetidas en $p")
             fun opciones(p: com.aio.cine.PaginaCine, k: String) = (filas.getValue(p).first { it.clave == k } as com.aio.cine.FilaOpciones)
-            val audio = opciones(com.aio.cine.PaginaCine.Idiomas, "audio1").opciones
-            assertTrue("Español latino" in audio && "Albanés" !in audio, "$audio")
-            // la calidad solo se ofrece con la fuente automática
-            assertTrue(filas.getValue(com.aio.cine.PaginaCine.Fuentes).none { it.clave == "calidad" })
-            modo.setStreamAutoPlayMode(com.nuvio.app.features.streams.StreamAutoPlayMode.BEST_MATCH)
-            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); escena.render(1_000_000); escena.render(2_000_000)
-            opciones(com.aio.cine.PaginaCine.Fuentes, "calidad").elegir(1)
-            assertEquals(CalidadFuente.CuatroK, servicios.preferenciasReproductor.datos.calidadFuente)
-            servicios.preferenciasReproductor.cambiar { it.copy(todosLosIdiomas = true) }
-            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); escena.render(16_000_000); escena.render(32_000_000)
-            assertTrue("Albanés" in opciones(com.aio.cine.PaginaCine.Idiomas, "audio1").opciones)
-            assertEquals("4K", opciones(com.aio.cine.PaginaCine.Fuentes, "calidad").let { it.opciones[it.elegida] })
-        } finally { modo.setStreamAutoPlayMode(modoAntes); escena.close() }
+            val f = com.aio.cine.PaginaCine.Fuentes
+            val claves = filas.getValue(f).map { it.clave }
+            assertEquals(listOf("cine:calidad1", "cine:calidad2", "cine:audio", "cine:subs"), claves.filter { it.startsWith("cine:") && it != "cine:idiomaSubs" }, "arriba de todo")
+            assertTrue(filas.getValue(com.aio.cine.PaginaCine.Idiomas).none { it.titulo in setOf("Idioma favorito", "Idioma de audio preferido", "Subtítulos", "Idioma de los subtítulos") }, "en un solo lugar")
+            fun pintar(t: Long) { androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); escena.render(t); escena.render(t + 1_000_000) }
+            // son los ajustes de Nuvio: lo que se cambia aquí es lo que usa el reproductor
+            opciones(f, "cine:audio").let { it.elegir(it.opciones.indexOf("Inglés")) }; pintar(1_000_000)
+            assertEquals("en", modo.uiState.value.preferredAudioLanguage); assertEquals("Inglés", opciones(f, "cine:audio").let { it.opciones[it.elegida] })
+            opciones(f, "cine:audio").let { it.elegir(3) }; pintar(4_000_000)
+            assertEquals("original", modo.uiState.value.preferredAudioLanguage); assertEquals(com.aio.cine.reproductor.IdiomaOriginal, EleccionNuvio.preferencia(servicios.preferenciasReproductor.datos).idioma)
+            opciones(f, "cine:audio").let { it.elegir(0) }; pintar(6_000_000)
+            opciones(f, "cine:calidad2").elegir(CalidadFuente.Hd.ordinal); pintar(8_000_000)
+            assertEquals(listOf(CalidadFuente.CuatroK, CalidadFuente.Hd), servicios.preferenciasReproductor.datos.calidades)
+            assertEquals(listOf("4K Latino", "720p Latino"), EleccionNuvio.leer(servicios.preferenciasReproductor).objetivos.map { it.nombre })
+            // los subtítulos: apagados no se piden, encendidos vuelven a su idioma y completos
+            modo.setSubtitleStyle(modo.uiState.value.subtitleStyle.copy(useForcedSubtitles = true))
+            fun subs(si: Boolean, t: Long) { val x = filas.getValue(f).first { it.clave == "cine:subs" } as com.aio.cine.FilaInterruptor; if (x.valor != si) x.cambiar(si); pintar(t) }
+            subs(true, 12_000_000); opciones(f, "cine:idiomaSubs").let { it.elegir(it.opciones.indexOf("Inglés")) }; pintar(16_000_000)
+            subs(false, 20_000_000)
+            assertEquals("none", modo.uiState.value.preferredSubtitleLanguage); assertTrue(filas.getValue(f).none { it.clave == "cine:idiomaSubs" })
+            subs(true, 24_000_000)
+            assertEquals("en", modo.uiState.value.preferredSubtitleLanguage, "el de antes"); assertTrue(!modo.uiState.value.subtitleStyle.useForcedSubtitles)
+            assertTrue("Albanés" !in opciones(f, "cine:audio").opciones)
+            servicios.preferenciasReproductor.cambiar { it.copy(todosLosIdiomas = true) }; pintar(28_000_000)
+            assertTrue("Albanés" in opciones(f, "cine:audio").opciones)
+        } finally {
+            modo.setStreamAutoPlayMode(modoAntes); modo.setPreferredAudioLanguage(antes.preferredAudioLanguage); modo.setPreferredSubtitleLanguage(antes.preferredSubtitleLanguage)
+            modo.setSubtitleStyle(antes.subtitleStyle); escena.close()
+        }
     }
 }

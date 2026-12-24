@@ -100,6 +100,65 @@ class FuenteAutomaticaTest {
         assertNull(FuenteAutomatica.semillas("1080p")); assertNull(FuenteAutomatica.bytes("1080p"))
     }
 
+    // ───── Los botones «4K Latino» y «1080p Latino» ─────
+
+    @Test fun elBotonSoloAbreEsaCalidadYEseIdioma() {
+        for (t in listOf("Dune.2160p.DUAL.Latino.mkv", "Dune 4K 🇲🇽 / 🇬🇧", "Dune UHD MULTi LAT ENG", "Dune 2160p Audio Español", "Dune 2160p Lat-Eng"))
+            assertTrue(mejor(latino4k, f(t, 20)).second.cumple, t)
+        for (t in listOf("Dune 1080p Latino", "Dune 2160p English", "Dune 2160p Castellano", "Dune 2160p MULTi", "Dune 2160p English Sub Latino", "Dune Latino"))
+            assertFalse(mejor(latino4k, f(t, 20)).second.cumple, t)
+        val hd = PreferenciaFuente(CalidadFuente.Hd, "en")
+        assertTrue(mejor(hd, f("Dune 720p English", 20)).second.cumple); assertFalse(mejor(hd, f("Dune 1080p English", 20)).second.cumple)
+    }
+
+    @Test fun elIdiomaOriginalEsElDeLaPelicula() {
+        val o = PreferenciaFuente(CalidadFuente.FullHd, IdiomaOriginal)
+        fun cumple(t: String, original: String?) = mejor(o, f(t, 9, original = original)).second.cumple
+        assertTrue(cumple("1080p WEB-DL", "ja")); assertTrue(cumple("1080p Japanese", "ja")); assertFalse(cumple("1080p English", "ja"))
+        assertTrue(cumple("1080p Latino", "es")); assertTrue(cumple("1080p Castellano", "es"), "de España o de México, es el original")
+        assertTrue(cumple("1080p WEB-DL", null)); assertFalse(cumple("1080p Latino", "en"))
+    }
+
+    @Test fun conReproducirSeUsaLaSegundaCalidadSiNoHayEnLaPrimera() {
+        val p = latino4k.copy(segunda = CalidadFuente.FullHd)
+        val ingles4k = f("2160p English", 900, 20.0); val latina = f("1080p Latino", 40, 6.0); val latina4k = f("2160p Latino", 5, 20.0)
+        assertEquals(latina, mejor(p, ingles4k, latina).first, "antes la que cumple que un 4K en otro idioma")
+        assertEquals(listOf(latina4k, latina), orden(p, latina, ingles4k, latina4k).filter { it.second.cumple }.map { it.first })
+        assertEquals("No hay 4K ni 1080p en español latino. La mejor: 720p en español latino.", f("720p Latino", 3).let { FuenteAutomatica.motivo(it, p) })
+    }
+
+    @Test fun elHdrSePrefiereSoloSiLaPantallaLoMuestra() {
+        val sdr = f("2160p Latino WEB-DL", 100, 20.0); val hdr = f("2160p Latino HDR10", 100, 20.0); val dv = f("2160p Latino DV", 100, 20.0); val av1 = f("2160p Latino AV1", 100, 20.0)
+        assertEquals(listOf(hdr, dv, sdr, av1), orden(latino4k.copy(hdr = true), sdr, dv, av1, hdr).map { it.first })
+        assertEquals(listOf(sdr, av1, hdr, dv), orden(latino4k, hdr, dv, av1, sdr).map { it.first }, "sin HDR, el Dolby Vision solo saldría con los colores mal")
+        val enCache = f("2160p Latino WEB-DL", null, 20.0, ya = true)
+        assertEquals(enCache, mejor(latino4k.copy(hdr = true), hdr, enCache).first, "la que abre al instante sigue ganando")
+    }
+
+    @Test fun lasAlternativasSonLasQueSiHay() {
+        val pedido = ObjetivoFuente(CalidadFuente.CuatroK, "es-419")
+        val l = listOf(f("2160p English", 90), f("2160p English", 9), f("2160p French", 5), f("2160p Hindi", 3), f("1080p Latino", 4), f("480p Latino", 4), f("1080p English", 4), f("720p Latino", 0), f("2160p CAM Italian", 9))
+        assertEquals(listOf("4K Inglés" to 2, "4K Francés" to 1, "1080p Latino" to 1), FuenteAutomatica.alternativas(l, pedido).map { it.first.nombre to it.second })
+        // lo que ofrece se vuelve a pedir tal cual y sí cumple
+        for ((o, _) in FuenteAutomatica.alternativas(l, pedido)) assertTrue(l.any { FuenteAutomatica.puntuar(it, PreferenciaFuente(o.calidad, o.idioma)).cumple }, o.nombre)
+        assertEquals(listOf(null), FuenteAutomatica.alternativas(listOf(f("2160p MULTi", 9)), pedido).map { it.first.idioma }, "varios audios sin decir cuáles")
+        assertEquals(listOf("4K Español"), FuenteAutomatica.alternativas(listOf(f("2160p Castellano", 9)), pedido).map { it.first.nombre })
+        assertEquals(emptyList(), FuenteAutomatica.alternativas(listOf(f("480p Hindi", 9)), pedido))
+    }
+
+    @Test fun losNombresDeLosBotonesYSuTexto() {
+        val e = EleccionCine()
+        assertEquals(listOf("4K Latino", "1080p Latino"), e.objetivos.map { it.nombre }, "de fábrica")
+        assertTrue(e.conSubtitulos); assertEquals("es-419", e.subtitulos); assertEquals("Latino / Español", nombreDeSubtitulos(e.subtitulos))
+        assertEquals(listOf("4K Inglés", "720p Inglés"), e.conCalidad(1, CalidadFuente.Hd).copy(audio = "en").objetivos.map { it.nombre })
+        assertEquals(listOf("1080p Original", "4K Original"), e.conCalidad(0, CalidadFuente.FullHd).copy(audio = IdiomaOriginal).objetivos.map { it.nombre }, "la misma en las dos: se intercambian")
+        assertEquals("4K Español", ObjetivoFuente(CalidadFuente.CuatroK, "es").nombre); assertEquals("4K Portugués", ObjetivoFuente(CalidadFuente.CuatroK, "pt-BR").nombre)
+        for (o in e.objetivos + ObjetivoFuente(CalidadFuente.Hd, null)) assertEquals(o, ObjetivoFuente.de(o.texto))
+        assertNull(ObjetivoFuente.de(null)); assertNull(ObjetivoFuente.de("8k|es"))
+        assertEquals(listOf("es-419", "es", "en", "tr"), idiomasParaElegir(listOf("en", "es", "es-419", "tr", "sq"), listOf("tr"), false))
+        assertTrue("sq" in idiomasParaElegir(listOf("en", "sq"), emptyList(), true))
+    }
+
     @Test fun losIdiomasQueSeOfrecen() {
         val todos = listOf("de", "en", "es", "es-419", "fr")
         assertEquals(listOf("es-419", "en"), idiomasOfrecidos(todos, listOf("es-419", "en"), false, "en"))

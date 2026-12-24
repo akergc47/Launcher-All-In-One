@@ -208,6 +208,43 @@ class PantallasCineTest {
         assertEquals("HBO", (estado.arriba as? PantallaCine.Compania)?.compania?.nombre)
     }
 
+    @Test fun losBotonesDeCalidadEIdiomaDeUnaPelicula() = conCine(preparar = { it.abrirFicha(MuestraCine.dune) }) {
+        boton(Boton.Abajo)
+        assertEquals("${FilasFicha.Rapidos}:0", donde, "debajo de Reproducir")
+        boton(Boton.A)
+        assertEquals("fuentes:${MuestraCine.dune.id}:4K Latino", motor.pedidos.last())
+        assertTrue(estado.arriba is PantallaCine.Fuentes)
+        boton(Boton.B, Boton.Derecha)
+        assertEquals("${FilasFicha.Rapidos}:1", donde, "al regresar sigue donde estaba")
+        boton(Boton.A)
+        assertEquals("fuentes:${MuestraCine.dune.id}:1080p Latino", motor.pedidos.last())
+        // dicen lo que está en Configuración
+        boton(Boton.B)
+        motor.elegir(motor.eleccion.conCalidad(0, com.aio.cine.reproductor.CalidadFuente.Hd).copy(audio = "en")); cuadros(2)
+        boton(Boton.Izquierda, Boton.A)
+        assertEquals("fuentes:${MuestraCine.dune.id}:720p Inglés", motor.pedidos.last())
+        // Reproducir sigue siendo el de siempre, y X da a elegir la fuente
+        boton(Boton.B, Boton.Arriba, Boton.A)
+        assertEquals("fuentes:${MuestraCine.dune.id}", motor.pedidos.last())
+        boton(Boton.B, Boton.Abajo, Boton.B)
+        assertNull(estado.arriba, "B en los botones cierra la ficha")
+    }
+
+    @Test fun losBotonesDeCalidadEIdiomaDeUnEpisodio() = conCine(preparar = { it.abrirFicha(MuestraCine.tlou) }) {
+        boton(Boton.Abajo, Boton.A)
+        assertEquals("fuentes:${MuestraCine.tlou.id}:1x3:4K Latino", motor.pedidos.last(), "arriba, el que sigue")
+        boton(Boton.B)
+        hasta(FilasFicha.Episodios, Boton.Abajo)
+        boton(Boton.Izquierda, Boton.Abajo)
+        assertEquals("${FilasFicha.RapidosEpisodio}:0", donde)
+        boton(Boton.Derecha, Boton.A)
+        assertEquals("fuentes:${MuestraCine.tlou.id}:1x2:1080p Latino", motor.pedidos.last(), "el episodio en el que estabas")
+        boton(Boton.B, Boton.Arriba)
+        assertEquals("${FilasFicha.Episodios}:1", donde)
+        boton(Boton.X, Boton.A)
+        assertEquals("fuentes:${MuestraCine.tlou.id}:1x2:4K Latino", motor.pedidos.last(), "también en Más opciones")
+    }
+
     // ───────────── Buscar ─────────────
 
     @Test fun seEscribeConElRenglonDeLetras() = conCine(preparar = { it.pestana = PestanaCine.Buscar }) {
@@ -411,6 +448,36 @@ class PantallasCineTest {
         motor.fuentes = f.copy(preparando = true, mensajePreparando = "Buscando la mejor fuente…", motivoSugerida = null)
         esperar(500)
         guardar(File("build/aio-capturas/CineBuscandoFuente.png"))
+    }
+
+    @Test fun siNoHayLoPedidoSeDiceYSeOfreceOtraCosa() = conCine(preparar = { it.abrirFicha(MuestraCine.dune); it.abrir(PantallaCine.Fuentes(1)) }) {
+        val f = motor.fuentes
+        motor.fuentes = f.copy(preparando = true, mensajePreparando = "Buscando 4K Latino…", grupos = f.grupos.mapIndexed { i, g -> g.copy(cargando = i > 2) }); esperar(400)
+        guardar(java.io.File("build/aio-capturas/CineBuscandoObjetivo.png"))
+        var pedida: String? = null
+        fun a(t: String) = AlternativaCine(t, "3 fuentes") { pedida = t }
+        motor.fuentes = f.copy(sinCoincidencia = SinCoincidenciaCine("No hay 4K en Latino", "Esto es lo más parecido que encontraron tus complementos:", listOf(a("4K Inglés"), a("1080p Latino")))); esperar(400)
+        assertEquals("alternativas:0", donde)
+        guardar(java.io.File("build/aio-capturas/CineSinCoincidencia.png"))
+        assertNull(pedida, "nada se reproduce sin preguntar")
+        boton(Boton.Abajo, Boton.A)
+        assertEquals("1080p Latino", pedida)
+        boton(Boton.Abajo, Boton.A); cuadros(3)
+        assertEquals("$FilaFuentes:0", donde, "«Elegir la fuente» enseña la lista")
+        boton(Boton.A)
+        assertTrue(motor.pedidos.last().startsWith("elegir:"))
+        estado.volver(); cuadros(2)
+        boton(Boton.B)
+        assertTrue(estado.arriba is PantallaCine.Ficha)
+    }
+
+    @Test fun mientrasBuscaBCancela() = conCine(MotorCineMuestra().apply { fuentes = fuentes.copy(preparando = true, mensajePreparando = "Buscando 4K Latino…") }, preparar = { it.abrirFicha(MuestraCine.dune) }) {
+        boton(Boton.Abajo, Boton.A)
+        assertTrue(estado.arriba is PantallaCine.Fuentes)
+        boton(Boton.A); assertTrue(estado.arriba is PantallaCine.Fuentes, "A no hace nada mientras busca")
+        boton(Boton.B)
+        assertTrue(estado.arriba is PantallaCine.Ficha)
+        assertEquals("${FilasFicha.Rapidos}:0", donde)
     }
 
     @Test fun lasFuentesNuevasDeArribaEsperanAQueSubas() = conCine(preparar = { it.abrir(PantallaCine.Fuentes(1)) }) {

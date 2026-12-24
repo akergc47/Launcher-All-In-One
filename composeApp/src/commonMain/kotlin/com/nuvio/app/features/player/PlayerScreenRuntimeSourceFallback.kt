@@ -6,6 +6,8 @@ import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
 import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
+import com.nuvio.app.features.streams.StreamAutoPlayMode
+import com.nuvio.app.features.streams.StreamBestMatch
 import com.nuvio.app.features.streams.StreamAutoPlaySelector
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.streams.StreamItem
@@ -221,7 +223,7 @@ internal fun nextSourceFallbackCandidate(
     }
     return StreamAutoPlaySelector.evaluateAutoPlayStream(
         streams = untried,
-        mode = settings.streamAutoPlayMode,
+        mode = if (StreamBestMatch.sessionTarget != null) StreamAutoPlayMode.BEST_MATCH else settings.streamAutoPlayMode,
         regexPattern = settings.streamAutoPlayRegex,
         source = settings.streamAutoPlaySource,
         installedAddonNames = installedAddonNames,
@@ -229,5 +231,6 @@ internal fun nextSourceFallbackCandidate(
         selectedPlugins = settings.streamAutoPlaySelectedPlugins,
         debridEnabled = debridEnabled,
         activeResolverProviderId = activeResolverProviderId,
+        bestMatchTarget = StreamBestMatch.sessionTarget,
     ).readyStreams.firstOrNull()
 }

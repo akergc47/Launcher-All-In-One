@@ -12,6 +12,7 @@ import com.nuvio.app.features.downloads.DownloadItem
 import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.player.skip.NextEpisodeInfo
 import com.nuvio.app.features.player.skip.PlayerNextEpisodeRules
+import com.nuvio.app.features.streams.StreamBestMatch
 import com.nuvio.app.features.streams.StreamAutoPlayMode
 import com.nuvio.app.features.streams.StreamAutoPlaySelector
 import com.nuvio.app.features.streams.StreamAutoPlaySource
@@ -110,7 +111,10 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
     onCountdownChanged(null)
 
     val type = contentType ?: parentMetaType
+    // AIO: what "4K Latino" asked for goes on with the next episode
+    val bestMatchTarget = StreamBestMatch.sessionTarget
     val shouldAutoSelectInManualMode =
+        bestMatchTarget == null &&
         settings.streamAutoPlayMode == StreamAutoPlayMode.MANUAL &&
             (
                 settings.streamAutoPlayNextEpisodeEnabled ||
@@ -123,7 +127,9 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
                 !settings.streamAutoPlayNextEpisodeFallbackEnabled) &&
             settings.streamAutoPlayPreferBingeGroup
 
-    val effectiveMode = if (shouldAutoSelectInManualMode) {
+    val effectiveMode = if (bestMatchTarget != null) {
+        StreamAutoPlayMode.BEST_MATCH
+    } else if (shouldAutoSelectInManualMode) {
         StreamAutoPlayMode.FIRST_STREAM
     } else {
         settings.streamAutoPlayMode
@@ -218,6 +224,7 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
                 bingeGroupOnly = bingeGroupOnlyManualMode,
                 debridEnabled = debridSettings.canResolvePlayableLinks,
                 activeResolverProviderId = debridSettings.activeResolverProviderId,
+                bestMatchTarget = bestMatchTarget,
             )
 
         fun tryBingeGroupOnly(streams: List<StreamItem>): StreamItem? {
@@ -235,6 +242,7 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
                 bingeGroupOnly = true,
                 debridEnabled = debridSettings.canResolvePlayableLinks,
                 activeResolverProviderId = debridSettings.activeResolverProviderId,
+                bestMatchTarget = bestMatchTarget,
             )
         }
 

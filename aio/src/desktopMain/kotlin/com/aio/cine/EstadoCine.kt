@@ -156,6 +156,8 @@ class EstadoCine {
             else if (arriba == desde) reemplazar(PantallaCine.Reproductor(clave)) else abrir(PantallaCine.Reproductor(clave))
         }
 
+        override fun reemplazarPorFuentes(clave: Long) { if (arriba == desde) reemplazar(PantallaCine.Fuentes(clave)) }
+
         override fun volver() {
             if (pip == desde) soltarPip()
             else if (arriba == desde) this@EstadoCine.volver() else cerrar(desde)

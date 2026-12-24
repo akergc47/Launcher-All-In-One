@@ -38,6 +38,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -99,6 +100,10 @@ private class MemoriaFuentes {
  */
 @Composable
 internal fun FuentesCine(v: VistaFuentesCine, a: AccionesFuentesCine, foco: EnfoqueFilas) {
+    // el botón «4K Latino» no encontró nada: se dice antes que la lista, con lo más parecido a un clic
+    var verLista by remember { mutableStateOf(false) }
+    val aviso = v.sinCoincidencia
+    if (aviso != null && !verLista && !v.preparando) { SinCoincidencia(v, aviso, foco) { verLista = true; foco.enfocar(FilaFuentes, 0) }; return }
     val grupos = listOf<GrupoFuentesCine?>(null) + v.grupos
     val grupo = grupos.indexOfFirst { it?.id == v.filtro }.coerceAtLeast(0)
     val memoria = remember { MemoriaFuentes() }
@@ -169,6 +174,45 @@ internal fun FuentesCine(v: VistaFuentesCine, a: AccionesFuentesCine, foco: Enfo
             velo = false,
         )
         if (v.preparando) Preparando(v, arte)
+    }
+}
+
+private const val FilaAlternativas = "alternativas"
+
+/** «No hay 4K en Latino», y debajo lo que sí hay: la misma calidad en otro idioma, otra calidad en el tuyo o elegir la fuente. */
+@Composable
+private fun SinCoincidencia(v: VistaFuentesCine, s: SinCoincidenciaCine, foco: EnfoqueFilas, alVerLista: () -> Unit) {
+    val todas = s.alternativas + AlternativaCine("Elegir la fuente", "Ver la lista completa", alVerLista)
+    PonerFilas(foco, listOf(FilaFoco(FilaAlternativas, todas.size, columnas = 1)), FilaAlternativas)
+    ManejarFilas(foco, alElegir = { _, i -> todas.getOrNull(i)?.hacer?.invoke() })
+    val arte = ArteFondo(v.fondo?.takeIf { it.isNotBlank() }, Color(0xFF2E3A4A))
+    val centro = { p: Int, w: FontWeight, a: Float -> letra(p, w, Color.White.copy(alpha = a), (p * 1.35f).toInt()).copy(textAlign = TextAlign.Center) }
+    Box(Modifier.fillMaxSize().ruedaCine { if (foco.mover(it)) SonidosNavegacion.mover() }, contentAlignment = Alignment.Center) {
+        FondoPantalla(arte, desenfoque = { 1f }, conDesenfoque = true)
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))
+        Column(Modifier.width(980.tv).padding(bottom = 60.tv), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.tv)) {
+            Texto(listOfNotNull(v.titulo, v.episodio).joinToString(" · "), centro(26, FontWeight.Medium, 0.7f), lineas = 2)
+            Texto(s.titulo, centro(48, FontWeight.Bold, 1f), lineas = 2)
+            Texto(s.detalle, centro(26, FontWeight.Medium, 0.8f), Modifier.padding(bottom = 16.tv), lineas = 3)
+            todas.forEachIndexed { i, o ->
+                val a by animateFloatAsState(if (foco.esta(FilaAlternativas, i)) 1f else 0f, MovimientoCine.foco(), label = "alternativa")
+                val tinta = androidx.compose.ui.graphics.lerp(Color.White, Color.Black, a)
+                Row(
+                    Modifier.graphicsLayer { val e = 1f + 0.02f * a; scaleX = e; scaleY = e }.width(860.tv).heightIn(min = 96.tv).clip(RoundedCornerShape(26.tv))
+                        .drawBehind { drawRect(Color.White.copy(alpha = 0.14f + 0.86f * a)) }.controlRaton(foco, FilaAlternativas, i) { o.hacer() }.padding(horizontal = 36.tv, vertical = 16.tv),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.tv),
+                ) {
+                    AioIcono(if (i == todas.lastIndex) AioIconos.Lista else com.aio.ui.rellenar(AioIconos.Reproducir), tinta, 30.tv)
+                    Texto(o.titulo, letra(30, FontWeight.SemiBold, tinta), Modifier.weight(1f), lineas = 1)
+                    Texto(o.detalle, letra(22, FontWeight.Medium, tinta.copy(alpha = 0.66f)).copy(textAlign = TextAlign.End), lineas = 1)
+                }
+            }
+            if (v.pendientes > 0) Row(Modifier.padding(top = 6.tv), horizontalArrangement = Arrangement.spacedBy(16.tv), verticalAlignment = Alignment.CenterVertically) {
+                Cargando(tamano = 28.tv)
+                Texto("Faltan ${v.pendientes} ${if (v.pendientes == 1) "complemento" else "complementos"} de contestar", letra(22, FontWeight.Medium, Color.White.copy(alpha = 0.62f)), sinCorte = true)
+            }
+        }
+        PistasCine(listOf(Pista("A", if (foco.esta(FilaAlternativas, todas.lastIndex)) "Ver las fuentes" else "Reproducir"), Pista("B", "Atrás")), velo = false)
     }
 }
 
@@ -319,6 +363,17 @@ private fun BoxScope.Preparando(v: VistaFuentesCine, arte: ArteFondo) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.tv)) {
             Box(Modifier.graphicsLayer { scaleX = respirar.value; scaleY = respirar.value }) { LogoTitulo(v.logo, v.titulo, 440.tv, 180.tv, 54) }
             Texto(v.mensajePreparando ?: "Preparando la reproducción…", letra(22, FontWeight.Medium, Color.White.copy(alpha = 0.85f)), lineas = 2)
+            // mientras contestan los complementos: cuántos van y cuántas fuentes hay
+            if (v.grupos.isNotEmpty() && v.pendientes > 0) {
+                val van = v.grupos.size - v.pendientes
+                val parte by animateFloatAsState(van.toFloat() / v.grupos.size, tween(250), label = "avance")
+                Box(Modifier.width(420.tv).height(6.tv).clip(CircleShape).background(Color.White.copy(alpha = 0.22f))) {
+                    Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.White, size = size.copy(width = size.width * parte)) })
+                }
+                val n = v.grupos.sumOf { it.cantidad }
+                Texto("$van de ${v.grupos.size} complementos · $n ${if (n == 1) "fuente" else "fuentes"}", letra(20, FontWeight.Medium, Color.White.copy(alpha = 0.62f)), sinCorte = true)
+            }
         }
+        PistasCine(listOf(Pista("B", "Cancelar")), velo = false)
     }
 }

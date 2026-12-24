@@ -7,7 +7,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
-import com.aio.cine.reproductor.CalidadFuente
 import com.aio.cine.reproductor.idiomasOfrecidos
 import com.aio.cine.reproductor.nombreIdioma
 import com.aio.cine.reproductor.AspectoVideo
@@ -277,10 +276,10 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
                     guardar = PlayerSettingsRepository::setAnimeSkipClientId),
             ),
         )
-        return listOf(
+        return com.aio.asistente.gruposDeEleccion(EleccionNuvio.leer(p)) { EleccionNuvio.guardar(it, p) } + listOf(
             grupo(
                 "Al reproducir",
-                uno("auto", "Cómo se elige la fuente", "Con «La mejor fuente» no eliges nada: se abre la que cumpla tu calidad, tu idioma y tus subtítulos; si ninguna cumple, sale la lista con la mejor arriba. Para elegirla a mano: X en la película y «Elegir la fuente»",
+                uno("auto", "Qué hace el botón Reproducir", "Con «La mejor fuente» se abre sola la que cumpla tus calidades, tu idioma y tus subtítulos; si ninguna cumple, sale la lista con la mejor arriba. Los botones de calidad e idioma siempre buscan solos",
                     // la expresión solo se ofrece a quien ya la usa
                     listOfNotNull(StreamAutoPlayMode.BEST_MATCH, StreamAutoPlayMode.FIRST_STREAM, StreamAutoPlayMode.REGEX_MATCH.takeIf { it == a.streamAutoPlayMode }, StreamAutoPlayMode.MANUAL), a.streamAutoPlayMode, {
                     when (it) {
@@ -290,7 +289,6 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
                         StreamAutoPlayMode.MANUAL -> "La elijo yo"
                     }
                 }, elegir = PlayerSettingsRepository::setStreamAutoPlayMode),
-                if (a.streamAutoPlayMode == StreamAutoPlayMode.BEST_MATCH) uno("calidad", "Calidad preferida", "La de la fuente automática", CalidadFuente.entries, p.datos.calidadFuente, { it.nombre }) { c -> p.cambiar { it.copy(calidadFuente = c) } } else null,
                 si("sig", "Reproducir el siguiente episodio", "Al terminar, empieza el que sigue", a.streamAutoPlayNextEpisodeEnabled, cambiar = PlayerSettingsRepository::setStreamAutoPlayNextEpisodeEnabled),
                 si("saltar", "Botón para saltar", "Intro, resumen y créditos cuando hay marcas", a.skipIntroEnabled, cambiar = PlayerSettingsRepository::setSkipIntroEnabled),
                 varios("saltar:solo", "Saltar sin preguntar", "Lo marcado se salta solo", solas.map { it.first }, a.autoSkipSegmentTypes, { t -> solas.first { it.first == t }.second }, "Nada", a.skipIntroEnabled) { marcadas ->
@@ -307,31 +305,12 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
     /** Los que se ofrecen: los tuyos y el elegido, o todos. */
     private fun ofrecidos(actual: String?): List<String> = preferencias().datos.let { idiomasOfrecidos(EleccionNuvio.Codigos, it.idiomas, it.todosLosIdiomas, actual) }
 
-    private fun filaAudio(a: PlayerSettingsUiState) = uno(
-        "audio1", "Idioma de audio preferido", "La pista que se pone sola y lo que busca la fuente automática",
-        listOf(AudioLanguageOption.DEFAULT, AudioLanguageOption.DEVICE, AudioLanguageOption.ORIGINAL) + ofrecidos(a.preferredAudioLanguage), a.preferredAudioLanguage, ::nombreAudio,
-        elegir = PlayerSettingsRepository::setPreferredAudioLanguage,
-    )
-
     private fun nombreAudio(c: String?) = when (c) {
         null -> "Ninguno"
         AudioLanguageOption.DEFAULT -> "El del archivo"
         AudioLanguageOption.DEVICE -> "El de Windows"
         AudioLanguageOption.ORIGINAL -> "El original"
         else -> nombreIdioma(c)
-    }
-
-    private fun filaConSubtitulos(a: PlayerSettingsUiState) = si(
-        "subs", "Subtítulos", "Se ponen solos al empezar", a.preferredSubtitleLanguage != SubtitleLanguageOption.NONE,
-    ) { EleccionNuvio.ponerSubtitulos(it, preferencias()) }
-
-    private fun filaIdiomaSubtitulos(a: PlayerSettingsUiState): FilaCineAjuste {
-        val con = a.preferredSubtitleLanguage != SubtitleLanguageOption.NONE
-        // apagados se ve el que volverá al encenderlos
-        val actual = if (con) a.preferredSubtitleLanguage else preferencias().datos.idiomaSubtitulos ?: EleccionNuvio.idiomaDe(a.preferredAudioLanguage)
-        return uno(
-            "sub1", "Idioma de los subtítulos", "El que se pone solo", listOf(SubtitleLanguageOption.DEVICE, SubtitleLanguageOption.FORCED) + ofrecidos(actual), actual, ::nombreSubtitulo, con,
-        ) { it?.let(PlayerSettingsRepository::setPreferredSubtitleLanguage) }
     }
 
     private fun nombreSubtitulo(c: String?) = when (c) {
@@ -347,7 +326,7 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
         val orden = d.idiomas.filter { it in EleccionNuvio.Codigos } + EleccionNuvio.Codigos.filter { it !in d.idiomas }.sortedBy { nombreIdioma(it) }
         return grupo(
             "Tus idiomas",
-            varios("mios", "Tus idiomas", "Los únicos que salen en estas listas y en los subtítulos del reproductor", orden, d.idiomas, { nombreIdioma(it) }, "Ninguno") { l ->
+            varios("mios", "Tus idiomas", "Los que salen en las segundas opciones y en los subtítulos del reproductor", orden, d.idiomas, { nombreIdioma(it) }, "Ninguno") { l ->
                 // al menos uno
                 if (l.isNotEmpty()) p.cambiar { it.copy(idiomas = l) }
             },
@@ -409,16 +388,15 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
         return listOf(
             grupo(
                 "Audio",
-                filaAudio(a),
-                uno("audio2", "Segunda opción de audio", "Si no está el preferido", listOf(null, AudioLanguageOption.ORIGINAL) + ofrecidos(a.secondaryPreferredAudioLanguage), a.secondaryPreferredAudioLanguage, ::nombreAudio,
+                uno("audio2", "Segunda opción de audio", "Si la película no trae tu idioma favorito", listOf(null, AudioLanguageOption.ORIGINAL) + ofrecidos(a.secondaryPreferredAudioLanguage), a.secondaryPreferredAudioLanguage, ::nombreAudio,
                     elegir = PlayerSettingsRepository::setSecondaryPreferredAudioLanguage),
             ),
             grupo(
                 "Subtítulos",
-                filaConSubtitulos(a), filaIdiomaSubtitulos(a),
                 if (conSubtitulos) uno("sub2", "Segunda opción de subtítulos", "Si no hay en el preferido", listOf(null, SubtitleLanguageOption.FORCED) + ofrecidos(a.secondaryPreferredSubtitleLanguage), a.secondaryPreferredSubtitleLanguage, ::nombreSubtitulo,
                     elegir = PlayerSettingsRepository::setSecondaryPreferredSubtitleLanguage) else null,
-                si("forzados", "Usar subtítulos forzados", "Cuando el audio ya está en tu idioma", e.useForcedSubtitles) { estilo(e.copy(useForcedSubtitles = it)) },
+                // con «Reproducir siempre con subtítulos» salen completos
+                if (conSubtitulos) null else si("forzados", "Subtítulos forzados", "Solo lo que se habla en otro idioma, cuando el audio ya está en el tuyo", e.useForcedSubtitles) { estilo(e.copy(useForcedSubtitles = it)) },
                 si("sdh", "Quitar descripciones para sordos", "Borra [música], (risas) y nombres de quien habla", e.stripSdh) { estilo(e.copy(stripSdh = it)) },
                 si("sync", "Sincronizar al empezar", "Ajusta el tiempo de los subtítulos externos", auto, cambiar = AutoSyncPreferencesRepository::setPreferredSubtitleAutoSyncOnStart),
                 panel("sync:mas", "Más de la sincronización", "Qué tanto corrige y si usa el audio.", "Abrir", sincronia),
@@ -426,7 +404,7 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
                 if (e.appearance.fontId != "default" && letras.any { it.id == e.appearance.fontId }) FilaBoton(
                     "borrarletra", "Borrar la tipografía elegida", letras.first { it.id == e.appearance.fontId }.name, "Borrar", confirmar = "Se quita de la lista de tipografías.",
                 ) { SubtitleFonts.remove(e.appearance.fontId); letra("default") } else null,
-                nota = "El tamaño, el color, el contorno, la tipografía, los retardos, la amplificación y el realce del diálogo se cambian mientras ves la película, en ··· del reproductor, y se recuerdan.",
+                nota = "Encenderlos y su idioma están en «Al reproducir». El tamaño, el color, el contorno, la tipografía, los retardos, la amplificación y el realce del diálogo se cambian mientras ves la película, en ··· del reproductor, y se recuerdan.",
             ),
             grupoIdiomas(),
         )

@@ -13,14 +13,41 @@ import java.util.Locale
 
 /** La calidad que se busca. */
 enum class CalidadFuente(val id: String, val nombre: String, val lineas: Int) {
-    FullHd("1080p", "1080p", 1080), CuatroK("4k", "4K", 2160),
+    CuatroK("4k", "4K", 2160), FullHd("1080p", "1080p", 1080), Hd("720p", "720p", 720),
     ;
 
-    companion object { fun de(id: String?): CalidadFuente = entries.firstOrNull { it.id == id } ?: FullHd }
+    companion object {
+        fun de(id: String?): CalidadFuente? = entries.firstOrNull { it.id == id }
+        /** Las dos preferidas mientras no elijas otras. */
+        val DeFabrica = listOf(CuatroK, FullHd)
+    }
 }
 
-/** Lo que se pide. [idioma]: null si da igual (el del archivo). [subtitulos]: null si no quieres subtítulos. */
-data class PreferenciaFuente(val calidad: CalidadFuente = CalidadFuente.FullHd, val idioma: String? = null, val subtitulos: String? = null)
+/** El idioma en el que se filmó, sea cual sea (el mismo código que usa Nuvio). */
+const val IdiomaOriginal = "original"
+
+/**
+ * Lo que busca un botón «4K Latino»: esa calidad exacta en ese idioma. [idioma] null: en cualquiera. Viaja como texto
+ * («4k|es-419») dentro del pedido de Nuvio.
+ */
+data class ObjetivoFuente(val calidad: CalidadFuente, val idioma: String?) {
+    val texto: String get() = "${calidad.id}|${idioma.orEmpty()}"
+    /** «4K Latino», «1080p Inglés». */
+    val nombre: String get() = if (idioma == null) calidad.nombre else "${calidad.nombre} ${nombreCorto(idioma)}"
+
+    companion object {
+        fun de(t: String?): ObjetivoFuente? = CalidadFuente.de(t?.substringBefore('|'))?.let { ObjetivoFuente(it, t!!.substringAfter('|', "").ifEmpty { null }) }
+    }
+}
+
+/**
+ * Lo que se pide. [idioma]: null si da igual (el del archivo) o [IdiomaOriginal]. [subtitulos]: null si no quieres subtítulos.
+ * [segunda]: la otra calidad que también sirve si no hay en la primera. [hdr]: la pantalla está en HDR.
+ */
+data class PreferenciaFuente(
+    val calidad: CalidadFuente = CalidadFuente.FullHd, val idioma: String? = null, val subtitulos: String? = null,
+    val segunda: CalidadFuente? = null, val hdr: Boolean = false,
+)
 
 /** Lo que se sabe de una fuente. */
 data class DatosFuente(
@@ -40,7 +67,7 @@ data class DatosFuente(
 /** Cómo le fue a una fuente (más es mejor). Se comparan en este orden. */
 data class PuntosFuente(val util: Boolean, val calidad: Int, val idioma: Int, val subtitulos: Int, val alInstante: Boolean, val resto: Double, val cumple: Boolean) : Comparable<PuntosFuente> {
     override fun compareTo(other: PuntosFuente): Int = compareValuesBy(
-        this, other, { it.util }, { it.calidad }, { it.idioma }, { it.subtitulos }, { it.alInstante }, { it.resto },
+        this, other, { it.util }, { it.cumple }, { it.calidad }, { it.idioma }, { it.subtitulos }, { it.alInstante }, { it.resto },
     )
 }
 
@@ -120,6 +147,10 @@ object FuenteAutomatica {
      */
     fun puntosIdioma(d: DatosFuente, pedido: String?): Int {
         if (pedido == null) return 4
+        if (pedido == IdiomaOriginal) return puntosIdioma(d, base(d.idiomaOriginal ?: "en").let { if (it == "es") "es-419" else it }).let { p ->
+            // de una película en español no se sabe de qué país: cualquier español sirve
+            if (p == 2) 3 else p
+        }
         val dice = idiomas(d.texto)
         // «es» de los ajustes es el de España; en los archivos, «español» a secas puede ser cualquiera
         val exacto = when (pedido) { "es" -> "es-ES"; else -> pedido }
@@ -145,6 +176,7 @@ object FuenteAutomatica {
         val orden = when (pedida) {
             CalidadFuente.CuatroK -> listOf(2160, 1440, 1080, 720, null, 480)
             CalidadFuente.FullHd -> listOf(1080, 1440, 720, 2160, null, 480)
+            CalidadFuente.Hd -> listOf(720, 1080, 480, 1440, null, 2160)
         }
         return orden.size - orden.indexOf(lineas)
     }
@@ -160,6 +192,28 @@ object FuenteAutomatica {
             gb > max * f -> ((max * f) / gb) - 1
             else -> 1.0
         }
+    }
+
+    private val Hdr = Regex("""\b(hdr(10)?(\+|plus)?|hlg)(?![\p{L}\d])""", RegexOption.IGNORE_CASE)
+    private val DolbyVision = Regex("""\b(dv|dovi|dolby[ .-]?vision)\b""", RegexOption.IGNORE_CASE)
+    private val Av1 = Regex("""\bav1\b""", RegexOption.IGNORE_CASE)
+    private val H264 = Regex("""\b(x264|h[ .]?264|avc)\b""", RegexOption.IGNORE_CASE)
+
+    /**
+     * La imagen: con la pantalla en HDR se prefiere HDR; sin ella, lo normal (convertido se ve más apagado, y el Dolby Vision
+     * sin HDR10 de respaldo, con los colores mal). El códec solo quita poco: AV1 no lo decodifican las tarjetas de antes de
+     * 2020 y el 4K en H.264 pesa de más.
+     */
+    private fun puntosImagen(texto: String, lineas: Int?, hdr: Boolean): Double {
+        val esHdr = Hdr.containsMatchIn(texto)
+        val esDv = DolbyVision.containsMatchIn(texto)
+        val rango = when {
+            hdr -> if (esHdr) 1.5 else if (esDv) 1.0 else 0.0
+            esHdr -> -0.4
+            esDv -> -1.5
+            else -> 0.0
+        }
+        return rango - (if (Av1.containsMatchIn(texto)) 0.3 else 0.0) - (if (lineas == 2160 && H264.containsMatchIn(texto)) 0.3 else 0.0)
     }
 
     /** Las semillas que dice el texto («👤 412», «Seeders: 40»). */
@@ -181,13 +235,31 @@ object FuenteAutomatica {
         val vacia = !d.alInstante && d.semillas == 0
         return PuntosFuente(
             util && !vacia, puntosCalidad(lineas, p.calidad), idioma, puntosSubtitulos(d, p.subtitulos), d.alInstante,
-            semillas + puntosTamano(d, lineas) * 1.5, util && !vacia && lineas == p.calidad.lineas && idioma >= 3,
+            semillas + puntosTamano(d, lineas) * 1.5 + puntosImagen(d.texto, lineas, p.hdr),
+            util && !vacia && (lineas == p.calidad.lineas || (p.segunda != null && lineas == p.segunda.lineas)) && idioma >= 3,
         )
     }
 
     /** Todas de la mejor a la peor, con sus puntos (las que empatan se quedan como venían). */
     fun <T> ordenar(fuentes: List<T>, p: PreferenciaFuente, datos: (T) -> DatosFuente): List<Pair<T, PuntosFuente>> =
         fuentes.map { it to puntuar(datos(it), p) }.sortedWith { a, b -> b.second.compareTo(a.second) }
+
+    /**
+     * Cuando no hay [pedido]: la misma calidad en otros idiomas y las otras calidades en el mismo idioma, solo las que sí hay
+     * entre [fuentes], con cuántas son. Primero la misma calidad (hasta dos idiomas, por el que tenga la mejor fuente).
+     */
+    fun alternativas(fuentes: List<DatosFuente>, pedido: ObjetivoFuente, hdr: Boolean = false): List<Pair<ObjetivoFuente, Int>> {
+        fun cuantas(o: ObjetivoFuente) = fuentes.count { puntuar(it, PreferenciaFuente(o.calidad, o.idioma)).cumple }
+        val mismas = ordenar(fuentes, PreferenciaFuente(pedido.calidad, hdr = hdr)) { it }.filter { it.second.cumple }.map { it.first }
+        val idiomas = mismas.flatMap { d ->
+            val dice = idiomas(d.texto).toList()
+            // sin decir cuál se oye el original; «MULTI» puede traer cualquiera
+            dice.ifEmpty { if (Varios.containsMatchIn(d.texto)) listOf(null) else listOf(base(d.idiomaOriginal ?: "en")) }
+        }.distinct().map { c -> when (c) { "es" -> "es-419"; "es-ES" -> "es"; else -> c } }.distinct()
+        val otros = idiomas.map { ObjetivoFuente(pedido.calidad, it) }.filter { it != pedido }.map { it to cuantas(it) }.filter { it.second > 0 }
+        val calidades = CalidadFuente.entries.filter { it != pedido.calidad }.map { ObjetivoFuente(it, pedido.idioma) }.map { it to cuantas(it) }.filter { it.second > 0 }
+        return otros.sortedByDescending { it.first.idioma != null }.take(2) + calidades
+    }
 
     /** Por qué no se abrió sola [mejor], para decirlo en Fuentes. */
     fun motivo(mejor: DatosFuente, p: PreferenciaFuente): String {
@@ -204,12 +276,29 @@ object FuenteAutomatica {
         }
         if (puntos.cumple) return "La fuente automática no pudo abrirse. Elige otra."
         if (!puntos.util) return "Solo hay fuentes grabadas en el cine, en 3D o sin semillas. Elige una si aun así quieres verla."
-        return "No hay ${p.calidad.nombre}${idioma?.let { " en $it" } ?: ""}. La mejor: $hay$audio."
+        return "No hay ${p.calidad.nombre}${p.segunda?.let { " ni ${it.nombre}" } ?: ""}${idioma?.let { " en $it" } ?: ""}. La mejor: $hay$audio."
     }
 }
 
+/** Como se lee en un botón: «Latino», «Español», «Inglés», «Original». */
+fun nombreCorto(codigo: String): String = when (codigo.lowercase(Locale.ROOT)) {
+    "es-419", "es-mx" -> "Latino"
+    else -> nombreIdioma(codigo).substringBefore(" (")
+}
+
+/** Como se lee en «Idioma favorito»: «Latino», «Español (España)», «Original (como se filmó)». */
+fun nombreFavorito(codigo: String): String = when (codigo.lowercase(Locale.ROOT)) {
+    "es-419", "es-mx" -> "Latino"
+    IdiomaOriginal -> "Original (como se filmó)"
+    else -> nombreIdioma(codigo)
+}
+
+/** Como se lee en el idioma de los subtítulos: los latinos casi siempre dicen solo «español». */
+fun nombreDeSubtitulos(codigo: String): String = if (codigo.equals("es-419", true)) "Latino / Español" else nombreIdioma(codigo)
+
 /** «Español latino», «Inglés»… de un código de idioma. */
 fun nombreIdioma(codigo: String): String = when (codigo.lowercase(Locale.ROOT)) {
+    IdiomaOriginal -> "Original"
     "es-419", "es-mx" -> "Español latino"
     "es", "es-es" -> "Español (España)"
     "pt-br" -> "Portugués (Brasil)"
@@ -225,20 +314,42 @@ fun idiomasOfrecidos(todos: List<String>, mios: List<String>, mostrarTodos: Bool
     return if (elegido != null && elegido in todos && elegido !in base) base + elegido else base
 }
 
-/** Lo que se elige de Cine en el primer inicio (y se cambia en Configuración › Cine). */
+/** Los idiomas que se ofrecen primero, además de los tuyos. */
+val IdiomasHabituales = listOf("es-419", "es", "en", "pt-BR", "fr", "it", "de", "ja", "ko", "zh", "hi", "ru", "ar")
+
+/** La lista de «Idioma favorito» y la de los subtítulos: los habituales, los [mios] y, si se piden, [todos]. */
+fun idiomasParaElegir(todos: List<String>, mios: List<String>, mostrarTodos: Boolean): List<String> =
+    ((IdiomasHabituales + mios).filter { it in todos } + if (mostrarTodos) todos.sortedBy { nombreIdioma(it) } else emptyList()).distinct()
+
+/**
+ * Lo que se elige de Cine en el primer inicio y en Configuración › Cine (es lo mismo): las dos calidades de los botones
+ * «4K Latino» y «1080p Latino», el idioma favorito y los subtítulos.
+ */
 data class EleccionCine(
     /** Reproducir busca y abre la mejor fuente; false: siempre eliges tú. */
     val automatica: Boolean = true,
-    val calidad: CalidadFuente = CalidadFuente.FullHd,
+    /** Dos, distintas. Con Reproducir se busca la primera y, si no hay, la segunda. */
+    val calidades: List<CalidadFuente> = CalidadFuente.DeFabrica,
+    /** El idioma favorito; puede ser [IdiomaOriginal]. */
     val audio: String = "es-419",
     val conSubtitulos: Boolean = true,
     val subtitulos: String = "es-419",
     /** Ver todos los idiomas en las listas, no solo los tuyos. */
     val todosLosIdiomas: Boolean = false,
     /** Los idiomas que se ofrecen aquí. */
-    val idiomas: List<String> = IdiomasDeFabrica,
+    val idiomas: List<String> = IdiomasHabituales,
     val mios: List<String> = IdiomasDeFabrica,
-)
+) {
+    /** Lo que busca cada botón de la película. */
+    val objetivos: List<ObjetivoFuente> get() = calidades.map { ObjetivoFuente(it, audio) }
+
+    /** Cambia la calidad [i]; si es la de la otra, se intercambian: siempre son dos distintas. */
+    fun conCalidad(i: Int, c: CalidadFuente): EleccionCine = copy(calidades = conCalidad(calidades, i, c))
+
+    companion object {
+        fun conCalidad(l: List<CalidadFuente>, i: Int, c: CalidadFuente): List<CalidadFuente> = if (l[1 - i] == c) l.reversed() else l.toMutableList().also { it[i] = c }
+    }
+}
 
 /** Tus idiomas si no has elegido otros. */
 val IdiomasDeFabrica = listOf("es-419", "es", "en")

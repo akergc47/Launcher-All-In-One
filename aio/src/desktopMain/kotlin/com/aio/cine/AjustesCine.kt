@@ -54,6 +54,8 @@ data class FilaOpciones(
     override val icono: ImageVector? = null,
     /** Lo que distingue a cada opción (vacía: no hace falta explicarlas). */
     val detalles: List<String> = emptyList(),
+    /** La lista se abre junto a la fila, en un menú chico, y no en un panel. */
+    val desplegable: Boolean = false,
     val elegir: (Int) -> Unit,
 ) : FilaCineAjuste()
 

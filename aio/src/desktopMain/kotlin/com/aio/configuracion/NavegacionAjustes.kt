@@ -360,7 +360,8 @@ class NavegacionAjustes {
                 if (f.abierta != null) { if (f.abierta != d > 0) f.abrir?.invoke(d > 0) else return false }
                 else if (f.encendido != d > 0) f.cambiar(d > 0) else return false
             is FilaOpciones -> {
-                if (f.opciones.isEmpty()) return false
+                // su menú se abre con A: ← → no lo cambian sin verlo
+                if (f.opciones.isEmpty() || f.desplegable) return false
                 val sig = if (f.elegida < 0) 0 else f.elegida + d
                 if (seguido && sig !in f.opciones.indices) return false
                 val j = (sig + f.opciones.size) % f.opciones.size
@@ -404,6 +405,12 @@ class NavegacionAjustes {
     }
 
     fun cerrarPanel() { if (paneles.isNotEmpty()) paneles.removeAt(paneles.lastIndex) }
+
+    /** Dónde está en la ventana la fila enfocada que abre un menú desplegable. */
+    var anclaDesplegable by mutableStateOf(androidx.compose.ui.geometry.Rect.Zero)
+
+    /** El panel de arriba es la lista de una fila «desplegable»: se dibuja junto a ella. Solo desde la lista (no dentro de otro panel). */
+    val desplegable: FilaOpciones? get() = if (paneles.size == 1) (filaDePanel(0) as? FilaOpciones)?.takeIf { it.desplegable } else null
 
     /** La fila del panel número [n] (null: ya no existe) y sus filas. */
     fun filaDePanel(n: Int): FilaCineAjuste? {

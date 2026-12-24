@@ -134,7 +134,9 @@ fun SeccionCine(
                 PantallaCine.Colecciones -> PaginaConMapa("Colecciones", estado, arriba) { ColeccionesCine(motor, estado, it) }
                 PantallaCine.Descargas -> PaginaConMapa("Descargas", estado, arriba) { DescargasCine(motor, estado, it) }
                 PantallaCine.Complementos -> PaginaConMapa("Complementos", estado, arriba) { ComplementosCine(motor, estado, it) }
-                is PantallaCine.Fuentes -> motor.Fuentes(arriba.clave, estado.navegacion(arriba)) { v, a -> FuentesCine(v, a, estado.enfoque(arriba)) }
+                is PantallaCine.Fuentes -> androidx.compose.runtime.key(arriba.clave) {
+                    motor.Fuentes(arriba.clave, estado.navegacion(arriba)) { v, a -> FuentesCine(v, a, estado.enfoque(arriba)) }
+                }
                 is PantallaCine.Reproductor -> Unit
             }
         }

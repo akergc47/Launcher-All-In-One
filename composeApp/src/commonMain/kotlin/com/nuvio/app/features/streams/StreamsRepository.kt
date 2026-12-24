@@ -56,10 +56,11 @@ object StreamsRepository {
         season: Int? = null,
         episode: Int? = null,
         manualSelection: Boolean = false,
+        bestMatchTarget: String? = null,
     ): String =
-        "$type::$videoId::$season::$episode::$manualSelection"
+        "$type::$videoId::$season::$episode::$manualSelection" + bestMatchTarget?.let { "::$it" }.orEmpty()
 
-    fun load(type: String, videoId: String, parentMetaId: String? = null, season: Int? = null, episode: Int? = null, manualSelection: Boolean = false) {
+    fun load(type: String, videoId: String, parentMetaId: String? = null, season: Int? = null, episode: Int? = null, manualSelection: Boolean = false, bestMatchTarget: String? = null) {
         PluginRepository.setLocalPluginSearchPaused(false)
         load(
             type = type,
@@ -68,11 +69,12 @@ object StreamsRepository {
             season = season,
             episode = episode,
             manualSelection = manualSelection,
+            bestMatchTarget = bestMatchTarget,
             forceRefresh = false,
         )
     }
 
-    fun reload(type: String, videoId: String, parentMetaId: String? = null, season: Int? = null, episode: Int? = null, manualSelection: Boolean = false) {
+    fun reload(type: String, videoId: String, parentMetaId: String? = null, season: Int? = null, episode: Int? = null, manualSelection: Boolean = false, bestMatchTarget: String? = null) {
         PluginRepository.setLocalPluginSearchPaused(false)
         load(
             type = type,
@@ -81,11 +83,13 @@ object StreamsRepository {
             season = season,
             episode = episode,
             manualSelection = manualSelection,
+            bestMatchTarget = bestMatchTarget,
             forceRefresh = true,
         )
     }
 
-    private fun load(type: String, videoId: String, parentMetaId: String?, season: Int?, episode: Int?, manualSelection: Boolean, forceRefresh: Boolean) {
+    private fun load(type: String, videoId: String, parentMetaId: String?, season: Int?, episode: Int?, manualSelection: Boolean, bestMatchTarget: String?, forceRefresh: Boolean) {
+        StreamBestMatch.sessionTarget = bestMatchTarget
         val pluginUiState = if (AppFeaturePolicy.pluginsEnabled) {
             PluginRepository.initialize()
             PluginRepository.uiState.value
@@ -98,6 +102,7 @@ object StreamsRepository {
             season = season,
             episode = episode,
             manualSelection = manualSelection,
+            bestMatchTarget = bestMatchTarget,
         )
         val requestKey = "$requestToken::pluginsGrouped=${pluginUiState.groupStreamsByRepository}"
         val currentState = _uiState.value
@@ -118,13 +123,15 @@ object StreamsRepository {
         val playerSettings = PlayerSettingsRepository.uiState.value
         val debridSettings = DebridSettingsRepository.snapshot()
         val streamBadgeRules = StreamBadgeSettingsRepository.snapshot()
-        val autoPlayMode = playerSettings.streamAutoPlayMode
+        val autoPlayMode = if (bestMatchTarget != null) StreamAutoPlayMode.BEST_MATCH else playerSettings.streamAutoPlayMode
         val isAutoPlayEnabled = !manualSelection && autoPlayMode != StreamAutoPlayMode.MANUAL &&
             !(autoPlayMode == StreamAutoPlayMode.REGEX_MATCH &&
                 !StreamAutoPlayPolicy.isRegexSelectionConfigured(playerSettings.streamAutoPlayRegex))
 
         // Look up persisted binge group when both settings are enabled
         val persistedBingeGroup = if (
+            // A button that asks for a quality and language wins over the release watched before
+            bestMatchTarget == null &&
             playerSettings.streamAutoPlayPreferBingeGroup &&
             playerSettings.streamAutoPlayReuseBingeGroup
         ) {
@@ -166,9 +173,15 @@ object StreamsRepository {
                 groups = listOf(group),
                 rules = streamBadgeRules,
             ).firstOrNull() ?: group
+            val embeddedPlayable = if (bestMatchTarget == null) emptyList() else StreamBestMatch.matching(presentedGroup.streams, bestMatchTarget)
+                .filter { it.playableDirectUrl != null }
             _uiState.value = StreamsUiState(
                 requestToken = requestToken,
                 groups = listOf(presentedGroup),
+                autoPlayStream = embeddedPlayable.firstOrNull(),
+                autoPlayCandidates = embeddedPlayable,
+                isDirectAutoPlayFlow = embeddedPlayable.isNotEmpty(),
+                showDirectAutoPlayOverlay = embeddedPlayable.isNotEmpty(),
                 autoPlayDecided = true,
                 activeAddonIds = setOf("embedded"),
                 isAnyLoading = false,
@@ -300,6 +313,7 @@ object StreamsRepository {
                     bingeGroupOnly = bingeGroupOnly,
                     debridEnabled = debridSettings.canResolvePlayableLinks,
                     activeResolverProviderId = debridSettings.activeResolverProviderId,
+                    bestMatchTarget = bestMatchTarget,
                 )
 
             fun settleAutoPlay(evaluation: StreamAutoPlayEvaluation) {

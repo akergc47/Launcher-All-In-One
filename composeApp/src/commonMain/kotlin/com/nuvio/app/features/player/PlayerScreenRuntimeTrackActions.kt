@@ -242,11 +242,11 @@ private fun PlayerScreenRuntime.tryAutoSelectPreferredSubtitleFromAvailableTrack
     ) {
         emptyList()
     } else {
-        resolvePreferredSubtitleLanguageTargets(
+        OwnSubtitleLanguages.withGenericSpanish(resolvePreferredSubtitleLanguageTargets(
             preferredSubtitleLanguage = playerSettingsUiState.preferredSubtitleLanguage,
             secondaryPreferredSubtitleLanguage = playerSettingsUiState.secondaryPreferredSubtitleLanguage,
             deviceLanguages = DeviceLanguagePreferences.preferredLanguageCodes(),
-        )
+        ))
     }
     val primaryTarget = preferredSubtitleTargets.firstOrNull()
 

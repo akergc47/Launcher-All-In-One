@@ -11,9 +11,12 @@ import androidx.compose.ui.unit.sp
 import com.aio.cine.FilaCineAjuste
 import com.aio.cine.FilaInterruptor
 import com.aio.cine.FilaOpciones
+import com.aio.cine.GrupoCineAjustes
 import com.aio.cine.reproductor.CalidadFuente
 import com.aio.cine.reproductor.EleccionCine
-import com.aio.cine.reproductor.nombreIdioma
+import com.aio.cine.reproductor.IdiomaOriginal
+import com.aio.cine.reproductor.nombreDeSubtitulos
+import com.aio.cine.reproductor.nombreFavorito
 import com.aio.configuracion.FilaAjusteN
 import com.aio.entrada.Boton
 import com.aio.entrada.LocalMapaEnfoque
@@ -27,23 +30,36 @@ import com.aio.ui.Texto
 import com.aio.ui.tarjeta
 import com.aio.ui.texto
 
-/** Las filas del paso «Cine»: las mismas de Configuración › Cine › Al reproducir. */
-internal fun filasDeCine(e: EleccionCine, cambiar: (EleccionCine) -> Unit): List<FilaCineAjuste> {
-    fun idioma(clave: String, titulo: String, explicacion: String, actual: String, activa: Boolean = true, poner: (String) -> EleccionCine): FilaOpciones {
-        val lista = if (actual in e.idiomas) e.idiomas else e.idiomas + actual
-        return FilaOpciones(clave, titulo, explicacion, lista.map(::nombreIdioma), lista.indexOf(actual), activa) { cambiar(poner(lista[it])) }
+/**
+ * Las calidades, el idioma favorito y los subtítulos: las mismas filas en el paso «Cine» del primer inicio y en Configuración ›
+ * Cine › Al reproducir. El idioma de los subtítulos solo sale con ellos encendidos.
+ */
+fun gruposDeEleccion(e: EleccionCine, cambiar: (EleccionCine) -> Unit): List<GrupoCineAjustes> {
+    fun lista(clave: String, titulo: String, explicacion: String, codigos: List<String>, actual: String, nombre: (String) -> String, poner: (String) -> EleccionCine): FilaOpciones {
+        val l = if (actual in codigos) codigos else codigos + actual
+        return FilaOpciones(clave, titulo, explicacion, l.map(nombre), l.indexOf(actual), desplegable = true) { cambiar(poner(l[it])) }
     }
+    fun calidad(i: Int, titulo: String, explicacion: String) = FilaOpciones(
+        "cine:calidad${i + 1}", titulo, explicacion, CalidadFuente.entries.map { it.nombre }, CalidadFuente.entries.indexOf(e.calidades[i]), desplegable = true,
+    ) { cambiar(e.conCalidad(i, CalidadFuente.entries[it])) }
+    // «Original» va después de latino, español e inglés
+    val audios = e.idiomas.toMutableList().apply { add(size.coerceAtMost(3), IdiomaOriginal) }
     return listOf(
-        FilaOpciones(
-            "cine:fuente", "Calidad de la fuente automática", "Al pulsar Reproducir se abre sola la mejor fuente que cumpla; también puedes elegirla tú siempre",
-            CalidadFuente.entries.map { it.nombre } + "La elijo yo", if (e.automatica) e.calidad.ordinal else CalidadFuente.entries.size,
-        ) { i -> cambiar(CalidadFuente.entries.getOrNull(i)?.let { e.copy(automatica = true, calidad = it) } ?: e.copy(automatica = false)) },
-        idioma("cine:audio", "Idioma de audio preferido", "La pista que se pone sola, si la película la trae", e.audio) { e.copy(audio = it) },
-        FilaInterruptor("cine:subs", "Subtítulos", "Se ponen solos al empezar", e.conSubtitulos) { cambiar(e.copy(conSubtitulos = it)) },
-        idioma("cine:idiomaSubs", "Idioma de los subtítulos", "Se buscan en la película y en tus complementos", e.subtitulos, e.conSubtitulos) { e.copy(subtitulos = it) },
-        FilaInterruptor(
-            "cine:todos", "Mostrar todos los idiomas", "Apagado, aquí y en el reproductor solo salen tus idiomas: ${e.mios.joinToString(", ") { nombreIdioma(it) }}", e.todosLosIdiomas,
-        ) { cambiar(e.copy(todosLosIdiomas = it)) },
+        GrupoCineAjustes(
+            "Calidades preferidas",
+            listOf(
+                calidad(0, "Primera calidad", "El primer botón de cada película y episodio, y lo primero que busca Reproducir"),
+                calidad(1, "Segunda calidad", "El segundo botón; Reproducir la usa si no hay en la primera"),
+                lista("cine:audio", "Idioma favorito", "El de los dos botones (${e.objetivos.joinToString(" y ") { "«${it.nombre}»" }}) y la pista de audio que se pone sola", audios, e.audio, ::nombreFavorito) { e.copy(audio = it) },
+            ),
+        ),
+        GrupoCineAjustes(
+            "Subtítulos",
+            listOfNotNull(
+                FilaInterruptor("cine:subs", "Reproducir siempre con subtítulos", "Se ponen solos al empezar, los traiga la película o tus complementos. Si no hay en tu idioma, sigue sin ellos y te avisa", e.conSubtitulos) { cambiar(e.copy(conSubtitulos = it)) },
+                if (e.conSubtitulos) lista("cine:idiomaSubs", "Idioma de los subtítulos", "Se buscan en la película y en tus complementos", e.idiomas, e.subtitulos, ::nombreDeSubtitulos) { e.copy(subtitulos = it) } else null,
+            ),
+        ),
     )
 }
 
@@ -55,7 +71,7 @@ private fun FilaCineAjuste.mover(d: Int) {
     }
 }
 
-/** Paso 6: «Cine»: la fuente automática, el audio y los subtítulos, con las filas de Configuración. ← → cambian el valor. */
+/** Paso 6: «Cine»: las calidades, el idioma y los subtítulos, con las filas de Configuración. ← → cambian el valor. */
 @Composable
 fun PrimerInicioCine(
     eleccion: EleccionCine,
@@ -64,7 +80,7 @@ fun PrimerInicioCine(
     nav: NavegacionPaso = NavegacionPaso(),
 ) {
     val mapa = LocalMapaEnfoque.current
-    val filas = filasDeCine(eleccion, alCambiar)
+    val filas = gruposDeEleccion(eleccion, alCambiar).flatMap { it.filas }.map { (it as? FilaOpciones)?.copy(desplegable = false) ?: it }
     val ahora by rememberUpdatedState(filas)
     // antes que el mapa: en una fila, ← → son para su valor y no para moverse
     ManejarEntrada { e ->
@@ -73,7 +89,7 @@ fun PrimerInicioCine(
         f != null
     }
     MarcoPaso(
-        5, "Cine", "Di qué quieres ver y Cine se encarga: busca la fuente y pone el audio y los subtítulos.", nav, modifier,
+        5, "Cine", "Cada película tendrá dos botones, ${eleccion.objetivos.joinToString(" y ") { "«${it.nombre}»" }}: buscan la mejor fuente y la ponen solos.", nav, modifier,
         pistas = listOf(Pista("↑ ↓", "Moverse"), Pista("← →", "Cambiar"), Pista("A", "Elegir"), Pista("B", "Atrás")),
     ) {
         ColumnaCss(Modifier.fillMaxWidth().tarjeta().padding(8.dp), separacion = 4.dp) {

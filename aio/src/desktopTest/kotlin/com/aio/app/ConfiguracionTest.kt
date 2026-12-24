@@ -57,13 +57,13 @@ class ConfiguracionTest {
         }
     }
 
-    private fun probar(ancho: Int = 1440, alto: Int = 810, registro: RegistroMedidas? = null, preparar: EstadoAio.() -> Unit = {}, cuerpo: Prueba.() -> Unit) = enHiloUi {
+    private fun probar(ancho: Int = 1440, alto: Int = 810, registro: RegistroMedidas? = null, preparar: EstadoAio.() -> Unit = {}, motorCine: com.aio.datos.MotorCineMuestra = com.aio.datos.MotorCineMuestra(), cuerpo: Prueba.() -> Unit) = enHiloUi {
         val estado = EstadoAio(persistir = false).apply(preparar)
         val d = Despachador()
         val e = ImageComposeScene(ancho, alto, Density(1f)) {
             CompositionLocalProvider(LocalRegistroMedidas provides registro) {
                 AppAio(
-                    cine = com.aio.datos.MotorCineMuestra(), musica = com.aio.datos.MotorMusicaMuestra(), abrirEnlace = {}, estado = estado, despachador = d)
+                    cine = motorCine, musica = com.aio.datos.MotorMusicaMuestra(), abrirEnlace = {}, estado = estado, despachador = d)
             }
         }
         try { Prueba(e, d, estado).apply { completa() }.cuerpo() } finally { e.close(); System.gc() }
@@ -102,6 +102,52 @@ class ConfiguracionTest {
         assertEquals(GrupoAjustes.Juegos, nav.grupo)
         tecla(Key.PageDown)
         assertEquals(PaginaAjustes.Tiendas, nav.pagina)
+    }
+
+    /** Calidades preferidas, Idioma favorito y los subtítulos, con sus menús desplegables. */
+    @Test fun lasCalidadesElIdiomaYLosSubtitulosDeCine() {
+        val medidas = RegistroMedidas()
+        lateinit var cine: com.aio.datos.MotorCineMuestra
+        fun foto(p: Prueba, n: String) = File("build/aio-capturas").apply { mkdirs() }.resolve("$n.png").writeBytes(p.e.render(900_000_000L).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        probar(registro = medidas, preparar = { abrirConfiguracion(PaginaAjustes.Aspecto) }, motorCine = com.aio.datos.MotorCineMuestra().also { cine = it }) {
+            nav.abrirCine(PaginaCine.Fuentes, "cine:calidad1"); pintar(); pintar()
+            assertEquals("cine:calidad1", nav.claveEnfocada.clave)
+            fun titulos() = nav.filas.filter { it.pagina == PaginaCine.Fuentes }.map { it.fila.titulo }
+            assertEquals(listOf("Primera calidad", "Segunda calidad", "Idioma favorito", "Reproducir siempre con subtítulos", "Idioma de los subtítulos"), titulos())
+            foto(this, "N_Cine_Calidades")
+            boton(Boton.A)
+            assertTrue(nav.desplegable != null, "se abre el menú y no un panel")
+            foto(this, "N_Cine_CalidadesMenu")
+            boton(Boton.Abajo); boton(Boton.Abajo); boton(Boton.A)
+            assertTrue(nav.paneles.isEmpty(), "elegir lo cierra")
+            assertEquals(listOf("720p Latino", "1080p Latino"), cine.eleccion.objetivos.map { it.nombre })
+            boton(Boton.Derecha)
+            assertEquals(listOf("720p Latino", "1080p Latino"), cine.eleccion.objetivos.map { it.nombre }, "← → no lo cambian sin ver el menú")
+            boton(Boton.A); boton(Boton.Arriba); boton(Boton.A)
+            assertEquals(listOf("1080p Latino", "720p Latino"), cine.eleccion.objetivos.map { it.nombre }, "la de la otra: se intercambian")
+            cine.elegir(com.aio.cine.reproductor.EleccionCine()); pintar()
+            boton(Boton.Abajo); boton(Boton.Abajo); boton(Boton.A)
+            val opciones = nav.desplegable!!.opciones
+            assertEquals(listOf("Latino", "Español (España)", "Inglés", "Original (como se filmó)"), opciones.take(4)); assertTrue(opciones.size > 10)
+            foto(this, "N_Cine_IdiomaMenu")
+            val menu = medidas.todas().first { it.valor == "menuDesplegable" }
+            assertTrue(menu.ancho < 1440 * 0.35f && menu.alto < 810 * 0.55f && menu.y >= 0 && menu.y + menu.alto <= 810, "chico y dentro de la pantalla: $menu")
+            repeat(9) { boton(Boton.Abajo) }
+            foto(this, "N_Cine_IdiomaMenuAbajo")
+            boton(Boton.B)
+            assertEquals("es-419", cine.eleccion.audio, "B lo cierra sin cambiar"); assertEquals(Encima.Configuracion, estado.encima)
+            // los subtítulos: su idioma sale justo debajo, solo con ellos encendidos
+            nav.abrirCine(PaginaCine.Fuentes, "cine:subs"); pintar()
+            boton(Boton.A)
+            assertFalse(cine.eleccion.conSubtitulos); assertFalse("Idioma de los subtítulos" in titulos())
+            boton(Boton.A)
+            assertTrue(cine.eleccion.conSubtitulos); assertEquals("Reproducir siempre con subtítulos", titulos()[titulos().indexOf("Idioma de los subtítulos") - 1])
+            boton(Boton.Abajo); assertEquals("Latino / Español", (nav.enfocada!!.fila as com.aio.cine.FilaOpciones).let { it.opciones[it.elegida] })
+            boton(Boton.A); boton(Boton.Abajo)
+            foto(this, "N_Cine_SubtitulosMenu")
+            boton(Boton.A)
+            assertEquals("es", cine.eleccion.subtitulos)
+        }
     }
 
     @Test fun losValoresCambianConIzquierdaYDerecha() = enConfiguracion {

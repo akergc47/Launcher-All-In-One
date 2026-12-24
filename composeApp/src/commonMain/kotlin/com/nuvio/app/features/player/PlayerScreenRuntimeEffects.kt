@@ -311,6 +311,30 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         }
     }
 
+    // AIO: subtitles were wanted, nothing matched and nothing is still loading: say it once, and play without them
+    var missingSubtitleReportedFor by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(
+        activeSourceUrl,
+        preferredSubtitleSelectionApplied,
+        isLoadingAddonSubtitles,
+        selectedSubtitleIndex,
+        selectedAddonSubtitleId,
+        isUserExplicitSubtitleSelection,
+        playbackSnapshot.isLoading,
+        subtitlePreferenceKey,
+    ) {
+        val report = OwnSubtitleLanguages.onMissing ?: return@LaunchedEffect
+        val wanted = playerSettingsUiState.preferredSubtitleLanguage
+        val missing = wanted != SubtitleLanguageOption.NONE && !playbackSnapshot.isLoading && preferredSubtitleSelectionApplied &&
+            !isLoadingAddonSubtitles && selectedSubtitleIndex < 0 && selectedAddonSubtitleId == null &&
+            !isUserExplicitSubtitleSelection && missingSubtitleReportedFor != activeSourceUrl
+        if (!missing) return@LaunchedEffect
+        // The tracks and the addons may still answer
+        kotlinx.coroutines.delay(4_000)
+        missingSubtitleReportedFor = activeSourceUrl
+        report(wanted)
+    }
+
     LaunchedEffect(
         playerController,
         playerControllerSourceUrl,
