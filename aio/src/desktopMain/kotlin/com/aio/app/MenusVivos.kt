@@ -89,7 +89,7 @@ internal fun MenuPrincipalVivo(
                 add(EntradaPrincipal("b:biblioteca", "En tu biblioteca de juegos", { AioIconos.Biblioteca }) {
                     ir(Seccion.Juegos, PestanaJuegos.Biblioteca); juegos.pedirBusqueda = true
                 })
-                add(EntradaPrincipal("b:descubrir", "Juegos ilícitos ;)", { AioIconos.Destello }) {
+                add(EntradaPrincipal("b:descubrir", "Juegos de fuentes externas", { AioIconos.Destello }) {
                     ir(Seccion.Juegos, PestanaJuegos.Descubrir); juegos.pedirBusqueda = true
                 })
                 if (alBuscarMusica != null) add(EntradaPrincipal("b:musica", "En Música", { AioIconos.Musica }) { ir(Seccion.Musica); alBuscarMusica() })
