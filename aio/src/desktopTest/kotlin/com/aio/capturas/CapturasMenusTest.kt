@@ -84,7 +84,6 @@ class CapturasMenusTest {
                 EntradaPrincipal("buscar", "Buscar", { AioIconos.Buscar }, sub = emptyList()),
                 EntradaPrincipal("notificaciones", "Notificaciones", { AioIconos.Campana }, insignia = 2, accion = nada),
                 EntradaPrincipal("configuracion", "Configuración", { AioIconos.Engrane }, sub = emptyList()),
-                EntradaPrincipal("controles", "Controles", { AioIconos.Juegos }, accion = nada),
                 EntradaPrincipal(
                     "energia", "Energía", { AioIconos.Apagar },
                     sub = AccionEnergia.entries.filter { it != AccionEnergia.CerrarSesion }.map { EntradaPrincipal(it.name, it.nombre, it.icono) } +
@@ -92,7 +91,7 @@ class CapturasMenusTest {
                 ),
             )
             // como en la ilustración: Energía enfocada con su menú abierto; se está en el Inicio
-            val estado = EstadoMenuPrincipal().apply { foco = 8; abierto = 8; subFoco = 0 }
+            val estado = EstadoMenuPrincipal().apply { foco = 7; abierto = 7; subFoco = 0 }
             MenuPrincipal(PerfilMenu("Jugador", "En línea", true), entradas, estado, sistema = EstadoSistema(82, "7:24 p. m."), actual = "inicio")
         }
     }

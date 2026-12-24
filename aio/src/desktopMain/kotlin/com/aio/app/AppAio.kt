@@ -462,7 +462,11 @@ private fun SeccionActual(
         Seccion.Inicio, Seccion.Juegos -> DeslizarInicioYBiblioteca(
             estado,
             inicio = {
-                InicioVivo(estado, motores, juegos, calendario) { x ->
+                InicioVivo(
+                    estado, motores, juegos, calendario,
+                    // el Calendario de Cine, sin nada abierto encima
+                    alVerCalendario = { estadoCine.irA(com.aio.cine.PestanaCine.Calendario); estado.seccion = Seccion.Cine },
+                ) { x ->
                     // la ficha de la serie en Cine, en su episodio; al regresar queda el Calendario (si no había nada abierto)
                     if (estadoCine.pila.isEmpty()) estadoCine.pestana = com.aio.cine.PestanaCine.Calendario
                     estadoCine.abrirFicha(com.aio.cine.calendario.tituloDe(x), x.temporada, x.episodio)

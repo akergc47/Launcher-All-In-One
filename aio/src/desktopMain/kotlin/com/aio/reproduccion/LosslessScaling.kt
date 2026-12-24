@@ -18,6 +18,20 @@ import kotlinx.coroutines.withContext
  * Lossless Scaling aplica el efecto a la ventana que está al frente.
  */
 object LosslessScaling {
+    /**
+     * Un ícono tuyo para el botón del reproductor de Cine: «lossless.png» o «lossless.svg» en la carpeta Iconos de los datos de
+     * AIO (hasta 512 KB). Se pasa como imagen incrustada: un SVG así no puede ejecutar nada. null: el dibujo de AIO.
+     */
+    fun iconoPropio(carpeta: java.io.File = java.io.File(com.aio.datos.Rutas.datos, "Iconos")): String? = runCatching {
+        for ((ext, tipo) in listOf("svg" to "svg+xml", "png" to "png")) {
+            val f = java.io.File(carpeta, "lossless.$ext").takeIf { it.isFile && it.length() in 1..512L * 1024 } ?: continue
+            val b = f.readBytes()
+            val bueno = if (ext == "png") b.size > 8 && b[0] == 0x89.toByte() && b[1] == 'P'.code.toByte() && b[2] == 'N'.code.toByte() else "<svg" in String(b, Charsets.UTF_8)
+            if (bueno) return@runCatching "data:image/$tipo;base64," + java.util.Base64.getEncoder().encodeToString(b)
+        }
+        null
+    }.getOrNull()
+
     const val SinAtajo = "No se pudo enviar el atajo de Lossless Scaling."
     const val SoloWindows = "Lossless Scaling solo existe en Windows."
 

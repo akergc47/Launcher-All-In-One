@@ -88,6 +88,9 @@ internal fun PantallaJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJueg
     b.conTienda = p.iconoTienda
     b.conAmigos = p.amigosEnPortada
     b.animadas = p.portadasAnimadas
+    // las que se ven sin portada se buscan antes que las demás
+    val sinPortada = remember(m) { LinkedHashSet<String>() }
+    b.alVerSinPortada = { j -> if (sinPortada.add(j.id)) { while (sinPortada.size > 60) sinPortada.remove(sinPortada.first()); m.biblioteca.priorizarPortadas(sinPortada.toList().asReversed()) } }
     LaunchedEffect(p.tamano) { b.tamano = p.tamano }
     LaunchedEffect(b.tamano) { p.tamano = b.tamano }
     PestanasDeJuegos(app, m, estado, todos, abrirEnlace)

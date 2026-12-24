@@ -271,9 +271,7 @@ internal class EdicionAgregar(
     /** Una imagen tuya (GIF, PNG, JPG o WebP) para el tipo que se ve; queda elegida. */
     fun subir(archivo: Path) {
         val ruta = actual?.ruta ?: return
-        val medio = MediaType.guess(archivo.toString())
-        val (w, h) = tamanoDe(archivo)
-        val c = ImagenCandidata("local:${ui.tipo}:$archivo", archivo.toString(), archivo.toString(), ui.tipo, if (medio == MediaType.VIDEO) MediaType.IMAGE else medio, w, h, "Tuya", local = true)
+        val c = imagenMia(archivo, ui.tipo)
         propias = propias + (ruta to (listOf(c) + propias[ruta].orEmpty().filter { it.id != c.id }))
         elegirImagen(c.id)
     }
@@ -297,6 +295,13 @@ internal class EdicionAgregar(
             runCatching { org.jetbrains.skia.Image.makeFromEncoded(Files.readAllBytes(archivo)).let { it.width to it.height } }.getOrDefault(0 to 0)
         }
     }
+}
+
+/** Un archivo de tu PC como imagen para elegir. */
+internal fun imagenMia(archivo: Path, t: TipoImagen): ImagenCandidata {
+    val medio = MediaType.guess(archivo.toString())
+    val (w, h) = EdicionAgregar.tamanoDe(archivo)
+    return ImagenCandidata("local:$t:$archivo", archivo.toString(), archivo.toString(), t, if (medio == MediaType.VIDEO) MediaType.IMAGE else medio, w, h, "Tuya", local = true)
 }
 
 /** Guarda la imagen elegida junto a las demás del juego: «Buena» la deja del tamaño en que se usa; «Alta», original. */

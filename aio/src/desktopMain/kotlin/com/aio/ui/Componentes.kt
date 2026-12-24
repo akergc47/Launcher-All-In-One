@@ -298,6 +298,8 @@ fun PortadaBase(
     /** Portada ligera (miniatura de ~300 px, de [Miniaturas]) en lugar de [imagen]; solo se baja mientras [cargarMiniatura]. */
     miniatura: String? = null,
     cargarMiniatura: Boolean = true,
+    /** Lo mismo para [imagen]: false mientras la portada está lejos de la vista. */
+    cargarImagen: Boolean = true,
     contenido: @Composable () -> Unit,
 ) {
     val escala by animateFloatAsState(if (enfocada) 1.1f else 1f, tween(DuracionEnfoque, easing = CurvaEnfoque))
@@ -326,9 +328,14 @@ fun PortadaBase(
             .let { m -> if (alTocar != null) m.clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onClick = alTocar) else m },
     ) {
         if (miniatura != null) ImagenMiniatura(miniatura, cargarMiniatura, Modifier.fillMaxSize())
-        else if (imagen != null) ImagenPortada(
-            imagen, Modifier.fillMaxSize().let { if (desenfocada) it.blur(16.dp) else it }, animada,
-        )
+        else if (imagen != null) {
+            val m = Modifier.fillMaxSize().let { if (desenfocada) it.blur(16.dp) else it }
+            // al tamaño en que se dibuja con el enfoque (1.1): leer la original entera para cada una cuesta 2 MB de memoria
+            if (ancho.isSpecified && alto.isSpecified) ImagenPortadaEscalada(imagen, ancho * 1.1f, alto * 1.1f, m, cargar = cargarImagen)
+            else ImagenPortada(imagen, m)
+            // la animada, solo mientras se mueve
+            if (animada) ImagenPortada(imagen, m, animada = true)
+        }
         // .cov: text-shadow 0 1px 3px rgba(0,0,0,.6) para todo el texto de adentro
         CompositionLocalProvider(LocalSombraTexto provides sombraTextoCss(Color.Black.copy(alpha = 0.6f), 0f, 1f, 3f)) {
             contenido()

@@ -13,6 +13,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import com.aio.ui.alAcercarse
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.key
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -116,21 +123,12 @@ fun BibliotecaJuegos(
                 Texto("· la esquina dice dónde está instalado", texto(12.sp, color = AioColores.Apagado), sinCorte = true)
             }
             if (aviso != null) Texto(aviso, texto(14.sp, color = AioColores.Apagado), Modifier.padding(top = 18.dp))
-            val mapa = LocalMapaEnfoque.current
+            // las primeras en el primer cuadro y las demás en los siguientes: con cientos de juegos, abrir no se detiene
+            var compuestas by remember { mutableIntStateOf(PrimerasPortadas) }
+            LaunchedEffect(visibles.size) { while (compuestas < visibles.size) { withFrameNanos { }; compuestas += PortadasPorCuadro } }
+            val alAbrir by rememberUpdatedState(acciones.alAbrir)
             RejillaCss(1, autoLlenar = estado.tamano.ancho, separacion = 14.dp, separacionFilas = 16.dp) {
-                visibles.forEachIndexed { i, j ->
-                    val clave = claveJuego(j)
-                    val enfocada = if (mapa != null) mapa.enfocado == clave else i == enfocadoSinMapa
-                    PortadaJuego(
-                        j,
-                        estado.tamano,
-                        enfocada = enfocada,
-                        modifier = Modifier.accion(clave, 12.dp, anillo = false) { acciones.alAbrir(j) },
-                        conTienda = estado.conTienda,
-                        conAmigos = estado.conAmigos,
-                        animada = enfocada && estado.animadas,
-                    )
-                }
+                for (i in 0 until minOf(compuestas, visibles.size)) key(visibles[i].id) { CeldaJuego(visibles[i], estado, i == enfocadoSinMapa) { alAbrir(it) } }
             }
         }
         if (estado.panelAbierto) PanelFiltrar(estado, total)
@@ -149,6 +147,34 @@ fun BibliotecaJuegos(
         }
     }
     }
+}
+
+/** Cuántas veces se compuso una portada de la Biblioteca (lo lee la prueba de fluidez). */
+internal object MedidorBiblioteca { @Volatile var celdas = 0 }
+
+private const val PrimerasPortadas = 72
+private const val PortadasPorCuadro = 16
+
+/** Un juego de la Biblioteca. Su enfoque se lee aquí: al moverlo no se vuelven a componer los demás. */
+@Composable
+private fun CeldaJuego(j: JuegoBiblioteca, estado: EstadoBiblioteca, enfocadoSinMapa: Boolean, alAbrir: (JuegoBiblioteca) -> Unit) {
+    val mapa = LocalMapaEnfoque.current
+    val clave = claveJuego(j)
+    val enfocada by remember(mapa, clave, enfocadoSinMapa) { derivedStateOf { if (mapa != null) mapa.enfocado == clave else enfocadoSinMapa } }
+    androidx.compose.runtime.SideEffect { MedidorBiblioteca.celdas++ }
+    // su imagen se lee solo si está en pantalla o a punto de entrar
+    var cerca by remember { mutableStateOf(false) }
+    PortadaJuego(
+        j,
+        estado.tamano,
+        enfocada = enfocada,
+        modifier = Modifier.alAcercarse { cerca = it }.accion(clave, 12.dp, anillo = false) { alAbrir(j) },
+        conTienda = estado.conTienda,
+        conAmigos = estado.conAmigos,
+        animada = enfocada && estado.animadas,
+        cargar = cerca,
+    )
+    LaunchedEffect(cerca, j.portada == null) { if (cerca && j.portada == null) estado.alVerSinPortada(j) }
 }
 
 /** Fila de arriba: buscar (crece), Filtros con cuántos hay, orden, S/M/L y Agregar juegos. */
@@ -239,9 +265,11 @@ fun CampoTexto(
     etiquetaListo: String = "Listo",
     /** false: la pantalla ya trae su propio teclado (los de Cine) y este no se abre solo. */
     tecladoEnPantalla: Boolean = true,
+    /** Una clave o contraseña: el teclado en pantalla tampoco la enseña. */
+    oculto: Boolean = false,
 ) {
     // el teclado en pantalla escribe aquí cuando el campo recibe el foco con el control (el teclado físico no cambia)
-    val teclado = com.aio.teclado.rememberCampoTeclado(valor, alCambiar, etiquetaListo, alListo = alEnter)
+    val teclado = com.aio.teclado.rememberCampoTeclado(valor, alCambiar, etiquetaListo, oculto = oculto, alListo = alEnter)
     CajaCss(modifier) {
         Texto(visible, estilo, sinCorte = true)
         BasicTextField(

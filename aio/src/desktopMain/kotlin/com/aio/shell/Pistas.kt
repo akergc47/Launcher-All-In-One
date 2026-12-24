@@ -53,15 +53,19 @@ internal fun conMenuInicio(pistas: List<Pista>): List<Pista> {
 val PistasInicio = listOf(
     Pista("A", "Ver juego"), Pista("↓", "Jugar y más"), Pista("Y", "Filtros"),
 )
-/** Con una serie por estrenarse arriba a la derecha. */
-val PistasInicioConAviso = listOf(
-    Pista("A", "Ver juego"), Pista("↓", "Jugar y más"), Pista("↑", "Próximo estreno"), Pista("Y", "Filtros"),
-)
+/** En la serie por estrenarse (abajo a la izquierda, junto a los botones) y en su «Ver más». */
 val PistasInicioAviso = listOf(
-    Pista("A", "Ver la serie en Cine"), Pista("↓", "Volver a los juegos"), Pista("Y", "Filtros"),
+    Pista("A", "Ver la serie en Cine"), Pista("→", "Jugar y más"), Pista("↑", "Volver a los juegos"), Pista("↓", "Biblioteca"), Pista("Y", "Filtros"),
+)
+val PistasInicioVerMas = listOf(
+    Pista("A", "Abrir el calendario"), Pista("↓", "Las series"), Pista("↑", "Volver a los juegos"), Pista("Y", "Filtros"),
 )
 val PistasInicioAcciones = listOf(
     Pista("A", "Elegir"), Pista("↑", "Volver a los juegos"), Pista("↓", "Biblioteca"), Pista("Y", "Filtros"),
+)
+/** Con una serie por estrenarse a la izquierda de los botones. */
+val PistasInicioAccionesConAviso = listOf(
+    Pista("A", "Elegir"), Pista("←", "Próximos estrenos"), Pista("↑", "Volver a los juegos"), Pista("↓", "Biblioteca"), Pista("Y", "Filtros"),
 )
 val PistasBiblioteca = listOf(
     Pista("A", "Ver juego"), Pista("X", "Jugar"), Pista("Y", "Filtros"), Pista("LB · RB", "Orden"), Pista("LT · RT", "Pestañas"),

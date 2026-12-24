@@ -37,6 +37,7 @@ private val PasosPerfil = listOf(
     "Escalado: Off. En video, el escalado da resultados irregulares según los reportes; aquí solo se generan fotogramas.",
     "Captura: prueba WGC y DXGI y deja la que no parpadee.",
     "Cierra overlays (Steam, Discord, grabación, RTSS). Un overlay encima puede cortar la generación de fotogramas.",
+    "En la película, el botón de Lossless Scaling lleva una línea que lo cruza cuando está apagado. Si quieres otro dibujo, guarda «lossless.png» o «lossless.svg» en la carpeta Iconos de los datos de AIO.",
     "Si al adelantar o cambiar de episodio se pierde el efecto, presiona tu atajo de Lossless Scaling en el teclado.",
 )
 

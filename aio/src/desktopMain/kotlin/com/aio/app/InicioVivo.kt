@@ -18,6 +18,7 @@ import com.aio.entrada.rememberMapaEnfoque
 import com.aio.inicio.AccionCarrusel
 import com.aio.inicio.AccionesCarrusel
 import com.aio.inicio.InicioCarrusel
+import com.aio.inicio.VerMasAvisos
 import com.aio.inicio.ZonaCarrusel
 import com.aio.juegos.EstadoJuegos
 import com.aio.juegos.OrigenFicha
@@ -43,12 +44,12 @@ internal var relojCarruselMs: () -> Long = { System.nanoTime() / 1_000_000L }
  * sonido); ↓ baja a los botones del juego enfocado (filtro, Jugar, Detalles, favorito), otro ↓ a la Biblioteca
  * (DeslizarInicioYBiblioteca) y ↑ regresa; A ve el juego o usa
  * el botón; Y abre el panel de filtros; B en los botones regresa al carrusel y en el carrusel abre el menú lateral (lo
- * hace la app). Si una serie de tu calendario estrena en dos días o menos, ↑ va a ella y A abre su ficha en Cine. Con el panel abierto, la cruceta y A recorren sus chips, y B, Y o «Aplicar» lo cierran.
+ * hace la app). Si una serie de tu calendario estrena en dos días o menos, ← desde los botones va a ella: A abre su ficha en Cine y, con más de dos, ↑ va a «Ver más» (el Calendario). Con el panel abierto, la cruceta y A recorren sus chips, y B, Y o «Aplicar» lo cierran.
  */
 @Composable
 internal fun InicioVivo(
     estado: EstadoAio, motores: MotoresJuegos, juegos: EstadoJuegos,
-    calendario: com.aio.cine.calendario.CalendarioCine? = null, alAbrirEstreno: (com.aio.cine.calendario.Estreno) -> Unit = {},
+    calendario: com.aio.cine.calendario.CalendarioCine? = null, alVerCalendario: () -> Unit = {}, alAbrirEstreno: (com.aio.cine.calendario.Estreno) -> Unit = {},
 ) {
     val motor = motores.biblioteca
     val c = estado.carrusel
@@ -97,8 +98,11 @@ internal fun InicioVivo(
     }
     fun jugar() { enfocadoJuego?.id?.let { iniciarConStart(motores, juegos, it) } }
     fun favorito() { enfocadoJuego?.id?.let { id -> motor.ponerFavorito(id, !enfocadoJuego.favorito) } }
-    val aviso = calendario?.takeIf { estado.generales.cineAvisoEstreno }?.let { avisoDelInicio(estado, it, alAbrirEstreno) }
-    LaunchedEffect(aviso == null) { if (aviso == null && c.zona == ZonaCarrusel.Aviso) c.zona = ZonaCarrusel.Juegos }
+    val aviso = calendario?.takeIf { estado.generales.cineAvisoEstreno }?.let { avisoDelInicio(estado, it, alAbrirEstreno, alVerCalendario) }
+    LaunchedEffect(aviso) {
+        if (aviso == null) { if (c.zona == ZonaCarrusel.Aviso) c.zona = ZonaCarrusel.Juegos }
+        else if (c.aviso == VerMasAvisos && !aviso.hayMas || c.aviso < VerMasAvisos && c.aviso > aviso.avisos.lastIndex) c.aviso = 0
+    }
     val mapaPanel = rememberMapaEnfoque()
     fun abrirPanel() {
         c.panelAbierto = true
@@ -129,25 +133,31 @@ internal fun InicioVivo(
                 else if (c.zona == ZonaCarrusel.Acciones) {
                     val i = (c.accion.ordinal + d).coerceIn(0, acciones.lastIndex)
                     if (acciones[i] != c.accion) { c.accion = acciones[i]; SonidosNavegacion.mover() }
+                    // a la izquierda del primer botón están las series por estrenarse
+                    else if (d < 0 && aviso != null) { c.zona = ZonaCarrusel.Aviso; c.aviso = aviso.avisos.lastIndex; SonidosNavegacion.mover() }
+                } else if (aviso != null) {
+                    val i = c.aviso + d
+                    if (c.aviso != VerMasAvisos && i in aviso.avisos.indices) { c.aviso = i; SonidosNavegacion.mover() }
+                    else if (d > 0) { c.zona = ZonaCarrusel.Acciones; c.accion = AccionCarrusel.Filtro; SonidosNavegacion.mover() }
                 }
                 true
             }
             Boton.Abajo -> {
-                if (c.zona == ZonaCarrusel.Aviso) { c.zona = ZonaCarrusel.Juegos; SonidosNavegacion.mover() }
+                if (c.zona == ZonaCarrusel.Aviso && c.aviso == VerMasAvisos) { c.aviso = 0; SonidosNavegacion.mover() }
                 // más abajo de los botones está la Biblioteca (solo con un toque nuevo: mantener ↓ se detiene en Jugar)
-                else if (c.zona == ZonaCarrusel.Acciones && pulsar) { SonidosNavegacion.mover(); estado.bajarABiblioteca(juegos) }
+                else if (c.zona != ZonaCarrusel.Juegos && pulsar) { SonidosNavegacion.mover(); estado.bajarABiblioteca(juegos) }
                 else if (c.zona == ZonaCarrusel.Juegos && total > 0) { c.zona = ZonaCarrusel.Acciones; c.accion = AccionCarrusel.Jugar; SonidosNavegacion.mover() }
                 true
             }
             Boton.Arriba -> {
-                if (c.zona == ZonaCarrusel.Acciones) { c.zona = ZonaCarrusel.Juegos; SonidosNavegacion.mover() }
-                else if (c.zona == ZonaCarrusel.Juegos && aviso != null) { c.zona = ZonaCarrusel.Aviso; SonidosNavegacion.mover() }
+                if (c.zona == ZonaCarrusel.Aviso && c.aviso != VerMasAvisos && aviso?.hayMas == true) { c.aviso = VerMasAvisos; SonidosNavegacion.mover() }
+                else if (c.zona != ZonaCarrusel.Juegos) { c.zona = ZonaCarrusel.Juegos; SonidosNavegacion.mover() }
                 true
             }
             Boton.A -> {
                 if (pulsar) {
                     SonidosNavegacion.elegir()
-                    when (c.zona) { ZonaCarrusel.Juegos -> detalles(); ZonaCarrusel.Acciones -> usar(c.accion); ZonaCarrusel.Aviso -> aviso?.alAbrir?.invoke() }
+                    when (c.zona) { ZonaCarrusel.Juegos -> detalles(); ZonaCarrusel.Acciones -> usar(c.accion); ZonaCarrusel.Aviso -> aviso?.let { a -> if (c.aviso == VerMasAvisos) a.alVerMas() else a.avisos.getOrNull(c.aviso)?.let(a.alAbrir) } }
                 }
                 true
             }
@@ -180,19 +190,20 @@ internal fun InicioVivo(
 }
 
 /**
- * La serie de tu calendario que estrena hoy, mañana o pasado mañana (hora de México), o null. Se revisa cada medio minuto: al
+ * Las series de tu calendario que estrenan hoy, mañana o pasado mañana (hora de México), o null. Se revisa cada medio minuto: al
  * cambiar el día cambia la cuenta. La animación del día del estreno sale la primera vez que se ve el Inicio ese día; el día
  * se guarda en cuanto empieza.
  */
 @Composable
-private fun avisoDelInicio(estado: EstadoAio, calendario: com.aio.cine.calendario.CalendarioCine, alAbrir: (com.aio.cine.calendario.Estreno) -> Unit): com.aio.inicio.AvisoInicio? {
+private fun avisoDelInicio(estado: EstadoAio, calendario: com.aio.cine.calendario.CalendarioCine, alAbrir: (com.aio.cine.calendario.Estreno) -> Unit, alVerMas: () -> Unit): com.aio.inicio.AvisoInicio? {
     var ahora by remember(calendario) { mutableStateOf(calendario.ahora()) }
     LaunchedEffect(calendario) { while (true) { kotlinx.coroutines.delay(30_000); ahora = calendario.ahora() } }
     val hoy = com.aio.cine.calendario.diaEnMexico(ahora)
     val estrenos = calendario.datos.estrenos
-    val a = remember(estrenos, hoy) { com.aio.cine.calendario.avisoDeEstreno(estrenos, ahora) } ?: return null
+    val avisos = remember(estrenos, hoy) { com.aio.cine.calendario.avisosDeEstreno(estrenos, ahora) }
+    val a = avisos.firstOrNull() ?: return null
     val animar = remember(a.estreno.clave, hoy) { com.aio.cine.calendario.tocaAnimar(a, estado.generales.estrenoAnimado, ahora) }
     LaunchedEffect(a.estreno.clave, hoy) { if (animar) { estado.generales.estrenoAnimado = hoy; estado.guardar() } }
     val en24 = com.aio.cine.calendario.LocalHora24.current
-    return remember(a, animar, en24) { com.aio.inicio.AvisoInicio(a, animar, en24) { alAbrir(a.estreno) } }
+    return remember(avisos, animar, en24) { com.aio.inicio.AvisoInicio(avisos.take(com.aio.inicio.AvisosEnInicio), avisos.size > com.aio.inicio.AvisosEnInicio, animar, en24, { alAbrir(it.estreno) }, alVerMas) }
 }

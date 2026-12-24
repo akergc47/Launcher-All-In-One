@@ -131,6 +131,9 @@ class EstadoBiblioteca(
     tamano: TamanoPortadas = TamanoPortadas.Mediana,
     panelAbierto: Boolean = false,
 ) {
+    /** Se ve un juego sin portada (el motor la busca antes que las demás). */
+    var alVerSinPortada: (JuegoBiblioteca) -> Unit = {}
+
     var mostrar by mutableStateOf(mostrar)
     var tiendas by mutableStateOf(emptySet<FiltroTienda>())
     var categorias by mutableStateOf(emptySet<Categoria>())

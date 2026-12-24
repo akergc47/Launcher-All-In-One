@@ -46,14 +46,17 @@ class AvisoEstrenoTest {
             d.enviar(EventoEntrada(it, TipoEvento.Pulsar, Aparato.Control)); d.enviar(EventoEntrada(it, TipoEvento.Soltar, Aparato.Control)); cuadros(2)
         }
 
-        /** Cuántos puntos naranja hay alrededor de la portada del aviso. */
+        /** Cuántos puntos naranja hay alrededor de las imágenes de los avisos (y en su «Hoy»). */
         fun naranja(): Int {
             cuadros(1)
-            val px = e.render(t).toComposeImageBitmap().toPixelMap(startX = 1170, startY = 10, width = 260, height = 210)
+            val px = e.render(t).toComposeImageBitmap().toPixelMap(startX = 10, startY = 560, width = 480, height = 200)
             var n = 0
             for (y in 0 until px.height) for (x in 0 until px.width) { val c = px[x, y]; if (c.red > 0.85f && c.green in 0.5f..0.78f && c.blue < 0.35f) n++ }
             return n
         }
+
+        /** La altura del centro de los botones (y de las imágenes de los avisos). */
+        fun centroImagenes() = 660f
     }
 
     private fun probar(calendario: CalendarioCine, estado: EstadoAio = EstadoAio(persistir = false), alto: Int = 810, cuerpo: Prueba.() -> Unit) = enHiloUi {
@@ -69,15 +72,20 @@ class AvisoEstrenoTest {
     @Test fun conElControlSeLlegaAlAvisoYSeAbreSuFichaEnCine() = probar(conEpisodio("2026-12-22", "2026-12-21T18:00:00Z")) {
         assertEquals(ZonaCarrusel.Juegos, estado.carrusel.zona)
         boton(Boton.Arriba)
+        assertEquals(ZonaCarrusel.Juegos, estado.carrusel.zona, "arriba ya no hay nada")
+        // está a la izquierda de los botones: ↓ (Jugar), ← (filtro), ←
+        boton(Boton.Abajo, Boton.Izquierda, Boton.Izquierda)
         assertEquals(ZonaCarrusel.Aviso, estado.carrusel.zona)
-        boton(Boton.B)
+        boton(Boton.Izquierda)
+        assertEquals(ZonaCarrusel.Aviso, estado.carrusel.zona, "es lo último de ese lado")
+        boton(Boton.Derecha)
+        assertEquals(ZonaCarrusel.Acciones to AccionCarrusel.Filtro, estado.carrusel.zona to estado.carrusel.accion, "y de regreso")
+        boton(Boton.Izquierda, Boton.B)
         assertEquals(ZonaCarrusel.Juegos, estado.carrusel.zona, "B regresa a los juegos")
         assertFalse(estado.menuPrincipal)
-        boton(Boton.Arriba, Boton.Abajo)
-        assertEquals(ZonaCarrusel.Juegos, estado.carrusel.zona, "y abajo también")
-        boton(Boton.Arriba, Boton.Izquierda, Boton.Derecha)
-        assertEquals(ZonaCarrusel.Aviso, estado.carrusel.zona)
-        boton(Boton.A)
+        boton(Boton.Abajo, Boton.Izquierda, Boton.Izquierda, Boton.Arriba)
+        assertEquals(ZonaCarrusel.Juegos, estado.carrusel.zona, "y arriba también")
+        boton(Boton.Abajo, Boton.Izquierda, Boton.Izquierda, Boton.A)
         assertEquals(Seccion.Cine, estado.seccion)
         val f = cine.arriba as? PantallaCine.Ficha
         assertEquals("tt1" to 2, f?.id to f?.episodio)
@@ -86,10 +94,45 @@ class AvisoEstrenoTest {
         assertEquals(PestanaCine.Calendario, cine.pestana, "al cerrar la ficha queda el Calendario")
     }
 
+    private fun variasSeries(n: Int) = calendarioDe(
+        (1..n).fold(FuentesFalsas()) { f, i -> f.serie(i, "tt$i", "Serie $i", Ep(1, 2, if (i == 1) "2026-12-21" else "2026-12-22")) }, "2026-12-21T18:00:00Z",
+    )
+
+    @Test fun conMasDeDosSeriesSalenDosYVerMasLlevaAlCalendario() {
+        probar(variasSeries(4)) {
+            boton(Boton.Abajo, Boton.Izquierda, Boton.Izquierda)
+            assertEquals(1, estado.carrusel.aviso, "se llega a la más cercana a los botones")
+            boton(Boton.Izquierda); assertEquals(0, estado.carrusel.aviso)
+            boton(Boton.Arriba); assertEquals(VerMasAvisos, estado.carrusel.aviso)
+            boton(Boton.Abajo); assertEquals(0, estado.carrusel.aviso)
+            boton(Boton.Arriba, Boton.A)
+            assertEquals(Seccion.Cine to PestanaCine.Calendario, estado.seccion to cine.pestana)
+            assertNull(cine.arriba, "el Calendario, sin ninguna ficha encima")
+        }
+        // con dos caben todas: sin «Ver más», ↑ regresa a los juegos
+        probar(variasSeries(2)) {
+            boton(Boton.Abajo, Boton.Izquierda, Boton.Izquierda, Boton.Arriba)
+            assertEquals(ZonaCarrusel.Juegos, estado.carrusel.zona)
+        }
+    }
+
+    @Test fun conElRatonOElDedoTambienSeAbren() = probar(variasSeries(3)) {
+        cuadros(30)
+        fun clic(x: Float, y: Float) {
+            val p = androidx.compose.ui.geometry.Offset(x, y)
+            e.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Press, p); cuadros(1)
+            e.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Release, p); cuadros(3)
+        }
+        // la segunda tarjeta
+        clic(24f + 216f + 12f + 40f, centroImagenes())
+        assertEquals("tt2", (cine.arriba as? PantallaCine.Ficha)?.id)
+        assertEquals(Seccion.Cine, estado.seccion)
+    }
+
     @Test fun sinSeriesCercaNoHayAvisoNiAdondeSubir() {
         for (c in listOf(conEpisodio("2026-12-24", "2026-12-21T18:00:00Z"), calendarioDe(FuentesFalsas(), "2026-12-21T18:00:00Z"))) probar(c) {
-            boton(Boton.Arriba)
-            assertEquals(ZonaCarrusel.Juegos, estado.carrusel.zona)
+            boton(Boton.Abajo, Boton.Izquierda, Boton.Izquierda)
+            assertEquals(ZonaCarrusel.Acciones, estado.carrusel.zona)
             assertEquals(0, naranja())
         }
     }
@@ -101,14 +144,14 @@ class AvisoEstrenoTest {
             assertEquals(LocalDate.parse("2026-12-21"), estado.generales.estrenoAnimado, "el día se guarda en cuanto empieza")
             val puntos = (0 until 26).map { cuadros(9); naranja() }
             val completo = puntos.last()
-            assertTrue(completo > 900, "termina con el borde completo: $puntos")
+            assertTrue(completo > 700, "termina con el borde completo: $puntos")
             val mitad = puntos[7]
             assertTrue(mitad in 100..(completo * 2 / 3), "a la mitad solo se ve la línea que avanza: $puntos")
         }
         // otra vez el mismo día: el borde completo desde el principio
-        probar(c, estado) { assertTrue(naranja() > 900, "sin animación") }
+        probar(c, estado) { cuadros(25); assertTrue(naranja() > 700, "sin animación") }
         // la víspera no hay borde
-        probar(conEpisodio("2026-12-22", "2026-12-21T18:00:00Z")) { assertNull(this.estado.generales.estrenoAnimado); assertTrue(naranja() < 900) }
+        probar(conEpisodio("2026-12-22", "2026-12-21T18:00:00Z")) { assertNull(this.estado.generales.estrenoAnimado); assertTrue(naranja() < 400) }
     }
 
     @Test fun elDiaDeLaAnimacionSeGuardaYUnArchivoViejoNoEstorba() {
@@ -123,8 +166,8 @@ class AvisoEstrenoTest {
         val estado = EstadoAio(persistir = false).apply { generales.cineAvisoEstreno = false }
         probar(conEpisodio("2026-12-21", "2026-12-21T18:00:00Z"), estado) {
             assertEquals(0, naranja(), "sin aviso")
-            boton(Boton.Arriba)
-            assertEquals(ZonaCarrusel.Juegos, this.estado.carrusel.zona, "y no hay adónde subir")
+            boton(Boton.Abajo, Boton.Izquierda, Boton.Izquierda)
+            assertEquals(ZonaCarrusel.Acciones, this.estado.carrusel.zona, "y no hay adónde ir")
         }
     }
 
@@ -152,7 +195,7 @@ class AvisoEstrenoTest {
             }
             sacar("Hoy", "2026-12-21T18:00:00Z") { cuadros(260) }
             sacar("HoyVuelta", "2026-12-21T18:00:00Z") { cuadros(52) }
-            sacar("Enfocado", "2026-12-23T18:00:00Z") { boton(Boton.Arriba); cuadros(20) }
+            sacar("Enfocado", "2026-12-23T18:00:00Z") { boton(Boton.Abajo, Boton.Izquierda, Boton.Izquierda); cuadros(20) }
             sacar("DosDias", "2026-12-22T18:00:00Z") { cuadros(20) }
         }
     }

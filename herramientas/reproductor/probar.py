@@ -516,11 +516,16 @@ def lossless_se_prende_y_se_apaga_desde_su_boton(p):
     igual([x for x in p.eventos() if 'Lossless' in x], ['aioLossless:0'], 'A lo pide')
     letrero = "document.querySelector('.botones [data-f=ls]').title"
     clase = "document.querySelector('.botones [data-f=ls]').className"
-    igual(p.val(letrero), 'Activar Lossless Scaling')
+    linea = "!!document.querySelector('.botones [data-f=ls] .linea')"
+    igual(p.val(letrero), 'Activar Lossless Scaling'); cierto(p.val(linea), 'apagado, lo cruza la línea')
+    igual(p.val("document.querySelector('.botones [data-f=ls]').getAttribute('aria-pressed')"), 'false')
     p.js("mandar({ aio: { lossless: { activo: true, abriendo: false, disponible: 'abierto' } } })")
-    igual(p.val(letrero), 'Desactivar Lossless Scaling'); cierto('activo' in p.val(clase), 'se ve prendido'); cierto('foco' in p.val(clase), 'y sigue enfocado')
+    igual(p.val(letrero), 'Desactivar Lossless Scaling'); cierto(not p.val(linea) and 'prendido' in p.val(clase), 'prendido, sin línea'); igual(p.val("document.querySelector('.botones [data-f=ls]').getAttribute('aria-pressed')"), 'true'); cierto('foco' in p.val(clase), 'y sigue enfocado')
     p.js("mandar({ aio: { lossless: { activo: false, abriendo: false, disponible: 'no' } } })")
-    igual(p.val(letrero), 'Lossless Scaling no está instalado'); cierto('no-disponible' in p.val(clase), 'apagado')
+    igual(p.val(letrero), 'Lossless Scaling no está instalado'); cierto('no-disponible' in p.val(clase) and p.val(linea), 'apagado')
+    # un dibujo tuyo, con la misma línea; lo que no sea una imagen se ignora
+    p.js("mandar({ aio: { lossless: { activo: false, disponible: 'abierto', icono: 'data:image/png;base64,iVBORw0KGgo=' } } })"); cierto(p.val("!!document.querySelector('.botones [data-f=ls] image')") and p.val(linea), 'el tuyo')
+    p.js("mandar({ aio: { lossless: { activo: false, disponible: 'abierto', icono: 'javascript:alert(1)' } } })"); cierto(not p.val("!!document.querySelector('.botones [data-f=ls] image')"), 'no es una imagen')
     # con el mouse o el dedo, y fuera de Windows no sale
     p.p.click('.botones [data-f=ls]'); cierto('aioLossless:0' in p.eventos(), 'clic')
     p.js("mandar({ aio: { lossless: null } })"); cierto(not p.val("!!document.querySelector('.botones [data-f=ls]')"), 'sin Windows no hay botón')
@@ -577,6 +582,7 @@ FOTOS = {
     'SubtitulosIdioma': "Hud.mostrar(); Paneles.abrirMenu('subtitulos'); document.querySelector('[data-f=\"i:es\"]').click()",
     'Audio': "Hud.mostrar(); Paneles.abrirMenu('audio')",
     'Lossless': "mandar({ aio: { lossless: { activo: true, abriendo: false, disponible: 'abierto' } } }); Hud.mostrar('cast')",
+    'LosslessApagado': "mandar({ aio: { lossless: { activo: false, abriendo: false, disponible: 'abierto' } } }); Hud.mostrar('cast')",
     'EnviarAPantalla': "Hud.mostrar('cast'); PanelPantallas.abrir(); " + CAST,
     'EnviarVlc': "Hud.mostrar('cast'); PanelPantallas.abrir(); " + VLC,
     'EnviarViendo': "Hud.mostrar('cast'); PanelPantallas.abrir(); window.aioMensaje({ t: 'cast', fase: 'viendo', pantallas: [], destino: 'Tele de la sala', alla: 2475000, aqui: 2470000, pausa: false })",

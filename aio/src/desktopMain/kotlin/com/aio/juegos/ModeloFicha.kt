@@ -184,6 +184,10 @@ class EstadoFicha(calificacion: Int = 0, favorito: Boolean = false) {
     var avisoCarpeta by mutableStateOf<AvisoDeCarpeta?>(null)
     /** Qué se está cambiando en «Cambiar imagen». */
     var tipoArte by mutableStateOf(TipoImagen.Portada)
+    /** Sube cada vez que se pide escribir con qué nombre buscar las imágenes (Y). */
+    var pedirTextoArte by mutableIntStateOf(0)
+    /** Cómo salió poner una imagen tuya. */
+    var avisoArte by mutableStateOf<String?>(null)
     /** El juego parecido con el enfoque (su clave): se queda en su lugar aunque la lista se complete. */
     var similarActual by mutableStateOf<String?>(null)
 

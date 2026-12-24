@@ -158,6 +158,9 @@ class Actualizador(
         }
     }
 
+    /** Se borró lo descargado (Almacenamiento): si había una versión lista, hay que bajarla otra vez. */
+    fun seBorro() { if (estado is EstadoActualizacion.Lista) estado = EstadoActualizacion.SinRevisar }
+
     fun cancelar() { if (estado is EstadoActualizacion.Descargando) cancelada = true }
 
     /** Descarga [paquete] y comprueba que sea el publicado. */

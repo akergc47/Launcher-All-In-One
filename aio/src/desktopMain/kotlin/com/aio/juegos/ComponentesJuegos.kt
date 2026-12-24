@@ -197,6 +197,8 @@ fun PortadaJuego(
     sinDetalle: Boolean = false,
     /** La portada animada se mueve (la enfocada, con «Descargar portadas animadas»). */
     animada: Boolean = false,
+    /** false: su imagen todavía no hace falta (está lejos de la vista). */
+    cargar: Boolean = true,
 ) {
     val amigos = if (conAmigos) j.amigos else emptyList()
     val circulos = if (amigos.size <= 2) amigos.map { it.nombre.take(1).uppercase() to it.color }
@@ -212,6 +214,7 @@ fun PortadaJuego(
         fondoMovil = if (enfocada && j.portada == null) degradadoPortada(j.color) else null,
         imagen = j.portada,
         animada = animada,
+        cargarImagen = cargar,
     ) {
         CajaCss(Modifier.fillMaxSize().padding(10.dp), alineacion = Alignment.BottomStart) {
             val resto = if (circulos.isEmpty()) 0.dp else (14 + 13 * circulos.size).dp

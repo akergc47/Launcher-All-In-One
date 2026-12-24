@@ -99,16 +99,77 @@ internal fun videoInicioVivo(estado: EstadoAio, visto: Boolean, rutaLibmpv: () -
     )
 }
 
-/** Sistema › Respaldo. */
+/** Lo elegido en Exportar e Importar configuración. Las contraseñas solo están aquí, mientras se ve Configuración. */
+private class EstadoConfig {
+    var exportar by mutableStateOf(com.aio.datos.ParteConfig.entries.filterNot { it.delicada }.toSet())
+    var conContrasena by mutableStateOf(false)
+    var contrasena by mutableStateOf("")
+    var repetida by mutableStateOf("")
+    var avisoExportar by mutableStateOf<String?>(null)
+    var archivo by mutableStateOf<File?>(null)
+    var paquete by mutableStateOf<com.aio.datos.PaqueteConfig?>(null)
+    var importar by mutableStateOf<Set<com.aio.datos.ParteConfig>>(emptySet())
+    var modo by mutableStateOf(com.aio.datos.ModoImportar.Combinar)
+    var pideContrasena by mutableStateOf(false)
+    var contrasenaImportar by mutableStateOf("")
+    var avisoImportar by mutableStateOf<String?>(null)
+    var ocupado by mutableStateOf(false)
+}
+
+/** Sistema › Respaldo y configuración. */
 @Composable
 internal fun respaldoVivo(estado: EstadoAio): ContenidoPagina {
     val g = estado.generales
     val alcance = rememberCoroutineScope()
     var aviso by remember { mutableStateOf<String?>(null) }
     var refrescar by remember { mutableIntStateOf(0) }
-    val pendiente = remember(refrescar) { Respaldo.hayPendiente(Rutas.datos) }
+    val datos = estado.carpetaDatos
+    val pendiente = remember(refrescar) { Respaldo.hayPendiente(datos) }
+    // ── La configuración en un archivo
+    val c = remember { EstadoConfig() }
+    val motor = remember(datos) { com.aio.datos.ConfiguracionAio(datos, estado.carpetaNuvio) }
+    val visto = estado.ajustes.visto(com.aio.configuracion.PaginaAjustes.Respaldo)
+    val hay by produceState(emptyMap<com.aio.datos.ParteConfig, String>(), visto, estado.ajustes.paneles.size, refrescar) {
+        if (visto) value = withContext(Dispatchers.IO) { runCatching { motor.actual() }.getOrNull()?.let { a -> a.partes.keys.associateWith { a.resumen(it) } }.orEmpty() }
+    }
+    val lista = remember(refrescar) { com.aio.datos.ConfiguracionPendiente.hay(datos) }
+    val deshacer = remember(refrescar) { com.aio.datos.ConfiguracionPendiente.sePuedeDeshacer(datos) }
+    val resultado = remember { com.aio.datos.ConfiguracionPendiente.ultimoResultado(datos) }
+    val cerrarAio = LocalCerrarAio.current
+    val programa = remember { if (estado.persistir) com.aio.sistema.Reinicio.programa() else null }
+    fun abrir(f: File, clave: String?) {
+        c.ocupado = true; c.archivo = f; c.paquete = null; c.avisoImportar = null
+        alcance.launch {
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    if (f.length() > com.aio.datos.ConfiguracionAio.MaximoBytes) throw com.aio.datos.ErrorConfig(com.aio.datos.ErrorConfig.Motivo.Danado, "El archivo es demasiado grande para ser una configuración.")
+                    com.aio.datos.ConfiguracionAio.leer(f.readText(), clave)
+                }
+            }
+            c.ocupado = false
+            r.onSuccess { p ->
+                c.paquete = p; c.pideContrasena = false; c.contrasenaImportar = ""
+                c.importar = p.partes.keys
+                val fecha = p.creado.take(10).ifEmpty { null }
+                c.avisoImportar = listOfNotNull(
+                    fecha?.let { "Se hizo el $it." }, "Lo hizo un AIO más nuevo: lo que este no conoce no se pone.".takeIf { p.masNuevo },
+                    "Si no lo hiciste tú, revisa las fuentes, complementos y plugins: solo pon los de alguien de confianza.".takeIf { p.partes.keys.any { it in setOf(com.aio.datos.ParteConfig.Fuentes, com.aio.datos.ParteConfig.Complementos, com.aio.datos.ParteConfig.Plugins) } },
+                ).joinToString(" ").ifEmpty { null }
+            }.onFailure { e ->
+                val pide = (e as? com.aio.datos.ErrorConfig)?.motivo
+                c.pideContrasena = pide == com.aio.datos.ErrorConfig.Motivo.PideContrasena || pide == com.aio.datos.ErrorConfig.Motivo.ContrasenaMala
+                c.avisoImportar = if (e is com.aio.datos.ErrorConfig) e.message else "No se pudo leer ese archivo. No se cambió nada."
+            }
+        }
+    }
+    val inicio = (g.carpetaPrincipal?.let { File(it, "Respaldos") }?.takeIf { it.isDirectory } ?: com.aio.juegos.motor.WinEnv.documents.toFile()).takeIf { it.isDirectory }
+    val config = com.aio.configuracion.DatosConfig(
+        hay, c.exportar, c.conContrasena, c.contrasena, c.repetida, c.avisoExportar, c.archivo?.name, c.paquete?.let { p -> p.partes.keys.associateWith { p.resumen(it) } }, c.importar, c.modo,
+        c.pideContrasena, c.contrasenaImportar, c.avisoImportar ?: if (lista) null else resultado, lista, deshacer, programa != null, c.ocupado,
+    )
+    fun reiniciar() { if (programa != null && com.aio.sistema.Reinicio.programar(programa)) cerrarAio() }
     return com.aio.configuracion.apartadoRespaldo(
-        DatosRespaldo(aviso, pendiente),
+        DatosRespaldo(aviso, pendiente, config),
         AccionesRespaldo(
             alExportar = {
                 val destino = elegirDestinoRespaldo(g.carpetaPrincipal)
@@ -116,7 +177,7 @@ internal fun respaldoVivo(estado: EstadoAio): ContenidoPagina {
                     aviso = "Guardando el respaldo…"
                     alcance.launch {
                         aviso = withContext(Dispatchers.IO) {
-                            runCatching { Respaldo.exportar(Rutas.datos, destino) }
+                            runCatching { Respaldo.exportar(datos, destino) }
                                 .map { "Listo: ${destino.name} · ${it.archivos} archivos · ${tamanoCorto(it.bytes)}" }
                                 .getOrElse { "No se pudo guardar el respaldo: ${it.message ?: "error"}" }
                         }
@@ -128,13 +189,46 @@ internal fun respaldoVivo(estado: EstadoAio): ContenidoPagina {
                 if (f != null) {
                     aviso = when {
                         !Respaldo.esRespaldo(f) -> "Ese archivo no es un respaldo de AIO."
-                        !Respaldo.programarImportacion(Rutas.datos, f) -> "No se pudo preparar el respaldo."
+                        !Respaldo.programarImportacion(datos, f) -> "No se pudo preparar el respaldo."
                         else -> "Listo: cierra AIO y ábrela de nuevo para poner ese respaldo. Antes se guarda lo que tienes ahora."
                     }
                     refrescar++
                 }
             },
-            alCancelarImportacion = { Respaldo.cancelarPendiente(Rutas.datos); aviso = "Importación cancelada."; refrescar++ },
+            alCancelarImportacion = { Respaldo.cancelarPendiente(datos); aviso = "Importación cancelada."; refrescar++ },
+            config = com.aio.configuracion.AccionesConfig(
+                alMarcarExportar = { p -> c.exportar = if (p in c.exportar) c.exportar - p else c.exportar + p; c.avisoExportar = null },
+                alPonerContrasena = { c.conContrasena = it; c.contrasena = ""; c.repetida = "" },
+                alEscribirContrasena = { c.contrasena = it }, alRepetir = { c.repetida = it },
+                alExportar = {
+                    estado.explorador = com.aio.juegos.EstadoExplorador(com.aio.juegos.QueElegir.GuardarEn, inicio) { carpeta ->
+                        estado.explorador = null
+                        val partes = c.exportar; val clave = c.contrasena.takeIf { c.conContrasena }
+                        c.ocupado = true
+                        alcance.launch {
+                            val r = withContext(Dispatchers.IO) { runCatching { File(carpeta, com.aio.datos.ConfiguracionAio.nombreSugerido()).also { com.aio.datos.ConfiguracionAio.escribir(it, motor.exportar(partes, clave).toByteArray()) } } }
+                            c.ocupado = false
+                            r.onSuccess { c.contrasena = ""; c.repetida = ""; c.conContrasena = false }
+                            c.avisoExportar = r.fold({ "Listo: ${it.path}" }, { "No se pudo guardar ahí (${it.message ?: "error"}). Elige otra carpeta." })
+                        }
+                    }
+                },
+                alElegirArchivo = { estado.explorador = com.aio.juegos.EstadoExplorador(com.aio.juegos.QueElegir.Configuracion, inicio) { f -> estado.explorador = null; c.pideContrasena = false; abrir(f, null) } },
+                alEscribirContrasenaImportar = { c.contrasenaImportar = it },
+                alAbrirConContrasena = { c.archivo?.let { abrir(it, c.contrasenaImportar) } },
+                alMarcarImportar = { p -> c.importar = if (p in c.importar) c.importar - p else c.importar + p },
+                alCambiarModo = { c.modo = it },
+                alImportar = {
+                    c.paquete?.let { p ->
+                        val r = runCatching { com.aio.datos.ConfiguracionPendiente.programar(datos, p, c.importar, c.modo) }
+                        if (r.isSuccess) { c.paquete = null; c.archivo = null; c.avisoImportar = null } else c.avisoImportar = "No se pudo preparar la importación: ${r.exceptionOrNull()?.message}"
+                        refrescar++
+                    }
+                },
+                alCancelar = { com.aio.datos.ConfiguracionPendiente.cancelar(datos); c.avisoImportar = "Importación cancelada: nada cambió."; refrescar++ },
+                alDeshacer = { com.aio.datos.ConfiguracionPendiente.programarDeshacer(datos); refrescar++; reiniciar() },
+                alReiniciar = ::reiniciar,
+            ),
         ),
     )
 }

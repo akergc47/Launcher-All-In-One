@@ -120,6 +120,8 @@ internal class MejorasReproductor(
     // ───── Lossless Scaling y Enviar a pantalla ─────
     /** Uno por película: el botón solo sale en Windows. */
     private var trabajoLossless: Job? = null
+    /** El dibujo tuyo para su botón, si lo pusiste (Iconos/lossless.png o .svg en los datos de AIO). */
+    private val iconoLossless: String? by lazy { com.aio.reproduccion.LosslessScaling.iconoPropio() }
     private val envio = EnviarAPantalla(alcance, object : ReproductorLocal {
         override fun flujo(): FlujoCompartido? {
             val c = control ?: return null
@@ -615,7 +617,7 @@ internal class MejorasReproductor(
         put("cast", true)
         val familia = com.aio.ui.GlifosBotones.actual
         putJsonObject("glifos") { for (b in listOf("A", "B", "X", "Y", "LB", "RB", "LT", "RT")) put(b, com.aio.ui.GlifosBotones.etiqueta(b, familia)) }
-        if (lossless != null && LosslessScaling.compatible) putJsonObject("lossless") { put("activo", lossless.activo); put("abriendo", lossless.abriendo); put("disponible", lossless.disponible.id) }
+        if (lossless != null && LosslessScaling.compatible) putJsonObject("lossless") { put("activo", lossless.activo); put("abriendo", lossless.abriendo); put("disponible", lossless.disponible.id); iconoLossless?.let { put("icono", it) } }
         put("aspecto", aspecto(PlayerSettingsRepository.uiState.value.resizeMode, d.recorteAutomatico).indice)
         put("retardo", retardo); put("ganancia", d.ganancia); put("suave", d.suave); put("dialogo", d.dialogo)
         putJsonArray("salidas") { salidas.forEach { add(JsonPrimitive(it.second)) } }

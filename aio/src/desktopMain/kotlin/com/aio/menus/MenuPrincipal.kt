@@ -62,7 +62,7 @@ import com.aio.ui.texto
 /*
  * El menú lateral de AIO (el «Menú principal» de diseno/ilustraciones/MenuPrincipal.dc.html, como el de Steam Big
  * Picture): una barra de 340 que entra desde la izquierda sobre AIO oscurecida, con tu nombre, las secciones, Buscar,
- * Notificaciones (se leen ahí mismo), Configuración, Controles y Energía, y abajo la hora y la batería. Es la única forma de cambiar de
+ * Notificaciones (se leen ahí mismo), Configuración y Energía, y abajo la hora y la batería. Es la única forma de cambiar de
  * sección (no hay barra arriba). Se abre con Guía, con Menú (≡) solo, con la tecla Inicio o con el acceso de abajo a la
  * izquierda. Juegos (Biblioteca, Descubrir y Descargas), Buscar, Notificaciones, Configuración y Energía abren un menú al lado; lo que apaga, reinicia o cierra se confirma
  * eligiéndolo otra vez.

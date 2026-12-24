@@ -56,6 +56,9 @@ private const val MacosDarkAquaAppearance = "NSAppearanceNameDarkAqua"
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main(args: Array<String>) {
+    // AIO: antes que nada lea ajustes, se espera a la AIO anterior (reinicio) y se pone lo que se pidió importar
+    com.aio.sistema.Reinicio.esperar(args)
+    runCatching { com.aio.datos.Rutas.datos }
     // On Linux, initialize GTK BEFORE AWT/Compose/Skia to prevent GdkDisplayManager
     // type registration conflict (Skiko partially loads GDK without full GTK init).
     if (System.getProperty("os.name", "").lowercase().contains("linux")) {

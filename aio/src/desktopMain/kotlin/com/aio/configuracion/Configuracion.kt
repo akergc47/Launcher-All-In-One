@@ -721,10 +721,10 @@ private fun FilaCampoN(nav: NavegacionAjustes, panel: PanelAbierto, f: FilaCampo
             .clic { panel.foco = f.clave; runCatching { pedir.requestFocus() } }.padding(horizontal = 24.n),
         horizontalArrangement = Arrangement.spacedBy(14.n), verticalAlignment = Alignment.CenterVertically,
     ) {
-        val visto = if (f.secreto) "•".repeat((f.valor.length - 4).coerceAtLeast(0)) + f.valor.takeLast(4) else f.valor
+        val visto = if (f.contrasena) "•".repeat(f.valor.length) else if (f.secreto) "•".repeat((f.valor.length - 4).coerceAtLeast(0)) + f.valor.takeLast(4) else f.valor
         CampoTexto(
             f.valor, visto.ifEmpty { f.ejemplo.ifEmpty { "Escribe aquí" } }, texto(20.ns, color = if (f.valor.isEmpty()) ColoresAjustes.Tenue else AioColores.Texto),
-            f.escribir, Modifier.weight(1f), pedir,
+            f.escribir, Modifier.weight(1f), pedir, oculto = f.contrasena,
             alEnter = {
                 soltarFoco()
                 val todas = nav.gruposDelPanel().flatMap { it.filas }

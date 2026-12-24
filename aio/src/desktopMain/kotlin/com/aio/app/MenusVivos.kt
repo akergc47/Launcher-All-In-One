@@ -43,7 +43,7 @@ internal fun entradaActual(estado: EstadoAio, juegos: EstadoJuegos): String = wh
 
 /**
  * El menú lateral (Guía, Menú, la tecla Inicio o el acceso de abajo a la izquierda) con lo de verdad: las secciones,
- * Buscar (en tu biblioteca, en Descubrir, en Música o en Cine), Notificaciones, Configuración, Controles y Energía,
+ * Buscar (en tu biblioteca, en Descubrir, en Música o en Cine), Notificaciones, Configuración (ahí están los controles) y Energía,
  * con la hora y la batería abajo. Abre con el enfoque en donde estás.
  */
 @Composable
@@ -112,10 +112,6 @@ internal fun MenuPrincipalVivo(
                 }
             },
         ))
-        add(EntradaPrincipal("controles", "Controles", { AioIconos.Juegos }) {
-            estado.abrirConfiguracion(com.aio.configuracion.PaginaAjustes.Control)
-            cerrar()
-        })
         add(EntradaPrincipal(
             "energia", "Energía", { AioIconos.Apagar },
             sub = buildList {

@@ -12,6 +12,9 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.findRootCoordinates
 import com.aio.datos.Rutas
 import com.aio.juegos.motor.Http
 import kotlinx.coroutines.Dispatchers
@@ -20,15 +23,15 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.security.MessageDigest
-import java.util.Collections
 import java.util.LinkedHashMap
 
-/** Imágenes ya leídas (las últimas 300), para no volver a leer el disco al desplazarse por la biblioteca. */
-private val cacheImagenes: MutableMap<String, ImageBitmap> = Collections.synchronizedMap(
-    object : LinkedHashMap<String, ImageBitmap>(64, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>?) = size > 300
-    },
-)
+/** Imágenes completas ya leídas: a lo más 96 MB (antes se guardaban 300 sin mirar su tamaño: hasta 2 GB con fondos grandes). */
+private val cacheImagenes = UltimasImagenes(300, 96L * 1024 * 1024)
+
+private val rapidas = Dispatchers.IO.limitedParallelism(4)
+
+/** Leer y reducir imágenes ocupa el procesador: unas pocas a la vez, y el resto queda para dibujar AIO. */
+private val decodificar = Dispatchers.IO.limitedParallelism((Runtime.getRuntime().availableProcessors() - 1).coerceIn(2, 4))
 
 /** Las que no se pudieron bajar o leer, y hasta cuándo no se vuelven a pedir. */
 private val fallidas = FallosImagen()
@@ -46,7 +49,41 @@ private fun archivoDe(ubicacion: String): File {
     if (!esRemota(ubicacion)) return File(ubicacion)
     val hash = MessageDigest.getInstance("SHA-1").digest(ubicacion.toByteArray()).joinToString("") { "%02x".format(it) }
     val ext = ubicacion.substringBefore('?').substringAfterLast('.', "img").lowercase().take(5).takeIf { '/' !in it } ?: "img"
-    return File(carpetaCache, "$hash.$ext")
+    val archivo = File(carpetaCache, "${ClaseImagen.de(ubicacion).prefijo}$hash.$ext")
+    // las que se bajaron antes de separarlas por clase
+    if (!archivo.isFile) File(carpetaCache, "$hash.$ext").let { viejo -> if (viejo.isFile) runCatching { viejo.renameTo(archivo) } }
+    return archivo
+}
+
+/** De qué es cada imagen bajada: va al principio de su archivo, para saber cuánto ocupa cada cosa y borrarla por separado. */
+internal enum class ClaseImagen(val prefijo: String) {
+    Juego("juego_"), Cine("cine_"), Captura("captura_"), Musica("musica_"), Otra("otra_");
+
+    companion object {
+        private val cine = Regex("""(?i)(image\.tmdb\.org|metahub\.space|strem\.io|fanart\.tv|thetvdb|tvmaze|trakt|simkl|rpdb|ratingposterdb|walter-r2|mzstatic\.com/image/thumb/Video)""")
+        private val captura = Regex("""(?i)(/ss_|screenshot|/captura|/ytimg|i\.ytimg\.com|Named_Snaps|Named_Titles|product_card)""")
+        private val musica = Regex("""(?i)(googleusercontent\.com|ggpht\.com|dzcdn\.net|deezer|mzstatic\.com|lastfm|scdn\.co)""")
+        private val juego = Regex("""(?i)(steamstatic|steamgriddb|gog(-statics)?\.com|epicgames|unrealengine|microsoft\.com|xboxlive|igdb\.com|libretro-thumbnails|upload\.wikimedia\.org|akamaihd)""")
+        fun de(u: String): ClaseImagen = when { cine.containsMatchIn(u) -> Cine; captura.containsMatchIn(u) -> Captura; musica.containsMatchIn(u) -> Musica; juego.containsMatchIn(u) -> Juego; else -> Otra }
+    }
+}
+
+/**
+ * Las copias ya reducidas de las portadas, en disco: reducir una de 600 × 900 cuesta unos 30 ms y leer su copia, uno. Así solo se
+ * reduce la primera vez. Solo para tamaños de portada y cuando la original es bastante más grande.
+ */
+private fun copiaReducida(ubicacion: String, original: File, ancho: Int, alto: Int): File? {
+    if (ancho > 480 || alto > 720) return null
+    val seña = if (esRemota(ubicacion)) ubicacion else "$ubicacion|${original.lastModified()}|${original.length()}"
+    val hash = MessageDigest.getInstance("SHA-1").digest(seña.toByteArray()).joinToString("") { "%02x".format(it) }
+    return File(carpetaCache, "${(if (esRemota(ubicacion)) ClaseImagen.de(ubicacion) else ClaseImagen.Juego).prefijo}r_${hash}_${ancho}x$alto.img")
+}
+
+private fun guardarReducida(f: File, imagen: org.jetbrains.skia.Image) = runCatching {
+    val datos = (if (imagen.imageInfo.isOpaque) imagen.encodeToData(org.jetbrains.skia.EncodedImageFormat.JPEG, 92) else imagen.encodeToData(org.jetbrains.skia.EncodedImageFormat.WEBP, 92)) ?: return@runCatching
+    val t = File(f.path + "." + Thread.currentThread().id + ".part")
+    t.writeBytes(datos.bytes)
+    if (!t.renameTo(f)) t.delete() else Miniaturas.bajoUna()
 }
 
 /** Lee una imagen (PNG, JPG, WebP; del WebP animado, su primer cuadro). null si no se puede. */
@@ -81,6 +118,18 @@ internal suspend fun archivoDeImagen(ubicacion: String): File? {
     return archivo.takeIf { it.isFile }?.also { if (esDeVariosTamanos(ubicacion)) it.setLastModified(System.currentTimeMillis()) }
 }
 
+/**
+ * Avisa cuando el control entra en la pantalla (o está a menos de media pantalla de entrar) y cuando se aleja: lo que no se ve no
+ * se lee ni se baja.
+ */
+internal fun Modifier.alAcercarse(alCambiar: (Boolean) -> Unit): Modifier = this.then(
+    Modifier.onGloballyPositioned { c ->
+        val alto = c.findRootCoordinates().size.height
+        val y = c.positionInRoot().y
+        alCambiar(y < alto * 1.5f && y + c.size.height > -alto * 0.5f)
+    },
+)
+
 /** Las últimas imágenes preparadas: a lo más [maximo] y [maxBytes] de memoria (la última siempre se queda). */
 private class UltimasImagenes(private val maximo: Int, private val maxBytes: Long) {
     private val mapa = LinkedHashMap<String, ImageBitmap>(64, 0.75f, true)
@@ -103,7 +152,7 @@ private class UltimasImagenes(private val maximo: Int, private val maxBytes: Lon
 private val cacheEscaladas = UltimasImagenes(200, 96L * 1024 * 1024)
 
 /** Suelta las imágenes de la memoria y olvida las que fallaron (al borrar las guardadas en Configuración). */
-internal fun olvidarImagenes() { cacheImagenes.clear(); cacheEscaladas.vaciar(); fallidas.vaciar(); Miniaturas.vaciarMemoria() }
+internal fun olvidarImagenes() { cacheImagenes.vaciar(); cacheEscaladas.vaciar(); fallidas.vaciar(); Miniaturas.vaciarMemoria() }
 
 /** Vuelve a intentar con [cargar] una imagen de internet mientras se siga viendo: a los 21 s, 42 s, 84 s y 168 s. */
 internal suspend fun insistir(ubicacion: String, cargar: suspend () -> Boolean) {
@@ -134,6 +183,31 @@ private suspend fun miniMientrasBaja(ubicacion: String, ancho: Int, alto: Int): 
  */
 suspend fun cargarImagenEscalada(ubicacion: String, ancho: Int, alto: Int): ImageBitmap? = escalada(ubicacion, ancho, alto, exacta = false)
 
+/**
+ * La misma, ya, con el filtro rápido de Skia (unos 4 ms): se ve mientras se prepara la nítida (unos 25 ms). null: no hace falta
+ * (ya está lista o guardada) o todavía no se ha bajado.
+ */
+internal suspend fun cargarImagenRapida(ubicacion: String, ancho: Int, alto: Int): ImageBitmap? {
+    if (ancho <= 0 || alto <= 0 || cacheEscaladas["$ubicacion@${ancho}x$alto"] != null) return null
+    return withContext(rapidas) {
+        val archivo = archivoDe(direccionNitida(ubicacion, ancho, alto)).takeIf { it.isFile } ?: return@withContext null
+        val copia = copiaReducida(ubicacion, archivo, ancho, alto) ?: return@withContext null
+        if (copia.isFile) return@withContext null
+        runCatching {
+            val o = org.jetbrains.skia.Image.makeFromEncoded(archivo.readBytes())
+            val e = maxOf(ancho.toFloat() / o.width, alto.toFloat() / o.height)
+            if (e >= 0.5f) { o.close(); return@runCatching null }
+            val s = org.jetbrains.skia.Surface.makeRasterN32Premul(ancho, alto)
+            s.canvas.drawImageRect(
+                o, org.jetbrains.skia.Rect.makeXYWH((o.width - ancho / e) / 2f, (o.height - alto / e) / 2f, ancho / e, alto / e), org.jetbrains.skia.Rect.makeWH(ancho.toFloat(), alto.toFloat()),
+                org.jetbrains.skia.FilterMipmap(org.jetbrains.skia.FilterMode.LINEAR, org.jetbrains.skia.MipmapMode.LINEAR), null, true,
+            )
+            val i = s.makeImageSnapshot(); s.close(); o.close()
+            i.toComposeImageBitmap().also { i.close() }
+        }.getOrNull()
+    }
+}
+
 /** [exacta]: esa misma dirección, sin buscar otro tamaño (las copias chicas). */
 private suspend fun escalada(ubicacion: String, ancho: Int, alto: Int, exacta: Boolean): ImageBitmap? {
     if (ancho <= 0 || alto <= 0) return null
@@ -142,7 +216,13 @@ private suspend fun escalada(ubicacion: String, ancho: Int, alto: Int, exacta: B
     if (fallidas.esperando(ubicacion)) return null
     return withContext(Dispatchers.IO) {
         val archivo = (if (exacta) archivoListo(ubicacion) else archivoNitido(ubicacion, ancho, alto)) ?: return@withContext null
-        runCatching {
+        val copia = if (exacta) null else copiaReducida(ubicacion, archivo, ancho, alto)
+        withContext(decodificar) { runCatching {
+            if (copia?.isFile == true) runCatching { org.jetbrains.skia.Image.makeFromEncoded(copia.readBytes()).toComposeImageBitmap() }.getOrNull()?.let { listo ->
+                if (System.currentTimeMillis() - copia.lastModified() > 86_400_000L) copia.setLastModified(System.currentTimeMillis())
+                cacheEscaladas[clave] = listo
+                return@runCatching listo
+            }
             val original = org.jetbrains.skia.Image.makeFromEncoded(archivo.readBytes())
             val escala = maxOf(ancho.toFloat() / original.width, alto.toFloat() / original.height)
             val sw = ancho / escala
@@ -150,8 +230,9 @@ private suspend fun escalada(ubicacion: String, ancho: Int, alto: Int, exacta: B
             val origen = org.jetbrains.skia.Rect.makeXYWH((original.width - sw) / 2f, (original.height - sh) / 2f, sw, sh)
             val lista = reescalar(original, origen, ancho, alto)
             original.close()
+            if (copia != null && escala < 0.75f) guardarReducida(copia, lista)
             lista.toComposeImageBitmap().also { lista.close(); cacheEscaladas[clave] = it }
-        }.getOrNull() ?: run { fallidas.anotar(ubicacion, noExiste = true); null }
+        }.getOrNull() } ?: run { fallidas.anotar(ubicacion, noExiste = true); null }
     }
 }
 
@@ -191,13 +272,18 @@ class CacheImagenes(maximo: Int, maxBytes: Long = Long.MAX_VALUE) {
  * del hilo de la interfaz, y se guarda. Mientras se lee no dibuja nada (se ve el color de la portada).
  */
 @Composable
-fun ImagenPortadaEscalada(ubicacion: String, ancho: androidx.compose.ui.unit.Dp, alto: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+fun ImagenPortadaEscalada(
+    ubicacion: String, ancho: androidx.compose.ui.unit.Dp, alto: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier,
+    /** false: todavía no se lee (está lejos de la vista); si ya estaba leyéndose, se cancela. */
+    cargar: Boolean = true,
+) {
     val densidad = androidx.compose.ui.platform.LocalDensity.current
     val w = with(densidad) { ancho.roundToPx() }
     val h = with(densidad) { alto.roundToPx() }
     var imagen by remember(ubicacion, w, h) { mutableStateOf(imagenEscaladaEnCache(ubicacion, w, h)) }
-    LaunchedEffect(ubicacion, w, h) {
-        if (imagen != null) return@LaunchedEffect
+    LaunchedEffect(ubicacion, w, h, cargar) {
+        if (imagen != null || !cargar) return@LaunchedEffect
+        cargarImagenRapida(ubicacion, w, h)?.let { imagen = it }
         // la primera vez, la chica (pocos KB) mientras baja la nítida
         miniMientrasBaja(ubicacion, w, h)?.let { m -> escalada(m, w, h, exacta = true)?.let { imagen = it } }
         insistir(ubicacion) { cargarImagenEscalada(ubicacion, w, h)?.let { imagen = it } != null }

@@ -58,7 +58,8 @@ internal object Http {
             val status = connection.responseCode
             val stream: InputStream? = if (status >= 400) connection.errorStream else connection.inputStream
             val decoded = when {
-                stream == null -> null
+                // HEAD no trae cuerpo, aunque el servidor diga que vendría comprimido
+                stream == null || method == "HEAD" -> null
                 connection.contentEncoding.equals("gzip", ignoreCase = true) -> GZIPInputStream(stream)
                 else -> stream
             }

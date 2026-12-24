@@ -586,6 +586,9 @@ internal class MotorDescubrir(
         withContext(Dispatchers.Main) { tipoCambio = t }
     }
 
+    /** Olvida lo consultado en internet (Almacenamiento): si no, al cerrar se volvería a guardar. Lo que se ve se vuelve a pedir. En el hilo de la interfaz. */
+    fun olvidarConsultado() { datos = emptyMap(); precios = emptyMap(); synchronized(candado) { fallos.clear() } }
+
     private fun guardarDatos() {
         val d = datos
         val p = precios

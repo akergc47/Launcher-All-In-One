@@ -241,7 +241,26 @@ internal fun pluralDe(t: TipoImagen) = when (t) { TipoImagen.Portada -> "portada
 internal fun CambiarImagen(d: FichaDatos, estado: EstadoFicha, acciones: AccionesFicha, cambiarTipo: (TipoImagen) -> Unit) {
     val t = estado.tipoArte
     val v = d.arte[t] ?: VistaArte()
+    // con qué nombre se busca: el del juego o el que escribas aquí (el juego no cambia de nombre)
+    var escrito by remember(d.nombre) { mutableStateOf(d.nombre) }
+    var buscadoAntes by remember(d.nombre) { mutableStateOf(false) }
+    val raiz = LocalFocoRaiz.current
+    val pedir = remember { FocusRequester() }
+    fun buscar() { runCatching { raiz?.requestFocus() }; acciones.alBuscarImagen(t, escrito) }
+    LaunchedEffect(estado.pedirTextoArte) { if (estado.pedirTextoArte > 0) runCatching { pedir.requestFocus() } }
+    // al dejar de escribir se busca solo
+    LaunchedEffect(escrito) { if (escrito != d.nombre || buscadoAntes) { buscadoAntes = true; kotlinx.coroutines.delay(EdicionAgregar.EsperaNombreMs); acciones.alBuscarImagen(t, escrito) } }
     Box(Modifier.fillMaxSize().background(Color(0xFF08090E).copy(alpha = 0.86f)).tapaElRaton()) {
+        val siTexto = enfocada("textoArte")
+        val formaTexto = RoundedCornerShape(14.tv)
+        Row(
+            Modifier.align(Alignment.TopEnd).padding(end = 84.tv, top = 56.tv).width(560.tv).height(60.tv).accion("textoArte", 14.tv, 4.tv) { runCatching { pedir.requestFocus() } }.clip(formaTexto)
+                .background(if (siTexto) FocoLila else Color.White.copy(alpha = 0.10f)).padding(horizontal = 20.tv),
+            horizontalArrangement = Arrangement.spacedBy(12.tv), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AioIcono(AioIconos.Buscar, TextoTenue, 24.tv)
+            CampoTexto(escrito, escrito.ifEmpty { "Buscar con otro nombre" }, texto(20.tvsp, color = if (escrito.isEmpty()) TextoTenue else Color.White), { escrito = it }, Modifier.weight(1f), pedir = pedir, alEnter = ::buscar, etiquetaListo = "Buscar")
+        }
         Row(Modifier.padding(start = 84.tv, top = 56.tv), horizontalArrangement = Arrangement.spacedBy(24.tv), verticalAlignment = Alignment.CenterVertically) {
             Texto("Cambiar imagen", titulo(44.tvsp), sinCorte = true)
             Row(horizontalArrangement = Arrangement.spacedBy(10.tv)) {
@@ -269,11 +288,13 @@ internal fun CambiarImagen(d: FichaDatos, estado: EstadoFicha, acciones: Accione
             horizontalArrangement = Arrangement.spacedBy(16.tv), verticalAlignment = Alignment.CenterVertically,
         ) {
             BotonGrande("Buscar otras ${SelectorArte.Cuantas}", TonoBoton.Vidrio, false, Modifier.accion("otras", 30.tv, 4.tv) { acciones.alOtrasImagenes(t) }, glifo = "X", relleno = 30, puntos = 20, apagado = v.buscando)
+            BotonGrande("Usar una imagen mía", TonoBoton.Vidrio, false, Modifier.accion("subirArte", 30.tv, 4.tv) { acciones.alSubirImagen(t) }, relleno = 30, puntos = 20)
             if (v.faltaClave) BotonGrande("Poner mi clave de SteamGridDB", TonoBoton.Vidrio, false, Modifier.accion("ponerClave", 30.tv, 4.tv, alElegir = acciones.alPonerClave), relleno = 30, puntos = 20)
-            val aviso = if (v.buscando) "Buscando ${pluralDe(t)}…" else v.mensaje
-            if (aviso != null && (v.opciones.isNotEmpty() || v.buscando)) Texto(aviso, texto(18.tvsp, color = TextoTenue), Modifier.padding(start = 12.tv).widthIn(max = if (v.faltaClave) 480.tv else 800.tv), lineas = 2)
+            val aviso = estado.avisoArte ?: if (v.buscando) "Buscando ${pluralDe(t)}…" else v.mensaje
+            if (aviso != null && (estado.avisoArte != null || v.opciones.isNotEmpty() || v.buscando)) Texto(aviso, texto(18.tvsp, color = TextoTenue), Modifier.padding(start = 12.tv).widthIn(max = if (v.faltaClave) 420.tv else 700.tv), lineas = 2)
         }
     }
+    LaunchedEffect(estado.avisoArte) { if (estado.avisoArte != null) { kotlinx.coroutines.delay(5_000); estado.avisoArte = null } }
     // el enfoque empieza en la que está puesta (y no se mueve al llegar las demás)
     val actual = v.opciones.firstOrNull { it.enUso } ?: v.opciones.firstOrNull()
     EnfocarAlAbrir(Triple(t, v.buscando, actual?.id), listo = v.opciones.isNotEmpty() || !v.buscando) { it == "arte:${actual?.id}" }

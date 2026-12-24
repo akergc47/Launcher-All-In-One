@@ -45,7 +45,7 @@ enum class PaginaAjustes(val grupo: GrupoAjustes, val nombre: String) {
     Actualizaciones(GrupoAjustes.SistemaDatos, "Actualizaciones"),
     InicioWindows(GrupoAjustes.SistemaDatos, "Inicio con Windows"),
     Carpetas(GrupoAjustes.SistemaDatos, "Almacenamiento"),
-    Respaldo(GrupoAjustes.SistemaDatos, "Respaldo"),
+    Respaldo(GrupoAjustes.SistemaDatos, "Respaldo y configuración"),
 
     ;
 
@@ -114,7 +114,11 @@ val PalabrasAjustes: Map<ClaveAjuste, String> = buildMap {
     put(p(PaginaAjustes.Actualizaciones, "actualizarSola"), "automática automáticamente versión")
     put(p(PaginaAjustes.Carpetas, "carpetaPrincipal"), "documentos carpeta")
     put(p(PaginaAjustes.Carpetas, "limiteCache"), "espacio disco caché portadas")
-    put(p(PaginaAjustes.Carpetas, "borrarImagenes"), "borrar caché liberar espacio portadas pósteres")
+    put(p(PaginaAjustes.Carpetas, "borrarSeguro"), "borrar imágenes guardadas caché liberar espacio portadas pósteres limpiar")
+    put(p(PaginaAjustes.Carpetas, "espacio"), "borrar portadas pósteres capturas tráileres música registros logs actualizaciones caché limpiar")
+    put(p(PaginaAjustes.Carpetas, "instaladores"), "borrar zip rar iso instaladores setup descargados")
+    put(p(PaginaAjustes.Respaldo, "configExportar"), "guardar pasar otra pc json claves complementos fuentes copia de seguridad contraseña")
+    put(p(PaginaAjustes.Respaldo, "configImportar"), "traer restaurar json claves complementos fuentes")
     put(p(PaginaAjustes.Respaldo, "respaldoExportar"), "copia de seguridad zip exportar")
     put(p(PaginaAjustes.Respaldo, "respaldoImportar"), "importar restaurar")
     put(p(PaginaAjustes.Control, "btn:otros"), "volumen mini reproductor imagen en imagen menú lateral pestaña gatillos")

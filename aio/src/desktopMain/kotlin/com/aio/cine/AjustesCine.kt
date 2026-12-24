@@ -202,6 +202,8 @@ data class FilaCampo(
     val valor: String,
     val ejemplo: String = "",
     val secreto: Boolean = false,
+    /** Una contraseña: ni sus últimas letras se ven (con [secreto], sí, para reconocer una clave). */
+    val contrasena: Boolean = false,
     override val explicacion: String = "",
     override val icono: ImageVector? = null,
     val escribir: (String) -> Unit,

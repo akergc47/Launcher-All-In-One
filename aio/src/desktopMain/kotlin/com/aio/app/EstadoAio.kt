@@ -44,6 +44,12 @@ class EstadoAio(val persistir: Boolean = true) {
     /** El Inicio Carrusel: enfoque en los botones, panel de filtros y filtros puestos (mientras AIO está abierto). */
     val carrusel = com.aio.inicio.EstadoCarrusel()
 
+    /** Dónde están los datos de AIO y los del motor de Cine (las pruebas, en una carpeta temporal). */
+    internal var carpetaDatos: java.io.File = java.io.File("")
+        get() { if (field.path.isEmpty()) field = if (persistir) Rutas.datos else java.nio.file.Files.createTempDirectory("aio-prueba-datos").toFile(); return field }
+    internal var carpetaNuvio: java.io.File = java.io.File("")
+        get() { if (field.path.isEmpty()) field = if (persistir) Rutas.nuvio else java.io.File(carpetaDatos, "nuvio"); return field }
+
     /** Los motores de Juegos que usa AppAio en una prueba que pone sus propios juegos (null: los suyos). */
     internal var motoresDePrueba: MotoresJuegos? = null
     /** El teclado en pantalla de la ventana (lo anota AppAio). */
@@ -72,6 +78,9 @@ class EstadoAio(val persistir: Boolean = true) {
     }
 
     fun abrirMenuLateral() { menuPrincipal = true }
+
+    /** El explorador de archivos encima de Configuración (null: ninguno). */
+    internal var explorador by mutableStateOf<com.aio.juegos.EstadoExplorador?>(null)
 
     /** El Inicio y la Biblioteca se están deslizando uno por el otro (ver DeslizarInicioYBiblioteca). */
     var deslizando by mutableStateOf(false)

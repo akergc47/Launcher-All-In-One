@@ -13,6 +13,9 @@ import androidx.compose.runtime.setValue
 class EstadoCine {
     var pestana by mutableStateOf(PestanaCine.Inicio)
     val pila = mutableStateListOf<PantallaCine>()
+    /** Se abrió el reproductor desde que se abrió AIO: lo que guarda del video puede estar en uso. */
+    var seReprodujo by mutableStateOf(false)
+        private set
     /** Lo escrito en Buscar. */
     var busqueda by mutableStateOf("")
     /** Temporada elegida en la ficha, por título. */
@@ -75,7 +78,7 @@ class EstadoCine {
 
     fun abrir(p: PantallaCine) {
         if (arriba == p) return
-        if (p is PantallaCine.Reproductor) soltarPip()
+        if (p is PantallaCine.Reproductor) { seReprodujo = true; soltarPip() }
         pila.add(p)
     }
 
@@ -84,7 +87,7 @@ class EstadoCine {
 
     /** Cambia lo de arriba por [p] (p. ej. Fuentes por el reproductor con la reproducción automática). */
     fun reemplazar(p: PantallaCine) {
-        if (p is PantallaCine.Reproductor) soltarPip()
+        if (p is PantallaCine.Reproductor) { seReprodujo = true; soltarPip() }
         val quitada = pila.removeLastOrNull()
         pila.add(p)
         quitada?.let { if (it != p) alSoltar(it) }

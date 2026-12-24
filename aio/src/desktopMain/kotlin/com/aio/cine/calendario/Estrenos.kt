@@ -329,11 +329,13 @@ data class AvisoEstreno(val estreno: Estreno, val dias: Int, val otras: Int) {
 const val DiasDeAviso = 2
 
 /** La serie más cercana de [estrenos] que se estrena hoy, mañana o pasado mañana (en México); null: no hay que avisar nada. */
-fun avisoDeEstreno(estrenos: List<Estreno>, ahora: Instant): AvisoEstreno? {
+fun avisoDeEstreno(estrenos: List<Estreno>, ahora: Instant): AvisoEstreno? = avisosDeEstreno(estrenos, ahora).firstOrNull()
+
+/** Todas las series que se estrenan en ese plazo, la más cercana primero: de cada una, su próximo episodio. */
+fun avisosDeEstreno(estrenos: List<Estreno>, ahora: Instant): List<AvisoEstreno> {
     val hoy = diaEnMexico(ahora)
-    val cerca = estrenos.filter { it.tipo == TipoEstreno.Serie && it.dia in hoy..hoy.plusDays(DiasDeAviso.toLong()) }.sortedWith(OrdenEstrenos)
-    val primera = cerca.firstOrNull() ?: return null
-    return AvisoEstreno(primera, ChronoUnit.DAYS.between(hoy, primera.dia).toInt(), cerca.map { it.claveTitulo }.distinct().size - 1)
+    val series = estrenos.filter { it.tipo == TipoEstreno.Serie && it.dia in hoy..hoy.plusDays(DiasDeAviso.toLong()) }.sortedWith(OrdenEstrenos).distinctBy { it.claveTitulo }
+    return series.map { AvisoEstreno(it, ChronoUnit.DAYS.between(hoy, it.dia).toInt(), series.size - 1) }
 }
 
 /** ¿Toca la animación? Solo el día del estreno y la primera vez que se ve el Inicio ese día ([ultima]: cuándo se vio la anterior). */

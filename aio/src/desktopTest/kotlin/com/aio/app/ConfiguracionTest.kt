@@ -222,7 +222,7 @@ class ConfiguracionTest {
     /** Lo que se pidió: menos cosas. Si un apartado vuelve a crecer sin querer, esta prueba lo dice. */
     @Test fun laListaEsCorta() = enConfiguracion {
         val propias = nav.filas.filter { it.pagina is PaginaAjustes }
-        assertTrue(propias.size <= 85, "${propias.size} ajustes fuera de Cine: ${propias.groupBy { it.pagina }.mapValues { it.value.size }}")
+        assertTrue(propias.size <= 90, "${propias.size} ajustes fuera de Cine: ${propias.groupBy { it.pagina }.mapValues { it.value.size }}")
         assertTrue(PaginaAjustes.entries.size + PaginaCine.entries.size <= 27)
         for ((pagina, filas) in nav.filas.groupBy { it.pagina }) if (pagina != PaginaAjustes.Claves && pagina != PaginaCine.Catalogos && pagina != PaginaCine.Complementos) assertTrue(filas.size <= 14, "$pagina: ${filas.size}")
     }
@@ -235,18 +235,92 @@ class ConfiguracionTest {
         assertEquals(1, nav.paneles.size, "se pueden marcar varias sin cerrar")
     }
 
-    @Test fun borrarImagenesPreguntaAntes() = enConfiguracion {
-        nav.abrir(PaginaAjustes.Carpetas, ajuste = "borrarImagenes"); pintar()
+    @Test fun borrarPreguntaAntesYSoloSiHayQueBorrar() = probar(preparar = { motoresDePrueba = MotoresJuegos.crear(false); abrirConfiguracion(PaginaAjustes.Aspecto) }) {
+        val imagenes = java.io.File(estado.motoresDePrueba!!.biblioteca.carpetas.root.toFile(), "Manifiestos/imagenes").apply { mkdirs() }
+        java.io.File(imagenes, "cine_a.jpg").writeBytes(ByteArray(300_000)); java.io.File(imagenes, "juego_b.jpg").writeBytes(ByteArray(200_000))
+        nav.abrir(PaginaAjustes.Carpetas, ajuste = "borrarSeguro")
+        repeat(60) { pintar(); Thread.sleep(10) }
         boton(Boton.A)
         assertEquals(1, nav.paneles.size, "pregunta")
         boton(Boton.B)
         assertTrue(nav.paneles.isEmpty())
     }
 
+    private fun Prueba.hasta(que: String, si: () -> Boolean) { val fin = System.currentTimeMillis() + 15_000; while (!si()) { check(System.currentTimeMillis() < fin) { que }; pintar(); Thread.sleep(8) } }
+    private fun Prueba.foto(nombre: String) { var t = 0L; repeat(20) { t += 16_666_667L; e.render(t) }; File(salida, "$nombre.png").writeBytes(e.render(t).encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)!!.bytes) }
+    private fun Prueba.enPanel(clave: String) { nav.paneles.last().foco = clave; pintar() }
+
+    /** Exportar con contraseña e importar en otra AIO, todo con el control. */
+    @Test fun exportarEImportarConElControl() {
+        val destino = java.nio.file.Files.createTempDirectory("aio-destino").toFile()
+        fun datos(e: EstadoAio, vararg p: Pair<String, String>) = java.util.Properties().apply { p.forEach { (k, v) -> setProperty(k, v) } }.let { x -> File(e.carpetaDatos, "claves.properties").outputStream().use { x.store(it, null) }; File(e.carpetaDatos, "aio.properties").writeText("textoGrande=true\n") }
+        probar(preparar = { datos(this, "TorBox" to "clave-secreta"); generales.carpetaPrincipal = destino.path; File(destino, "Respaldos").mkdirs(); abrirConfiguracion(PaginaAjustes.Respaldo, ajuste = "configExportar") }) {
+            pintar(); boton(Boton.A); assertEquals(1, nav.paneles.size)
+            fun marca(c: String) = nav.filaDePanel(0).let { (it as com.aio.cine.FilaPanel).contenido().flatMap { g -> g.filas }.first { f -> f.clave == c } }
+            hasta("lo que hay") { (marca("exp:claves") as com.aio.cine.FilaMarca).activa }
+            assertTrue((marca("exp:general") as com.aio.cine.FilaMarca).marcada); assertFalse((marca("exp:claves") as com.aio.cine.FilaMarca).marcada, "las claves vienen desmarcadas")
+            foto("App_ConfigExportar")
+            enPanel("exp:claves"); boton(Boton.A); assertTrue((marca("exp:claves") as com.aio.cine.FilaMarca).marcada)
+            enPanel("exp:contrasena"); boton(Boton.A)
+            (marca("exp:c1") as com.aio.cine.FilaCampo).escribir("mi contraseña"); (marca("exp:c2") as com.aio.cine.FilaCampo).escribir("otra"); pintar()
+            assertFalse(marca("exp:guardar").activa); assertTrue("no son iguales" in marca("exp:guardar").explicacion)
+            (marca("exp:c2") as com.aio.cine.FilaCampo).escribir("mi contraseña"); pintar()
+            enPanel("exp:guardar"); foto("App_ConfigExportarContrasena"); boton(Boton.A)
+            assertEquals(2, nav.paneles.size, "avisa que lleva claves"); foto("App_ConfigExportarAviso")
+            boton(Boton.Abajo); boton(Boton.A)
+            hasta("el explorador") { estado.explorador?.entradas != null }; foto("App_ConfigCarpeta")
+            boton(Boton.Y)
+            hasta("guardado") { File(destino, "Respaldos").listFiles().orEmpty().any { it.name.endsWith(".json") } }
+            pintar(); assertTrue(nav.paneles.isNotEmpty(), "se regresa al panel, no se sale")
+        }
+        val archivo = File(destino, "Respaldos").listFiles()!!.single { it.name.endsWith(".json") }
+        assertFalse("clave-secreta" in archivo.readText())
+        val otra = EstadoAio(persistir = false)
+        probar(preparar = { carpetaDatos = otra.carpetaDatos; generales.carpetaPrincipal = destino.path; abrirConfiguracion(PaginaAjustes.Respaldo, ajuste = "configImportar") }) {
+            pintar(); boton(Boton.A)
+            fun fila(c: String) = (nav.filaDePanel(0) as com.aio.cine.FilaPanel).contenido().flatMap { it.filas }.firstOrNull { it.clave == c }
+            enPanel("imp:archivo"); boton(Boton.A); hasta("el explorador") { estado.explorador?.entradas?.isNotEmpty() == true }; foto("App_ConfigArchivo"); boton(Boton.A)
+            hasta("pide la contraseña") { fila("imp:contrasena") != null }
+            (fila("imp:contrasena") as com.aio.cine.FilaCampo).escribir("mala"); pintar(); enPanel("imp:abrir"); boton(Boton.A)
+            hasta("dice que no es") { fila("imp:archivo")!!.explicacion.contains("no es esa") }
+            (fila("imp:contrasena") as com.aio.cine.FilaCampo).escribir("mi contraseña"); pintar(); enPanel("imp:abrir"); boton(Boton.A)
+            hasta("lo que trae") { fila("imp:claves") != null }
+            assertEquals("1 clave", (fila("imp:claves") as com.aio.cine.FilaMarca).valor)
+            enPanel("imp:claves"); foto("App_ConfigImportar")
+            enPanel("imp:poner"); boton(Boton.A); boton(Boton.Abajo); boton(Boton.A)
+            hasta("lista") { com.aio.datos.ConfiguracionPendiente.hay(estado.carpetaDatos) }
+            hasta("lo dice") { fila("imp:lista") != null }; foto("App_ConfigLista")
+            assertFalse(File(estado.carpetaDatos, "claves.properties").exists(), "todavía no")
+        }
+        com.aio.datos.ConfiguracionPendiente.alEmpezar(otra.carpetaDatos, otra.carpetaNuvio)
+        assertTrue("clave-secreta" in File(otra.carpetaDatos, "claves.properties").readText())
+    }
+
+    /** Almacenamiento: por partes, los instaladores y lo que se liberó. */
+    @Test fun liberarEspacio() {
+        val m = MotoresJuegos.crear(false); val raiz = m.biblioteca.carpetas.root.toFile()
+        fun f(r: String, n: Int) = File(raiz, r).apply { parentFile.mkdirs(); java.io.RandomAccessFile(this, "rw").use { it.setLength(n.toLong()) } }
+        val cine = f("Manifiestos/imagenes/cine_a.jpg", 42_000_000); val juego = f("Manifiestos/imagenes/juego_a.jpg", 61_000_000); f("Manifiestos/imagenes/mini_a_300.jpg", 9_000_000); f("Manifiestos/fichas/a.json", 3_000_000); f("Registros/a.log", 400_000)
+        val zip = f("Hades II.zip", 900_000_000)
+        probar(preparar = { motoresDePrueba = m; abrirConfiguracion(PaginaAjustes.Carpetas, ajuste = "borrarSeguro") }) {
+            fun fila(c: String) = nav.filas.first { it.clave.clave == c }.fila
+            hasta("medir") { (fila("borrarSeguro") as com.aio.cine.FilaBoton).activa && (fila("instaladores") as com.aio.cine.FilaPanel).valor.startsWith("1 archivo") }
+            nav.resaltado = null; foto("App_Almacenamiento")
+            nav.abrir(PaginaAjustes.Carpetas, ajuste = "espacio"); pintar(); boton(Boton.A); foto("App_AlmacenamientoPartes")
+            enPanel("borrar:Cine"); boton(Boton.A); assertTrue(cine.exists(), "pregunta antes"); foto("App_AlmacenamientoPregunta"); boton(Boton.Abajo); boton(Boton.A)
+            hasta("borrar los de Cine") { !cine.exists() }; assertTrue(juego.exists())
+            boton(Boton.B); nav.abrir(PaginaAjustes.Carpetas, ajuste = "instaladores"); pintar(); boton(Boton.A); foto("App_AlmacenamientoInstaladores")
+            enPanel("instalador:0"); boton(Boton.A); boton(Boton.Abajo); boton(Boton.A); hasta("borrar el zip") { !zip.exists() }
+            hasta("decir cuánto") { "Se liberaron" in fila("borrarSeguro").explicacion }
+            nav.abrir(PaginaAjustes.Carpetas, ajuste = "borrarSeguro"); hasta("medir otra vez") { (fila("borrarSeguro") as com.aio.cine.FilaBoton).activa }
+            boton(Boton.A); boton(Boton.Abajo); boton(Boton.A); hasta("todo lo seguro") { !juego.exists() }
+        }
+    }
+
     @Test fun abrirDesdeFueraVaAlLugarConNombre() = probar {
         for (p in PaginaAjustes.entries) { estado.abrirConfiguracion(p); pintar(); assertEquals(p, nav.pagina); assertTrue(nav.indice >= 0, "$p tiene ajustes") }
-        estado.abrirConfiguracion(PaginaAjustes.Carpetas, ajuste = "borrarImagenes"); pintar()
-        assertEquals("borrarImagenes", nav.enfocada?.clave?.clave)
+        estado.abrirConfiguracion(PaginaAjustes.Carpetas, ajuste = "borrarSeguro"); pintar()
+        assertEquals("borrarSeguro", nav.enfocada?.clave?.clave)
         // «Conectar» de Descargas de otras fuentes: el panel de esa clave
         estado.abrirConfiguracion(PaginaAjustes.Claves, ajuste = claveDe(com.aio.configuracion.ServicioClave.TorBox)); nav.abrirPanel(); pintar()
         assertEquals("Clave de TorBox", nav.filaDePanel(0)?.titulo)

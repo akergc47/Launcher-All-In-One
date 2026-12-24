@@ -13,7 +13,9 @@ import org.gradle.api.tasks.TaskAction
 import org.gradle.jvm.tasks.Jar
 import org.gradle.language.jvm.tasks.ProcessResources
 import org.gradle.process.ExecOperations
+import org.jetbrains.compose.desktop.application.dsl.AotMode
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.compose.desktop.application.tasks.AbstractJLinkTask
 import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 import org.gradle.process.CommandLineArgumentProvider
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
@@ -27,6 +29,9 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.util.Properties
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 import javax.inject.Inject
 
 abstract class GenerateRuntimeConfigsTask : DefaultTask() {
@@ -975,6 +980,8 @@ val prepareMacosPlayerAppResources = tasks.register<Sync>("prepareMacosPlayerApp
 }
 
 tasks.withType<Jar>().configureEach {
+    // el ícono de macOS lo usa el empaquetador de allá, no la app
+    if (name == "desktopJar" && !isMacHost) exclude("icons/*.icns")
     if (isWindowsHost && name == "desktopJar") {
         dependsOn(buildWindowsPlayerBridge, prepareWindowsPlayerRuntime, generateWindowsPlayerRuntimeIndex)
         from(windowsPlayerBridgeOutput) {
@@ -1489,6 +1496,92 @@ compose.desktop {
         buildTypes.release.proguard {
             isEnabled.set(false)
         }
+        // AIO: la primera vez que se cierra, Java guarda sus clases ya preparadas junto a la app (app.jsa, unos 75 MB) y desde
+        // ahí abre en la mitad del tiempo. Si no puede escribir ahí o la app cambió, abre como siempre y lo vuelve a intentar.
+        buildTypes.release.aot {
+            mode = AotMode.AppCdsAuto
+            exitAppOnAotFailure = false
+        }
+    }
+}
+
+/**
+ * AIO: las bibliotecas que van en el paquete, sin lo que nunca se usa en esta PC: los íconos de Material que nadie dibuja (son
+ * miles; pesaban 38 MB) y los programas nativos de otros sistemas que traen sqlite, JNA y QuickJS. Las clases no se tocan ni se les cambia el
+ * nombre (ProGuard sí lo haría, y JNA, sqlite, Nuvio y NewPipe buscan clases por su nombre).
+ */
+abstract class AdelgazarBibliotecas : DefaultTask() {
+    @get:org.gradle.api.tasks.Classpath abstract val bibliotecas: ConfigurableFileCollection
+    /** El código de AIO y Nuvio: de ahí (y de las demás bibliotecas) se sabe qué íconos se usan. */
+    @get:org.gradle.api.tasks.Classpath abstract val propio: ConfigurableFileCollection
+    /** «windows», «linux» o «macos». */
+    @get:Input abstract val sistema: Property<String>
+    @get:OutputDirectory abstract val salida: DirectoryProperty
+
+    private val icono = Regex("androidx/compose/material/icons/(?:automirrored/)?(?:filled|outlined|rounded|sharp|twotone)/[A-Za-z0-9_]+Kt")
+
+    private fun entradas(jar: File, usar: (ZipFile, ZipEntry) -> Unit) =
+        ZipFile(jar).use { z -> z.entries().asSequence().filterNot { it.isDirectory }.forEach { usar(z, it) } }
+
+    @TaskAction
+    fun adelgazar() {
+        val destino = salida.get().asFile.apply { deleteRecursively(); mkdirs() }
+        val jars = bibliotecas.files.filter { it.isFile && it.extension == "jar" }
+        val deIconos = jars.filter { it.name.startsWith("material-icons-extended") }.toSet()
+        val usados = HashSet<String>()
+        for (j in (jars - deIconos) + propio.files.filter { it.isFile }) entradas(j) { z, e ->
+            if (e.name.endsWith(".class")) {
+                val t = String(z.getInputStream(e).readBytes(), Charsets.ISO_8859_1)
+                if ("androidx/compose/material/icons/" in t) icono.findAll(t).forEach { usados += it.value }
+            }
+        }
+        check(deIconos.isEmpty() || usados.size > 5) { "No se encontró qué íconos usa AIO: el paquete saldría sin ellos." }
+        val (sqlite, jna, quickjs) = when (sistema.get()) {
+            "windows" -> Triple(listOf("Windows/x86_64/"), listOf("win32-x86-64/"), listOf("windows_x64/"))
+            "macos" -> Triple(listOf("Mac/"), listOf("darwin-"), listOf("macos_"))
+            else -> Triple(listOf("Linux/x86_64/", "Linux/aarch64/"), listOf("linux-x86-64/", "linux-aarch64/"), listOf("linux_"))
+        }
+        fun queda(jar: File, n: String): Boolean = when {
+            jar in deIconos -> !n.endsWith("Kt.class") || !n.startsWith("androidx/compose/material/icons/") || n.removeSuffix(".class") in usados
+            jar.name.startsWith("sqlite-jdbc") && n.startsWith("org/sqlite/native/") -> sqlite.any { n.removePrefix("org/sqlite/native/").startsWith(it) }
+            jar.name.matches(Regex("jna-\\d.*")) && Regex("com/sun/jna/[a-z0-9]+-[a-z0-9-]+/.+").matches(n) -> jna.any { n.removePrefix("com/sun/jna/").startsWith(it) }
+            jar.name.startsWith("quickjs") && n.startsWith("jni/") -> quickjs.any { n.removePrefix("jni/").startsWith(it) }
+            else -> true
+        }
+        var antes = 0L; var despues = 0L
+        jars.forEachIndexed { i, j ->
+            // dos bibliotecas pueden llamarse igual
+            val nombre = if (File(destino, j.name).exists()) "$i-${j.name}" else j.name
+            val o = File(destino, nombre)
+            val toca = j in deIconos || j.name.startsWith("sqlite-jdbc") || j.name.matches(Regex("jna-\\d.*")) || j.name.startsWith("quickjs")
+            if (!toca) j.copyTo(o) else ZipOutputStream(o.outputStream().buffered()).use { z ->
+                entradas(j) { de, e -> if (queda(j, e.name)) { z.putNextEntry(ZipEntry(e.name).apply { time = 315_600_000_000L }); de.getInputStream(e).copyTo(z); z.closeEntry() } }
+            }
+            antes += j.length(); despues += o.length()
+        }
+        logger.lifecycle("Bibliotecas: ${antes / 1_048_576} MB → ${despues / 1_048_576} MB (${usados.size} íconos de Material en uso)")
+    }
+}
+
+val adelgazarBibliotecas = tasks.register<AdelgazarBibliotecas>("adelgazarBibliotecas") {
+    bibliotecas.from(configurations.named("desktopRuntimeClasspath"))
+    propio.from(tasks.named("desktopJar"))
+    sistema.set(if (isWindowsHost) "windows" else if (isMacHost) "macos" else "linux")
+    salida.set(layout.buildDirectory.dir("aio-bibliotecas"))
+}
+
+// el Java que va adentro, comprimido: ocupa la mitad ya instalado (las clases que se usan salen de app.jsa)
+tasks.withType<AbstractJLinkTask>().configureEach {
+    freeArgs.add("--compress=zip-6")
+    // la copia para memorias de más de 32 GB: AIO usa a lo más 2 (-Xmx2g)
+    doLast { destinationDir.get().asFile.walkTopDown().filter { it.name.startsWith("classes_nocoops") }.toList().forEach { it.delete() } }
+}
+
+// el complemento de Compose arma sus tareas al terminar de evaluar: esto va después
+afterEvaluate {
+    tasks.withType<AbstractJPackageTask>().configureEach {
+        val principal = launcherMainJar
+        files.setFrom(principal, adelgazarBibliotecas.map { fileTree(it.salida) })
     }
 }
 

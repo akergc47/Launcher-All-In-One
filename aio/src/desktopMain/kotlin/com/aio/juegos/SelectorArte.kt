@@ -38,16 +38,18 @@ internal interface ProveedorArte {
 }
 
 /**
- * Las tiendas que dan sus imágenes sin clave (Steam, GOG, Epic y Xbox, para juegos de cualquiera de ellas) y SteamGridDB (con tu
- * clave: las de la comunidad, por páginas). Se pregunta a todas a la vez; la que falla o tarda no detiene a las demás: lo suyo
- * sale en la siguiente tanda. IGDB no está: pide una cuenta de Twitch.
+ * Las tiendas que dan sus imágenes sin clave (Steam, GOG, Epic y Xbox, para juegos de cualquiera de ellas), las carátulas de
+ * consola de RetroArch y Wikipedia (para los que no vende ninguna: recompilados, ports de fans) y, con tu clave, IGDB y
+ * SteamGridDB (las de la comunidad, por páginas). Se pregunta a todas a la vez; la que falla o tarda no detiene a las demás: lo
+ * suyo sale en la siguiente tanda.
  */
 internal object ProveedorArteReal : ProveedorArte {
     private const val EsperaMs = 7_000L
+    private const val EsperaExtraMs = 25_000L
     private val hilos = java.util.concurrent.Executors.newCachedThreadPool { r -> Thread(r, "arte-tiendas").apply { isDaemon = true } }
 
     /** Lo que se le pidió a cada tienda para un juego (sirve para la portada, el fondo y el logo). */
-    private class Pedido( val app: CompletableFuture<String?>, val tiendas: List<CompletableFuture<ArteDeTienda?>>)
+    private class Pedido( val app: CompletableFuture<String?>, val tiendas: List<CompletableFuture<List<ArteDeTienda>>>)
 
     private val pedidos = object : LinkedHashMap<String, Pedido>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pedido>?) = size > 12
@@ -56,12 +58,18 @@ internal object ProveedorArteReal : ProveedorArte {
 
     private fun <T> pedir(bloque: () -> T): CompletableFuture<T> = CompletableFuture.supplyAsync({ bloque() }, hilos)
 
+    private fun ArteDeTienda?.lista() = listOfNotNull(this)
+
+    /** Las mismas listas de nombres que usa la biblioteca. */
+    private val consolas = com.aio.juegos.motor.ArteConsolas({ java.io.File(com.aio.datos.Rutas.datos, "Juegos/Manifiestos/consolas") })
+
     private fun pedidoDe(g: Game): Pedido = synchronized(pedidos) {
         val previo = pedidos["${g.id}|${g.title}"]
         // si alguna no contestó, se vuelve a preguntar
         if (previo != null && previo.tiendas.none { it.isCompletedExceptionally }) return previo
         // aquí se elige viendo las imágenes: el nombre puede ser el de la carpeta o venir a medias («Gwent»)
         val nombre = com.aio.juegos.motor.MismoJuego.paraBuscar(g.title)
+        val igdb = runCatching { com.aio.configuracion.AlmacenClaves.cargar()[com.aio.configuracion.ServicioClave.Igdb]?.valor }.getOrNull().orEmpty()
         val app = pedir {
             g.steamAppId?.takeIf { it.isNotBlank() } ?: g.sourceId.takeIf { g.source == GameSource.STEAM && it.isNotEmpty() && it.all(Char::isDigit) }
                 ?: com.aio.juegos.motor.FuentesDatos.buscarCoincidencia(nombre, flexible = true)?.id
@@ -69,10 +77,13 @@ internal object ProveedorArteReal : ProveedorArte {
         Pedido(
             app,
             listOf(
-                app.thenApplyAsync({ id -> id?.let { i -> ArteTiendas.steam(i)?.let { a -> a.copy(logos = a.logos + ImagenTienda(SteamLibrary.logoUrl(i), ancho = 640, alto = 360)) } } }, hilos),
-                pedir { ArteTiendas.gog(nombre, g.sourceId.takeIf { g.source == GameSource.GOG }, flexible = true) },
-                pedir { ArteTiendas.epic(nombre, ArteTiendas.espacioEpic(g).takeIf { g.source == GameSource.EPIC }) },
-                pedir { ArteTiendas.xbox(nombre, flexible = true) },
+                app.thenApplyAsync({ id -> id?.let { i -> ArteTiendas.steam(i)?.let { a -> a.copy(logos = a.logos + ImagenTienda(SteamLibrary.logoUrl(i), ancho = 640, alto = 360)) } }.lista() }, hilos),
+                pedir { ArteTiendas.gog(nombre, g.sourceId.takeIf { g.source == GameSource.GOG }, flexible = true).lista() },
+                pedir { ArteTiendas.epic(nombre, ArteTiendas.espacioEpic(g).takeIf { g.source == GameSource.EPIC }).lista() },
+                pedir { ArteTiendas.xbox(nombre, flexible = true).lista() },
+                pedir { consolas.para(nombre) },
+                pedir { com.aio.juegos.motor.ArteWikipedia.buscar(nombre).map { it.first } },
+                pedir { if (igdb.isBlank()) emptyList() else com.aio.juegos.motor.ArteIgdb.buscar(nombre, igdb).map { it.first } },
             ),
         ).also { pedidos["${g.id}|${g.title}"] = it }
     }
@@ -86,21 +97,29 @@ internal object ProveedorArteReal : ProveedorArte {
         fun <T> intentar(bloque: () -> T?): T? = try { bloque() } catch (e: java.io.IOException) { if (error !is HttpException || (error as HttpException).status !in 401..403) error = e; null } catch (e: Exception) { null }
         val p = pedidoDe(juego)
         val comunidad = if (clave.isBlank()) null else pedir { deSteamGridDb(juego, tipo, clave, pagina, runCatching { p.app.en(EsperaMs) }.getOrNull()) }
-        val tiendas = soloElMejor(juego, p.tiendas.mapNotNull { f -> intentar { f.en(fin - System.currentTimeMillis()) } })
+        fun leer(hasta: Long) = p.tiendas.flatMap { f -> intentar { f.en(hasta - System.currentTimeMillis()) }.orEmpty() }
+        // la primera vez hay que bajar las listas de consolas: si aún no hay nada que mostrar, se espera por ellas
+        val tiendas = soloElMejor(juego, leer(fin).ifEmpty { if (p.tiendas.all { it.isDone }) emptyList() else leer(fin + EsperaExtraMs) })
         val propias = when (juego.source) { GameSource.GOG -> "GOG"; GameSource.EPIC -> "Epic"; GameSource.XBOX -> "Xbox"; else -> "Steam" }
-        val listas = tiendas.sortedBy { it.tienda != propias }.map { a -> deTienda(a, tipo) to deCapturas(a, tipo) }
+        val listas = tiendas.sortedWith(compareBy({ it.tienda != propias }, { -notaDe(juego, it) })).map { a -> deTienda(a, tipo) to deCapturas(a, tipo) }
         val sgdb = comunidad?.let { intentar { it.en(fin + 5_000 - System.currentTimeMillis()) } }.orEmpty()
         val salida = mezclar(listas.map { it.first } + listOf(sgdb)) + mezclar(listas.map { it.second })
-        return salida.distinctBy { it.url.substringBefore('?') }.ifEmpty { if (pagina == 0) error?.let { throw it }; emptyList() }
+        return salida.distinctBy { it.url.substringBefore('?') }.ifEmpty {
+            // que una no conteste no es «sin conexión» si las demás dijeron que no tienen
+            val contestaron = p.tiendas.any { it.isDone && !it.isCompletedExceptionally }
+            if (pagina == 0) error?.let { e -> if (!contestaron || (e as? HttpException)?.status in 401..403) throw e }
+            emptyList()
+        }
     }
 
     /** Con una tienda que tiene el juego de verdad, las que solo hallaron uno que se le parece («Minecraft Dungeons») no cuentan. */
     internal fun soloElMejor(juego: Game, l: List<ArteDeTienda>): List<ArteDeTienda> {
-        // el de tu biblioteca se pidió por su identificador: es ese aunque se llame distinto
-        fun nota(a: ArteDeTienda) = if (a.nombre.isBlank() || (a.tienda == "Steam" && juego.steamAppId != null) || a.tienda.equals(juego.source.name, true)) 3
-            else com.aio.juegos.motor.MismoJuego.nota(a.nombre, com.aio.juegos.motor.MismoJuego.paraBuscar(juego.title)).coerceAtLeast(1)
-        return if (l.any { nota(it) >= 2 }) l.filter { nota(it) >= 2 } else l
+        return if (l.any { notaDe(juego, it) >= 2 }) l.filter { notaDe(juego, it) >= 2 } else l
     }
+
+    /** El de tu biblioteca se pidió por su identificador: es ese aunque se llame distinto. */
+    private fun notaDe(juego: Game, a: ArteDeTienda) = if (a.nombre.isBlank() || (a.tienda == "Steam" && juego.steamAppId != null) || a.tienda.equals(juego.source.name, true)) 3
+        else com.aio.juegos.motor.LecturaLibretro.nota(a.nombre, com.aio.juegos.motor.MismoJuego.paraBuscar(juego.title)).coerceAtLeast(1)
 
     /** Una de cada una, por turnos: las primeras son de lugares distintos. */
     internal fun mezclar(listas: List<List<ImagenCandidata>>): List<ImagenCandidata> =
@@ -116,7 +135,8 @@ internal object ProveedorArteReal : ProveedorArte {
 
     private fun deSteamGridDb(juego: Game, tipo: TipoImagen, clave: String, pagina: Int, app: String?): List<ImagenCandidata> {
         val s = SteamGridDb(clave)
-        val id = sgdbs[juego.id] ?: (app?.let { s.gameIdForSteamApp(it) } ?: s.search(com.aio.juegos.motor.MismoJuego.paraBuscar(juego.title)).firstOrNull()?.id)?.also { sgdbs[juego.id] = it } ?: return emptyList()
+        val clavePedido = "${juego.id}|${juego.title}"
+        val id = sgdbs[clavePedido] ?: (app?.let { s.gameIdForSteamApp(it) } ?: s.search(com.aio.juegos.motor.MismoJuego.paraBuscar(juego.title)).firstOrNull()?.id)?.also { sgdbs[clavePedido] = it } ?: return emptyList()
         return s.artwork(id, tipo.clase(), animated = null, page = pagina).filter { it.mediaType != MediaType.VIDEO }.map { a ->
             // la miniatura de una animada suele ser un video: ahí se usa la imagen
             val mini = a.thumbUrl.takeUnless { u -> listOf(".webm", ".mp4").any { u.substringBefore('?').endsWith(it, true) } } ?: a.url
@@ -164,6 +184,20 @@ internal class SelectorArte(
 
     private val tipos = TipoImagen.entries.associateWith { Tipo() }
 
+    /** Lo que se busca en lugar del nombre del juego (vacío: su nombre). */
+    var texto by mutableStateOf("")
+        private set
+
+    /** Con otro texto es otro juego: se busca solo por él, sin su tienda ni su app de Steam. */
+    private fun buscado(): Game? = juego()?.let { g -> if (texto.isBlank()) g else g.copy(title = texto, source = GameSource.MANUAL, sourceId = "", steamAppId = null) }
+
+    /** Busca con [t] en lugar del nombre del juego. */
+    fun buscar(t: String, tipo: TipoImagen) {
+        val nuevo = t.trim().takeIf { it != juego()?.title }.orEmpty()
+        if (nuevo == texto && tipos.getValue(tipo).let { it.actuales.isNotEmpty() || it.vista.buscando }) return
+        olvidar(); texto = nuevo; otras(tipo)
+    }
+
     /** Lo que se ve de [t] (es estado de Compose). */
     fun vista(t: TipoImagen): VistaArte = tipos.getValue(t).let { x ->
         val enUso = juego()?.artwork?.get(t.clase())?.location
@@ -207,7 +241,7 @@ internal class SelectorArte(
                     x.actuales = nuevas
                     x.vista = VistaArte(
                         mensaje = when {
-                            nuevas.size < Cuantas && sinClave -> "Solo hay ${cuantas(t, nuevas.size)} en las tiendas. Con tu clave gratis de SteamGridDB salen muchos más.".let { if (t == TipoImagen.Portada) it.replace("muchos", "muchas") else it }
+                            nuevas.size < Cuantas && sinClave -> "Solo hay ${cuantas(t, nuevas.size)} sin clave. Con tu clave gratis de SteamGridDB salen muchos más.".let { if (t == TipoImagen.Portada) it.replace("muchos", "muchas") else it }
                             nuevas.size < Cuantas -> "Solo hay ${cuantas(t, nuevas.size)} de este juego."
                             alguna -> "Ya viste todas: empezamos otra vez."
                             else -> null
@@ -218,15 +252,15 @@ internal class SelectorArte(
                 error is HttpException && (error as HttpException).status in listOf(401, 403) && !sinClave ->
                     x.vista = VistaArte(mensaje = "SteamGridDB no aceptó tu clave. Revísala en Configuración › Cuentas.", faltaClave = true)
                 error != null -> x.vista = VistaArte(mensaje = SinRed)
-                sinClave -> x.vista = VistaArte(mensaje = "No se encontraron ${plural(t)} en Steam, GOG, Epic ni Xbox. Con tu clave gratis de SteamGridDB se buscan también ahí.", faltaClave = true)
-                else -> x.vista = VistaArte(mensaje = "No se encontraron ${plural(t)} de este juego.")
+                sinClave -> x.vista = VistaArte(mensaje = "No se encontraron ${plural(t)} de «${buscado()?.title.orEmpty()}» en las tiendas, en RetroArch ni en Wikipedia. Prueba con otro nombre (el completo, en inglés) o con una imagen tuya; con tu clave gratis de SteamGridDB se busca también ahí.", faltaClave = true)
+                else -> x.vista = VistaArte(mensaje = "No se encontraron ${plural(t)} de «${buscado()?.title.orEmpty()}». Prueba con otro nombre (el completo, en inglés) o con una imagen tuya.")
             }
         }
     }
 
     /** Las que siguen (en un hilo de fondo): lo que quedó, otra página o, si ya no hay, desde el principio. */
     private suspend fun siguientes(t: TipoImagen, x: Tipo, alLlegar: (List<ImagenCandidata>) -> Unit): List<ImagenCandidata> {
-        val g = juego() ?: return emptyList()
+        val g = buscado() ?: return emptyList()
         val salida = ArrayList<ImagenCandidata>()
         while (salida.size < Cuantas) {
             if (x.pendientes.isEmpty() && !x.agotado) {

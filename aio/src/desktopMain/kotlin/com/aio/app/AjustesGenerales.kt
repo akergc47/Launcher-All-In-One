@@ -34,7 +34,7 @@ class AjustesGenerales {
     var estrenoAnimado by mutableStateOf<java.time.LocalDate?>(null)
     /** Configuración › Cine › Tráileres y avisos: el póster enfocado se abre en su fondo a los 3 s (de fábrica, sí). */
     var cineVistaPrevia by mutableStateOf(true)
-    /** Configuración › Cine › Tráileres y avisos: el aviso de la serie que se estrena, arriba a la derecha del Inicio (de fábrica, sí). */
+    /** Configuración › Cine › Tráileres y avisos: el aviso de la serie que se estrena, abajo a la izquierda del Inicio (de fábrica, sí). */
     var cineAvisoEstreno by mutableStateOf(true)
     /** Mientras hay un juego abierto, AIO pide al sistema menos prioridad para dejarle el procesador al juego. */
     var prioridadBajaEnJuego by mutableStateOf(false)

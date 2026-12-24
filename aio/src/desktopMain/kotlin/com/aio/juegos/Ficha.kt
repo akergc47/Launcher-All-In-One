@@ -96,6 +96,9 @@ class AccionesFicha(
     val alOtrasImagenes: (TipoImagen) -> Unit = {},
     val alElegirImagen: (TipoImagen, String) -> Unit = { _, _ -> },
     val alPonerClave: () -> Unit = {},
+    /** Buscar imágenes con otro nombre (vacío: el del juego) y poner una de tu PC. */
+    val alBuscarImagen: (TipoImagen, String) -> Unit = { _, _ -> },
+    val alSubirImagen: (TipoImagen) -> Unit = {},
 )
 
 /** Botones que siempre llegan a la app (los menús). */
@@ -121,7 +124,7 @@ internal fun pistasFicha(estado: EstadoFicha, enfocada: Any?, d: FichaDatos): Li
     }
     return when (estado.panel) {
         PanelFicha.Portadas -> listOf(
-            Pista("↑ ↓ ← →", "Moverse"), Pista("A", when (k) { "otras" -> "Buscar"; "ponerClave" -> "Poner mi clave"; else -> "Elegir esta" }), Pista("X", "Buscar otras 10"),
+            Pista("↑ ↓ ← →", "Moverse"), Pista("A", when (k) { "otras" -> "Buscar"; "ponerClave" -> "Poner mi clave"; "textoArte" -> "Escribir"; "subirArte" -> "Abrir"; else -> "Elegir esta" }), Pista("X", "Buscar otras 10"), Pista("Y", "Otro nombre"),
             Pista("LB · RB", "Portada / Fondo / Logo"), Pista("B", "Regresar"),
         )
         PanelFicha.Similares -> listOfNotNull(
@@ -212,6 +215,7 @@ fun FichaJuego(
             Boton.B -> { cerrarPanel(); true }
             Boton.LB, Boton.RB -> { val t = TipoImagen.entries; cambiarArte(t[(estado.tipoArte.ordinal + (if (e.boton == Boton.LB) -1 else 1) + t.size) % t.size]); true }
             Boton.X -> { SonidosNavegacion.elegir(); acciones.alOtrasImagenes(estado.tipoArte); true }
+            Boton.Y -> { SonidosNavegacion.elegir(); mapaArte.enfocado = "textoArte"; estado.pedirTextoArte++; true }
             else -> propio(e)
         }
     }

@@ -301,7 +301,7 @@ class ServiciosCine(
     /** «Vista previa al enfocar»: el póster enfocado se abre en su fondo a los 3 s (se guarda en AIO). */
     val vistaPrevia: () -> Boolean = { true },
     val ponerVistaPrevia: (Boolean) -> Unit = {},
-    /** «Aviso de estreno en el Inicio»: la serie que se estrena, arriba a la derecha del Inicio de AIO (se guarda en AIO). */
+    /** «Aviso de estreno en el Inicio»: la serie que se estrena, abajo a la izquierda del Inicio de AIO (se guarda en AIO). */
     val avisoEstreno: () -> Boolean = { true },
     val ponerAvisoEstreno: (Boolean) -> Unit = {},
     /** Lo que recuerda el reproductor y Nuvio no tiene (Configuración › Cine y los Ajustes del reproductor). */

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,6 +30,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -46,10 +48,14 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aio.datos.EstiloFiltro
@@ -62,7 +68,8 @@ import com.aio.shell.Pista
 import com.aio.shell.PistasInicio
 import com.aio.shell.PistasInicioAcciones
 import com.aio.shell.PistasInicioAviso
-import com.aio.shell.PistasInicioConAviso
+import com.aio.shell.PistasInicioAccionesConAviso
+import com.aio.shell.PistasInicioVerMas
 import com.aio.ui.AioColores
 import com.aio.ui.AioIcono
 import com.aio.ui.AioIconos
@@ -137,7 +144,7 @@ private const val Alcance = 8
  * Inicio · Carrusel. Ilustración: diseno/ilustraciones/InicioCarrusel.dc.html, sin la barra de arriba (todo sube 50 y,
  * en pantallas más altas que 810, el carrusel y su ficha se centran). Portadas grandes en carrusel con reflejo (las de
  * los lados más chicas y oscuras), el enfocado al centro con su brillo que pasa y la barra de «listo para jugar»;
- * arriba a la derecha, la serie que está por estrenarse ([aviso]). El panel de filtros de la derecha está escondido hasta que se
+ * abajo a la izquierda, junto a los botones, las series que están por estrenarse ([aviso]). El panel de filtros de la derecha está escondido hasta que se
  * pulsa el botón de filtro; mientras está abierto el carrusel se corre a la izquierda.
  *
  * Fluidez: el carrusel se desliza a su lugar con un resorte (también al mantener una dirección); la posición se lee
@@ -157,7 +164,7 @@ fun InicioCarrusel(
     acciones: AccionesCarrusel = AccionesCarrusel(),
     animar: Boolean = true,
     comoIlustracion: Boolean = false,
-    /** La serie que está por estrenarse (arriba a la derecha); null: no hay nada que avisar. */
+    /** Las series que están por estrenarse (abajo a la izquierda); null: no hay nada que avisar. */
     aviso: AvisoInicio? = null,
 ) {
     // la posición del carrusel (en portadas): sigue al enfocado con un resorte, sin saltos aunque cambie a medio camino
@@ -176,7 +183,11 @@ fun InicioCarrusel(
         val ancho = maxWidth
         // la ilustración mide 810 de alto; sin la barra de arriba todo sube 50 y, si sobra alto, el bloque se centra
         val quitado = if (comoIlustracion) 0.dp else AltoQuitado
+        // el centro de la fila de botones, en píxeles: a esa altura van las series por estrenarse
+        val pxPorDp = androidx.compose.ui.platform.LocalDensity.current.density
         val dy = if (comoIlustracion) 0.dp else ((maxHeight.value - 810f) / 2f).coerceAtLeast(0f).dp - quitado
+        val centroBotones = remember { mutableFloatStateOf((616f + dy.value + 112f) * pxPorDp) }
+        val raiz = remember { arrayOfNulls<LayoutCoordinates>(1) }
         val lugarCarrusel = Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, arriba = 115.dp + dy, alto = 560.dp)
         // Lo que queda detrás del vidrio: el fondo y el carrusel (el panel de filtros tapa portadas)
         val fondo = FondoCompartido(DpSize(maxWidth, maxHeight)) {
@@ -186,7 +197,7 @@ fun InicioCarrusel(
             }
         }
         CompositionLocalProvider(LocalFondoCompartido provides fondo) {
-            CajaCss(Modifier.fillMaxSize()) {
+            CajaCss(Modifier.fillMaxSize().onPlaced { raiz[0] = it }) {
                 FondoCarrusel()
                 Carrusel(
                     juegos, enfocado, ancho.value, posicion, corrimiento,
@@ -205,19 +216,20 @@ fun InicioCarrusel(
                 FichaCarrusel(
                     juegos.getOrNull(enfocado), estado, acciones, corrimiento,
                     Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, arriba = 616.dp + dy),
-                )
+                ) { c -> raiz[0]?.takeIf { it.isAttached }?.let { r -> centroBotones.floatValue = r.localPositionOf(c, Offset(0f, c.size.height / 2f)).y } }
                 BarraBotones(
                     when (estado.zona) {
-                        ZonaCarrusel.Acciones -> PistasInicioAcciones
-                        ZonaCarrusel.Aviso -> PistasInicioAviso
-                        ZonaCarrusel.Juegos -> if (aviso != null) PistasInicioConAviso else PistasInicio
+                        ZonaCarrusel.Acciones -> if (aviso != null) PistasInicioAccionesConAviso else PistasInicioAcciones
+                        ZonaCarrusel.Aviso -> if (estado.aviso == VerMasAvisos) PistasInicioVerMas else PistasInicioAviso
+                        ZonaCarrusel.Juegos -> PistasInicio
                     },
                     Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, abajo = 0.dp),
                 )
-                // el panel de filtros ocupa ese lugar
-                if (aviso != null && !estado.panelAbierto) {
-                    TarjetaAvisoEstreno(aviso, estado.zona == ZonaCarrusel.Aviso, Modifier.absolutoCss(derecha = 24.dp, arriba = 24.dp + dy.coerceAtLeast(-quitado) + quitado), animacion = animar)
-                }
+                // con el panel de filtros los botones se corren hacia ahí
+                if (aviso != null && !estado.panelAbierto) AvisosEstreno(
+                    aviso, if (estado.zona == ZonaCarrusel.Aviso) estado.aviso else null,
+                    Modifier.absolutoCss(izquierda = 0.dp, arriba = 0.dp).offset { IntOffset(MargenAvisos.roundToPx(), (centroBotones.floatValue - AltoAvisos.toPx() + AltoImagenAviso.toPx() / 2f).roundToInt()) }, animacion = animar,
+                )
                 PanelFiltros(
                     filtros, estado.panelAbierto, acciones,
                     Modifier.absolutoCss(derecha = 32.dp, arriba = if (comoIlustracion) 66.dp else 24.dp, ancho = 340.dp),
@@ -428,7 +440,7 @@ private fun BarraLanzamiento(modifier: Modifier) {
  * Con el enfoque en la fila (↓ desde el carrusel) el botón elegido lleva el anillo blanco.
  */
 @Composable
-private fun FichaCarrusel(j: JuegoCarrusel?, estado: EstadoCarrusel, acciones: AccionesCarrusel, corrimiento: Animatable<Float, *>, modifier: Modifier) {
+private fun FichaCarrusel(j: JuegoCarrusel?, estado: EstadoCarrusel, acciones: AccionesCarrusel, corrimiento: Animatable<Float, *>, modifier: Modifier, alMedirBotones: (LayoutCoordinates) -> Unit) {
     val acento = LocalAioTema.current.acento
     val corre = corrimiento.asState()
     ColumnaCss(modifier.graphicsLayer { translationX = corre.value * density }, separacion = 6.dp, alinear = AlinearCss.Centro) {
@@ -451,7 +463,7 @@ private fun FichaCarrusel(j: JuegoCarrusel?, estado: EstadoCarrusel, acciones: A
                 hacer()
             }
         }
-        FilaCss(Modifier.padding(top = 10.dp), separacion = 10.dp) {
+        FilaCss(Modifier.padding(top = 10.dp).onGloballyPositioned(alMedirBotones), separacion = 10.dp) {
             BotonIcono(
                 AioIconos.Filtro,
                 Modifier.anillo(AccionCarrusel.Filtro, 12.dp).tocar(AccionCarrusel.Filtro, acciones.alFiltro),

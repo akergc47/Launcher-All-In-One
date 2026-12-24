@@ -11,12 +11,18 @@ import com.aio.juegos.JuegoBiblioteca
 
 /**
  * Dónde está el enfoque del Inicio: en los juegos del carrusel, en la fila de botones del juego enfocado o en la serie que
- * está por estrenarse (arriba a la derecha).
+ * está por estrenarse (abajo a la izquierda, junto a los botones).
  */
 enum class ZonaCarrusel { Juegos, Acciones, Aviso }
 
 /** Los botones de debajo del juego enfocado, en su orden (← →). */
 enum class AccionCarrusel { Filtro, Jugar, Detalles, Favorito }
+
+/** Cuántas series por estrenarse caben en el Inicio; las demás están en «Ver más» (el Calendario de Cine). */
+const val AvisosEnInicio = 2
+
+/** El enfoque en «Ver más». */
+const val VerMasAvisos = AvisosEnInicio
 
 /** «Mostrar» del panel de filtros. */
 enum class MostrarCarrusel(val titulo: String) { Todos("Todos"), Instalados("Instalados"), Favoritos("Favoritos") }
@@ -48,6 +54,8 @@ class EstadoCarrusel(panelAbierto: Boolean = false) {
     var zona by mutableStateOf(ZonaCarrusel.Juegos)
     var accion by mutableStateOf(AccionCarrusel.Jugar)
     var panelAbierto by mutableStateOf(panelAbierto)
+    /** En [ZonaCarrusel.Aviso]: cuál serie (0 o 1) o «Ver más» ([VerMasAvisos]). */
+    var aviso by androidx.compose.runtime.mutableIntStateOf(0)
 
     var mostrar by mutableStateOf(MostrarCarrusel.Todos)
     var tiendas by mutableStateOf(emptySet<Tienda>())

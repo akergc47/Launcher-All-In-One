@@ -7,6 +7,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -149,14 +150,16 @@ fun Modifier.enfocable(
         val traer = remember { BringIntoViewRequester() }
         val accion by rememberUpdatedState(alElegir)
         DisposableEffect(mapa, clave) { onDispose { mapa.quitar(clave) } }
-        val enfocado = mapa.enfocado == clave
+        // derivado: al mover el enfoque solo se recomponen el que lo deja y el que lo toma, no todos los controles de la pantalla
+        val enfocado by remember(mapa, clave) { derivedStateOf { mapa.enfocado == clave } }
+        val resaltado by remember(mapa, clave) { derivedStateOf { mapa.resaltado == clave } }
         LaunchedEffect(enfocado) { if (enfocado) runCatching { traer.bringIntoView() } }
         this.bringIntoViewRequester(traer)
             // sin recortar: lo que está fuera de la vista (por desplazar) también se puede alcanzar
             .onGloballyPositioned { mapa.anotar(clave, Rect(it.positionInRoot(), it.size.toSize()), { accion() }, traer) }
             .let { if (enfocado && anillo) it.contornoCss(3.dp, Color.White, radio, separacion) else it }
             .let { m ->
-                if (mapa.resaltado != clave) m
+                if (!resaltado) m
                 else {
                     val color = com.aio.ui.LocalAioTema.current.acento.copy(alpha = 0.22f)
                     m.drawBehind { drawRoundRect(color, cornerRadius = androidx.compose.ui.geometry.CornerRadius(radio.toPx())) }

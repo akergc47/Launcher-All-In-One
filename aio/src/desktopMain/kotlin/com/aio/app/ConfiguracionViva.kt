@@ -72,10 +72,15 @@ internal fun PantallaConfiguracion(
     // el resaltado del ajuste al que se llegó por nombre se apaga solo
     LaunchedEffect(nav.resaltado) { if (nav.resaltado != null) { kotlinx.coroutines.delay(2500); nav.resaltado = null } }
     // los paneles no se quedan abiertos para la próxima vez
-    androidx.compose.runtime.DisposableEffect(nav) { onDispose { nav.paneles.clear(); nav.cancelarLlevado() } }
+    androidx.compose.runtime.DisposableEffect(nav) { onDispose { nav.paneles.clear(); nav.cancelarLlevado(); estado.explorador = null } }
     Box {
         Apartados(nav, estado, abrirEnlace, motores, cine, estadoCine, musica, rutaLibmpv, probarVideo)
         com.aio.configuracion.PantallaAjustes(nav) { runCatching { focoRaiz?.requestFocus() } }
+        estado.explorador?.let { x ->
+            com.aio.juegos.ExploradorArchivos(x, alCerrar = { estado.explorador = null }, alVentana = {
+                (if (x.que.extensiones.isEmpty()) elegirCarpeta(x.que.titulo, x.carpeta?.path) else elegirArchivo(x.que.titulo, x.que.extensiones))?.let { x.alElegir(it.toFile()) }
+            })
+        }
         if (cine != null) estadoCine.aviso?.let { com.aio.cine.AvisoCine(it) { estadoCine.aviso = null } }
     }
 }
@@ -104,7 +109,7 @@ private fun Apartados(
             Publicar(nav, p) {
                 when (p) {
                     is PaginaCine -> if (p == PaginaCine.SesentaFps) sesentaFpsVivo(estado, motores, cine!!, estadoCine) else ContenidoPagina(cine!!.ajustes(p))
-                    else -> apartadoVivo(p as PaginaAjustes, estado, abrirEnlace, motores, cine, musica, rutaLibmpv, probarVideo)
+                    else -> apartadoVivo(p as PaginaAjustes, estado, abrirEnlace, motores, cine, musica, rutaLibmpv, probarVideo, estadoCine)
                 }
             }
         }
@@ -123,7 +128,7 @@ private fun PublicarMusica(nav: NavegacionAjustes, musica: com.aio.musica.MotorM
 @Composable
 private fun apartadoVivo(
     p: PaginaAjustes, estado: EstadoAio, abrirEnlace: (String) -> Unit, motores: MotoresJuegos, cine: com.aio.cine.MotorCine?,
-    musica: com.aio.musica.MotorMusica?, rutaLibmpv: () -> String?, probarVideo: (java.io.File) -> Unit,
+    musica: com.aio.musica.MotorMusica?, rutaLibmpv: () -> String?, probarVideo: (java.io.File) -> Unit, estadoCine: com.aio.cine.EstadoCine,
 ): ContenidoPagina {
     val preferencias = motores.preferencias
     return when (p) {
@@ -143,7 +148,7 @@ private fun apartadoVivo(
         PaginaAjustes.Claves -> com.aio.configuracion.clavesVivas(usosDeClaves(cine), abrirEnlace) { cine?.ponerClaves(clavesDeCine()) }
         PaginaAjustes.Actualizaciones -> actualizacionesVivas(estado)
         PaginaAjustes.InicioWindows -> inicioConWindowsVivo()
-        PaginaAjustes.Carpetas -> carpetasVivas(estado, motores, musica)
+        PaginaAjustes.Carpetas -> carpetasVivas(estado, motores, musica, estadoCine)
         PaginaAjustes.Respaldo -> respaldoVivo(estado)
         PaginaAjustes.MusicaReproduccion, PaginaAjustes.MusicaDescargas, PaginaAjustes.MusicaLetras, PaginaAjustes.MusicaPc,
         -> ContenidoPagina(emptyList()) // los pone PublicarMusica
@@ -282,12 +287,6 @@ internal fun clavesDeCine(): com.aio.cine.ClavesCine {
 }
 
 
-/** «850 MB», «1.4 GB». */
-private fun megasOGigas(bytes: Long): String {
-    val mb = bytes / 1_048_576.0
-    return if (mb >= 1024) "%.1f GB".format(java.util.Locale.US, mb / 1024) else "${Math.round(mb)} MB"
-}
-
 
 /** El explorador para elegir LosslessScaling.exe (se puede elegir cualquier .exe; también se acepta la carpeta puesta a mano). */
 private fun elegirLossless(actual: String): String? = runCatching {
@@ -300,73 +299,6 @@ private fun elegirLossless(actual: String): String? = runCatching {
     val f = d.file ?: return null
     java.io.File(d.directory, f).absolutePath
 }.getOrNull()
-/**
- * Almacenamiento con lo de verdad: cambiar la carpeta principal (como en el asistente: crea Juegos, Música y
- * Respaldos y muda la música), abrir cada carpeta, el límite de la caché y liberar espacio.
- */
-@Composable
-private fun carpetasVivas(estado: EstadoAio, motores: MotoresJuegos, musica: com.aio.musica.MotorMusica?): ContenidoPagina {
-    val visto = estado.ajustes.visto(PaginaAjustes.Carpetas)
-    var version by remember { mutableStateOf(0) }
-    var avisoPrincipal by remember { mutableStateOf<String?>(null) }
-    var liberando by remember { mutableStateOf(false) }
-    val alcance = rememberCoroutineScope()
-    val raiz = motores.biblioteca.carpetas.root
-    val rutas = listOf(
-        Triple("Datos de AIO", "Ajustes y lo que AIO guarda", com.aio.datos.Rutas.datos.toPath()),
-        Triple("Juegos", "Tu biblioteca, portadas elegidas, sonidos y fuentes", raiz),
-        Triple("Descargas de juegos", "Donde se guardan los juegos que bajas", java.nio.file.Paths.get(motores.descargas.carpetaJuegos)),
-    )
-    // medir carpetas de juegos cuesta: no antes de llegar a este apartado
-    val tamanos by produceState(List(rutas.size) { "…" }, version, visto) {
-        if (!visto) return@produceState
-        value = withContext(Dispatchers.IO) {
-            rutas.map { (_, _, r) -> (if (java.nio.file.Files.isDirectory(r)) tamanoCarpeta(r) else 0L)?.let { megasOGigas(it) } ?: "—" }
-        }
-    }
-    val limite = motores.ajustes.coverCacheMb
-    val cache by produceState("…", version, visto) {
-        if (!visto) return@produceState
-        value = withContext(Dispatchers.IO) { megasOGigas(motores.tamanoImagenes()) }
-    }
-    return com.aio.configuracion.apartadoCarpetas(
-        rutas.mapIndexed { i, (t, e, r) -> com.aio.configuracion.CarpetaAio(t, e, r.toString(), tamanos[i]) },
-        cache, limite, liberando,
-        alAbrir = { i -> runCatching { java.nio.file.Files.createDirectories(rutas[i].third); java.awt.Desktop.getDesktop().open(rutas[i].third.toFile()) } },
-        alCambiarLimite = { mb ->
-            motores.ajustes.coverCacheMb = mb
-            version++
-            alcance.launch(Dispatchers.IO) {
-                motores.recortarImagenes(motores.ajustes.coverCacheMb * 1_048_576L)
-                withContext(Dispatchers.Main) { version++ }
-            }
-        },
-        alBorrar = {
-            if (!liberando) {
-                liberando = true
-                alcance.launch(Dispatchers.IO) {
-                    motores.recortarImagenes(0L)
-                    com.aio.ui.olvidarImagenes()
-                    withContext(Dispatchers.Main) { liberando = false; version++ }
-                }
-            }
-        },
-        principal = estado.generales.carpetaPrincipal,
-        avisoPrincipal = avisoPrincipal,
-        alCambiarPrincipal = {
-            elegirCarpeta("Elegir la carpeta principal", estado.generales.carpetaPrincipal)?.let { nueva ->
-                val musicaNueva = aplicarCarpetaPrincipal(nueva, motores, estado)
-                avisoPrincipal = "Listo: $nueva. La música se está mudando a su carpeta Música."
-                version++
-                if (musica != null) alcance.launch {
-                    musica.moverCarpeta(musicaNueva.toString())?.let { avisoPrincipal = "Listo: $nueva. La música no se pudo mudar: $it" }
-                        ?: run { avisoPrincipal = "Listo: $nueva" }
-                }
-            }
-        },
-    )
-}
-
 /** Sistema › Actualizaciones. */
 @Composable
 private fun actualizacionesVivas(estado: EstadoAio): ContenidoPagina {

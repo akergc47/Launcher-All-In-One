@@ -55,6 +55,12 @@ internal enum class QueElegir(val titulo: String, val extensiones: List<String>)
     Ejecutable("Elige el ejecutable del juego", listOf("exe", "bat", "cmd")),
     Carpeta("Elige la carpeta donde están tus juegos", emptyList()),
     Imagen("Elige una imagen o un GIF", listOf("png", "jpg", "jpeg", "webp", "gif")),
+    Configuracion("Elige la configuración de AIO", listOf("json")),
+    GuardarEn("Elige dónde guardar el archivo", emptyList()),
+    ;
+
+    /** Lo que no hay cuando una carpeta está vacía. */
+    val cosas: String get() = when (this) { Imagen -> "imágenes"; Ejecutable -> "ejecutables"; else -> "archivos .json" }
 }
 
 /** Un renglón: una carpeta, un disco o un archivo. */
@@ -109,7 +115,7 @@ internal class EstadoExplorador(val que: QueElegir, inicio: File?, val alElegir:
 @Composable
 internal fun ExploradorArchivos(e: EstadoExplorador, alCerrar: () -> Unit, /** La ventana de Windows, para quien usa el ratón. */ alVentana: () -> Unit) {
     val lista = rememberLazyListState()
-    val deCarpetas = e.que == QueElegir.Carpeta
+    val deCarpetas = e.que.extensiones.isEmpty()
     LaunchedEffect(e, e.carpeta) {
         e.entradas = null
         val l = withContext(Dispatchers.IO) { runCatching { EstadoExplorador.leer(e.carpeta, e.que) }.getOrDefault(emptyList()) }
@@ -157,7 +163,7 @@ internal fun ExploradorArchivos(e: EstadoExplorador, alCerrar: () -> Unit, /** L
             }
             val l = e.entradas
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                if (l.isNullOrEmpty()) Texto(if (l == null) "Leyendo…" else if (deCarpetas) "No hay carpetas adentro. Puedes elegir esta." else "Aquí no hay ${if (e.que == QueElegir.Imagen) "imágenes" else "ejecutables"} ni carpetas.", texto(15.sp, color = AioColores.Apagado), Modifier.padding(12.dp))
+                if (l.isNullOrEmpty()) Texto(if (l == null) "Leyendo…" else if (deCarpetas) "No hay carpetas adentro. Puedes elegir esta." else "Aquí no hay ${e.que.cosas} ni carpetas.", texto(15.sp, color = AioColores.Apagado), Modifier.padding(12.dp))
                 else LazyColumn(Modifier.fillMaxSize(), lista, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     itemsIndexed(l, key = { _, x -> x.archivo.path }) { i, x ->
                         val si = i == e.indice

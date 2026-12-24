@@ -38,6 +38,7 @@ import com.aio.juegos.PanelFicha
 import com.aio.juegos.PestanaJuegos
 import com.aio.juegos.PistaBanda
 import com.aio.juegos.SelectorArte
+import com.aio.juegos.imagenMia
 import com.aio.juegos.SimilarFicha
 import com.aio.juegos.Similares
 import com.aio.juegos.TipoImagen
@@ -56,6 +57,7 @@ import com.aio.video.EstadoVideo
 import com.aio.video.VideoMpv
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -131,6 +133,9 @@ internal fun PantallaFicha(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuego
                 proveedor = m.proveedorArte, alcance = alcance, guardar = { c -> motor.ponerImagen(g.id, c) }, enLinea = m.fichaEnLinea,
             )
         }
+        // cambió de nombre en Editar datos: las que se encontraron con el de antes eran de otro
+        LaunchedEffect(g.title) { arte.olvidar() }
+        var explorador by remember { mutableStateOf<com.aio.juegos.EstadoExplorador?>(null) }
         LaunchedEffect(ficha.panel, ficha.tipoArte) { if (ficha.panel == PanelFicha.Portadas) arte.abrir(ficha.tipoArte) }
         val datos = base.copy(
             similares = similares.lista, avisoSimilares = similares.aviso, sinFuentes = similares.sinFuentes, temaSimilares = similares.tema,
@@ -155,12 +160,22 @@ internal fun PantallaFicha(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuego
                 alBuscarBanda = { banda.buscarOtraVez() },
                 alOtrasImagenes = { t -> arte.otras(t) },
                 alElegirImagen = { t, id -> arte.elegir(t, id) },
+                alBuscarImagen = { t, texto -> arte.buscar(texto, t) },
+                alSubirImagen = { t ->
+                    explorador = com.aio.juegos.EstadoExplorador(com.aio.juegos.QueElegir.Imagen, null) { f ->
+                        explorador = null
+                        alcance.launch { ficha.avisoArte = motor.ponerImagen(g.id, imagenMia(f.toPath(), t)) ?: "Listo: ya es ${if (t == TipoImagen.Portada) "la portada" else if (t == TipoImagen.Fondo) "el fondo" else "el logo"} de ${g.title}." }
+                    }
+                },
                 alPonerClave = { arte.olvidar(); ficha.panel = PanelFicha.Ninguno; app.abrirConfiguracion(PaginaAjustes.Claves, ajuste = "clave:SteamGridDB") },
             ),
             mapaPagina = mapaPagina,
             direccion = direccion,
             cuadroTrailer = trailer.cuadro,
         )
+        explorador?.let { x ->
+            com.aio.juegos.ExploradorArchivos(x, alCerrar = { explorador = null }, alVentana = { elegirArchivo(x.que.titulo, x.que.extensiones)?.let { x.alElegir(it.toFile()) } })
+        }
     }
 }
 

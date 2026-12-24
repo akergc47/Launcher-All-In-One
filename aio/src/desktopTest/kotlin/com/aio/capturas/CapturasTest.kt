@@ -185,7 +185,7 @@ class CapturasTest {
                     com.aio.configuracion.CarpetaAio("Juegos", "Tu biblioteca, portadas elegidas, sonidos y fuentes", "C:\\Users\\Ana\\AppData\\Roaming\\AIO\\Juegos", "1.5 GB"),
                     com.aio.configuracion.CarpetaAio("Descargas de juegos", "Donde se guardan los juegos que bajas", "D:\\Juegos", "212.4 GB"),
                 ),
-                "48 MB", 200, false,
+                com.aio.configuracion.DatosEspacio(com.aio.datos.QueOcupa.entries.map { com.aio.configuracion.ParteDeEspacio(it, (it.ordinal + 1) * 23_000_000L) }), 200,
             ),
         )
     }

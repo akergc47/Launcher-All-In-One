@@ -272,7 +272,7 @@ private fun ColumnaImagenes(d: DatosAgregar, estado: EstadoAgregar, acciones: Ac
                 ColumnaCss(separacion = 10.dp, alinear = AlinearCss.Centro) {
                     AioIcono(AioIconos.Imagen, AioColores.Apagado, 44.dp)
                     Texto("Aquí salen las imágenes de tu juego", titulo(20.sp), sinCorte = true)
-                    Texto("Elige su ejecutable y AIO busca su portada, su fondo y su logo en Steam, GOG, Epic, Xbox y SteamGridDB.", texto(13.sp, color = AioColores.Apagado), sinCorte = true)
+                    Texto("Elige su ejecutable y AIO busca su portada, su fondo y su logo en las tiendas, en RetroArch (juegos de consola), en Wikipedia y en SteamGridDB.", texto(13.sp, color = AioColores.Apagado), sinCorte = true)
                 }
             }
             return@ColumnaCss

@@ -121,7 +121,7 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
                 buscarEnTiendas()
             } else if (calificarAlEmpezar) {
                 delay(3_000)
-                withContext(Dispatchers.Main) { buscarCalificaciones(); buscarAnimadas() }
+                withContext(Dispatchers.Main) { buscarPortadas(); buscarCalificaciones(); buscarAnimadas() }
             }
         }
     }
@@ -150,7 +150,12 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
 
     /** Guarda lo que se cambió en Editar datos. */
     fun editar(id: String, datos: DatosEditables) {
-        juego(id)?.let { actualizar(it.conDatos(datos)) }
+        val antes = juego(id) ?: return
+        val nuevo = antes.conDatos(datos)
+        if (nuevo.title == antes.title && nuevo.exePath == antes.exePath) { if (nuevo != antes) actualizar(nuevo); return }
+        // con otro nombre es otra búsqueda: lo que se había encontrado con el de antes no vale (lo que elegiste, sí)
+        actualizar(if (nuevo.title == antes.title) nuevo else nuevo.sinArteHallado())
+        buscarPortadaSiFalta(nuevo.sinArteHallado())
     }
 
     /** Abre una carpeta en el explorador de archivos del sistema (las pruebas ponen el suyo). */
@@ -216,8 +221,7 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
                 buscando = false
                 avisos = mensajes
                 guardar()
-                // portadas de lo nuevo y de lo que aún no tiene (de 60 en 60 para no saturar)
-                juntos.filter { it.artwork.cover == null || it.id !in antes }.take(60).forEach { buscarPortadaSiFalta(it) }
+                buscarPortadas(nuevos = juntos.filter { it.id !in antes }.map { it.id })
                 buscarCalificaciones()
                 buscarAnimadas()
             }
@@ -357,17 +361,33 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
 
     // ───────────── Portadas ─────────────
 
-    /** Portada, fondo y logo para los que no tienen: imágenes de Steam (sin clave) o SteamGridDB (con tu clave). */
+    /** Lo que se busca en internet para un juego (las pruebas ponen el suyo). null: no se encontró; lanza IOException si no hubo red. */
+    internal var buscadorArte: (Game, String) -> Pair<GameArtwork, String?>? = ::buscarArte
+
+    /** Las carátulas de consola, con sus listas de nombres guardadas en Manifiestos. */
+    internal val arteConsolas = com.aio.juegos.motor.ArteConsolas({ carpetas.manifests.resolve("consolas").toFile() })
+
+    private val cola = ColaArte(alcance, { id -> juego(id) }, { g -> buscadorArte(g, AlmacenClaves.cargar()[ServicioClave.SteamGridDB]?.valor.orEmpty()) }, ::ponerHalladas) { carpetas.manifests.resolve("arte-buscado.json") }
+
+    /** Los que se están viendo van primero. */
+    fun priorizarPortadas(ids: List<String>) = cola.priorizar(ids)
+
+    /** Portadas de todos los que no tienen: unas pocas a la vez, primero lo que se ve y lo que más juegas. */
+    fun buscarPortadas(nuevos: List<String> = emptyList()) {
+        if (!arteEnLinea) return
+        val faltan = juegos.filter { !it.hidden && (it.artwork.cover == null || it.id in nuevos) }.sortedByDescending { it.lastPlayedMs ?: 0L }
+        cola.agregar(faltan.filter { it.artwork.cover == null || it.artwork.hero == null })
+    }
+
+    /** Portada, fondo y logo de [g], si le faltan. */
     fun buscarPortadaSiFalta(g: Game) {
-        if (!arteEnLinea || (g.artwork.cover != null && g.artwork.hero != null)) return
-        alcance.launch {
-            val clave = AlmacenClaves.cargar()[ServicioClave.SteamGridDB]?.valor.orEmpty()
-            val (arte, idSteam) = runCatching { buscarArte(g, clave) }.getOrNull() ?: return@launch
-            withContext(Dispatchers.Main) {
-                val actual = juego(g.id) ?: return@withContext
-                actualizar(actual.copy(artwork = actual.artwork.orFrom(arte), steamAppId = actual.steamAppId ?: idSteam))
-            }
-        }
+        if (arteEnLinea && (g.artwork.cover == null || g.artwork.hero == null)) cola.agregar(listOf(g), yaMismo = true)
+    }
+
+    /** Varias a la vez: la biblioteca se vuelve a dibujar y a guardar una sola vez. */
+    private fun ponerHalladas(l: Map<String, Pair<GameArtwork, String?>>) {
+        juegos = juegos.map { g -> l[g.id]?.let { (arte, idSteam) -> g.copy(artwork = g.artwork.orFrom(arte), steamAppId = g.steamAppId ?: idSteam) } ?: g }
+        guardar()
     }
 
     /**
@@ -393,39 +413,50 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
         return null
     }
 
+    /**
+     * El arte de [g] sin preguntar: Steam, SteamGridDB (con tu clave), las otras tiendas y, para lo que no vende ninguna (juegos
+     * de consola recompilados, ports de fans), las carátulas de consola, IGDB (con tu clave) y Wikipedia. Lanza IOException si no
+     * se encontró y alguna no contestó: se intenta otra vez luego.
+     */
     private fun buscarArte(g: Game, claveSgdb: String): Pair<GameArtwork, String?>? {
-        val idSteam = g.steamAppId ?: runCatching {
-            SteamStoreArtwork.search(g.title).firstOrNull { HowLongToBeat.similarity(it.name, g.title) > 0.8 }?.id
-        }.getOrNull()
+        var sinRed: java.io.IOException? = null
+        fun <T> intentar(bloque: () -> T?): T? = try { bloque() } catch (e: com.aio.juegos.motor.HttpException) { if (e.status !in 400..499) sinRed = e; null } catch (e: java.io.IOException) { sinRed = e; null } catch (e: Exception) { null }
+        val idSteam = g.steamAppId ?: intentar { SteamStoreArtwork.search(g.title).firstOrNull { com.aio.juegos.motor.MismoJuego.es(it.name, g.title) }?.id }
         val p = preferencias
         val animadas = p?.portadasAnimadas ?: true
         val sgdb = claveSgdb.takeIf { it.isNotBlank() }?.let { SteamGridDb(it) }
-        val idSgdb = sgdb?.let { s ->
-            runCatching { idSteam?.let { s.gameIdForSteamApp(it) } ?: s.search(g.title).firstOrNull()?.id }.getOrNull()
-        }
+        val idSgdb = sgdb?.let { s -> intentar { idSteam?.let { s.gameIdForSteamApp(it) } ?: s.search(g.title).firstOrNull { com.aio.juegos.motor.LecturaLibretro.nota(it.name, g.title) >= 2 }?.id } }
         // «Descargar portadas animadas»: la portada animada de SteamGridDB (si hay) en lugar de la fija
         val animada = if (animadas && sgdb != null && idSgdb != null) {
-            runCatching { sgdb.artwork(idSgdb, ArtworkKind.COVER, animated = true).firstOrNull { it.mediaType == MediaType.ANIMATED } }.getOrNull()
+            intentar { sgdb.artwork(idSgdb, ArtworkKind.COVER, animated = true).firstOrNull { it.mediaType == MediaType.ANIMATED } }
                 ?.let { ArtworkRef(it.url, it.mediaType) }
         } else null
+        fun deSgdb(): GameArtwork? {
+            if (sgdb == null || idSgdb == null) return null
+            fun primera(k: ArtworkKind) = intentar { sgdb.artwork(idSgdb, k, animated = false).firstOrNull() }?.let { ArtworkRef(it.url, it.mediaType) }
+            return GameArtwork(cover = primera(ArtworkKind.COVER), hero = primera(ArtworkKind.HERO), logo = primera(ArtworkKind.LOGO)).takeIf { it.cover != null }
+        }
+        fun ref(i: com.aio.juegos.motor.ImagenTienda?) = i?.let { ArtworkRef(it.url, MediaType.IMAGE) }
+        fun de(a: com.aio.juegos.motor.ArteDeTienda?) = a?.takeIf { it.portadas.isNotEmpty() }?.let { GameArtwork(cover = ref(it.portadas.first()), hero = ref((it.fondos + it.capturas).firstOrNull()), logo = ref(it.logos.firstOrNull())) }
+        fun deConsola(): GameArtwork? = de(intentar { arteConsolas.segura(g.title, com.aio.juegos.motor.pistasDe(g)) })
+        fun segura(l: List<Pair<com.aio.juegos.motor.ArteDeTienda, Int>>?) = l?.firstOrNull { it.second == 3 }?.first ?: l?.filter { it.second == 2 }?.distinctBy { it.first.nombre }?.singleOrNull()?.first
         val arte = if (idSteam != null) SteamLibrary.defaultArtwork(idSteam)
-        else if (sgdb != null && idSgdb != null) {
-            fun primera(k: ArtworkKind) = runCatching { sgdb.artwork(idSgdb, k, animated = false).firstOrNull() }.getOrNull()
-                ?.let { ArtworkRef(it.url, it.mediaType) }
-            GameArtwork(cover = primera(ArtworkKind.COVER), hero = primera(ArtworkKind.HERO), logo = primera(ArtworkKind.LOGO))
-        } else deOtrasTiendas(g) ?: return null
+        else deSgdb() ?: deOtrasTiendas(g) { intentar(it) } ?: deConsola()
+            ?: de(segura(AlmacenClaves.cargar()[ServicioClave.Igdb]?.valor?.takeIf { it.isNotBlank() }?.let { k -> intentar { com.aio.juegos.motor.ArteIgdb.buscar(g.title, k) } }))
+            ?: de(segura(intentar { com.aio.juegos.motor.ArteWikipedia.buscar(g.title) }))
+            ?: run { sinRed?.let { throw it }; return null }
         return (if (animada != null) arte.copy(cover = animada) else arte) to idSteam
     }
 
     /** El arte de un juego que no está en Steam: de su propia tienda y, si no, de la primera que lo tenga. */
-    private fun deOtrasTiendas(g: Game): GameArtwork? {
+    private fun deOtrasTiendas(g: Game, intentar: (() -> com.aio.juegos.motor.ArteDeTienda?) -> com.aio.juegos.motor.ArteDeTienda?): GameArtwork? {
         val tiendas = listOf<Pair<GameSource, () -> com.aio.juegos.motor.ArteDeTienda?>>(
             GameSource.GOG to { com.aio.juegos.motor.ArteTiendas.gog(g.title, g.sourceId.takeIf { g.source == GameSource.GOG }) },
             GameSource.EPIC to { com.aio.juegos.motor.ArteTiendas.epic(g.title, com.aio.juegos.motor.ArteTiendas.espacioEpic(g).takeIf { g.source == GameSource.EPIC }) },
             GameSource.XBOX to { com.aio.juegos.motor.ArteTiendas.xbox(g.title) },
         ).sortedBy { it.first != g.source }
         for ((_, buscar) in tiendas) {
-            val a = runCatching { buscar() }.getOrNull() ?: continue
+            val a = intentar(buscar) ?: continue
             if (a.portadas.isEmpty()) continue
             fun ref(l: List<com.aio.juegos.motor.ImagenTienda>) = l.firstOrNull()?.let { ArtworkRef(it.url, MediaType.IMAGE) }
             return GameArtwork(cover = ref(a.portadas), hero = ref(a.fondos + a.capturas), logo = ref(a.logos))
@@ -553,10 +584,16 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
 
     // ───────────── Guardado ─────────────
 
+    private var guardando: kotlinx.coroutines.Job? = null
+
+    /** Junta los cambios seguidos (las portadas llegan de a muchas): la biblioteca entera se escribe una vez, no una por cambio. */
     private fun guardar() {
-        val g = juegos
-        val s = sesiones
-        alcance.launch { base?.saveGames(g); base?.saveSessions(s) }
+        if (guardando?.isActive == true) return
+        guardando = alcance.launch {
+            delay(EsperaGuardarMs)
+            val (g, s) = withContext(Dispatchers.Main) { guardando = null; juegos to sesiones }
+            base?.saveGames(g); base?.saveSessions(s)
+        }
     }
 
     private fun guardarYa() {
@@ -586,6 +623,15 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
 }
 
 // ───────────── De la biblioteca a lo que dibujan las pantallas ─────────────
+
+private const val EsperaGuardarMs = 400L
+
+/** Sin las imágenes que AIO encontró sola (las que elegiste se quedan) ni la app de Steam que se dedujo por el nombre. */
+internal fun Game.sinArteHallado(): Game {
+    var a = artwork
+    for (k in ArtworkKind.entries) if (!isEdited(Game.artworkField(k))) a = a.with(k, null)
+    return copy(artwork = a, steamAppId = steamAppId.takeIf { source == GameSource.STEAM }, animatedCheckedMs = null)
+}
 
 /** Colores de las portadas sin imagen (los de las ilustraciones). */
 private val ColoresPortada = listOf(
