@@ -1,5 +1,8 @@
 package com.aio.cine
 
+import com.aio.entrada.arrastrable
+import com.aio.entrada.Arrastre
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -125,14 +128,15 @@ internal fun InicioCine(c: ContextoCine, foco: EnfoqueFilas) {
         trailer.alAgrandar = { t -> grande?.abrir(t.clave, t.nombre, t.fondo, comoCine = true, corriendo = trailer.video.takeIf { trailer.clave == t.clave }, callado = sonido.elegido == false, alCallar = { sonido.poner(!it) }); SonidosNavegacion.elegir() }
         verEnGrande = if (!conTrailer) null else ({ trailer.alAgrandar(enfocado!!); true })
     }
-    androidx.compose.runtime.CompositionLocalProvider(LocalTrailerTarjeta provides trailer) { BoxWithConstraints(Modifier.fillMaxSize().ruedaCine { if (menu == null && foco.mover(it)) SonidosNavegacion.mover() }) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalTrailerTarjeta provides trailer) { val vertical = remember { Arrastre(Orientation.Vertical) }
+    BoxWithConstraints(Modifier.fillMaxSize().ruedaCine { if (menu == null && foco.mover(it)) SonidosNavegacion.mover() }.arrastrable(vertical)) {
         // en 16:10 sobra alto: la mitad para el encabezado y la mitad para que se vea más de la fila de abajo
         val altoHeroe = if (v.conEncabezado) 500.tv + ((maxHeight - 810.dp).coerceAtLeast(0.dp) / 2) else 170.tv
         FondoPantalla(heroe?.arte, alinear = Alignment.Center)
         Box(Modifier.fillMaxSize().veloIzquierdo().veloAbajo())
         if (v.conEncabezado) heroe?.let { Encabezado(c, it, Modifier.height(altoHeroe)) }
         if (filas.isEmpty()) EstadoDelInicio(v, foco, ::abrir)
-        else FilasInicio(c, v, filas, foco, abiertaFila, abiertaEn, altoHeroe, ::abrir)
+        else FilasInicio(c, v, filas, foco, abiertaFila, abiertaEn, altoHeroe, vertical, ::abrir)
         PistasCine(
             if (foco.fila == FilaPrimeraVez) listOf(Pista("A", "Elegir"), Pista("LT", "/ RT Pestañas"), Pista("B", "Menú"))
             else if (foco.fila == FilaPestanas) listOf(Pista("A", "Entrar"), Pista("LT", "/ RT Pestañas"), Pista("B", "Menú"))
@@ -238,7 +242,7 @@ internal fun lineaDeDatos(t: TituloCine, seguir: SeguirViendoCine?): String {
 /** Las filas del Inicio, una debajo de otra; la enfocada siempre queda debajo del encabezado. */
 @Composable
 private fun FilasInicio(
-    c: ContextoCine, v: VistaInicioCine, filas: List<FilaCine>, foco: EnfoqueFilas, abiertaFila: String?, abiertaEn: Int, altoHeroe: Dp, abrir: (String, Int) -> Unit,
+    c: ContextoCine, v: VistaInicioCine, filas: List<FilaCine>, foco: EnfoqueFilas, abiertaFila: String?, abiertaEn: Int, altoHeroe: Dp, vertical: Arrastre, abrir: (String, Int) -> Unit,
 ) {
     val alto = 36.tv + 10.tv + MedidasCine.AltoPoster + MedidasCine.AireFila * 2
     val paso = alto + 28.tv
@@ -249,9 +253,9 @@ private fun FilasInicio(
     androidx.compose.runtime.SideEffect { if (clave != ultima) ultima = clave }
     val n = filas.indexOfFirst { it.clave == clave }.coerceAtLeast(0)
     val corrida = remember { Animatable(n.toFloat()) }
-    LaunchedEffect(n) { if (corrida.targetValue != n.toFloat()) corrida.animateTo(n.toFloat(), MovimientoCine.Vertical) }
-    val desde = (n - 1).coerceAtLeast(0)
-    val hasta = (n + 2).coerceAtMost(filas.lastIndex)
+    val suelta = ArrastrarFilas(vertical, corrida, n, filas.lastIndex, paso) { k -> filas.getOrNull(k)?.let { foco.enfocar(it.clave, foco.indice(it.clave)) } }
+    val desde = (suelta - 1).coerceAtLeast(0)
+    val hasta = (suelta + 2).coerceAtMost(filas.lastIndex)
     val abrirAhora by rememberUpdatedState(abrir)
     Layout(
         content = {
@@ -260,6 +264,7 @@ private fun FilasInicio(
                 FilaInicio(
                     f, v, foco.indice(f.clave), enfocada = foco.fila == f.clave, abierta = if (abiertaFila == f.clave) abiertaEn else -1,
                     alTocar = remember(f.clave) { { i -> if (foco.esta(f.clave, i)) abrirAhora(f.clave, i) else { foco.enfocar(f.clave, i); SonidosNavegacion.mover() } } },
+                    alArrastrar = remember(f.clave) { { i -> foco.llevar(f.clave, i) } },
                     alPasar = remember(f.clave) { { d ->
                         val j = foco.indice(f.clave) + d
                         if (j in 0 until (foco.filas.firstOrNull { it.clave == f.clave }?.cantidad ?: 0)) { foco.enfocar(f.clave, j); SonidosNavegacion.mover() }
@@ -286,7 +291,7 @@ private fun FilasInicio(
 }
 
 @Composable
-private fun FilaInicio(f: FilaCine, v: VistaInicioCine, indice: Int, enfocada: Boolean, abierta: Int, alTocar: (Int) -> Unit, alPasar: (Int) -> Unit) {
+private fun FilaInicio(f: FilaCine, v: VistaInicioCine, indice: Int, enfocada: Boolean, abierta: Int, alTocar: (Int) -> Unit, alPasar: (Int) -> Unit, alArrastrar: (Int) -> Unit) {
     val deCarpetas = f.carpetas.isNotEmpty()
     val anchos = remember(f) {
         if (deCarpetas) f.carpetas.map { it.anchoTarjeta } else f.titulos.map { if (it.apaisado) MedidasCine.AnchoFondo else MedidasCine.AnchoPoster }
@@ -294,7 +299,7 @@ private fun FilaInicio(f: FilaCine, v: VistaInicioCine, indice: Int, enfocada: B
     Column(Modifier.fillMaxWidth()) {
         TituloFila(f.titulo, Modifier.padding(start = MargenCine).offset(y = 8.tv), f.complemento)
         TiraCine(
-            anchos, indice, MedidasCine.AltoPoster, Modifier.padding(top = 10.tv), abierta = abierta, alTocar = alTocar, alPasar = alPasar,
+            anchos, indice, MedidasCine.AltoPoster, Modifier.padding(top = 10.tv), abierta = abierta, alTocar = alTocar, alPasar = alPasar, alArrastrar = alArrastrar,
             clave = { i -> if (deCarpetas) f.carpetas[i].id else f.titulos[i].clave },
         ) { i, progreso ->
             if (deCarpetas) TarjetaCarpeta(f.carpetas[i], enfocada && i == indice, f.carpetas[i].anchoTarjeta)

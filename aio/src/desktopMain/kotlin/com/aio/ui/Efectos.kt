@@ -73,7 +73,7 @@ private fun pintura(s: Sombra, d: Float): SkPaint = SkPaint().apply {
     if (s.desenfoque > 0f) maskFilter = MaskFilter.makeBlur(FilterBlurMode.NORMAL, s.desenfoque * d / 2f)
 }
 
-private fun DrawScope.pintarSombraExterior(s: Sombra, radio: Float) {
+internal fun DrawScope.pintarSombraExterior(s: Sombra, radio: Float) {
     val d = density
     drawIntoCanvas { c ->
         val canvas = c.nativeCanvas
@@ -249,28 +249,6 @@ fun DrawScope.degradadoRadialElipse(
     }
 }
 
-/**
- * radial-gradient de CSS con varias paradas, en toda la caja: elipse de radios [rx] × [ry] (px) con centro en [c];
- * para «circle» se pasa el mismo radio. Más allá de la última parada se queda su color, como en CSS.
- */
-fun DrawScope.radialCss(rx: Float, ry: Float, c: Offset, vararg paradas: Pair<Float, Color>) {
-    if (rx <= 0f || ry <= 0f) return
-    clipRect {
-        withTransform({ scale(1f, ry / rx, pivot = c) }) {
-            val k = rx / ry
-            drawRect(
-                brush = Brush.radialGradient(*paradas, center = c, radius = rx),
-                topLeft = Offset(0f, c.y - c.y * k),
-                size = Size(size.width, size.height * k),
-            )
-        }
-    }
-}
-
-/** Radio de «circle» sin tamaño (farthest-corner): la distancia del centro a la esquina más lejana. */
-fun DrawScope.esquinaMasLejana(c: Offset): Float =
-    maxOf(c.x, size.width - c.x).let { x -> maxOf(c.y, size.height - c.y).let { y -> kotlin.math.sqrt(x * x + y * y) } }
-
 /** backdrop-filter de CSS: blur(desenfoque) saturate(saturacion) brightness(brillo). */
 fun filtroFondo(desenfoque: Float, saturacion: Float = 1f, brillo: Float = 1f, densidad: Float = 1f): RenderEffect {
     val s = saturacion
@@ -284,10 +262,6 @@ fun filtroFondo(desenfoque: Float, saturacion: Float = 1f, brillo: Float = 1f, d
     val desenf = if (desenfoque > 0f) ImageFilter.makeBlur(desenfoque * densidad, desenfoque * densidad, FilterTileMode.CLAMP) else null
     return ImageFilter.makeColorFilter(SkColorFilter.makeMatrix(ColorMatrix(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11], m[12], m[13], m[14], m[15], m[16], m[17], m[18], m[19])), desenf, null).asComposeRenderEffect()
 }
-
-/** filter: blur(n) de CSS (sigma = n). */
-fun filtroDesenfoque(desenfoque: Float, densidad: Float = 1f): RenderEffect =
-    ImageFilter.makeBlur(desenfoque * densidad, desenfoque * densidad, FilterTileMode.CLAMP).asComposeRenderEffect()
 
 /** ease-in-out de CSS. */
 val EaseInOutCss = androidx.compose.animation.core.CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
@@ -331,37 +305,34 @@ fun Modifier.fondoMovilCss(
 /**
  * -webkit-box-reflect: below [separacion] linear-gradient(transparent [corte], rgba(255,255,255,[alfa])) y, si
  * [brillo] ≠ 1, filter: brightness(brillo) para el elemento y su reflejo. El reflejo es la parte de abajo del
- * elemento volteada, justo debajo, que se desvanece hacia el elemento.
+ * elemento volteada, justo debajo, que se desvanece. El elemento es opaco y va recortado a [radio].
  */
-fun Modifier.reflejoCss(separacion: Dp, corte: Float, alfa: Float, brillo: Float = 1f): Modifier = reflejoCss(separacion, corte, alfa) { brillo }
+fun Modifier.reflejoCss(separacion: Dp, corte: Float, alfa: Float, radio: Dp, brillo: Float = 1f): Modifier = reflejoCss(separacion, corte, alfa, radio) { brillo }
 
 /** Lo mismo, con el brillo leído al dibujar (cambia cuadro a cuadro sin volver a componer, como en el carrusel). */
-fun Modifier.reflejoCss(separacion: Dp, corte: Float, alfa: Float, brilloAlDibujar: () -> Float): Modifier = this.drawWithContent {
+fun Modifier.reflejoCss(separacion: Dp, corte: Float, alfa: Float, radio: Dp, brilloAlDibujar: () -> Float): Modifier = this.drawWithContent {
     val h = size.height
+    val w = size.width
     val gap = separacion.toPx()
-    val brillo = brilloAlDibujar()
-    val capa = androidx.compose.ui.graphics.Paint().apply {
-        if (brillo != 1f) {
-            colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(
-                androidx.compose.ui.graphics.ColorMatrix(
-                    floatArrayOf(brillo, 0f, 0f, 0f, 0f, 0f, brillo, 0f, 0f, 0f, 0f, 0f, brillo, 0f, 0f, 0f, 0f, 0f, 1f, 0f),
-                ),
+    // oscurecer (filter: brightness) es ponerle negro encima: no hace falta una capa aparte
+    val negro = Color.Black.copy(alpha = (1f - brilloAlDibujar()).coerceIn(0f, 1f))
+    drawContent()
+    if (negro.alpha > 0f) drawRoundRect(negro, size = size, cornerRadius = androidx.compose.ui.geometry.CornerRadius(radio.toPx()))
+    // del reflejo solo se ve lo que está pegado al elemento: la capa mide eso y no todo
+    val visible = h * (1f - corte)
+    drawIntoCanvas { it.saveLayer(androidx.compose.ui.geometry.Rect(0f, h + gap, w, h + gap + visible), androidx.compose.ui.graphics.Paint()) }
+    clipRect(0f, h + gap, w, h + gap + visible) {
+        withTransform({
+            translate(0f, 2 * h + gap)
+            scale(1f, -1f, pivot = Offset.Zero)
+        }) {
+            this@drawWithContent.drawContent()
+            if (negro.alpha > 0f) drawRoundRect(negro, size = size, cornerRadius = androidx.compose.ui.geometry.CornerRadius(radio.toPx()))
+            drawRect(
+                Brush.verticalGradient(0f to Color.Transparent, corte to Color.Transparent, 1f to Color.White.copy(alpha = alfa), startY = 0f, endY = h),
+                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
             )
         }
     }
-    drawIntoCanvas { it.saveLayer(androidx.compose.ui.geometry.Rect(-h, -h, size.width + h, 2 * h + gap + h), capa) }
-    drawContent()
-    drawIntoCanvas { it.saveLayer(androidx.compose.ui.geometry.Rect(0f, h + gap, size.width, 2 * h + gap), androidx.compose.ui.graphics.Paint()) }
-    withTransform({
-        translate(0f, 2 * h + gap)
-        scale(1f, -1f, pivot = Offset.Zero)
-    }) {
-        this@drawWithContent.drawContent()
-        drawRect(
-            Brush.verticalGradient(0f to Color.Transparent, corte to Color.Transparent, 1f to Color.White.copy(alpha = alfa), startY = 0f, endY = h),
-            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
-        )
-    }
-    drawIntoCanvas { it.restore() }
     drawIntoCanvas { it.restore() }
 }

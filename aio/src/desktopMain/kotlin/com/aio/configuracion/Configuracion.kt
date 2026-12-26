@@ -1,5 +1,7 @@
 package com.aio.configuracion
 
+import com.aio.entrada.arrastrarConDedo
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -322,7 +324,7 @@ private fun Lista(nav: NavegacionAjustes) {
     AlSostenerA(nav)
     SeguirArrastre(nav, estado, arrastre)
     val moviendo = nav.llevando != null || nav.acomodando != null
-    LazyColumn(state = estado, modifier = Modifier.fillMaxSize().arrastrarFilas(nav, estado, arrastre), contentPadding = PaddingValues(bottom = 90.n)) {
+    LazyColumn(state = estado, modifier = Modifier.fillMaxSize().arrastrarFilas(nav, estado, arrastre).arrastrarConDedo(estado, Orientation.Vertical), contentPadding = PaddingValues(bottom = 90.n)) {
         items(elementos, key = { it.llave }, contentType = { it.javaClass }) { e ->
             when (e) {
                 is ElementoLista.Titulo -> TituloApartado(e)
@@ -556,7 +558,7 @@ private fun Desplegable(nav: NavegacionAjustes) {
         LazyColumn(
             state = estado, contentPadding = PaddingValues(8.n),
             modifier = Modifier.offset(derecha - ancho - 12.n, y).size(ancho, alto).medida("caja", "menuDesplegable")
-                .shadow(24.n, forma).clip(forma).background(ColoresAjustes.Panel).border(1.5.dp, ColoresAjustes.Riel, forma).clic {},
+                .shadow(24.n, forma).clip(forma).background(ColoresAjustes.Panel).border(1.5.dp, ColoresAjustes.Riel, forma).clic {}.arrastrarConDedo(estado, Orientation.Vertical),
         ) {
             itemsIndexed(opciones, key = { _, o -> o.clave }) { n, o ->
                 val enfocada = n == i
@@ -706,7 +708,7 @@ private fun Resultados(nav: NavegacionAjustes) {
             if (nav.consulta.isBlank()) "Lo que encuentres sale aquí mientras escribes." else "No hay ningún ajuste con «${nav.consulta.trim()}».",
             texto(19.ns, color = ColoresAjustes.Detalle), Modifier.padding(horizontal = 24.n, vertical = 12.n),
         )
-        LazyColumn(state = estado, modifier = Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 90.n)) {
+        LazyColumn(state = estado, modifier = Modifier.weight(1f).fillMaxWidth().arrastrarConDedo(estado, Orientation.Vertical), contentPadding = PaddingValues(bottom = 90.n)) {
             itemsIndexed(lista) { i, r ->
                 val f = r.fila?.fila ?: FilaIr("apartado", r.titulo, "")
                 FilaAjusteN(FilaDato(f.clave, r.titulo, r.donde), i == nav.resultado, subtitulo = r.donde, alTocar = { nav.ir(r) }) {
@@ -768,7 +770,7 @@ private fun ListaDePanel(nav: NavegacionAjustes, panel: PanelAbierto, grupos: Li
             x.offset + x.size > fin -> estado.animateScrollBy((x.offset + x.size - fin) + x.size * 0.6f, tween(130))
         }
     }
-    LazyColumn(modifier, state = estado) {
+    LazyColumn(modifier.arrastrarConDedo(estado, Orientation.Vertical), state = estado) {
         items(piezas, key = { (it as? FilaCineAjuste)?.clave ?: "grupo:$it" }) { p ->
             if (p !is FilaCineAjuste) { Texto((p as String).uppercase(), etiqueta(), Modifier.padding(start = 24.n, top = 16.n, bottom = 6.n), lineas = 1); return@items }
             val enfocada = p.clave == foco?.clave

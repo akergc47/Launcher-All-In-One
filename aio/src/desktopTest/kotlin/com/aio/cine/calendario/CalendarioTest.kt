@@ -247,16 +247,4 @@ class CalendarioTest {
         assertNull(avisoDeEstreno(listOf(pelicula), Instant.parse("2026-12-21T18:00:00Z")), "el aviso es solo de series")
         assertNull(avisoDeEstreno(emptyList(), Instant.parse("2026-12-21T18:00:00Z")))
     }
-
-    @Test fun laAnimacionSaleSoloLaPrimeraVezDelDiaDelEstreno() {
-        val l = listOf(estreno("A", "2026-12-23"))
-        val ahora = Instant.parse("2026-12-23T15:00:00Z")
-        val a = avisoDeEstreno(l, ahora)
-        assertTrue(tocaAnimar(a, null, ahora))
-        assertTrue(tocaAnimar(a, dia("2026-12-22"), ahora))
-        assertFalse(tocaAnimar(a, dia("2026-12-23"), ahora), "la segunda vez, no")
-        val ayer = Instant.parse("2026-12-22T15:00:00Z")
-        assertFalse(tocaAnimar(avisoDeEstreno(l, ayer), null, ayer), "la víspera, tampoco")
-        assertFalse(tocaAnimar(null, null, ahora))
-    }
 }

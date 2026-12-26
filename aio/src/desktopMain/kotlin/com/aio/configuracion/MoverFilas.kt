@@ -1,5 +1,6 @@
 package com.aio.configuracion
 
+import com.aio.entrada.Toque
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -22,7 +23,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
-import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -47,11 +47,11 @@ internal class Arrastre {
 private fun LazyListState.filaEn(y: Float) = layoutInfo.visibleItemsInfo.firstOrNull { y >= it.offset - layoutInfo.viewportStartOffset && y < it.offset - layoutInfo.viewportStartOffset + it.size }
 
 /** El movimiento que empieza el arrastre; null: se soltó antes. */
-internal suspend fun AwaitPointerEventScope.moverse(abajo: PointerInputChange, margen: Float): Float? {
+internal suspend fun AwaitPointerEventScope.moverse(abajo: PointerInputChange, margen: Float, dedo: Boolean): Float? {
     while (true) {
         val c = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == abajo.id } ?: return null
         if (!c.pressed) return null
-        if (abs(c.position.y - abajo.position.y) > margen) { if (abajo.type != PointerType.Touch) c.consume(); return c.position.y }
+        if (abs(c.position.y - abajo.position.y) > margen) { if (!dedo) c.consume(); return c.position.y }
     }
 }
 
@@ -61,15 +61,15 @@ internal fun Modifier.arrastrarFilas(nav: NavegacionAjustes, estado: LazyListSta
         val abajo = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         val info = estado.filaEn(abajo.position.y) ?: return@awaitEachGesture
         val clave = info.key as? ClaveAjuste ?: return@awaitEachGesture
-        val dedo = abajo.type == PointerType.Touch
+        val dedo = Toque.es(currentEvent)
         val margen = if (dedo) viewConfiguration.touchSlop else 6.dp.toPx()
 
         var y = abajo.position.y
         if (dedo) {
             var soltado = false
-            withTimeoutOrNull(SostenerA.Levantar) { moverse(abajo, margen); soltado = true }
+            withTimeoutOrNull(SostenerA.Levantar) { moverse(abajo, margen, dedo = true); soltado = true }
             if (soltado) return@awaitEachGesture
-        } else y = moverse(abajo, margen) ?: return@awaitEachGesture
+        } else y = moverse(abajo, margen, dedo = false) ?: return@awaitEachGesture
         a.agarre = abajo.position.y - (info.offset - estado.layoutInfo.viewportStartOffset)
         a.alto = info.size.toFloat()
         a.y = y

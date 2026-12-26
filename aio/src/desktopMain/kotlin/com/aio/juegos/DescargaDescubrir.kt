@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import com.aio.entrada.verticalConDedo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -428,7 +428,7 @@ private fun ListaFuentes(d: DatosDescarga, estado: EstadoDescarga, acciones: Acc
         }
         CajaCss(Modifier.fillMaxWidth().heightIn(max = altoLista).clipToBounds()) {
             val mapa = LocalMapaEnfoque.current
-            ColumnaCss(Modifier.fillMaxWidth().verticalScroll(estado.desplazamiento).padding(end = 26.dp), separacion = 10.dp) {
+            ColumnaCss(Modifier.fillMaxWidth().verticalConDedo(estado.desplazamiento).padding(end = 26.dp), separacion = 10.dp) {
                 if (vistas.isEmpty()) Texto("Ninguna fuente coincide con este filtro.", texto(14.sp, color = AioColores.Apagado), Modifier.padding(vertical = 12.dp))
                 vistas.forEachIndexed { i, o ->
                     val clave = claveOpcion(o)

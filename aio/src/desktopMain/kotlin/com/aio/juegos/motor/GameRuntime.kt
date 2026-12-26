@@ -29,6 +29,19 @@ internal object GameProcesses {
         }
     }.getOrDefault(emptyList())
 
+    /**
+     * The same as [snapshot], asking Windows only for the processes that were not in [known] (opening each of the 200-300 processes to
+     * read its path is what costs). [known] is replaced with what there is now; pass an empty map now and then to start over.
+     */
+    fun snapshot(known: MutableMap<Long, String?>): List<RunningProcess> = runCatching {
+        val now = HashMap<Long, String?>()
+        ProcessHandle.allProcesses().use { stream ->
+            stream.forEach { h -> val pid = h.pid(); now[pid] = if (known.containsKey(pid)) known[pid] else h.info().command().orElse(null) }
+        }
+        known.clear(); known.putAll(now)
+        now.mapNotNull { (pid, c) -> c?.let { RunningProcess(pid, it) } }
+    }.getOrDefault(emptyList())
+
     /** True when [dir] is specific enough to identify one game (not "C:\Program Files" or a drive). */
     fun isTrackableDir(dir: String?): Boolean {
         dir ?: return false
@@ -204,8 +217,14 @@ internal class PlaytimeMonitor(
     }
 
     private fun loop() {
+        val known = HashMap<Long, String?>()
+        var rounds = 0
         while (running.get()) {
-            runCatching { tick() }
+            // nothing installed: nothing to look for. The paths are read again from scratch every so often (a pid can be reused)
+            if (games().any { it.installed } || active.isNotEmpty()) runCatching {
+                if (rounds++ % 8 == 0) known.clear()
+                tick(processes = GameProcesses.snapshot(known))
+            }
             val fast = expectedGameId != null && System.currentTimeMillis() < expectedUntilMs
             try {
                 Thread.sleep(if (fast) 1_500L else pollMs)

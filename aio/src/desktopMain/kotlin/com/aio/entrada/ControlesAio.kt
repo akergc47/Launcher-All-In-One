@@ -212,6 +212,8 @@ class ControlesAio(
 
     private suspend fun leer() {
         var vueltasSinControl = 0
+        var vueltas = 0
+        var detras = false
         // XInputGetState tarda en los lugares sin control: esos se revisan cada 2 s, no en cada vuelta
         val conectados = BooleanArray(4)
         var ultimoBarrido = 0L
@@ -252,7 +254,9 @@ class ControlesAio(
                     eventos.forEach { despachador.enviar(it) }
                 }
             }
-            delay(if (conectado) 16 else 500)
+            // con un juego al frente los botones no son de AIO: basta mirar de vez en cuando, para no quitarle procesador
+            if (vueltas++ % 8 == 0 || detras) detras = !despachador.paraAio()
+            delay(if (!conectado) 500 else if (detras) 100 else 16)
         }
     }
 

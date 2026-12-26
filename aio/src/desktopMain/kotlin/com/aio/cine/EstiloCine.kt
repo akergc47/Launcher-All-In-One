@@ -1,5 +1,6 @@
 package com.aio.cine
 
+import com.aio.ui.velo
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -97,6 +98,8 @@ internal object MovimientoCine {
 
     /** La fila que se corre para dejar lo enfocado bajo su título (0.36 s, sin rebote). */
     val Fila: FiniteAnimationSpec<Float> = resorte(0.26f, 1f)
+    /** La fila que se soltó con impulso: se frena sola en su lugar. */
+    val Soltar: FiniteAnimationSpec<Float> = resorte(0.55f, 1f)
     /** Pasar de una fila a otra. */
     val Vertical: FiniteAnimationSpec<Float> = resorte(0.30f, 0.96f)
     /** El póster que se abre en su fondo y al revés (más rápido, para no estorbar al movimiento). */
@@ -140,10 +143,18 @@ private fun reducir(original: org.jetbrains.skia.Image, ancho: Int): org.jetbrai
     return com.aio.ui.reescalar(original, Rect.makeWH(original.width.toFloat(), original.height.toFloat()), ancho, (original.height * ancho.toFloat() / original.width).roundToInt().coerceAtLeast(1))
 }
 
+/** Una más chica que la pantalla (los fondos de Cinemeta miden 1280) se agranda aquí una vez, con el filtro bueno, y no en cada cuadro. */
+private fun agrandar(original: org.jetbrains.skia.Image, ancho: Int): org.jetbrains.skia.Image {
+    val alto = (original.height * ancho.toFloat() / original.width).roundToInt().coerceAtLeast(1)
+    val s = Surface.makeRasterN32Premul(ancho, alto)
+    s.canvas.drawImageRect(original, Rect.makeWH(original.width.toFloat(), original.height.toFloat()), Rect.makeWH(ancho.toFloat(), alto.toFloat()), org.jetbrains.skia.SamplingMode.MITCHELL, null, true)
+    return s.makeImageSnapshot().also { s.close() }
+}
+
 /** El fondo de [url] para llenar [anchoPx] × [altoPx]: se baja del tamaño justo y se reduce si es más grande. */
 internal suspend fun cargarFondo(url: String, anchoPx: Int, altoPx: Int = anchoPx * 9 / 16): ImageBitmap? {
     val ancho = maxOf(anchoPx, (altoPx * 16f / 9f).roundToInt())
-    return fondos.cargar(url, "f$ancho", ancho, altoPx) { reducir(it, ancho) }
+    return fondos.cargar(url, "f$ancho", ancho, altoPx) { if (it.width < ancho) agrandar(it, ancho) else reducir(it, ancho) }
 }
 
 /** Su copia chica, solo si la nítida todavía hay que bajarla. */
@@ -253,47 +264,41 @@ internal fun FondoPantalla(arte: ArteFondo?, modifier: Modifier = Modifier, alin
             if (nitida != null || actual?.first != arte) poner(nitida, borrosa)
             listo = Triple(arte, ancho, alto)
         }
-        anterior?.let { CapaFondo(it, alinear, { 1f }, desenfoque) }
-        actual?.let { CapaFondo(it, alinear, { alfa.value }, desenfoque) }
+        anterior?.let { CapaFondo(it, alinear, constraints.maxWidth, constraints.maxHeight, { 1f }, desenfoque) }
+        actual?.let { CapaFondo(it, alinear, constraints.maxWidth, constraints.maxHeight, { alfa.value }, desenfoque) }
     }
 }
 
 @Composable
-private fun CapaFondo(c: Triple<ArteFondo, ImageBitmap?, ImageBitmap?>, alinear: Alignment, alfa: () -> Float, desenfoque: () -> Float) {
+private fun CapaFondo(c: Triple<ArteFondo, ImageBitmap?, ImageBitmap?>, alinear: Alignment, ancho: Int, alto: Int, alfa: () -> Float, desenfoque: () -> Float) {
     val (arte, nitida, borrosa) = c
+    // ya viene a la medida de la pantalla: el filtro bueno (veinte veces más caro) solo mientras se ve la copia chica
+    val completa = nitida != null && nitida.width >= ancho && nitida.height >= alto
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = alfa() }) {
         if (nitida == null) Box(
             Modifier.fillMaxSize().drawBehind {
                 drawRect(Brush.radialGradient(listOf(arte.color, arte.color.copy(alpha = 0.25f)), center = androidx.compose.ui.geometry.Offset(size.width * 0.68f, size.height * 0.3f), radius = size.width * 0.6f))
             },
-        ) else Image(nitida, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = alinear, filterQuality = FilterQuality.High)
+        ) else Image(nitida, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = alinear, filterQuality = if (completa) FilterQuality.Low else FilterQuality.High)
         if (borrosa != null) Image(borrosa, null, Modifier.fillMaxSize().graphicsLayer { alpha = desenfoque() }, contentScale = ContentScale.Crop, alignment = alinear)
     }
 }
 
 /** El velo de la izquierda (detrás del texto): cubre el 58 % del ancho. */
-internal fun Modifier.veloIzquierdo(): Modifier = drawBehind {
+internal fun Modifier.veloIzquierdo(): Modifier {
     val f = FondoCine
-    val w = size.width * 0.58f
-    drawRect(
-        Brush.horizontalGradient(
-            0f to f.copy(alpha = 0.96f), 0.22f to f.copy(alpha = 0.85f), 0.46f to f.copy(alpha = 0.52f), 0.76f to f.copy(alpha = 0.14f), 1f to f.copy(alpha = 0f),
-            startX = 0f, endX = w,
-        ),
-        size = Size(w, size.height),
+    return velo(
+        0f to f.copy(alpha = 0.96f), 0.22f to f.copy(alpha = 0.85f), 0.46f to f.copy(alpha = 0.52f), 0.76f to f.copy(alpha = 0.14f), 1f to f.copy(alpha = 0f),
+        donde = { androidx.compose.ui.geometry.Rect(0f, 0f, it.width * 0.58f, it.height) },
     )
 }
 
 /** El velo de abajo del Inicio (detrás de las filas): el 40 % del alto. */
-internal fun Modifier.veloAbajo(): Modifier = drawBehind {
+internal fun Modifier.veloAbajo(): Modifier {
     val f = FondoCine
-    val h = size.height * 0.40f
-    drawRect(
-        Brush.verticalGradient(
-            0f to f.copy(alpha = 0f), 0.42f to f.copy(alpha = 0.20f), 0.78f to f.copy(alpha = 0.58f), 1f to f,
-            startY = size.height - h, endY = size.height,
-        ),
-        topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - h), size = Size(size.width, h),
+    return velo(
+        0f to f.copy(alpha = 0f), 0.42f to f.copy(alpha = 0.20f), 0.78f to f.copy(alpha = 0.58f), 1f to f, vertical = true,
+        donde = { androidx.compose.ui.geometry.Rect(0f, it.height * 0.60f, it.width, it.height) },
     )
 }
 

@@ -1,5 +1,6 @@
 package com.aio.juegos
 
+import com.aio.ui.velo
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -30,7 +31,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import com.aio.entrada.verticalConDedo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -170,10 +171,10 @@ internal fun PaginaFuente(
         BarraPagina(listOfNotNull(PistaMoverse, Pista("A", queHaceA(mapa?.enfocado as? String)), Pista("X", "Fuentes"), Pista("Vista", "Tráiler completo").takeIf { trailers != null && trailers.clave == d.id }, Pista("B", "Descubrir")), Modifier.align(Alignment.BottomEnd))
         if (estado.panel != PanelFuente.Ninguno) CompositionLocalProvider(LocalMapaEnfoque provides mapaPanel) {
             when (estado.panel) {
-                PanelFuente.Acerca -> PanelLateral("De qué trata", d.nombre) { Texto(d.acerca.orEmpty(), texto(20.tvsp, color = Color(0xFFE6E9F0), interlineado = 31.tvsp), Modifier.verticalScroll(LocalDesplazarAcerca.current ?: rememberScrollState())) }
+                PanelFuente.Acerca -> PanelLateral("De qué trata", d.nombre) { Texto(d.acerca.orEmpty(), texto(20.tvsp, color = Color(0xFFE6E9F0), interlineado = 31.tvsp), Modifier.verticalConDedo(LocalDesplazarAcerca.current ?: rememberScrollState())) }
                 else -> PanelLateral("Juegos similares", "También en Descubrir") {
                     if (renglones.isEmpty()) Texto(avisoPanel.orEmpty(), texto(19.tvsp, color = TextoTenue, interlineado = 28.tvsp))
-                    else Column(Modifier.verticalScroll(rememberScrollState()).padding(5.tv), verticalArrangement = Arrangement.spacedBy(8.tv)) { renglones.forEach { r -> RenglonJuego(r) { acciones.alElegirRenglon(r) } } }
+                    else Column(Modifier.verticalConDedo(rememberScrollState()).padding(5.tv), verticalArrangement = Arrangement.spacedBy(8.tv)) { renglones.forEach { r -> RenglonJuego(r) { acciones.alElegirRenglon(r) } } }
                 }
             }
         }
@@ -267,7 +268,7 @@ private fun CuadroMiniTrailer(d: DatosPaginaFuente, trailers: TrailersDeJuegos?,
     Box(modifier.accion("trailer", 20.tv, 4.tv, alElegir = alElegir).size(656.tv, 369.tv).clip(RoundedCornerShape(20.tv)).arteDeColor(d.color)) {
         d.miniaturaTrailer?.let { ImagenPortadaEscalada(it, 656.tv, 369.tv, Modifier.fillMaxSize()) }
         CuadroTrailerJuego(trailers, d.id)
-        Box(Modifier.fillMaxSize().drawBehind { drawRect(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.6f))) })
+        Box(Modifier.fillMaxSize().velo(0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.6f), vertical = true))
         AioIcono(rellenar(if (puesto && trailers?.quieto == false) AioIconos.Pausa else AioIconos.Reproducir), Color.White, 30.tv, Modifier.align(Alignment.BottomStart).padding(start = 24.tv, bottom = 26.tv))
         if (puesto && trailers != null) {
             if (!trailers.quieto) EtiquetaSonido(trailers, Modifier.align(Alignment.TopEnd).padding(14.tv))
@@ -341,7 +342,7 @@ internal fun VisorCapturas(capturas: List<CapturaJuego>, i: Int, color: Color, a
                 }
             }
         }
-        Box(Modifier.fillMaxSize().drawBehind { drawRect(Brush.verticalGradient(0.8f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f))) })
+        Box(Modifier.fillMaxSize().velo(0.8f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f), vertical = true))
         Row(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxHeight().clicFicha { alIr(i - 1) })
             Box(Modifier.weight(2f).fillMaxHeight().clicFicha(alCerrar))

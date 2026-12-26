@@ -33,12 +33,13 @@ import javax.crypto.spec.SecretKeySpec
  */
 
 /** Las partes que se eligen. [aviso]: por qué hay que pensarlo antes de compartirla (vienen desmarcadas). */
-enum class ParteConfig(val id: String, val nombre: String, val explicacion: String, val aviso: String? = null) {
+enum class ParteConfig(val id: String, val nombre: String, val explicacion: String, val aviso: String? = null, /** Se lleva aunque no se marque nada. */ val deFabrica: Boolean = aviso == null) {
     General("general", "Pantalla, sonido y controles", "Color, letra, hora, sonidos, animaciones, botones del control, teclado y puntero"),
     Juegos("juegos", "Ajustes de Juegos", "Biblioteca, tiendas, descargas, qué pasa al jugar y tus favoritos de Descubrir"),
     Cine("cine", "Ajustes de Cine", "Reproductor, idiomas, subtítulos, calidad, tráileres y servicios (sin sus claves)"),
     Catalogos("catalogos", "Catálogos y carpetas de Cine", "Qué filas salen, su orden, sus nombres y tus colecciones"),
     Musica("musica", "Ajustes de Música", "Aspecto, calidad, letras y volumen"),
+    Guias("guias", "Guías que ya viste", "Para que en la otra PC no vuelvan a salir las guías de primera vez", deFabrica = false),
     Fuentes("fuentes", "Fuentes externas de juegos", "Las listas que agregaste en Descubrir", "Son tuyas: sus enlaces pueden ser privados."),
     Complementos("complementos", "Complementos de Cine", "Los complementos (Stremio) instalados y cuáles están encendidos", "Muchos llevan tu cuenta o tu clave dentro del enlace."),
     Plugins("plugins", "Plugins de Cine", "Los repositorios de plugins y sus ajustes", "Sus ajustes pueden llevar datos de tus cuentas."),
@@ -80,6 +81,7 @@ class PaqueteConfig internal constructor(internal val contenido: Map<ParteConfig
             ParteConfig.Claves -> n(a.values.sumOf { m -> m.keys.count { !it.endsWith(".estado") } }, "clave", "claves")
             ParteConfig.Seguidos -> n(json("agregados").sumOf { (it as? JSONArray)?.length() ?: 0 }, "título", "títulos")
             ParteConfig.Rutas -> n(a.values.sumOf { it.size }, "carpeta", "carpetas")
+            ParteConfig.Guias -> n(json("guias.vistas").sumOf { it.toString().split(',').count(String::isNotBlank) }, "guía", "guías")
             ParteConfig.Sesiones -> n(a.values.sumOf { it.size }, "cuenta", "cuentas")
             else -> n(a.values.sumOf { it.size }, "ajuste", "ajustes")
         }
@@ -146,9 +148,10 @@ class ConfiguracionAio(private val datos: File, private val nuvio: File) {
          * donde esté: así un ajuste nuevo de Cine con una clave dentro no se va con los ajustes normales.
          */
         fun parteDe(almacen: String, clave: String): ParteConfig? {
-            if (clave in nunca || clave.startsWith("scraper_code_") || clave.startsWith("pending_") || "pending_device" in clave) return null
+            // qué novedades se leyeron depende de la versión de esta PC
+            if (clave in nunca || clave.startsWith("novedades.") || clave.startsWith("scraper_code_") || clave.startsWith("pending_") || "pending_device" in clave) return null
             return when (almacen) {
-                "aio" -> when (clave) { "carpetaPrincipal", "video.elegido" -> ParteConfig.Rutas; else -> ParteConfig.General }
+                "aio" -> when (clave) { "carpetaPrincipal", "video.elegido" -> ParteConfig.Rutas; "guias.vistas" -> ParteConfig.Guias; else -> ParteConfig.General }
                 "claves" -> ParteConfig.Claves
                 "juegos" -> when {
                     clave == "download_sources" -> ParteConfig.Fuentes

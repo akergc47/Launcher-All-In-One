@@ -263,9 +263,11 @@ fun AppAio(
     }
     // la hora y la batería de verdad, abajo del menú lateral
     val formatoHora = estado.generales.formatoHora
+    var pocasAnimaciones by remember { mutableStateOf(false) }
     val sistema by produceState(EstadoSistema(null, com.aio.sistema.Hora.texto(formatoHora, java.time.LocalTime.now())), formatoHora) {
         while (true) {
-            val bateria = withContext(Dispatchers.IO) { com.aio.juegos.motor.SystemActions.stats().batteryPercent }
+            val (bateria, pocas) = withContext(Dispatchers.IO) { com.aio.juegos.motor.SystemActions.stats().batteryPercent to (estado.persistir && (motores.reducirAnimaciones() || !com.aio.sistema.EfectosWindows.animaciones())) }
+            pocasAnimaciones = pocas
             value = EstadoSistema(bateria, com.aio.sistema.Hora.texto(formatoHora, java.time.LocalTime.now()))
             kotlinx.coroutines.delay(15_000)
         }
@@ -291,12 +293,17 @@ fun AppAio(
     LaunchedEffect(Unit) {
         if (!estado.persistir) return@LaunchedEffect
         val g = estado.generales
+        // «Esto es lo nuevo» una sola vez después de actualizar; a quien la acaba de instalar, no
+        estado.novedades.alAbrir(usuarioNuevo = !g.primerInicioHecho)
         if (!g.primerInicioHecho) estado.asistente = true
         else if (g.videoActivo) {
             val archivos = com.aio.video.VideosInicio.listar(com.aio.video.VideosInicio.carpeta(g.carpetaPrincipal))
             com.aio.video.VideosInicio.paraEsteArranque(archivos, g.videoElegido, g.videoAleatorio)?.let { reproducirVideo(it) }
         }
     }
+    // lo que no para de moverse se detiene con AIO detrás de otra ventana, o si se pidió menos movimiento
+    val alFrente = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+    val animacionesVivas = !estado.persistir || (alFrente && !pocasAnimaciones)
     val densidadOriginal = LocalDensity.current
     val viendo = viendoPelicula(estado, estadoCine)
     DevolverTecladoAlSalirDelVideo(estado, viendo)
@@ -321,6 +328,8 @@ fun AppAio(
             LocalFocoRaiz provides foco,
             com.aio.avisos.LocalAvisos provides avisos,
             com.aio.actualizar.LocalActualizador provides actualizador,
+            com.aio.guias.LocalGuias provides estado.guias,
+            com.aio.ui.LocalAnimacionesVivas provides animacionesVivas,
             LocalCerrarAio provides cerrarParaActualizar(alCerrarAio),
             // la indicación del menú de inicio en todas las pantallas (menos donde no se puede abrir)
             com.aio.shell.LocalMenuInicio provides menuInicio.takeIf { !estado.asistente && reproduccion == null },
@@ -370,6 +379,7 @@ fun AppAio(
                             estado, abrirEnlace, motores, cine, estadoCine, musica, rutaLibmpv, ::reproducirVideo,
                         )
                         Encima.AnimacionInicio -> PantallaAnimacionInicio(estado, motores)
+                        Encima.Novedades -> com.aio.novedades.PantallaNovedades(estado.novedades.todas) { estado.encima = Encima.Nada }
                     }
                     // el reproductor de Cine: un solo lugar para toda la app, así sigue vivo (en una esquina) si lo pasas a
                     // imagen en imagen y sigues navegando
@@ -390,6 +400,10 @@ fun AppAio(
                         PildoraImagenEnImagen(alVolver = { cine?.alternarImagenEnImagen() })
                     }
                     com.aio.cine.CapaTrailerGrande(trailerGrande)
+                    com.aio.guias.CapaGuia(estado.guias)
+                    if (estado.novedades.ventana) estado.novedades.pendientes().firstOrNull()?.let { v ->
+                        com.aio.novedades.VentanaNovedades(v, alVerTodas = { estado.abrirNovedades() }, alCerrar = { estado.novedades.cerrarVentana() })
+                    }
                     // el círculo de lo que se está manteniendo (L3, R3, M, P…)
                     com.aio.entrada.CapaMantener(despachador.mantenedor) { corridoPorVentanita(cine?.ventanita, ventanaAio()?.bounds).dp }
                     }

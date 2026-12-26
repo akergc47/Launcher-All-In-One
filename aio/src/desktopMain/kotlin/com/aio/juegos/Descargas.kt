@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import com.aio.entrada.verticalConDedo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -160,7 +160,7 @@ fun DescargasJuegos(
 ) {
     ColumnaCss(modifier) {
         FilaCss(
-            Modifier.pesoCss(1f).fillMaxWidth().clipToBounds().verticalScroll(rememberScrollState())
+            Modifier.pesoCss(1f).fillMaxWidth().clipToBounds().verticalConDedo(rememberScrollState())
                 .padding(start = 32.dp, end = 32.dp, top = 6.dp, bottom = 16.dp),
             separacion = 20.dp,
             alinear = AlinearCss.Inicio,

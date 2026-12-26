@@ -1,5 +1,10 @@
 package com.aio.cine
 
+import com.aio.ui.velo
+import com.aio.guias.anclaGuia
+import com.aio.guias.Guias
+import com.aio.entrada.arrastrarConDedo
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -259,7 +264,7 @@ private fun CuerpoFicha(c: ContextoCine, p: PantallaCine.Ficha, f: FichaCine, fo
             if (f.productoras.isNotEmpty()) add(SeccionPagina("productoras", 40.tv) { SeccionCompanias("Producción", FilasFicha.Productoras, f.productoras, foco) { elegir(FilasFicha.Productoras, it) } })
             if (comentarios.isNotEmpty()) add(SeccionPagina("comentarios", 40.tv) { SeccionComentarios(comentarios, foco) })
         }
-        PaginaSecciones(secciones, seccionDe(foco.fila), margen = 130.tv, alBajar = alBajar, seguir = !foco.porRaton)
+        PaginaSecciones(secciones, seccionDe(foco.fila), margen = 130.tv, alBajar = alBajar, seguir = !foco.porRaton, alArrastrar = foco::soltarVista)
         PistasCine(
             listOfNotNull(
                 Pista("A", when (foco.fila) { FilasFicha.Episodios -> "Reproducir"; FilasFicha.Rapidos, FilasFicha.RapidosEpisodio -> "Reproducir ${objetivos.getOrNull(foco.indice(foco.fila!!))?.nombre.orEmpty()}"; FilasFicha.Temporadas -> "Ver esta temporada"; FilasFicha.Reparto, FilasFicha.Cadenas, FilasFicha.Productoras, FilasFicha.Mas, FilasFicha.Saga -> "Abrir"; else -> "Elegir" })
@@ -272,6 +277,9 @@ private fun CuerpoFicha(c: ContextoCine, p: PantallaCine.Ficha, f: FichaCine, fo
         )
         menu?.let { m -> MenuCine(m) { menu = null } }
     }
+    // la primera vez que se entra a un título: qué hacen los botones (con las calidades y el idioma que tenga puestos)
+    val automatica = c.motor.eleccion.automatica
+    com.aio.guias.PedirGuia(remember(objetivos, automatica) { com.aio.guias.Guias.fichaCine(objetivos, automatica) }, lista = menu == null && seccionDe(foco.fila) == null)
 }
 
 /** La sección donde está cada fila del enfoque (null: arriba del todo). */
@@ -314,11 +322,11 @@ private fun EncabezadoFicha(f: FichaCine, acciones: List<AccionFicha>, objetivos
                 acciones.forEachIndexed { i, a ->
                     BotonFicha(
                         a.texto, a.icono, enFila && foco.indice(FilasFicha.Acciones) == i,
-                        Modifier.controlRaton(foco, FilasFicha.Acciones, i) { alElegir(FilasFicha.Acciones, i) }, principal = i == 0, siempreNombre = i == 0 && !enFila,
+                        (if (i == 0) Modifier.anclaGuia(Guias.AnclaReproducir) else Modifier).controlRaton(foco, FilasFicha.Acciones, i) { alElegir(FilasFicha.Acciones, i) }, principal = i == 0, siempreNombre = i == 0 && !enFila,
                     )
                 }
             }
-            BotonesRapidos(FilasFicha.Rapidos, objetivos, foco, alElegir)
+            BotonesRapidos(FilasFicha.Rapidos, objetivos, foco, alElegir, Modifier.anclaGuia(Guias.AnclaRapidos))
             DatosFicha(f)
         }
         val poster = t.poster
@@ -330,8 +338,8 @@ private fun EncabezadoFicha(f: FichaCine, acciones: List<AccionFicha>, objetivos
 
 /** «4K Latino» y «1080p Latino»: cada uno abre solo la mejor fuente en esa calidad y ese idioma. */
 @Composable
-private fun BotonesRapidos(fila: String, objetivos: List<ObjetivoFuente>, foco: EnfoqueFilas, alElegir: (String, Int) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(26.tv)) {
+private fun BotonesRapidos(fila: String, objetivos: List<ObjetivoFuente>, foco: EnfoqueFilas, alElegir: (String, Int) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(26.tv)) {
         objetivos.forEachIndexed { i, o ->
             BotonFicha(
                 o.nombre, rellenar(AioIconos.Reproducir), foco.esta(fila, i), Modifier.controlRaton(foco, fila, i) { alElegir(fila, i) },
@@ -398,6 +406,7 @@ private fun SeccionEpisodios(f: FichaCine, temporada: Int?, episodios: List<Epis
             anchos, indice, AltoEpisodio, Modifier.padding(top = 4.tv), separacion = 40.tv, margen = MargenFicha, aire = 28.tv,
             alTocar = { i -> if (foco.esta(FilasFicha.Episodios, i)) alElegir(FilasFicha.Episodios, i) else { foco.enfocar(FilasFicha.Episodios, i); SonidosNavegacion.mover() } },
             alPasar = { d -> foco.enfocar(FilasFicha.Episodios, (indice + d).coerceIn(0, episodios.lastIndex)); SonidosNavegacion.mover() },
+            alArrastrar = { i -> foco.llevar(FilasFicha.Episodios, i) },
             clave = { episodios[it].videoId },
         ) { i, _ -> TarjetaEpisodio(episodios[i], f.titulo, enfocada && i == indice) }
         episodios.getOrNull(indice)?.let { ep ->
@@ -420,7 +429,7 @@ private fun TiraPildoras(textos: List<String>, indice: Int, pildora: @Composable
         if (it == null || it.offset < 0 || it.offset + it.size > fin) lista.animateScrollToItem(indice, -200)
     }
     androidx.compose.foundation.lazy.LazyRow(
-        Modifier.fillMaxWidth(), state = lista, horizontalArrangement = Arrangement.spacedBy(22.tv), userScrollEnabled = false,
+        Modifier.fillMaxWidth().arrastrarConDedo(lista, Orientation.Horizontal, conRaton = true), state = lista, horizontalArrangement = Arrangement.spacedBy(22.tv), userScrollEnabled = false,
         contentPadding = androidx.compose.foundation.layout.PaddingValues(start = MargenFicha, end = 96.tv, top = 8.tv, bottom = 8.tv),
     ) { items(textos.size) { pildora(it, textos[it]) } }
 }
@@ -443,9 +452,7 @@ private fun TarjetaEpisodio(ep: EpisodioCine, serie: TituloCine, enfocada: Boole
     Box(Modifier.fillMaxSize().marcoCine(enfocada, 24.tv, 1.05f, borde = false).background(colorDe(ep.videoId, ep.color))) {
         val imagen = ep.miniatura?.takeIf { it.isNotBlank() } ?: serie.fondo
         if (!imagen.isNullOrBlank()) ImagenPortadaEscalada(imagen, AnchoEpisodio, AltoEpisodio, Modifier.fillMaxSize().sinAdelantos(ep.desenfocar))
-        Box(Modifier.fillMaxSize().drawBehind {
-            drawRect(Brush.verticalGradient(0.12f to Color.Transparent, 0.46f to Color.Black.copy(alpha = 0.28f), 0.78f to Color.Black.copy(alpha = 0.78f), 1f to Color.Black.copy(alpha = 0.94f)))
-        })
+        Box(Modifier.fillMaxSize().velo(0.12f to Color.Transparent, 0.46f to Color.Black.copy(alpha = 0.28f), 0.78f to Color.Black.copy(alpha = 0.78f), 1f to Color.Black.copy(alpha = 0.94f), vertical = true))
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 24.tv, end = 24.tv, bottom = if (ep.progreso == null) 24.tv else 44.tv), verticalArrangement = Arrangement.spacedBy(12.tv)) {
             Box(Modifier.clip(CircleShape).background(Color.White.copy(alpha = if (enfocada) 0.24f else 0.16f)).padding(horizontal = 16.tv, vertical = 8.tv)) {
                 Texto("EPISODIO ${ep.episodio}", letra(20, FontWeight.Bold), sinCorte = true)
@@ -523,6 +530,7 @@ private fun TiraFicha(fila: String, cantidad: Int, ancho: Dp, alto: Dp, foco: En
         anchos, i, alto, separacion = separacion, margen = margen, aire = 28.tv,
         alTocar = { k -> if (foco.esta(fila, k)) { SonidosNavegacion.elegir(); alElegir(k) } else { foco.enfocar(fila, k); SonidosNavegacion.mover() } },
         alPasar = { d -> foco.enfocar(fila, (i + d).coerceIn(0, cantidad - 1)); SonidosNavegacion.mover() },
+        alArrastrar = { k -> foco.llevar(fila, k) },
     ) { k, _ -> tarjeta(k) }
 }
 
@@ -530,7 +538,7 @@ private fun TiraFicha(fila: String, cantidad: Int, ancho: Dp, alto: Dp, foco: En
 private fun TarjetaTrailer(t: TrailerCine, titulo: TituloCine, enfocada: Boolean) {
     Box(Modifier.fillMaxSize().marcoCine(enfocada, escala = 1.05f).background(titulo.colorFondo)) {
         (t.miniatura ?: titulo.fondo)?.takeIf { it.isNotBlank() }?.let { ImagenPortadaEscalada(it, 480.tv, 270.tv, Modifier.fillMaxSize()) }
-        Box(Modifier.fillMaxSize().drawBehind { drawRect(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))) })
+        Box(Modifier.fillMaxSize().velo(0.4f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f), vertical = true))
         Box(Modifier.align(Alignment.Center).size(70.tv).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) { AioIcono(rellenar(AioIconos.Reproducir), Color.White, 30.tv) }
         Column(Modifier.align(Alignment.BottomStart).padding(18.tv)) {
             Texto(t.nombre, letra(22, FontWeight.SemiBold), lineas = 1)

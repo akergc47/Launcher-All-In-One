@@ -135,7 +135,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.Guardados(
             val fila = foco.fila?.takeIf { it.startsWith(FilaBiblioteca) }
             // dentro de un grupo largo, la página sigue a la fila enfocada
             val extra = fila?.let { (foco.indice(it) / columnas) * (MedidasCine.AltoPoster.value + MedidasCine.Separacion.value) } ?: 0f
-            PaginaSecciones(secciones, fila.takeIf { it != "${FilaBiblioteca}0" || extra > 0f }, margen = 20.tv - extra.dp, seguir = !foco.porRaton)
+            PaginaSecciones(secciones, fila.takeIf { it != "${FilaBiblioteca}0" || extra > 0f }, margen = 20.tv - extra.dp, seguir = !foco.porRaton, alArrastrar = foco::soltarVista)
         }
     }
 }
@@ -158,7 +158,7 @@ internal fun RejillaTitulos(
     val enfocada = foco.fila == fila
     RejillaCine(
         lista.size, columnas, i, enfocada, MedidasCine.AnchoPoster, MedidasCine.AltoPoster, modifier, aireAbajo = aireAbajo,
-        seguir = !foco.porRaton, clave = { lista[it].clave }, alFinal = alFinal,
+        seguir = !foco.porRaton, alArrastrar = foco::soltarVista, clave = { lista[it].clave }, alFinal = alFinal,
     ) { k ->
         val t = lista[k]
         Box(Modifier.controlRaton(foco, fila, k) { alElegir(k) }, propagateMinConstraints = true) {

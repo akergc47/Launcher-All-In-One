@@ -1,5 +1,7 @@
 package com.aio.cine.calendario
 
+import com.aio.entrada.arrastrarConDedo
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -440,7 +442,8 @@ private fun PanelProximos(
             estado.animateScrollToItem(dias.indexOf(x), px)
         }
         LazyColumn(
-            Modifier.weight(1f).fillMaxWidth().ruedaCine { b -> if (b == Boton.Arriba || b == Boton.Abajo) { foco.enfocar(FilasCalendario.Panel, (i + if (b == Boton.Abajo) 1 else -1).coerceIn(0, lista.lastIndex)); SonidosNavegacion.mover() } },
+            Modifier.weight(1f).fillMaxWidth().ruedaCine { b -> if (b == Boton.Arriba || b == Boton.Abajo) { foco.enfocar(FilasCalendario.Panel, (i + if (b == Boton.Abajo) 1 else -1).coerceIn(0, lista.lastIndex)); SonidosNavegacion.mover() } }
+                .arrastrarConDedo(estado, Orientation.Vertical, alArrastrar = foco::soltarVista),
             state = estado, userScrollEnabled = false, verticalArrangement = Arrangement.spacedBy(18.tv), contentPadding = PaddingValues(bottom = 20.tv),
         ) {
             items(dias.size, key = { "$${dias[it]}" }) { n ->

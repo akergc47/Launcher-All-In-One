@@ -47,10 +47,12 @@ val versionAio = tasks.register("versionAio") {
     val numero = providers.environmentVariable("AIO_BUILD_NUMBER").orElse("0")
     val commit = providers.environmentVariable("AIO_COMMIT").orElse("")
     val fecha = providers.environmentVariable("AIO_FECHA").orElse("")
+    // las notas del Release (los mensajes de los cambios), una por renglón: Novedades las usa si novedades.json no trae nada nuevo
+    val notas = providers.environmentVariable("AIO_NOTAS").orElse("")
     val carpeta = layout.buildDirectory.dir("generated/aio-version")
-    inputs.property("numero", numero); inputs.property("commit", commit); inputs.property("fecha", fecha)
+    inputs.property("numero", numero); inputs.property("commit", commit); inputs.property("fecha", fecha); inputs.property("notas", notas)
     outputs.dir(carpeta)
-    doLast { carpeta.get().file("aio-version.properties").asFile.apply { parentFile.mkdirs() }.writeText("numero=${numero.get()}\ncommit=${commit.get()}\nfecha=${fecha.get()}\n") }
+    doLast { carpeta.get().file("aio-version.properties").asFile.apply { parentFile.mkdirs() }.writeText("numero=${numero.get()}\ncommit=${commit.get()}\nfecha=${fecha.get()}\n"); carpeta.get().file("aio-notas.txt").asFile.writeText(notas.get()) }
 }
 kotlin.sourceSets.named("desktopMain") { resources.srcDir(versionAio) }
 

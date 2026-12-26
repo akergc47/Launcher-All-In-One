@@ -78,10 +78,32 @@ jobs:
           if (-not (Test-Path (Join-Path $root "build\native\x64\WebView2Loader.dll.lib"))) { throw "Falta WebView2Loader.dll.lib" }
           "WEBVIEW2_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
+      # Qué trae esta versión. Si aio/…/novedades.json trae una versión que la última publicación no tenía, son sus textos; si no, los
+      # mensajes de los cambios. Van en el Release, en aio-version.json y dentro de la app (pantalla Novedades).
+      - name: Reunir las novedades
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          MENSAJES: ${{ toJson(github.event.commits.*.message) }}
+          PYTHONUTF8: 1
+        run: |
+          $dir = "$env:RUNNER_TEMP\novedades"
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          $env:MENSAJES | Out-File -Encoding utf8NoBOM "$dir\mensajes.json"
+          git log -1 --format=%s | Out-File -Encoding utf8NoBOM "$dir\ultimo.txt"
+          # la publicación anterior (si no hay o no se puede leer, cuenta como que no tenía ninguna)
+          gh release download --pattern "aio-version.json" --output "$dir\anterior.json" --clobber 2>$null
+          python -I herramientas/actualizador/notas.py --novedades aio/src/desktopMain/resources/aio/novedades.json --anterior "$dir\anterior.json" `
+            --mensajes "$dir\mensajes.json" --ultimo "$dir\ultimo.txt" --salida "$dir\notas.json"
+          if ($LASTEXITCODE -ne 0) { throw "No se pudieron reunir las novedades" }
+          Get-Content "$dir\notas.json"
+
       - name: Compilar instalador y versión portable
         shell: pwsh
         run: |
           $env:AIO_FECHA = Get-Date -Format "yyyy-MM-dd"
+          $env:AIO_NOTAS = @((Get-Content "$env:RUNNER_TEMP\novedades\notas.json" -Raw | ConvertFrom-Json).commits) -join "`n"
           & .\gradlew.bat `
             :composeApp:packageReleaseMsi `
             :composeApp:createReleaseDistributable `
@@ -149,21 +171,18 @@ jobs:
       # Lo que lee AIO para actualizarse (com.aio.actualizar): el número, qué trae y el tamaño y la huella de cada paquete.
       - name: Escribir aio-version.json
         shell: pwsh
-        env:
-          MENSAJES: ${{ toJson(github.event.commits.*.message) }}
         run: |
           function Paquete($nombre) {
             $f = Get-Item "salida/$nombre"
             [ordered]@{ archivo = $nombre; bytes = $f.Length; sha256 = (Get-FileHash $f -Algorithm SHA256).Hash.ToLowerInvariant() }
           }
-          $notas = @()
-          if ($env:MENSAJES -and $env:MENSAJES -ne "null") { $notas = @($env:MENSAJES | ConvertFrom-Json | ForEach-Object { ($_ -split "`n")[0].Trim() } | Where-Object { $_ }) }
-          if ($notas.Count -eq 0) { $notas = @((git log -1 --format=%s)) }
-          [array]::Reverse($notas)
+          $novedades = Get-Content "$env:RUNNER_TEMP\novedades\notas.json" -Raw | ConvertFrom-Json
+          $notas = @($novedades.notas)
           $version = [ordered]@{
             numero = [int]$env:AIO_BUILD_NUMBER
             commit = $env:AIO_COMMIT
             fecha = (Get-Date -Format "yyyy-MM-dd")
+            version = $novedades.version
             notas = @($notas | Select-Object -First 8)
             portable = Paquete "AIO-Windows-x64-portable.zip"
             instalador = Paquete "AIO-Windows-x64-instalador.msi"
@@ -173,7 +192,7 @@ jobs:
             })
           }
           $version | ConvertTo-Json -Depth 4 | Out-File -Encoding utf8NoBOM "salida/aio-version.json"
-          @("Compilación $env:AIO_BUILD_NUMBER", "") + @($version.notas | ForEach-Object { "- $_" }) | Out-File -Encoding utf8NoBOM "salida/notas.md"
+          @("Versión $($novedades.version) · compilación $env:AIO_BUILD_NUMBER", "") + @($version.notas | ForEach-Object { "- $_" }) | Out-File -Encoding utf8NoBOM "salida/notas.md"
           Get-Content "salida/aio-version.json"
 
       # Primero en borrador: si algo se corta, AIO sigue viendo la publicación anterior completa.

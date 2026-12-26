@@ -1,5 +1,6 @@
 package com.aio.cine
 
+import com.aio.entrada.Toque
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
@@ -20,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
@@ -59,11 +59,11 @@ internal fun Modifier.columnaArrastrable(a: ArrastreColumna, alLevantar: (Any) -
         awaitEachGesture {
             val abajo = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             val (clave, lugar) = a.lugares.entries.firstOrNull { abajo.position.y in it.value.y..(it.value.y + it.value.alto) } ?: return@awaitEachGesture
-            if (abajo.type == PointerType.Touch) {
+            if (Toque.es(currentEvent)) {
                 var soltado = false
-                withTimeoutOrNull(SostenerA.Levantar) { moverse(abajo, viewConfiguration.touchSlop); soltado = true }
+                withTimeoutOrNull(SostenerA.Levantar) { moverse(abajo, viewConfiguration.touchSlop, dedo = true); soltado = true }
                 if (soltado) return@awaitEachGesture
-            } else moverse(abajo, 6.dp.toPx()) ?: return@awaitEachGesture
+            } else moverse(abajo, 6.dp.toPx(), dedo = false) ?: return@awaitEachGesture
             if (!levantar(clave)) return@awaitEachGesture
             a.agarre = abajo.position.y - lugar.y
             a.y = abajo.position.y

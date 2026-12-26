@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import com.aio.entrada.verticalConDedo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -280,7 +280,7 @@ private fun ColaTarjetas(motor: MotorMusica, estado: EstadoMusica) {
             BotonPildoraRp(if (r.repetir == Repetir.Una) "Repetir una" else "Repetir", AioIconos.Repetir, "cola:repetir", r.repetir != Repetir.No) { motor.cambiarRepetir() }
         }
         r.desde?.let { Texto("Desde «${it.titulo}»", tm(13, color = Color.White.copy(alpha = 0.6f)), Modifier.padding(bottom = 8.dp), lineas = 1) }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f).verticalConDedo(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             FilasCola(motor, r, oscuro = false)
         }
         if (r.siguientes.isNotEmpty()) Box(Modifier.padding(top = 10.dp)) {
@@ -356,7 +356,7 @@ internal fun LetrasDesplazables(
         val t = tops[v.lineaActual.coerceAtLeast(0)] ?: return@LaunchedEffect
         scroll.animateScrollTo((t.first + t.second / 2f - alto / 3f).toInt().coerceAtLeast(0))
     }
-    Box(modifier.fillMaxSize().onSizeChanged { alto = it.height }.verticalScroll(scroll)) {
+    Box(modifier.fillMaxSize().onSizeChanged { alto = it.height }.verticalConDedo(scroll)) {
         Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), verticalArrangement = Arrangement.spacedBy((tam * 0.55f).dp)) {
             l.lineas.forEachIndexed { i, ln ->
                 val d = i - v.lineaActual
@@ -510,6 +510,6 @@ internal fun PanelColaBarra(motor: MotorMusica, estado: EstadoMusica, modifier: 
             ) { Texto("Quitar lo que sigue", tm(12, FontWeight.SemiBold, p.secundario), sinCorte = true) }
             IconoMusica(AioIconos.Cerrar, "cola:cerrar", p.secundario, tamano = 32.dp, tamanoIcono = 16.dp) { estado.cola = false }
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 8.dp)) { FilasCola(motor, r, oscuro = true) }
+        Column(Modifier.weight(1f).verticalConDedo(rememberScrollState()).padding(top = 8.dp)) { FilasCola(motor, r, oscuro = true) }
     }
 }

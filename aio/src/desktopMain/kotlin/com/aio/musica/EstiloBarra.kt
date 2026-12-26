@@ -3,7 +3,7 @@ package com.aio.musica
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
+import com.aio.entrada.horizontalConDedo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,7 +23,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import com.aio.entrada.verticalConDedo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -146,7 +146,7 @@ private fun BibliotecaB(motor: MotorMusica, estado: EstadoMusica, alAbrirAjustes
                 tm(12, color = p.apagado), Modifier.padding(end = 8.dp), lineas = 1,
             )
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
+        Column(Modifier.weight(1f).verticalConDedo(rememberScrollState()).padding(horizontal = 8.dp)) {
             visibles.forEach { t ->
                 val k = "lado:col:${t.ref.tipo}:${t.ref.id}"
                 val abiertaAhora = if (t.ref.tipo == TipoColeccion.Artista) artistaAbierto == t.ref.id else abierta?.tipo == t.ref.tipo && abierta.id == t.ref.id
@@ -238,7 +238,7 @@ private fun EstanteB(titulo: String, tarjetas: List<TarjetaMusica>, prefijo: Str
             }
         }
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = MargenB - 12.dp, vertical = 7.dp),
+            Modifier.fillMaxWidth().horizontalConDedo(rememberScrollState()).padding(horizontal = MargenB - 12.dp, vertical = 7.dp),
         ) { tarjetas.forEachIndexed { i, t -> TarjetaB(t, "$prefijo:$i:${t.ref.id}", estado) } }
     }
 }
@@ -250,7 +250,7 @@ private fun RecomendacionesB(motor: MotorMusica, estado: EstadoMusica, e: Estant
     Column(Modifier.fillMaxWidth().padding(top = 20.dp)) {
         TituloSeccion(e.titulo, Modifier.padding(horizontal = MargenB))
         if (e.detalle.isNotBlank()) Texto(e.detalle, tm(13, color = p.secundario), Modifier.padding(horizontal = MargenB).padding(top = 3.dp), lineas = 1)
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = MargenB - 12.dp, vertical = 7.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalConDedo(rememberScrollState()).padding(horizontal = MargenB - 12.dp, vertical = 7.dp)) {
             e.canciones.forEachIndexed { i, c -> TarjetaB(tarjetaDeCancion(c), claveRecomendada(e, i), estado, cancion = c) { motor.reproducir(e.canciones, i) } }
         }
     }

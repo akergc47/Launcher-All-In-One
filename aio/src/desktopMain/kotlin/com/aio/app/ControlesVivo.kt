@@ -177,6 +177,7 @@ internal fun androidx.compose.ui.Modifier.avisarSiUsaTecladoORaton(despachador: 
             awaitPointerEventScope {
                 while (true) {
                     val ev = awaitPointerEvent(PointerEventPass.Initial)
+                    com.aio.entrada.Toque.anotar(ev)
                     if (ev.type != PointerEventType.Press && ev.type != PointerEventType.Scroll) continue
                     if (com.aio.entrada.Toque.es(ev)) despachador.dedo() else despachador.raton()
                     if (ev.type == PointerEventType.Press) ev.changes.firstOrNull()?.let { teclado.alTocarPantalla(it.position) }

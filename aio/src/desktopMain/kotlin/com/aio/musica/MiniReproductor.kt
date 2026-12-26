@@ -23,7 +23,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import com.aio.entrada.verticalConDedo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -251,7 +251,7 @@ private fun ColaMini(motor: MotorMusica, r: VistaReproduccion, estado: EstadoMus
             Texto("A continuación", tm(13, FontWeight.Bold, Color.White), Modifier.weight(1f), sinCorte = true)
             Texto("${r.siguientes.size} ${if (r.siguientes.size == 1) "canción" else "canciones"}", tm(11, color = Color.White.copy(alpha = 0.5f)), sinCorte = true)
         }
-        Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
+        Column(Modifier.heightIn(max = 300.dp).verticalConDedo(rememberScrollState())) {
             if (r.siguientes.isEmpty()) Texto("No hay nada más en la cola.", tm(12, color = Color.White.copy(alpha = 0.5f)), Modifier.padding(8.dp))
             r.siguientes.forEachIndexed { k, s ->
                 val i = r.indice + 1 + k

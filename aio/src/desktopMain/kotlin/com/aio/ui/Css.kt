@@ -137,28 +137,6 @@ fun Modifier.pesoCss(peso: Float = 1f): Modifier = this.then(
  */
 fun Modifier.margenAutoCss(): Modifier = this.then(ModificadorDatosCss(null) { it.margenAuto = true })
 
-/**
- * width:100% con aspect-ratio [anchoSobreAlto] (p. ej. 3/4): el alto exacto suele tener decimales (157 × 4/3 =
- * 209.33). Se mide con el entero más cercano y se avisa del resto al contenedor (sobraAlto: coloca lo que sigue
- * con el alto exacto) y a la caja (deltaAlto: lo de adentro que va abajo, p. ej. bottom:8, queda en su lugar
- * exacto), como en el navegador. Solo en una [CajaCss] (o algo que publique sus [DatosCss]).
- */
-fun Modifier.proporcionCss(anchoSobreAlto: Float): Modifier = composed {
-    val ref = remember { arrayOfNulls<DatosCss>(1) }
-    val guardar = remember { { d: DatosCss -> ref[0] = d } }
-    this.layout { m, c ->
-        val d = ref[0]
-        val w = c.maxWidth
-        val wExacto = w + (d?.deltaAncho?.takeIf { !it.isNaN() } ?: 0f)
-        val hExacto = wExacto / anchoSobreAlto
-        val h = kotlin.math.round(hExacto).toInt()
-        d?.deltaAlto = hExacto - h
-        val p = m.measure(Constraints.fixed(w, h))
-        d?.sobraAlto = h - hExacto
-        layout(w, h) { p.place(0, 0) }
-    }.then(ModificadorDatosCss(null, guardar))
-}
-
 /** align-self. */
 fun Modifier.alinearCss(a: AlinearCss): Modifier = this.then(ModificadorDatosCss(null) { it.alinear = a })
 
@@ -719,16 +697,6 @@ fun anchoExacto(m: Measurable, p: Placeable): Float = p.anchoExacto(m.css)
 /** Alto exacto (con decimales) que un hijo CSS publicó. */
 fun altoExacto(m: Measurable, p: Placeable): Float = p.altoExacto(m.css)
 
-/** Para contenedores hechos a mano: coloca con decimales y pasa el residuo al hijo. */
-fun Placeable.PlacementScope.colocarCss(m: Measurable, p: Placeable, x: Float, y: Float) = colocar(p, m.css, x, y)
-
-/** max-width en % del ancho disponible (con decimales hacia abajo, como el navegador al acomodar). */
-fun Modifier.anchoMaximoPct(pct: Float): Modifier = this.layout { m, c ->
-    val tope = if (c.hasBoundedWidth) floor(c.maxWidth * pct).toInt() else Constraints.Infinity
-    val p = m.measure(c.copy(minWidth = minOf(c.minWidth, tope), maxWidth = tope))
-    layout(p.width, p.height) { p.place(0, 0) }
-}
-
 /** grid-column: span [n] en una [RejillaCss]. */
 fun Modifier.columnasCss(n: Int): Modifier = this.then(ModificadorDatosCss(null) { it.columnas = n })
 
@@ -819,83 +787,6 @@ fun RejillaCss(
         layout(if (c.hasBoundedWidth) c.maxWidth else 0, alto) {
             placeables.forEachIndexed { i, p ->
                 colocar(p!!, medibles[i].css, datos.residuoX + x(i), datos.residuoY + ys[fila[i]])
-            }
-        }
-    }
-}
-
-/**
- * Fila de tarjetas con flex-wrap y align-items:stretch: cada hijo tiene su flex-basis y flex-grow ([flexCss]); se
- * acomodan por líneas como en CSS y todas las de una línea toman el alto de la más alta. (Se componen dos veces: una
- * para saber el alto natural de cada tarjeta con su ancho final y otra, la que se ve, con el alto de su línea.)
- */
-@Composable
-fun FilaTarjetasCss(
-    modifier: Modifier = Modifier,
-    separacion: Dp = 0.dp,
-    separacionFilas: Dp = separacion,
-    contenido: @Composable () -> Unit,
-) {
-    val datos = remember { DatosCss() }
-    androidx.compose.ui.layout.SubcomposeLayout(modifier.datosCss(datos)) { c ->
-        val gap = separacion.toPx()
-        val gapF = separacionFilas.toPx()
-        val total = if (c.hasBoundedWidth) c.maxWidth.toFloat() + (datos.deltaAncho.takeIf { !it.isNaN() && c.minWidth == c.maxWidth } ?: 0f) else 0f
-        // la copia para medir no se anota para la revisión
-        val medir = subcompose("medir") {
-            androidx.compose.runtime.CompositionLocalProvider(LocalRegistroMedidas provides null, content = contenido)
-        }
-        val base = FloatArray(medir.size) { i -> medir[i].css?.base?.takeIf { !it.isNaN() }?.times(density) ?: medir[i].maxIntrinsicWidth(Constraints.Infinity).toFloat() }
-        val crecer = FloatArray(medir.size) { i -> medir[i].css?.crecer ?: 0f }
-        val lineas = mutableListOf<List<Int>>()
-        var actual = mutableListOf<Int>()
-        var pos = 0f
-        for (i in medir.indices) {
-            if (actual.isNotEmpty() && pos + base[i] > total + 0.01f) { lineas += actual; actual = mutableListOf(); pos = 0f }
-            actual += i
-            pos += base[i] + gap
-        }
-        if (actual.isNotEmpty()) lineas += actual
-        val x = FloatArray(medir.size)
-        val w = FloatArray(medir.size)
-        val alto = IntArray(lineas.size)
-        for ((k, linea) in lineas.withIndex()) {
-            val usado = linea.sumOf { base[it].toDouble() }.toFloat() + gap * (linea.size - 1)
-            val libre = max(0f, total - usado)
-            val suma = linea.sumOf { crecer[it].toDouble() }.toFloat()
-            var cx = 0f
-            for (i in linea) {
-                w[i] = base[i] + if (suma > 0f) libre * crecer[i] / suma else 0f
-                x[i] = cx
-                cx += w[i] + gap
-            }
-        }
-        fun ancho(i: Int) = max(0, px(x[i] + w[i]) - px(x[i]))
-        for ((k, linea) in lineas.withIndex()) {
-            alto[k] = linea.maxOf { i ->
-                medir[i].css?.let { it.deltaAncho = w[i] - ancho(i); it.deltaAlto = Float.NaN }
-                medir[i].measure(Constraints(ancho(i), ancho(i), 0, Constraints.Infinity)).height
-            }
-        }
-        val finales = subcompose("final", contenido)
-        val placeables = arrayOfNulls<Placeable>(finales.size)
-        val ys = FloatArray(lineas.size)
-        var y = 0f
-        for ((k, linea) in lineas.withIndex()) {
-            for (i in linea) {
-                if (i >= finales.size) continue
-                finales[i].css?.let { it.deltaAncho = w[i] - ancho(i); it.deltaAlto = Float.NaN }
-                placeables[i] = finales[i].measure(Constraints(ancho(i), ancho(i), alto[k], alto[k]))
-            }
-            ys[k] = y
-            y += alto[k] + if (k < lineas.lastIndex) gapF else 0f
-        }
-        val (h, sobraH) = enteroYSobra(y, c.minHeight, c.maxHeight, false)
-        datos.sobraAlto = sobraH
-        layout(if (c.hasBoundedWidth) c.maxWidth else total.toInt(), h) {
-            for ((k, linea) in lineas.withIndex()) for (i in linea) {
-                val p = placeables.getOrNull(i) ?: continue
-                colocar(p, finales[i].css, datos.residuoX + x[i], datos.residuoY + ys[k])
             }
         }
     }

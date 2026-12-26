@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
+import com.aio.entrada.verticalConDedo
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -104,7 +104,7 @@ fun LosslessJuego(
     androidx.compose.foundation.layout.Column(modifier.fillMaxSize().background(AioColores.Fondo)) { BoxWithConstraints(Modifier.weight(1f)) {
         val alto = maxHeight
         ColumnaCss(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).altoAlMenos(alto).padding(vertical = 24.dp, horizontal = 32.dp),
+            Modifier.fillMaxWidth().verticalConDedo(rememberScrollState()).altoAlMenos(alto).padding(vertical = 24.dp, horizontal = 32.dp),
             separacion = 16.dp,
         ) {
             FilaCss(Modifier.fillMaxWidth(), justificar = Justificar.Entre) {

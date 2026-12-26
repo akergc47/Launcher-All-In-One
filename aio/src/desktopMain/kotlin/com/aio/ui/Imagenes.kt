@@ -276,6 +276,8 @@ fun ImagenPortadaEscalada(
     ubicacion: String, ancho: androidx.compose.ui.unit.Dp, alto: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier,
     /** false: todavía no se lee (está lejos de la vista); si ya estaba leyéndose, se cancela. */
     cargar: Boolean = true,
+    /** Se va a dibujar más chica que [ancho] × [alto] (las portadas de los lados del carrusel): con el filtro que promedia. */
+    seEncoge: Boolean = false,
 ) {
     val densidad = androidx.compose.ui.platform.LocalDensity.current
     val w = with(densidad) { ancho.roundToPx() }
@@ -290,7 +292,8 @@ fun ImagenPortadaEscalada(
     }
     imagen?.let {
         // la que es más chica que su lugar se agranda con el filtro bueno
-        val calidad = if (it.width < w || it.height < h) FilterQuality.High else FilterQuality.Medium
+        // y la que ya viene a la medida se copia tal cual: el filtro que promedia hace además media docena de copias de cada imagen
+        val calidad = if (it.width < w || it.height < h) FilterQuality.High else if (seEncoge) FilterQuality.Medium else FilterQuality.Low
         Image(it, contentDescription = null, modifier = modifier, contentScale = ContentScale.FillBounds, filterQuality = calidad)
     }
 }

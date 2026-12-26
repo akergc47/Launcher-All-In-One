@@ -79,7 +79,7 @@ class ConfiguracionTest {
         val conFilas = vistas.map { it.pagina }.toSet()
         assertTrue(PaginaAjustes.entries.all { it in conFilas }, "faltan: ${PaginaAjustes.entries - conFilas}")
         // el índice sigue al enfoque
-        assertEquals(GrupoAjustes.SistemaDatos, nav.grupo)
+        assertEquals(GrupoAjustes.Ayuda, nav.grupo)
         boton(Boton.B)
         assertEquals(Encima.Nada, estado.encima, "B sale de Configuración")
     }
@@ -89,7 +89,7 @@ class ConfiguracionTest {
         boton(Boton.RB)
         assertEquals(GrupoAjustes.PantallaSonido, nav.grupo, "en la última da la vuelta")
         boton(Boton.LB)
-        assertEquals(GrupoAjustes.SistemaDatos, nav.grupo)
+        assertEquals(GrupoAjustes.Ayuda, nav.grupo)
         nav.abrir(PaginaAjustes.Teclado, ajuste = "tecladoPosicion"); pintar()
         boton(Boton.LT)
         assertEquals(ClaveAjuste(PaginaAjustes.Teclado, "tecladoSolo"), nav.claveEnfocada, "LT: primero al principio del apartado")

@@ -58,7 +58,9 @@ internal fun Modifier.anilloFoco(si: Boolean, radio: Dp, separacion: Dp = 4.tv, 
 }
 
 /** El degradado de un juego sin imagen (120 % × 90 % en la esquina de arriba). */
-internal fun Modifier.arteDeColor(c: Color): Modifier = drawBehind {
+internal fun Modifier.arteDeColor(c: Color): Modifier = drawBehind { arteDeColor(c) }
+
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.arteDeColor(c: Color) {
     val claro = androidx.compose.ui.graphics.lerp(c, Color.White, 0.18f)
     val oscuro = androidx.compose.ui.graphics.lerp(c, Color(0xFF07080C), 0.72f)
     drawRect(oscuro)

@@ -46,17 +46,15 @@ class AvisoEstrenoTest {
             d.enviar(EventoEntrada(it, TipoEvento.Pulsar, Aparato.Control)); d.enviar(EventoEntrada(it, TipoEvento.Soltar, Aparato.Control)); cuadros(2)
         }
 
-        /** Cuántos puntos naranja hay alrededor de las imágenes de los avisos (y en su «Hoy»). */
-        fun naranja(): Int {
+        /** Los puntos encendidos del margen naranja: dónde están (sin contar las letras de adentro). [desde] y [alto]: la tarjeta. */
+        fun encendidos(desde: Int = 545, alto: Int = 174): List<Pair<Int, Int>> {
             cuadros(1)
-            val px = e.render(t).toComposeImageBitmap().toPixelMap(startX = 10, startY = 560, width = 480, height = 200)
-            var n = 0
-            for (y in 0 until px.height) for (x in 0 until px.width) { val c = px[x, y]; if (c.red > 0.85f && c.green in 0.5f..0.78f && c.blue < 0.35f) n++ }
-            return n
+            val px = e.render(t).toComposeImageBitmap().toPixelMap(startX = 46, startY = desde, width = 612, height = alto)
+            return buildList {
+                for (y in 0 until px.height) for (x in 0 until px.width) if (x < 8 || x > px.width - 9 || y < 7 || y > px.height - 8) { val c = px[x, y]; if (c.red > 0.8f && c.green in 0.45f..0.95f && c.blue < 0.8f && c.red - c.blue > 0.15f) add(x to y) }
+            }
         }
-
-        /** La altura del centro de los botones (y de las imágenes de los avisos). */
-        fun centroImagenes() = 660f
+        fun naranja() = encendidos().size
     }
 
     private fun probar(calendario: CalendarioCine, estado: EstadoAio = EstadoAio(persistir = false), alto: Int = 810, cuerpo: Prueba.() -> Unit) = enHiloUi {
@@ -84,7 +82,7 @@ class AvisoEstrenoTest {
         assertEquals(ZonaCarrusel.Juegos, estado.carrusel.zona, "B regresa a los juegos")
         assertFalse(estado.menuPrincipal)
         boton(Boton.Abajo, Boton.Izquierda, Boton.Izquierda, Boton.Arriba)
-        assertEquals(ZonaCarrusel.Juegos, estado.carrusel.zona, "y arriba también")
+        assertEquals(ZonaCarrusel.Juegos, estado.carrusel.zona, "y arriba de la primera también")
         boton(Boton.Abajo, Boton.Izquierda, Boton.Izquierda, Boton.A)
         assertEquals(Seccion.Cine, estado.seccion)
         val f = cine.arriba as? PantallaCine.Ficha
@@ -102,17 +100,21 @@ class AvisoEstrenoTest {
         probar(variasSeries(4)) {
             boton(Boton.Abajo, Boton.Izquierda, Boton.Izquierda)
             assertEquals(1, estado.carrusel.aviso, "se llega a la más cercana a los botones")
-            boton(Boton.Izquierda); assertEquals(0, estado.carrusel.aviso)
-            boton(Boton.Arriba); assertEquals(VerMasAvisos, estado.carrusel.aviso)
-            boton(Boton.Abajo); assertEquals(0, estado.carrusel.aviso)
-            boton(Boton.Arriba, Boton.A)
+            boton(Boton.Arriba); assertEquals(0, estado.carrusel.aviso)
+            boton(Boton.Abajo); assertEquals(1, estado.carrusel.aviso)
+            boton(Boton.Abajo); assertEquals(VerMasAvisos, estado.carrusel.aviso)
+            boton(Boton.Arriba); assertEquals(1, estado.carrusel.aviso)
+            boton(Boton.Abajo, Boton.A)
             assertEquals(Seccion.Cine to PestanaCine.Calendario, estado.seccion to cine.pestana)
             assertNull(cine.arriba, "el Calendario, sin ninguna ficha encima")
         }
-        // con dos caben todas: sin «Ver más», ↑ regresa a los juegos
+        // con dos caben todas: sin «Ver más», ↑ sale por la primera
         probar(variasSeries(2)) {
-            boton(Boton.Abajo, Boton.Izquierda, Boton.Izquierda, Boton.Arriba)
+            boton(Boton.Abajo, Boton.Izquierda, Boton.Izquierda, Boton.Arriba, Boton.Arriba)
             assertEquals(ZonaCarrusel.Juegos, estado.carrusel.zona)
+            // ↓ en la última baja a la Biblioteca, como en los botones
+            boton(Boton.Abajo, Boton.Izquierda, Boton.Izquierda, Boton.Abajo)
+            assertEquals(Seccion.Juegos, estado.seccion)
         }
     }
 
@@ -124,7 +126,7 @@ class AvisoEstrenoTest {
             e.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Release, p); cuadros(3)
         }
         // la segunda tarjeta
-        clic(24f + 216f + 12f + 40f, centroImagenes())
+        clic(200f, 580f)
         assertEquals("tt2", (cine.arriba as? PantallaCine.Ficha)?.id)
         assertEquals(Seccion.Cine, estado.seccion)
     }
@@ -137,29 +139,58 @@ class AvisoEstrenoTest {
         }
     }
 
-    @Test fun elDiaDelEstrenoLaLineaNaranjaDaLaVueltaSoloLaPrimeraVez() {
-        val estado = EstadoAio(persistir = false)
-        val c = conEpisodio("2026-12-21", "2026-12-21T18:00:00Z")
-        probar(c, estado) {
-            assertEquals(LocalDate.parse("2026-12-21"), estado.generales.estrenoAnimado, "el día se guarda en cuanto empieza")
-            val puntos = (0 until 26).map { cuadros(9); naranja() }
-            val completo = puntos.last()
-            assertTrue(completo > 700, "termina con el borde completo: $puntos")
-            val mitad = puntos[7]
-            assertTrue(mitad in 100..(completo * 2 / 3), "a la mitad solo se ve la línea que avanza: $puntos")
+    @Test fun elMargenNaranjaSeVeAlEntrarYSuHazDaLaVueltaSinDetenerse() {
+        val c = conEpisodio("2026-12-22", "2026-12-21T18:00:00Z")
+        probar(c) {
+            cuadros(40)
+            // sin tocar nada: el haz pasa por los cuatro lados
+            val vuelta = (0 until 24).map { cuadros(6); encendidos() }
+            assertTrue(vuelta.all { it.size > 250 }, "siempre se ve: ${vuelta.map { it.size }}")
+            // hacia dónde está lo más encendido en cada momento
+            val centros = vuelta.map { p -> p.map { it.first }.average() to p.map { it.second }.average() }
+            assertTrue(centros.minOf { it.first } < 230 && centros.maxOf { it.first } > 380, "va de un lado al otro: $centros")
+            assertTrue(centros.minOf { it.second } < 70 && centros.maxOf { it.second } > 100, "y de arriba abajo: $centros")
+            // otro momento, otro lugar: no se queda quieto ni da saltos de medio marco
+            assertTrue(centros.zipWithNext().all { (x, y) -> x != y })
         }
-        // otra vez el mismo día: el borde completo desde el principio
-        probar(c, estado) { cuadros(25); assertTrue(naranja() > 700, "sin animación") }
-        // la víspera no hay borde
-        probar(conEpisodio("2026-12-22", "2026-12-21T18:00:00Z")) { assertNull(this.estado.generales.estrenoAnimado); assertTrue(naranja() < 400) }
     }
 
-    @Test fun elDiaDeLaAnimacionSeGuardaYUnArchivoViejoNoEstorba() {
-        val g = com.aio.app.AjustesGenerales().apply { estrenoAnimado = LocalDate.parse("2026-12-21") }
-        val p = Properties().also(g::escribir)
-        assertEquals(LocalDate.parse("2026-12-21"), com.aio.app.AjustesGenerales().apply { leer(p) }.estrenoAnimado)
-        assertNull(com.aio.app.AjustesGenerales().apply { leer(Properties()) }.estrenoAnimado)
-        assertNull(com.aio.app.AjustesGenerales().apply { leer(Properties().apply { setProperty("cine.estrenoAnimado", "ayer") }) }.estrenoAnimado)
+    @Test fun conLasAnimacionesReducidasElMargenSeQuedaQuieto() = enHiloUi {
+        val l = com.aio.cine.calendario.avisosDeEstreno(conEpisodio("2026-12-22", "2026-12-21T18:00:00Z").datos.estrenos, java.time.Instant.parse("2026-12-21T18:00:00Z"))
+        val e = ImageComposeScene(700, 260, Density(1f)) {
+            androidx.compose.runtime.CompositionLocalProvider(com.aio.ui.LocalAnimacionesVivas provides false) { com.aio.ui.ConEstiloBase { AvisosEstreno(AvisoInicio(l), 0) } }
+        }
+        try {
+            var t = 0L
+            repeat(60) { t += 16_666_667L; e.render(t) }
+            fun foto() = e.render(t).encodeToData(EncodedImageFormat.PNG)!!.bytes
+            val antes = foto(); t += 700_000_000L
+            assertTrue(antes.contentEquals(foto()), "nada se mueve")
+            assertFalse(e.hasInvalidations(), "ni pide cuadros")
+        } finally { e.close() }
+    }
+
+    @Test fun lasTarjetasMidenLoDelDisenoYNoTapanLosBotones() = enHiloUi {
+        // 810 × 230 de una pantalla de 1920, en cualquier tamaño de ventana
+        for ((ancho, alto) in listOf(1920 to 1080, 2560 to 1600, 1280 to 720)) {
+            val registro = com.aio.ui.RegistroMedidas()
+            val e = ImageComposeScene(ancho, alto, Density(1f)) {
+                androidx.compose.runtime.CompositionLocalProvider(com.aio.ui.LocalRegistroMedidas provides registro) {
+                    AppAio(cine = MotorCineMuestra(), abrirEnlace = {}, estado = EstadoAio(persistir = false), calendario = variasSeries(3))
+                }
+            }
+            try {
+                var t = 0L; repeat(40) { t += 16_666_667L; e.render(t) }
+                val f = ancho / 1920f
+                val avisos = registro.todas().filter { it.valor == "aviso" }
+                assertEquals(2, avisos.size, "dos a lo más")
+                for (a in avisos) { assertEquals(810f * f, a.ancho, 3f); assertEquals(230f * f, a.alto, 3f) }
+                val orilla = avisos.maxOf { it.x + it.ancho }
+                val jugar = registro.todas().first { it.valor == "Jugar" }
+                assertTrue(jugar.x > orilla, "$ancho: los botones quedan a la derecha ($orilla, ${jugar.x})")
+                assertTrue(registro.todas().any { it.valor == "Ver más · calendario" })
+            } finally { e.close() }
+        }
     }
 
     @Test fun conElAvisoApagadoEnConfiguracionElInicioNoLoMuestra() {
@@ -195,7 +226,7 @@ class AvisoEstrenoTest {
             }
             sacar("Hoy", "2026-12-21T18:00:00Z") { cuadros(260) }
             sacar("HoyVuelta", "2026-12-21T18:00:00Z") { cuadros(52) }
-            sacar("Enfocado", "2026-12-23T18:00:00Z") { boton(Boton.Abajo, Boton.Izquierda, Boton.Izquierda); cuadros(20) }
+            sacar("Enfocado", "2026-12-23T18:00:00Z") { boton(Boton.Abajo, Boton.Izquierda, Boton.Izquierda); cuadros(60) }
             sacar("DosDias", "2026-12-22T18:00:00Z") { cuadros(20) }
         }
     }

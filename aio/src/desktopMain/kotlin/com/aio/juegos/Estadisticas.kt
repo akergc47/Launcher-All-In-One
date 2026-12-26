@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import com.aio.entrada.verticalConDedo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -116,7 +116,7 @@ private val ColoresEspacio = listOf(Color(0xFF7C5CFF), Color(0xFF2F7BFF), Color(
 @Composable
 fun EstadisticasJuegos(d: DatosEstadisticas, estado: EstadoEstadisticas, modifier: Modifier = Modifier, tiendas: List<String> = emptyList()) {
     ColumnaCss(
-        modifier.clipToBounds().verticalScroll(rememberScrollState()).padding(start = 32.dp, end = 32.dp, top = 6.dp, bottom = 24.dp),
+        modifier.clipToBounds().verticalConDedo(rememberScrollState()).padding(start = 32.dp, end = 32.dp, top = 6.dp, bottom = 24.dp),
         separacion = 14.dp,
     ) {
         FilaCss(separacion = 8.dp, envolver = true) {

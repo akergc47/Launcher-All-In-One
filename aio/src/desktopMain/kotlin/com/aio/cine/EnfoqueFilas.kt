@@ -72,6 +72,15 @@ class EnfoqueFilas {
         porRaton = raton
     }
 
+    /**
+     * El dedo dejó la fila [clave] en el elemento [i]: si era la enfocada, el enfoque va con ella; si no, solo se recuerda. La página
+     * no se mueve: el dedo ya la dejó donde quería.
+     */
+    fun llevar(clave: String, i: Int) { if (fila == clave) enfocar(clave, i, raton = true) else recordar(clave, i) }
+
+    /** La página se movió con el dedo: se queda ahí hasta que el control o el teclado muevan el enfoque. */
+    fun soltarVista() { porRaton = true }
+
     /** Pone en qué elemento queda una fila sin llevar el enfoque a ella. */
     fun recordar(clave: String, i: Int) { indices[clave] = i }
 

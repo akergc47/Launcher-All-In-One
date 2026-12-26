@@ -1,5 +1,6 @@
 package com.aio.cine
 
+import com.aio.entrada.arrastrable
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,12 +29,13 @@ internal class SeccionPagina(val clave: String, val arriba: Dp, val contenido: @
  * desplazamiento se lee al colocar: bajar no vuelve a componer nada. [alBajar] dice si ya no está al principio.
  */
 @Composable
-internal fun PaginaSecciones(secciones: List<SeccionPagina>, destino: String?, margen: Dp, abajo: Dp = 96.tv, alBajar: (Boolean) -> Unit = {}, seguir: Boolean = true) {
+internal fun PaginaSecciones(secciones: List<SeccionPagina>, destino: String?, margen: Dp, abajo: Dp = 96.tv, alBajar: (Boolean) -> Unit = {}, seguir: Boolean = true, /** Se empezó a mover con el dedo. */ alArrastrar: () -> Unit = {}) {
     val densidad = LocalDensity.current.density
     val topes = remember { mutableStateMapOf<String, Float>() }
     var largo by remember { mutableFloatStateOf(0f) }
     var vista by remember { mutableFloatStateOf(0f) }
     val corrida = remember { Animatable(0f) }
+    val bajar by androidx.compose.runtime.rememberUpdatedState(alBajar)
     val tope = destino?.let { topes[it] }
     val meta = if (destino == null) 0f else tope?.let { (it - margen.value).coerceIn(0f, (largo + abajo.value - vista).coerceAtLeast(0f)) }
     LaunchedEffect(meta, seguir) {
@@ -41,9 +43,10 @@ internal fun PaginaSecciones(secciones: List<SeccionPagina>, destino: String?, m
         alBajar(meta > 30f)
         corrida.animateTo(meta, MovimientoCine.resorte(0.30f, 1f))
     }
+    val libre = rememberDesplazamiento(corrida, { (largo + abajo.value - vista).coerceAtLeast(0f) }, alArrastrar) { bajar(it > 30f) }
     Layout(
         content = { secciones.forEach { s -> key(s.clave) { Box { s.contenido() } } } },
-        modifier = Modifier.fillMaxSize().clipToBounds(),
+        modifier = Modifier.fillMaxSize().clipToBounds().arrastrable(libre),
     ) { medibles, r ->
         val colocadas = medibles.map { it.measure(Constraints(minWidth = r.maxWidth, maxWidth = r.maxWidth)) }
         var y = 0f

@@ -1,5 +1,10 @@
 package com.aio.juegos
 
+import com.aio.ui.fondoHorneado
+import com.aio.ui.velo
+import com.aio.entrada.arrastrable
+import com.aio.entrada.Arrastre
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -37,7 +42,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
@@ -202,13 +206,14 @@ internal fun PantallaDescubrir(
         pedir((n..n + 2).mapNotNull(filas::getOrNull).flatMap { f -> f.juegos.drop((foco.indice(f.clave) - 1).coerceAtLeast(0)).take(10) }.map { it.id }.distinct())
     }
 
+    val vertical = remember { Arrastre(Orientation.Vertical) }
     Column(Modifier.fillMaxSize().background(FondoDescubrir)) {
         // la misma barra de Biblioteca, Descargas y Estadísticas
         BarraPestanasJuegos(
             PestanaJuegos.Descubrir, alElegir = { if (it != PestanaJuegos.Descubrir) acciones.alIrAPestana(it) }, conAgregar = conAgregar,
             enfocada = if (foco.fila == FilaPestanasJuegos) foco.indice(FilaPestanasJuegos) else -1,
         )
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds().ruedaCine { if (activa && foco.mover(it)) SonidosNavegacion.mover() }) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds().ruedaCine { if (activa && foco.mover(it)) SonidosNavegacion.mover() }.arrastrable(vertical)) {
             val n = filas.indexOfFirst { it.clave == foco.fila }
             // 0: arriba, con el destacado; al bajar de la primera fila, la enfocada queda debajo de las categorías
             val destino = when {
@@ -217,7 +222,10 @@ internal fun PantallaDescubrir(
                 else -> (MedidasDescubrir.PrimeraFila + MedidasDescubrir.Fila * n - MedidasDescubrir.FilaArriba).value
             }
             val corrida = remember { Animatable(destino) }
-            LaunchedEffect(destino) { if (corrida.targetValue != destino) corrida.animateTo(destino, MovimientoCine.Vertical) }
+            LaunchedEffect(destino, foco.porRaton) { if (!foco.porRaton && corrida.targetValue != destino) corrida.animateTo(destino, MovimientoCine.Vertical) }
+            // con el dedo se recorre libre; el enfoque se queda donde estaba hasta que se use el control
+            val libre = com.aio.cine.rememberDesplazamiento(corrida, { (MedidasDescubrir.PrimeraFila + MedidasDescubrir.Fila * filas.size + 150.tv - maxHeight).value.coerceAtLeast(0f) }, foco::soltarVista)
+            SideEffect { vertical.alTocar = libre.alTocar; vertical.alEmpezar = libre.alEmpezar; vertical.alMover = libre.alMover; vertical.alSoltar = libre.alSoltar }
             val d = LocalDensity.current.density
             androidx.compose.runtime.CompositionLocalProvider(LocalAnchoCine provides maxWidth) {
                 Box(Modifier.fillMaxWidth().height(MedidasDescubrir.PrimeraFila - 10.tv).graphicsLayer { translationY = -corrida.value * d; alpha = (1f - corrida.value / 420f).coerceIn(0f, 1f) }) {
@@ -299,17 +307,15 @@ private fun Destacado(d: DestacadoDescubrir?, foco: EnfoqueFilas, trailers: Trai
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxWidth().height(MedidasDescubrir.Destacado).clipToBounds()) {
                 if (x != null) {
-                    Box(Modifier.fillMaxSize().arteDeColor(x.degradado.first().second))
+                    Box(Modifier.fillMaxSize().fondoHorneado(x.degradado.first().second) { arteDeColor(x.degradado.first().second) })
                     x.fondo?.let { ImagenPortadaEscalada(it, LocalAnchoCine.current, MedidasDescubrir.Destacado, Modifier.fillMaxSize()) }
                     if (conTrailer && x.id != null) CuadroTrailerJuego(trailers, x.id)
                 }
                 Box(
-                    Modifier.fillMaxSize().drawBehind {
-                        val f = FondoDescubrir
-                        drawRect(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.55f)))
-                        drawRect(Brush.horizontalGradient(0.08f to f.copy(alpha = 0.92f), 0.65f to f.copy(alpha = 0.2f), 1f to f.copy(alpha = 0.2f)))
-                        drawRect(Brush.verticalGradient(0.55f to f.copy(alpha = 0f), 1f to f))
-                    },
+                    Modifier.fillMaxSize()
+                        .velo(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.55f), vertical = true)
+                        .velo(0.08f to FondoDescubrir.copy(alpha = 0.92f), 0.65f to FondoDescubrir.copy(alpha = 0.2f), 1f to FondoDescubrir.copy(alpha = 0.2f))
+                        .velo(0.55f to FondoDescubrir.copy(alpha = 0f), 1f to FondoDescubrir, vertical = true),
                 )
             }
             if (x != null) Column(Modifier.padding(start = 64.tv, top = MedidasDescubrir.TextoDestacado)) {
@@ -358,6 +364,7 @@ private fun FilasDePortadas(
                         abierta = if (abierta?.fila == f.clave) abierta.indice else -1, anchoAbierta = m.Abierta,
                         alTocar = { i -> if (foco.esta(f.clave, i)) elegir(f.clave, i) else { foco.enfocar(f.clave, i); SonidosNavegacion.mover() } },
                         alPasar = { d -> val j = foco.indice(f.clave) + d; if (j in f.juegos.indices) { foco.enfocar(f.clave, j); SonidosNavegacion.mover() } },
+                        alArrastrar = { k -> foco.llevar(f.clave, k) },
                         clave = { i -> f.juegos[i].id },
                     ) { i, progreso -> PortadaDescubrir(f.juegos[i], enfocada && i == foco.indice(f.clave), progreso, trailers, espera, alPantallaCompleta) }
                 }
@@ -399,7 +406,7 @@ internal fun PortadaDescubrir(t: TarjetaDescubrir, enfocada: Boolean, progreso: 
                     Box(Modifier.fillMaxSize().arteDeColor(t.color))
                     t.fondo?.let { ImagenPortadaEscalada(it, m.Abierta, m.Alto, Modifier.fillMaxSize()) }
                     CuadroTrailerJuego(trailers, t.id)
-                    Box(Modifier.fillMaxSize().drawBehind { drawRect(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.72f))) })
+                    Box(Modifier.fillMaxSize().velo(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.72f), vertical = true))
                     Texto(t.nombre, titulo(28.tvsp).copy(lineHeight = 30.tvsp), Modifier.align(Alignment.BottomStart).padding(start = 22.tv, end = 22.tv, bottom = 20.tv), lineas = 2)
                     if (trailers?.clave == t.id) {
                         // debajo del botón: «Inglés · subtítulos en español» no cabe a su lado

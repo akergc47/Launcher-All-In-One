@@ -41,7 +41,7 @@ import com.aio.entrada.accion
 import com.aio.shell.GlifoBoton
 import com.aio.shell.Pista
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import com.aio.entrada.verticalConDedo
 import com.aio.ui.AioColores
 import com.aio.ui.AioIcono
 import com.aio.ui.AioIconos
@@ -176,7 +176,7 @@ private fun ColumnaProgramas(d: DatosAgregar, estado: EstadoAgregar, acciones: A
         }
         Texto(resumenProgramas(d), texto(12.sp, color = AioColores.Apagado))
         Box(Modifier.pesoCss(1f).fillMaxWidth()) {
-            androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(5.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+            androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().verticalConDedo(rememberScrollState()).padding(5.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
                 d.programas.forEachIndexed { i, p -> FilaPrograma(p, i, i == estado.actual, acciones, acento) }
             }
         }

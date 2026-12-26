@@ -55,10 +55,10 @@ val PistasInicio = listOf(
 )
 /** En la serie por estrenarse (abajo a la izquierda, junto a los botones) y en su «Ver más». */
 val PistasInicioAviso = listOf(
-    Pista("A", "Ver la serie en Cine"), Pista("→", "Jugar y más"), Pista("↑", "Volver a los juegos"), Pista("↓", "Biblioteca"), Pista("Y", "Filtros"),
+    Pista("A", "Ver la serie en Cine"), Pista("↑ ↓", "Próximos estrenos"), Pista("→", "Jugar y más"), Pista("Y", "Filtros"),
 )
 val PistasInicioVerMas = listOf(
-    Pista("A", "Abrir el calendario"), Pista("↓", "Las series"), Pista("↑", "Volver a los juegos"), Pista("Y", "Filtros"),
+    Pista("A", "Abrir el calendario"), Pista("↑", "Las series"), Pista("→", "Jugar y más"), Pista("Y", "Filtros"),
 )
 val PistasInicioAcciones = listOf(
     Pista("A", "Elegir"), Pista("↑", "Volver a los juegos"), Pista("↓", "Biblioteca"), Pista("Y", "Filtros"),

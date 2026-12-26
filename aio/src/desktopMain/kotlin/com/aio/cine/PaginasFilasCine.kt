@@ -112,6 +112,7 @@ internal fun PaginaFilas(
                             anchos, i, MedidasCine.AltoPoster, margen = MargenFilas, aire = 28.tv,
                             alTocar = { k -> if (foco.esta(f.clave, k)) { SonidosNavegacion.elegir(); elegir(f.clave, k) } else { foco.enfocar(f.clave, k); SonidosNavegacion.mover() } },
                             alPasar = { d -> foco.enfocar(f.clave, (i + d).coerceIn(0, f.titulos.lastIndex)); SonidosNavegacion.mover() },
+                            alArrastrar = { k -> foco.llevar(f.clave, k) },
                             clave = { f.titulos[it].clave },
                         ) { k, _ -> TarjetaTitulo(f.titulos[k].copy(apaisado = false), enfocada && k == i, escala = 1.05f, insignia = insignia(f.titulos[k])) }
                     }
@@ -120,7 +121,7 @@ internal fun PaginaFilas(
             }
         }
         val segunda = foco.fila != null && foco.fila != filas.firstOrNull()?.clave
-        PaginaSecciones(secciones, if (segunda) foco.fila else null, margen = 90.tv, abajo = 130.tv, alBajar = { abajo = it }, seguir = !foco.porRaton)
+        PaginaSecciones(secciones, if (segunda) foco.fila else null, margen = 90.tv, abajo = 130.tv, alBajar = { abajo = it }, seguir = !foco.porRaton, alArrastrar = foco::soltarVista)
         if (filas.isEmpty()) {
             if (v.carga == EstadoCarga.Cargando) Cargando(Modifier.align(Alignment.Center), 60.tv)
             else AvisoVacio(v.mensaje ?: "No hay películas ni series que mostrar.")

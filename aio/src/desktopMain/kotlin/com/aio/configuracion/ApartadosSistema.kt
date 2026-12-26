@@ -234,7 +234,7 @@ class AccionesRespaldo(
 class DatosConfig(
     /** Lo que tienes ahora («3 fuentes»); las partes que no están no tienen nada que llevar. */
     val hay: Map<ParteConfig, String> = emptyMap(),
-    val exportar: Set<ParteConfig> = ParteConfig.entries.filterNot { it.delicada }.toSet(),
+    val exportar: Set<ParteConfig> = ParteConfig.entries.filter { it.deFabrica }.toSet(),
     val conContrasena: Boolean = false,
     val contrasena: String = "",
     val repetida: String = "",
@@ -341,6 +341,21 @@ fun apartadoRespaldo(d: DatosRespaldo, a: AccionesRespaldo = AccionesRespaldo())
             ) { if (d.importacionPendiente) a.alCancelarImportacion() else a.alImportar() },
             d.aviso?.let { FilaDato("respaldoAviso", "Último respaldo", it) },
             nota = "El respaldo lleva tus claves de servicios: guárdalo como una contraseña. No lleva tus videos de inicio, las portadas bajadas, la música descargada ni lo de Cine (para eso, exporta la configuración).",
+        ),
+    ),
+)
+
+/** Ayuda: volver a ver las guías de primera vez y qué cambió en cada versión. [pedida]: ya se pidió y saldrá al entrar a la pantalla. */
+fun apartadoAyuda(pedida: Boolean, version: String, alVerGuia: () -> Unit, alVerNovedades: () -> Unit): ContenidoPagina = ContenidoPagina(
+    listOf(
+        grupo(
+            "Ayuda",
+            boton(
+                "verGuia", "Ver guía de nuevo",
+                if (pedida) "Listo: la guía sale la próxima vez que entres a una película o serie en Cine." else "Los pasos que señalan los botones de Cine la primera vez que entras a una película o serie.",
+                if (pedida) "Lista" else "Ver de nuevo", !pedida, hacer = alVerGuia,
+            ),
+            boton("verNovedades", "Novedades", "Qué se agregó, se mejoró o se corrigió en cada actualización. $version", "Ver", hacer = alVerNovedades),
         ),
     ),
 )

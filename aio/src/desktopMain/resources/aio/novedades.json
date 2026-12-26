@@ -1,0 +1,61 @@
+{
+  "versiones": [
+    {
+      "version": "1.4",
+      "fecha": "2026-12-25",
+      "entradas": [
+        { "tipo": "NUEVO", "texto": "Novedades: aquí ves qué cambió en cada actualización, y AIO te avisa la primera vez que la abres." },
+        { "tipo": "NUEVO", "texto": "Guía de primera vez en Cine: te enseña los botones «4K Latino», «1080p Latino» y Reproducir." },
+        { "tipo": "MEJORADO", "texto": "Inicio: la serie que se estrena se ve mucho más grande, con un margen naranja que recorre la tarjeta." },
+        { "tipo": "MEJORADO", "texto": "Todas las listas se arrastran con el dedo con inercia: juegos, películas, episodios, música y ajustes." },
+        { "tipo": "CORREGIDO", "texto": "Los episodios y el carrusel de juegos ya no dan saltos al arrastrarlos con el dedo." },
+        { "tipo": "CORREGIDO", "texto": "Al soltar el dedo ya no se abre ni se enfoca lo que quedó debajo." },
+        { "tipo": "NUEVO", "texto": "Configuración › Ayuda: vuelve a ver la guía cuando quieras." },
+        { "tipo": "MEJORADO", "texto": "AIO trabaja menos cuando está detrás de otra ventana o de un juego: sus animaciones se detienen." }
+      ]
+    },
+    {
+      "version": "1.3",
+      "fecha": "2026-12-23",
+      "entradas": [
+        { "tipo": "NUEVO", "texto": "Botones «4K Latino» y «1080p Latino» para reproducir al instante, con las calidades y el idioma que elijas." },
+        { "tipo": "NUEVO", "texto": "Enviar a pantalla: Apple TV (con VLC) y dispositivos DLNA." },
+        { "tipo": "NUEVO", "texto": "Exportar e importar tu configuración en un solo archivo, con contraseña si quieres." },
+        { "tipo": "MEJORADO", "texto": "La app abre más rápido y las portadas cargan antes." },
+        { "tipo": "CORREGIDO", "texto": "Los juegos que no están en ninguna tienda ya encuentran su portada." },
+        { "tipo": "NUEVO", "texto": "Reproducir siempre con subtítulos en tu idioma favorito." },
+        { "tipo": "NUEVO", "texto": "Almacenamiento: mira cuánto ocupa cada cosa y libera espacio por partes." },
+        { "tipo": "NUEVO", "texto": "Los tráileres se ven a pantalla completa." },
+        { "tipo": "NUEVO", "texto": "Lossless Scaling con su propio botón en el reproductor de Cine." },
+        { "tipo": "NUEVO", "texto": "Recomendaciones en Música." },
+        { "tipo": "MEJORADO", "texto": "AIO se actualiza con un solo botón y baja solo lo que cambió." },
+        { "tipo": "MEJORADO", "texto": "Los botones de ayuda van siempre abajo a la derecha, iguales en toda la app." },
+        { "tipo": "MEJORADO", "texto": "Icono nuevo de AIO y sonido nuevo al navegar." }
+      ]
+    },
+    {
+      "version": "1.2",
+      "fecha": "2026-12-22",
+      "entradas": [
+        { "tipo": "NUEVO", "texto": "AIO busca sola sus versiones nuevas y te avisa." },
+        { "tipo": "NUEVO", "texto": "Página de cada juego de tu Biblioteca con capturas, banda sonora, logros y archivos locales." },
+        { "tipo": "NUEVO", "texto": "Cambiar la portada, el fondo y el logo de un juego buscando en varias tiendas a la vez." },
+        { "tipo": "MEJORADO", "texto": "Configuración más corta y ordenada, con un buscador." },
+        { "tipo": "CORREGIDO", "texto": "El teclado en pantalla ya no se cierra al tocarlo con el dedo." },
+        { "tipo": "MEJORADO", "texto": "Las notificaciones se leen en el menú lateral, sin tapar lo que haces." },
+        { "tipo": "CORREGIDO", "texto": "Las portadas de Descubrir que se quedaban vacías ya cargan." }
+      ]
+    },
+    {
+      "version": "1.1",
+      "fecha": "2026-12-22",
+      "entradas": [
+        { "tipo": "NUEVO", "texto": "Descubrir: banner del juego destacado, filas por género y comparación de precios en tiendas oficiales." },
+        { "tipo": "NUEVO", "texto": "Tráileres con sonido, en español latino cuando existe." },
+        { "tipo": "NUEVO", "texto": "Ordena tus complementos y catálogos de Cine arrastrándolos o con el control." },
+        { "tipo": "MEJORADO", "texto": "Si suena tu música o tienes una película en la ventanita, se pausan mientras corre un tráiler." },
+        { "tipo": "CORREGIDO", "texto": "Aparecen los catálogos de Cine que antes no salían." }
+      ]
+    }
+  ]
+}

@@ -337,6 +337,3 @@ fun avisosDeEstreno(estrenos: List<Estreno>, ahora: Instant): List<AvisoEstreno>
     val series = estrenos.filter { it.tipo == TipoEstreno.Serie && it.dia in hoy..hoy.plusDays(DiasDeAviso.toLong()) }.sortedWith(OrdenEstrenos).distinctBy { it.claveTitulo }
     return series.map { AvisoEstreno(it, ChronoUnit.DAYS.between(hoy, it.dia).toInt(), series.size - 1) }
 }
-
-/** ¿Toca la animación? Solo el día del estreno y la primera vez que se ve el Inicio ese día ([ultima]: cuándo se vio la anterior). */
-fun tocaAnimar(aviso: AvisoEstreno?, ultima: LocalDate?, ahora: Instant): Boolean = aviso?.esHoy == true && ultima != diaEnMexico(ahora)

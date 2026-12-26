@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import com.aio.entrada.verticalConDedo
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -73,7 +73,7 @@ fun PanelPlano(
             BotonIcono(AioIconos.Cerrar, Modifier.accion("cerrarFiltros", 12.dp, alElegir = alCerrar))
         }
         ColumnaCss(
-            Modifier.pesoCss(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 4.dp),
+            Modifier.pesoCss(1f).fillMaxWidth().verticalConDedo(rememberScrollState()).padding(horizontal = 22.dp, vertical = 4.dp),
             separacion = 12.dp,
         ) { contenido() }
         FilaCss(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 10.dp, bottom = 16.dp), separacion = 8.dp) {

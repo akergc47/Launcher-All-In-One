@@ -1,5 +1,7 @@
 package com.aio.cine
 
+import com.aio.entrada.arrastrarConDedo
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -237,7 +239,7 @@ private fun Pildoras(v: VistaFuentesCine, grupos: List<GrupoFuentesCine?>, foco:
     LaunchedEffect(i) { if (!foco.porRaton) lista.animateScrollToItem((i - 1).coerceAtLeast(0)) }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(14.tv), verticalAlignment = Alignment.CenterVertically) {
         BotonRecargar(foco.esta(FilaGrupos, 0), Modifier.controlRaton(foco, FilaGrupos, 0) { alElegir(0) })
-        LazyRow(state = lista, horizontalArrangement = Arrangement.spacedBy(18.tv), userScrollEnabled = false, verticalAlignment = Alignment.CenterVertically, contentPadding = PaddingValues(horizontal = 8.tv, vertical = 12.tv)) {
+        LazyRow(Modifier.arrastrarConDedo(lista, Orientation.Horizontal, conRaton = true), state = lista, horizontalArrangement = Arrangement.spacedBy(18.tv), userScrollEnabled = false, verticalAlignment = Alignment.CenterVertically, contentPadding = PaddingValues(horizontal = 8.tv, vertical = 12.tv)) {
             items(grupos.size) { k ->
                 val g = grupos[k]
                 val n = when { g == null -> "(${v.grupos.sumOf { it.cantidad }})"; g.cargando -> "…"; else -> "(${g.cantidad})" }
@@ -275,7 +277,7 @@ private fun BoxScope.ListaDeFuentes(v: VistaFuentesCine, q: FuentesQuietas, foco
     val entrada = remember { Animatable(0f) }
     LaunchedEffect(q.fuentes.isEmpty()) { if (q.fuentes.isEmpty()) entrada.snapTo(0f) else entrada.animateTo(1f, tween(720, easing = LinearEasing)) }
     val buscando = v.carga == EstadoCarga.Cargando || v.pendientes > 0
-    LazyColumn(Modifier.fillMaxSize(), state = lista, userScrollEnabled = false, contentPadding = PaddingValues(40.tv), verticalArrangement = Arrangement.spacedBy(28.tv)) {
+    LazyColumn(Modifier.fillMaxSize().arrastrarConDedo(lista, Orientation.Vertical, alArrastrar = foco::soltarVista), state = lista, userScrollEnabled = false, contentPadding = PaddingValues(40.tv), verticalArrangement = Arrangement.spacedBy(28.tv)) {
         items(q.fuentes.size, key = { q.fuentes[it].clave }) { k ->
             TarjetaFuente(q.fuentes[k], foco.fila == FilaFuentes && i == k, { ((entrada.value - 0.10f * k.coerceAtMost(5)) / 0.45f).coerceIn(0f, 1f) }, Modifier.controlRaton(foco, FilaFuentes, k) { alElegir(k) })
         }

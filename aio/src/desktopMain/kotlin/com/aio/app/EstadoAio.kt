@@ -16,7 +16,7 @@ import com.aio.ui.AioColores
 import java.util.Properties
 
 /** Lo que se ve encima de las secciones (pantallas completas). */
-enum class Encima { Nada, Configuracion, AnimacionInicio }
+enum class Encima { Nada, Configuracion, AnimacionInicio, Novedades }
 
 /**
  * Estado de AIO y lo que se guarda entre sesiones (aio.properties en la carpeta de datos). AIO tiene un solo aspecto
@@ -38,6 +38,14 @@ class EstadoAio(val persistir: Boolean = true) {
     var menuPrincipal by mutableStateOf(false)
     /** Configuración › Control. */
     val controles = com.aio.entrada.AjustesControles()
+
+    /** Qué cambió en cada actualización y lo que falta por leer. */
+    val novedades = com.aio.novedades.EstadoNovedades({ generales.novedades }) { generales.novedades = it; guardar() }
+    /** Las guías de primera vez. En las pruebas no salen solas (cada una enciende las suyas). */
+    val guias = com.aio.guias.EstadoGuias({ generales.guiasVistas }) { generales.guiasVistas = it; guardar() }.apply { habilitadas = persistir }
+
+    /** Abre la pantalla Novedades: con verla quedan leídas. */
+    fun abrirNovedades() { novedades.cerrarVentana(); novedades.marcarLeidas(); encima = Encima.Novedades }
 
     /** Portada enfocada en el Inicio (con el control o el teclado). */
     var enfocadoInicio by mutableIntStateOf(0)

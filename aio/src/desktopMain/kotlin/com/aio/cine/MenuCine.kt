@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import com.aio.entrada.verticalConDedo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -73,7 +73,7 @@ internal fun MenuCine(m: OpcionesMenu, alCerrar: () -> Unit) {
         ) {
             m.titulo?.let { Texto(it, letra(28, FontWeight.Bold), Modifier.padding(start = 20.tv, end = 20.tv, top = 10.tv, bottom = if (m.detalle == null) 10.tv else 0.dp), lineas = 2) }
             m.detalle?.let { Texto(it, letra(20, color = Color.White.copy(alpha = 0.6f)), Modifier.padding(start = 20.tv, end = 20.tv, bottom = 10.tv), lineas = 3) }
-            Column(Modifier.heightIn(max = 660.tv).verticalScroll(lista), verticalArrangement = Arrangement.spacedBy(6.tv)) {
+            Column(Modifier.heightIn(max = 660.tv).verticalConDedo(lista), verticalArrangement = Arrangement.spacedBy(6.tv)) {
                 m.opciones.forEachIndexed { k, o ->
                     val aqui = i == k
                     val tinta = if (aqui) Color.Black else if (o.roja) Color(0xFFFF6B6B) else Color.White

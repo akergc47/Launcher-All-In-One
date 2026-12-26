@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import com.aio.entrada.verticalConDedo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -87,7 +87,7 @@ internal fun DescargasCine(motor: MotorCine, estado: EstadoCine, mapa: MapaEnfoq
                     if (enfocada != null) Texto(posicionDe(enfocada + 1, v.descargas.size, "de ${v.descargas.size} · $activas"), texto(12.sp, FontWeight.Bold), sinCorte = true)
                     else Texto(AnnotatedString("${v.descargas.size} · $activas"), texto(12.sp, color = AioColores.Apagado), sinCorte = true)
                 }
-                ColumnaCss(Modifier.fillMaxWidth().pesoCss(1f).verticalScroll(rememberScrollState()).padding(4.dp), separacion = 10.dp) {
+                ColumnaCss(Modifier.fillMaxWidth().pesoCss(1f).verticalConDedo(rememberScrollState()).padding(4.dp), separacion = 10.dp) {
                     v.descargas.forEach { d ->
                         FilaDescarga(d, mapa.enfocado == EnDescarga(d.id), acento) { principal(d) }
                     }

@@ -1,13 +1,21 @@
 package com.aio.inicio
 
+import com.aio.ui.velo
+import com.aio.ui.sombraHorneada
+import com.aio.ui.fondoHorneado
+import com.aio.ui.clavesCss
+import com.aio.ui.cicloInfinito
+import androidx.compose.foundation.layout.widthIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineStart
+import com.aio.entrada.arrastrable
+import com.aio.entrada.Toque
+import com.aio.entrada.Arrastre
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.gestures.Orientation
 import com.aio.shell.BarraBotones
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.keyframes
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -30,7 +38,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -48,14 +55,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aio.datos.EstiloFiltro
@@ -64,7 +67,6 @@ import com.aio.datos.JuegoCarrusel
 import com.aio.entrada.LocalMapaEnfoque
 import com.aio.entrada.accion
 import com.aio.shell.AltoQuitado
-import com.aio.shell.Pista
 import com.aio.shell.PistasInicio
 import com.aio.shell.PistasInicioAcciones
 import com.aio.shell.PistasInicioAviso
@@ -82,10 +84,8 @@ import com.aio.ui.ColumnaCss
 import com.aio.ui.EaseInOutCss
 import com.aio.ui.FilaCss
 import com.aio.ui.FondoCompartido
-import com.aio.ui.GlifosBotones
 import com.aio.ui.Insignia
 import com.aio.ui.Justificar
-import com.aio.ui.Kbd
 import com.aio.ui.LocalAioTema
 import com.aio.ui.LocalFondoCompartido
 import com.aio.ui.LocalSombraTexto
@@ -97,7 +97,6 @@ import com.aio.ui.degradadoLinealCss
 import com.aio.ui.degradadoRadialElipse
 import com.aio.ui.fondoMovilCss
 import com.aio.ui.medida
-import com.aio.ui.pesoCss
 import com.aio.ui.reflejoCss
 import com.aio.ui.rellenar
 import com.aio.ui.sombraTextoCss
@@ -112,7 +111,8 @@ import kotlin.math.roundToInt
 @Composable
 fun FondoCarrusel() {
     Box(
-        Modifier.fillMaxSize().background(AioColores.Fondo).drawBehind {
+        Modifier.fillMaxSize().fondoHorneado {
+            drawRect(AioColores.Fondo)
             degradadoRadialElipse(0.8f, 0.6f, 0.5f, 0.4f, Color(0xFF3B2A6A), 0.7f)
         },
     )
@@ -169,39 +169,34 @@ fun InicioCarrusel(
 ) {
     // la posición del carrusel (en portadas): sigue al enfocado con un resorte, sin saltos aunque cambie a medio camino
     val posicion = remember { Animatable(enfocado.toFloat()) }
+    val dedo = remember { DedoCarrusel() }
     LaunchedEffect(enfocado, animar) {
         if (!animar) posicion.snapTo(enfocado.toFloat())
+        // el enfoque lo está moviendo el dedo: las portadas ya van con él
+        else if (dedo.moviendo && dedo.puesto == enfocado) Unit
         else posicion.animateTo(enfocado.toFloat(), spring(dampingRatio = 0.92f, stiffness = 420f))
     }
     // con el panel abierto el carrusel se centra en lo que queda a su izquierda
     val corrimiento = remember { Animatable(0f) }
-    LaunchedEffect(estado.panelAbierto, animar) {
-        val destino = if (estado.panelAbierto && !comoIlustracion) -(340f + 32f) / 2f else 0f
+    // con series por estrenarse a la izquierda, en lo que queda a su derecha
+    LaunchedEffect(estado.panelAbierto, aviso != null, animar) {
+        val destino = if (comoIlustracion) 0f else if (estado.panelAbierto) -(340f + 32f) / 2f else if (aviso != null) FinAvisos.value / 2f else 0f
         if (!animar) corrimiento.snapTo(destino) else corrimiento.animateTo(destino, tween(260, easing = EaseInOutCss))
     }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val ancho = maxWidth
         // la ilustración mide 810 de alto; sin la barra de arriba todo sube 50 y, si sobra alto, el bloque se centra
         val quitado = if (comoIlustracion) 0.dp else AltoQuitado
-        // el centro de la fila de botones, en píxeles: a esa altura van las series por estrenarse
-        val pxPorDp = androidx.compose.ui.platform.LocalDensity.current.density
         val dy = if (comoIlustracion) 0.dp else ((maxHeight.value - 810f) / 2f).coerceAtLeast(0f).dp - quitado
-        val centroBotones = remember { mutableFloatStateOf((616f + dy.value + 112f) * pxPorDp) }
-        val raiz = remember { arrayOfNulls<LayoutCoordinates>(1) }
         val lugarCarrusel = Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, arriba = 115.dp + dy, alto = 560.dp)
-        // Lo que queda detrás del vidrio: el fondo y el carrusel (el panel de filtros tapa portadas)
-        val fondo = FondoCompartido(DpSize(maxWidth, maxHeight)) {
+        run {
             CajaCss(Modifier.fillMaxSize()) {
-                FondoCarrusel()
-                Carrusel(juegos, enfocado, ancho.value, posicion, corrimiento, lugarCarrusel)
-            }
-        }
-        CompositionLocalProvider(LocalFondoCompartido provides fondo) {
-            CajaCss(Modifier.fillMaxSize().onPlaced { raiz[0] = it }) {
                 FondoCarrusel()
                 Carrusel(
                     juegos, enfocado, ancho.value, posicion, corrimiento,
-                    lugarCarrusel.onPointerEvent(PointerEventType.Scroll) { ev ->
+                    lugarCarrusel.arrastrable(arrastreCarrusel(dedo, posicion, juegos.lastIndex, acciones.alEnfocar)).onPointerEvent(PointerEventType.Scroll) { ev ->
+                        // en Windows el arrastre del dedo también llega como vueltas de la rueda
+                        if (Toque.reciente(150)) return@onPointerEvent
                         val d = ev.changes.firstOrNull()?.scrollDelta ?: return@onPointerEvent
                         val paso = if (abs(d.y) >= abs(d.x)) d.y else d.x
                         if (paso != 0f) acciones.alRueda(if (paso > 0) 1 else -1)
@@ -213,10 +208,16 @@ fun InicioCarrusel(
                         Texto("Ningún juego coincide con estos filtros.", texto(16.sp, color = AioColores.TextoSecundario), sinCorte = true)
                     }
                 }
+                val conAvisos = aviso != null && !estado.panelAbierto
+                // las portadas de la izquierda se apagan detrás de las series
+                if (conAvisos) Box(
+                    Modifier.absolutoCss(arriba = 0.dp, izquierda = 0.dp, abajo = 0.dp, ancho = FinAvisos + 150.dp)
+                        .velo(0f to AioColores.Fondo.copy(alpha = 0.96f), 0.6f to AioColores.Fondo.copy(alpha = 0.88f), 1f to AioColores.Fondo.copy(alpha = 0f)),
+                )
                 FichaCarrusel(
                     juegos.getOrNull(enfocado), estado, acciones, corrimiento,
-                    Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, arriba = 616.dp + dy),
-                ) { c -> raiz[0]?.takeIf { it.isAttached }?.let { r -> centroBotones.floatValue = r.localPositionOf(c, Offset(0f, c.size.height / 2f)).y } }
+                    Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, arriba = 616.dp + dy), if (conAvisos) (ancho - FinAvisos - MargenAvisos).coerceAtLeast(320.dp) else null,
+                )
                 BarraBotones(
                     when (estado.zona) {
                         ZonaCarrusel.Acciones -> if (aviso != null) PistasInicioAccionesConAviso else PistasInicioAcciones
@@ -226,14 +227,63 @@ fun InicioCarrusel(
                     Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, abajo = 0.dp),
                 )
                 // con el panel de filtros los botones se corren hacia ahí
-                if (aviso != null && !estado.panelAbierto) AvisosEstreno(
-                    aviso, if (estado.zona == ZonaCarrusel.Aviso) estado.aviso else null,
-                    Modifier.absolutoCss(izquierda = 0.dp, arriba = 0.dp).offset { IntOffset(MargenAvisos.roundToPx(), (centroBotones.floatValue - AltoAvisos.toPx() + AltoImagenAviso.toPx() / 2f).roundToInt()) }, animacion = animar,
+                if (aviso != null && conAvisos) AvisosEstreno(
+                    aviso, if (estado.zona == ZonaCarrusel.Aviso) estado.aviso else null, Modifier.absolutoCss(izquierda = MargenAvisos, abajo = AbajoAvisos), animacion = animar,
                 )
                 PanelFiltros(
                     filtros, estado.panelAbierto, acciones,
                     Modifier.absolutoCss(derecha = 32.dp, arriba = if (comoIlustracion) 66.dp else 24.dp, ancho = 340.dp),
                 )
+            }
+        }
+    }
+}
+
+/** Lo que el dedo le está haciendo al carrusel. */
+private class DedoCarrusel {
+    /** Lo arrastra o sigue con su inercia. */
+    var moviendo = false
+    /** El juego al que llevó el enfoque. */
+    var puesto = -1
+    /** El último impulso (uno nuevo no lo apaga el que se cortó). */
+    var gesto: Any? = null
+}
+
+/** Cuánto se separan los centros de dos portadas. */
+private const val PasoPortadas = 105f
+
+/** El carrusel con el dedo (o el ratón apretado): las portadas lo siguen, el enfoque va con la del centro y al soltarlo sigue con su inercia hasta una portada. */
+@Composable
+private fun arrastreCarrusel(dedo: DedoCarrusel, posicion: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>, ultimo: Int, alEnfocar: (Int) -> Unit): Arrastre {
+    val alcance = rememberCoroutineScope()
+    val pasoPx by rememberUpdatedState(PasoPortadas * androidx.compose.ui.platform.LocalDensity.current.density)
+    val fin by rememberUpdatedState(ultimo)
+    val enfocar by rememberUpdatedState(alEnfocar)
+    return remember(dedo, posicion) {
+        var inercia: Job? = null
+        var desde = 0f
+        fun seguir() {
+            val k = posicion.value.roundToInt().coerceIn(0, fin.coerceAtLeast(0))
+            if (k != dedo.puesto) { dedo.puesto = k; enfocar(k) }
+        }
+        fun mover(x: Float) { alcance.launch(start = CoroutineStart.UNDISPATCHED) { posicion.snapTo(x) } }
+        fun tomar() { dedo.gesto = null; dedo.moviendo = true; dedo.puesto = posicion.value.roundToInt(); desde = posicion.value; mover(desde) }
+        Arrastre(Orientation.Horizontal).apply {
+            alTocar = { (inercia?.isActive == true).also { if (it) tomar() } }
+            alEmpezar = { tomar() }
+            alMover = { px ->
+                val d = -px / pasoPx
+                mover(posicion.value + if (posicion.value + d in 0f..fin.toFloat()) d else d * 0.3f)
+                seguir()
+            }
+            alSoltar = { vPx ->
+                val v = -vPx / pasoPx
+                val k = com.aio.cine.dondeQueda(FloatArray(fin + 2) { it.toFloat() }, posicion.value, v, desde, empujon = 2.5f)
+                val esta = Any().also { dedo.gesto = it }
+                inercia = alcance.launch(start = CoroutineStart.UNDISPATCHED) {
+                    try { posicion.animateTo(k.toFloat(), spring(dampingRatio = 1f, stiffness = 130f), initialVelocity = v) { seguir() } }
+                    finally { if (dedo.gesto === esta) dedo.moviendo = false }
+                }
             }
         }
     }
@@ -293,12 +343,9 @@ private fun Carrusel(
             }
             // velo de las orillas (z-index 7: encima de las de los lados, debajo de la del centro)
             Box(
-                Modifier.background(
-                    degradadoLinealCss(
-                        90f,
-                        0f to AioColores.Fondo.copy(alpha = 0.9f), 0.35f to AioColores.Fondo.copy(alpha = 0f),
-                        0.65f to AioColores.Fondo.copy(alpha = 0f), 1f to AioColores.Fondo.copy(alpha = 0.9f),
-                    ),
+                Modifier.velo(
+                    0f to AioColores.Fondo.copy(alpha = 0.9f), 0.35f to AioColores.Fondo.copy(alpha = 0f),
+                    0.65f to AioColores.Fondo.copy(alpha = 0f), 1f to AioColores.Fondo.copy(alpha = 0.9f),
                 ),
             )
         },
@@ -316,11 +363,12 @@ private fun Carrusel(
             portadas.forEachIndexed { n, pl ->
                 val i = indices.first + n
                 val k = i - p
-                val x = centro + 105f * densidad.density * k - anchoPortada / 2f
+                val x = centro + PasoPortadas * densidad.density * k - anchoPortada / 2f
                 val z = if (abs(k) < 0.5f) 10f else 7f - abs(k)
                 pl.place(x.roundToInt(), arriba, z)
             }
-            velo.place(0, 0, 7f)
+            // con las series a la izquierda, las orillas son las de lo que queda
+            velo.place((corre.value.coerceAtLeast(0f) * densidad.density).roundToInt(), 0, 7f)
         }
     }
 }
@@ -370,12 +418,12 @@ private fun PortadaCarrusel(j: JuegoCarrusel, indice: Int, pos: State<Float>, en
                 )
             }
         }
-    if (enfocada) m = m.sombras(16f, Sombra(Color.Black.copy(alpha = 0.6f), y = 30f, desenfoque = 60f))
-    m = m.reflejoCss(8.dp, 0.7f, 0.18f) { 1f - 0.4f * abs(indice - pos.value).coerceAtMost(1f) }.clip(forma)
+    if (enfocada) m = m.sombraHorneada(16f, 130f, Sombra(Color.Black.copy(alpha = 0.6f), y = 30f, desenfoque = 60f))
+    m = m.reflejoCss(8.dp, 0.7f, 0.18f, 16.dp) { 1f - 0.4f * abs(indice - pos.value).coerceAtMost(1f) }.clip(forma)
     m = if (j.fondoMovil != null && enfocada && j.portada == null) m.fondoMovilCss(135f, *j.fondoMovil.toTypedArray()) else m.background(j.color)
     CompositionLocalProvider(LocalSombraTexto provides sombraTextoCss(Color.Black.copy(alpha = 0.6f), 0f, 1f, 3f)) {
         CajaCss(m) {
-            j.portada?.let { com.aio.ui.ImagenPortadaEscalada(it, AnchoImagen, AltoImagen, Modifier.fillMaxSize()) }
+            j.portada?.let { com.aio.ui.ImagenPortadaEscalada(it, AnchoImagen, AltoImagen, Modifier.fillMaxSize(), seEncoge = true) }
             if (!enfocada) {
                 CajaCss(Modifier.fillMaxSize().padding(10.dp), alineacion = Alignment.BottomStart) {
                     Texto(j.nombre, texto(13.sp, FontWeight.Bold, Color.White, interlineado = 15.6.sp))
@@ -400,21 +448,13 @@ private fun PortadaCarrusel(j: JuegoCarrusel, indice: Int, pos: State<Float>, en
 /** «.glint»: franja de luz a 135° que cruza la portada (0 → 55 % de 3.6 s, ease-in-out). */
 @Composable
 internal fun Brillo(modifier: Modifier) {
-    val t = rememberInfiniteTransition(label = "brillo")
-    val p = t.animateFloat(
-        -1f, 1f,
-        infiniteRepeatable(
-            keyframes {
-                durationMillis = 3600
-                -1f at 0 using EaseInOutCss
-                1f at 1980
-                1f at 3600
-            },
-        ),
-        label = "p",
-    )
+    val t = cicloInfinito(3600)
     Box(
-        modifier.graphicsLayer { translationX = p.value * size.width; translationY = p.value * size.height }.background(
+        modifier.graphicsLayer {
+            // de −1 a 1 en los primeros 1.98 s; el resto, afuera
+            val p = clavesCss(t.value, EaseInOutCss, 0f to -1f, 0.55f to 1f, 1f to 1f)
+            translationX = p * size.width; translationY = p * size.height
+        }.background(
             degradadoLinealCss(
                 135f,
                 0.4f to Color.Transparent, 0.5f to Color.White.copy(alpha = 0.32f), 0.6f to Color.Transparent,
@@ -426,10 +466,9 @@ internal fun Brillo(modifier: Modifier) {
 /** «.launch::after»: barra de 4 abajo con un destello blanco que corre de izquierda a derecha cada 1.4 s. */
 @Composable
 private fun BarraLanzamiento(modifier: Modifier) {
-    val t = rememberInfiniteTransition(label = "barra")
-    val p = t.animateFloat(-1f, 1f, infiniteRepeatable(tween(1400, easing = EaseInOutCss), RepeatMode.Restart), label = "p")
+    val t = cicloInfinito(1400)
     Box(
-        modifier.graphicsLayer { translationX = p.value * size.width }.background(
+        modifier.graphicsLayer { translationX = (-1f + 2f * EaseInOutCss.transform(t.value)) * size.width }.background(
             degradadoLinealCss(90f, 0f to Color.Transparent, 0.5f to Color.White, 1f to Color.Transparent),
         ),
     )
@@ -440,13 +479,15 @@ private fun BarraLanzamiento(modifier: Modifier) {
  * Con el enfoque en la fila (↓ desde el carrusel) el botón elegido lleva el anillo blanco.
  */
 @Composable
-private fun FichaCarrusel(j: JuegoCarrusel?, estado: EstadoCarrusel, acciones: AccionesCarrusel, corrimiento: Animatable<Float, *>, modifier: Modifier, alMedirBotones: (LayoutCoordinates) -> Unit) {
+private fun FichaCarrusel(j: JuegoCarrusel?, estado: EstadoCarrusel, acciones: AccionesCarrusel, corrimiento: Animatable<Float, *>, modifier: Modifier, anchoMax: Dp? = null) {
     val acento = LocalAioTema.current.acento
     val corre = corrimiento.asState()
     ColumnaCss(modifier.graphicsLayer { translationX = corre.value * density }, separacion = 6.dp, alinear = AlinearCss.Centro) {
         if (j != null) {
-            Texto(j.nombre, titulo(40.sp, espaciado = (-0.5).sp), sinCorte = true)
-            FilaCss(separacion = 12.dp, justificar = Justificar.Centro, envolver = true) {
+            val nombre = titulo(40.sp, espaciado = (-0.5).sp)
+            // con las series a la izquierda hay menos lugar: un nombre largo se hace más chico
+            if (anchoMax == null) Texto(j.nombre, nombre, sinCorte = true) else com.aio.cine.TextoQueCabe(j.nombre, nombre, anchoMax, minimo = 0.55f)
+            FilaCss(if (anchoMax == null) Modifier else Modifier.widthIn(max = anchoMax), separacion = 12.dp, justificar = Justificar.Centro, envolver = true) {
                 if (j.generos.isNotBlank()) Texto(j.generos, texto(14.sp, color = AioColores.Apagado), sinCorte = true)
                 if (j.modos.isNotBlank()) {
                     CajaCss(Modifier.clip(RoundedCornerShape(999.dp)).background(AioColores.Boton).padding(horizontal = 10.dp, vertical = 4.dp)) {
@@ -463,7 +504,7 @@ private fun FichaCarrusel(j: JuegoCarrusel?, estado: EstadoCarrusel, acciones: A
                 hacer()
             }
         }
-        FilaCss(Modifier.padding(top = 10.dp).onGloballyPositioned(alMedirBotones), separacion = 10.dp) {
+        FilaCss(Modifier.padding(top = 10.dp), separacion = 10.dp) {
             BotonIcono(
                 AioIconos.Filtro,
                 Modifier.anillo(AccionCarrusel.Filtro, 12.dp).tocar(AccionCarrusel.Filtro, acciones.alFiltro),

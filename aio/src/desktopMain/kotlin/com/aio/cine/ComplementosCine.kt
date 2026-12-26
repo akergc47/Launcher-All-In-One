@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import com.aio.entrada.verticalConDedo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -185,7 +185,7 @@ internal fun ComplementosCine(motor: MotorCine, estado: EstadoCine, mapa: MapaEn
                 val scroll = rememberScrollState()
                 var vista by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
                 RecorrerAlArrastrar(arrastre, scroll, { vista }, ::pasarSobre)
-                ColumnaCss(Modifier.pesoCss(1.15f).fillMaxSize().onGloballyPositioned { vista = it }.verticalScroll(scroll), separacion = 10.dp) {
+                ColumnaCss(Modifier.pesoCss(1.15f).fillMaxSize().onGloballyPositioned { vista = it }.verticalConDedo(scroll), separacion = 10.dp) {
                     SeccionTitulo("Añadir complemento")
                     FilaCss(Modifier.fillMaxWidth(), separacion = 8.dp) {
                         CampoUrl(url, "https://…/manifest.json", ClaveCampo, pedirUrl, Modifier.pesoCss(1f)) { url = it }
@@ -245,7 +245,7 @@ internal fun ComplementosCine(motor: MotorCine, estado: EstadoCine, mapa: MapaEn
                     }
                     Box(Modifier.height(80.dp))
                 }
-                ColumnaCss(Modifier.pesoCss(1f).fillMaxSize().verticalScroll(rememberScrollState()), separacion = 10.dp) {
+                ColumnaCss(Modifier.pesoCss(1f).fillMaxSize().verticalConDedo(rememberScrollState()), separacion = 10.dp) {
                     SeccionTitulo("Plugins")
                     ColumnaCss(Modifier.fillMaxWidth().tarjeta().padding(4.dp)) {
                         RenglonLista(
@@ -538,7 +538,7 @@ private fun PanelProbar(v: VistaComplementosCine, motor: MotorCine, alCerrar: ()
     var resultado by remember { mutableStateOf<String?>(null) }
     DialogoCine("Probar un proveedor", v.listaProveedores.firstOrNull()?.let { "prov:${it.id}" } ?: "prov:cerrar", alCerrar, ancho = 520.dp) {
         Texto(resultado ?: "Elige un proveedor: se le pide un título conocido y se dice cuántos streams encontró.", texto(13.sp, color = AioColores.TextoSecundario))
-        ColumnaCss(Modifier.fillMaxWidth().height(320.dp).verticalScroll(rememberScrollState()), separacion = 6.dp) {
+        ColumnaCss(Modifier.fillMaxWidth().height(320.dp).verticalConDedo(rememberScrollState()), separacion = 6.dp) {
             v.listaProveedores.forEach { p ->
                 BotonCine("${p.nombre} · ${p.repositorio}" + if (p.activo) "" else " (apagado)", "prov:${p.id}", Modifier.fillMaxWidth()) {
                     resultado = "Probando ${p.nombre}…"

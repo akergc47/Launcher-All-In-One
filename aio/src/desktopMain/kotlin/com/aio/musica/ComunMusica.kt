@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import com.aio.entrada.verticalConDedo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -685,7 +685,7 @@ internal fun Desplazable(modifier: Modifier = Modifier, relleno: PaddingValues =
     val densidad = androidx.compose.ui.platform.LocalDensity.current
     val traer = remember(densidad) { with(densidad) { TraerConMargen(90.dp.toPx(), 110.dp.toPx()) } }
     CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides traer) {
-        Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(relleno), verticalArrangement = Arrangement.spacedBy(separacion)) { contenido() }
+        Column(modifier.fillMaxSize().verticalConDedo(rememberScrollState()).padding(relleno), verticalArrangement = Arrangement.spacedBy(separacion)) { contenido() }
     }
 }
 

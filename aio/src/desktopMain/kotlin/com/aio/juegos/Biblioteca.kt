@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
+import com.aio.entrada.verticalConDedo
 import androidx.compose.runtime.Composable
 import com.aio.ui.alAcercarse
 import androidx.compose.runtime.withFrameNanos
@@ -109,7 +109,7 @@ fun BibliotecaJuegos(
     FilaCss(Modifier.fillMaxSize(), alinear = AlinearCss.Estirar) {
         val desplazar = rememberScrollState()
         ColumnaCss(
-            Modifier.pesoCss(1f).verticalScroll(desplazar).padding(start = 32.dp, end = 32.dp, top = 6.dp, bottom = 32.dp),
+            Modifier.pesoCss(1f).verticalConDedo(desplazar).padding(start = 32.dp, end = 32.dp, top = 6.dp, bottom = 32.dp),
             separacion = 14.dp,
         ) {
             BarraBiblioteca(estado, acciones) { anclaMenu = it }

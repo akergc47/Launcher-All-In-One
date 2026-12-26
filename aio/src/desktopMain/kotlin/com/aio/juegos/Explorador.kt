@@ -1,5 +1,7 @@
 package com.aio.juegos
 
+import com.aio.entrada.arrastrarConDedo
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -164,7 +166,7 @@ internal fun ExploradorArchivos(e: EstadoExplorador, alCerrar: () -> Unit, /** L
             val l = e.entradas
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (l.isNullOrEmpty()) Texto(if (l == null) "Leyendo…" else if (deCarpetas) "No hay carpetas adentro. Puedes elegir esta." else "Aquí no hay ${e.que.cosas} ni carpetas.", texto(15.sp, color = AioColores.Apagado), Modifier.padding(12.dp))
-                else LazyColumn(Modifier.fillMaxSize(), lista, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                else LazyColumn(Modifier.fillMaxSize().arrastrarConDedo(lista, Orientation.Vertical), lista, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     itemsIndexed(l, key = { _, x -> x.archivo.path }) { i, x ->
                         val si = i == e.indice
                         Row(

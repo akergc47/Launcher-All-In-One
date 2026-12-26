@@ -1,5 +1,6 @@
 package com.aio.juegos
 
+import com.aio.ui.velo
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -38,8 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
@@ -326,7 +325,7 @@ private fun PaginaU(d: FichaDatos, estado: EstadoFicha, acciones: AccionesFicha,
             d.capturas.forEachIndexed { i, c ->
                 Box(Modifier.medida("caja", "captura").accionConFoco("captura:$i", 12) { estado.captura = i }.size(270.tv, 152.tv).clip(RoundedCornerShape(12.tv)).arteDeColor(d.degradadoFondo.first().second)) {
                     ImagenPortadaEscalada(c.mini, 270.tv, 152.tv, Modifier.fillMaxSize())
-                    Box(Modifier.fillMaxSize().drawBehind { drawRect(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.5f))) })
+                    Box(Modifier.fillMaxSize().velo(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.5f), vertical = true))
                 }
             }
         }

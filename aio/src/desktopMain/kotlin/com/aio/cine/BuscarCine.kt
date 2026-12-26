@@ -267,6 +267,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.ResultadosBuscar(
             anchos, i, 272.tv, Modifier.padding(top = 4.tv), separacion = 40.tv, margen = MargenRejilla - 16.tv, aire = 20.tv,
             alTocar = { k -> if (foco.esta(FilasBuscar.Personas, k)) elegir(FilasBuscar.Personas, k) else { foco.enfocar(FilasBuscar.Personas, k); SonidosNavegacion.mover() } },
             alPasar = { d -> foco.enfocar(FilasBuscar.Personas, (i + d).coerceIn(0, personas.lastIndex)); SonidosNavegacion.mover() },
+            alArrastrar = { k -> foco.llevar(FilasBuscar.Personas, k) },
         ) { k, _ -> PersonaTarjeta(personas[k], foco.fila == FilasBuscar.Personas && k == i) }
     }
     if (resultados.isNotEmpty()) RejillaTitulos(resultados, foco, FilasBuscar.Resultados, columnas, Modifier.weight(1f)) { elegir(FilasBuscar.Resultados, it) }

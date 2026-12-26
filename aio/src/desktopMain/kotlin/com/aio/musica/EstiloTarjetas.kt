@@ -3,7 +3,7 @@ package com.aio.musica
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
+import com.aio.entrada.horizontalConDedo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import com.aio.entrada.verticalConDedo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -101,7 +101,7 @@ private fun LadoTarjetas(motor: MotorMusica, estado: EstadoMusica, alAbrirAjuste
     Column(
         Modifier.width(AnchoLado).fillMaxHeight().background(p.lado)
             .border(width = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
-            .verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, top = 26.dp, bottom = 12.dp),
+            .verticalConDedo(rememberScrollState()).padding(start = 12.dp, end = 12.dp, top = 26.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         CampoBuscarLado(estado)
@@ -225,7 +225,7 @@ private fun EstanteT(
             else TituloSeccion(titulo)
         }
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = MargenT, vertical = 6.dp),
+            Modifier.fillMaxWidth().horizontalConDedo(rememberScrollState()).padding(horizontal = MargenT, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(if (redondas) 26.dp else 20.dp),
         ) {
             tarjetas.forEachIndexed { i, t -> TarjetaT(t, "$prefijo:$i:${t.ref.id}", estado, ancho, redondas || t.redonda, etiqueta) }
@@ -240,7 +240,7 @@ private fun RecomendacionesT(motor: MotorMusica, estado: EstadoMusica, e: Estant
     Column(Modifier.fillMaxWidth().padding(top = 24.dp)) {
         TituloSeccion(e.titulo, Modifier.padding(horizontal = MargenT))
         if (e.detalle.isNotBlank()) Texto(e.detalle, tm(13, color = p.secundario), Modifier.padding(horizontal = MargenT).padding(top = 3.dp), lineas = 1)
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp).horizontalScroll(rememberScrollState()).padding(horizontal = MargenT, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp).horizontalConDedo(rememberScrollState()).padding(horizontal = MargenT, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             e.canciones.forEachIndexed { i, c -> TarjetaT(tarjetaDeCancion(c), claveRecomendada(e, i), estado, 170.dp, cancion = c) { motor.reproducir(e.canciones, i) } }
         }
     }
@@ -378,7 +378,7 @@ private fun Explorar(motor: MotorMusica, estado: EstadoMusica) {
             Column(Modifier.padding(top = 26.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 TituloSeccion("Hecho para ti", Modifier.padding(horizontal = MargenT))
                 Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = MargenT, vertical = 8.dp),
+                    Modifier.fillMaxWidth().horizontalConDedo(rememberScrollState()).padding(horizontal = MargenT, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(20.dp),
                 ) { v.hechoParaTi.forEachIndexed { i, t -> MosaicoT(t, "mosaico:$i:${t.ref.id}", estado, 420.dp, 210.dp) } }
             }

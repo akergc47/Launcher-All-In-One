@@ -18,7 +18,6 @@ import kotlin.math.roundToInt
 /** Inter (texto) y Space Grotesk (títulos «.h»), incluidas en la app. Licencia OFL en resources/aio/fuentes. */
 object AioLetras {
     val Inter: FontFamily = FontFamily(
-        Font("aio/fuentes/Inter-Light.ttf", FontWeight.Light),
         Font("aio/fuentes/Inter-Regular.ttf", FontWeight.Normal),
         Font("aio/fuentes/Inter-Medium.ttf", FontWeight.Medium),
         Font("aio/fuentes/Inter-SemiBold.ttf", FontWeight.SemiBold),
@@ -27,7 +26,6 @@ object AioLetras {
     )
     val SpaceGrotesk: FontFamily = FontFamily(
         Font("aio/fuentes/SpaceGrotesk-Regular.ttf", FontWeight.Normal),
-        Font("aio/fuentes/SpaceGrotesk-Medium.ttf", FontWeight.Medium),
         Font("aio/fuentes/SpaceGrotesk-Bold.ttf", FontWeight.Bold),
     )
 }

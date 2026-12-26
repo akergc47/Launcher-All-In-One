@@ -197,4 +197,17 @@ class ConfiguracionAioTest {
         assertEquals(mapOf("acento" to "1"), b.leer(File(b.datos, "aio.properties"))); assertEquals("{ dañado", File(b.datos, "Juegos/Ajustes.json").readText()); assertFalse(File(b.datos, "claves.properties").exists())
         assertTrue("Todo quedó como estaba" in ConfiguracionPendiente.ultimoResultado(b.datos)!!)
     }
+
+    @Test fun lasGuiasVistasSoloVanSiSeMarcan() {
+        val datos = java.nio.file.Files.createTempDirectory("aio-guias").toFile(); val nuvio = File(datos, "nuvio").apply { mkdirs() }
+        File(datos, "aio.properties").writeText("textoGrande=true\nguias.vistas=cine-ficha\nnovedades.leida=1.4\nnovedades.compilacion=230\n")
+        val c = ConfiguracionAio(datos, nuvio)
+        val deFabrica = ParteConfig.entries.filter { it.deFabrica }.toSet()
+        assertFalse(ParteConfig.Guias in deFabrica, "viene desmarcada"); assertFalse(ParteConfig.Guias.delicada)
+        assertFalse("guias.vistas" in c.exportar(deFabrica))
+        val con = c.exportar(deFabrica + ParteConfig.Guias)
+        assertTrue("cine-ficha" in con)
+        assertFalse("novedades" in con, "lo leído de Novedades es de cada PC")
+        assertEquals("1 guía", ConfiguracionAio.leer(con).resumen(ParteConfig.Guias))
+    }
 }

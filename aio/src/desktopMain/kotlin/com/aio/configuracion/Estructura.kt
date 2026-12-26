@@ -19,6 +19,7 @@ enum class GrupoAjustes(val nombre: String, val icono: () -> ImageVector, val de
     Cine("Cine", { AioIconos.Cine }, "Fuentes, idiomas, complementos, catálogos y servicios"),
     Cuentas("Cuentas", { AioIconos.Llave }, "Las claves gratis que usan Juegos, Cine y las descargas"),
     SistemaDatos("Sistema", { AioIconos.Carpeta }, "Actualizaciones, inicio con Windows, espacio y respaldo"),
+    Ayuda("Ayuda", { com.aio.ui.IconosAyuda.Ayuda }, "Las guías de primera vez y qué cambió en cada versión"),
 }
 
 /** Los apartados de Configuración (menos los de Cine, que son [PaginaCine]). */
@@ -46,6 +47,8 @@ enum class PaginaAjustes(val grupo: GrupoAjustes, val nombre: String) {
     InicioWindows(GrupoAjustes.SistemaDatos, "Inicio con Windows"),
     Carpetas(GrupoAjustes.SistemaDatos, "Almacenamiento"),
     Respaldo(GrupoAjustes.SistemaDatos, "Respaldo y configuración"),
+
+    Ayuda(GrupoAjustes.Ayuda, "Guías y novedades"),
 
     ;
 
@@ -121,6 +124,8 @@ val PalabrasAjustes: Map<ClaveAjuste, String> = buildMap {
     put(p(PaginaAjustes.Respaldo, "configImportar"), "traer restaurar json claves complementos fuentes")
     put(p(PaginaAjustes.Respaldo, "respaldoExportar"), "copia de seguridad zip exportar")
     put(p(PaginaAjustes.Respaldo, "respaldoImportar"), "importar restaurar")
+    put(p(PaginaAjustes.Ayuda, "verGuia"), "ayuda tutorial instrucciones cómo se usa primera vez botones")
+    put(p(PaginaAjustes.Ayuda, "verNovedades"), "ayuda cambios versión actualización nuevo mejoras correcciones")
     put(p(PaginaAjustes.Control, "btn:otros"), "volumen mini reproductor imagen en imagen menú lateral pestaña gatillos")
     for (s in ServicioClave.entries) put(p(PaginaAjustes.Claves, claveDe(s)), "clave api cuenta ${s.uso}")
 }

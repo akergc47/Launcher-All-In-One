@@ -32,6 +32,7 @@ private val LocaleMx = Locale.forLanguageTag("es-MX")
 
 /** Dónde estás, como la clave de su entrada del menú lateral (lleva la marca del color principal). */
 internal fun entradaActual(estado: EstadoAio, juegos: EstadoJuegos): String = when {
+    estado.encima == Encima.Novedades -> "novedades"
     estado.encima == Encima.Configuracion || estado.encima == Encima.AnimacionInicio -> "configuracion"
     else -> when (estado.seccion) {
         Seccion.Inicio -> "inicio"
@@ -112,6 +113,13 @@ internal fun MenuPrincipalVivo(
                 }
             },
         ))
+        val novedades = estado.novedades
+        fun verNovedades() { estado.abrirNovedades(); cerrar() }
+        add(EntradaPrincipal(
+            "novedades", "Novedades", { com.aio.ui.IconosAyuda.Novedades }, aviso = novedades.sinLeer.takeIf { it > 0 }?.let { "NUEVO · $it" },
+            sub = listOf(EntradaPrincipal("nov:todas", "Ver todas las novedades", { com.aio.ui.IconosAyuda.Novedades }) { verNovedades() }),
+            tarjeta = { com.aio.novedades.ResumenNovedades(novedades.pendientes().firstOrNull() ?: novedades.todas.firstOrNull(), ::verNovedades) },
+        ))
         add(EntradaPrincipal(
             "energia", "Energía", { AioIconos.Apagar },
             sub = buildList {
@@ -131,6 +139,9 @@ internal fun MenuPrincipalVivo(
     // al desplegarlas quedan leídas (también las que lleguen mientras se ven)
     val leyendo = menu.abierto?.let { entradas.getOrNull(it)?.clave } == "notificaciones"
     LaunchedEffect(leyendo, avisos.sinLeer) { if (leyendo && avisos.sinLeer > 0) avisos.marcarLeidos() }
+    // y las novedades, al cerrar su desplegable (mientras se leen, la insignia sigue)
+    val viendoNovedades = menu.abierto?.let { entradas.getOrNull(it)?.clave } == "novedades"
+    if (viendoNovedades) androidx.compose.runtime.DisposableEffect(Unit) { onDispose { estado.novedades.marcarLeidas() } }
     ManejarMenuPrincipal(entradas, menu, ::cerrar)
     MenuPrincipal(perfil, entradas, menu, sistema = estadoSistema, actual = actual, animar = estado.persistir, alCerrar = ::cerrar)
 }

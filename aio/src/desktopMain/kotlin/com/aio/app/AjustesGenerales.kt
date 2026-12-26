@@ -30,8 +30,6 @@ class AjustesGenerales {
     /** «Texto grande»: las letras de toda AIO un 15 % más grandes. */
     var textoGrande by mutableStateOf(false)
     var formatoHora by mutableStateOf(FormatoHora.Sistema)
-    /** El último día (en México) en que el Inicio mostró la animación de «Hoy se estrena»: sale solo una vez al día. */
-    var estrenoAnimado by mutableStateOf<java.time.LocalDate?>(null)
     /** Configuración › Cine › Tráileres y avisos: el póster enfocado se abre en su fondo a los 3 s (de fábrica, sí). */
     var cineVistaPrevia by mutableStateOf(true)
     /** Configuración › Cine › Tráileres y avisos: el aviso de la serie que se estrena, abajo a la izquierda del Inicio (de fábrica, sí). */
@@ -41,6 +39,10 @@ class AjustesGenerales {
 
     /** Configuración › Sistema › Actualizaciones: buscar y descargar solas las versiones nuevas de AIO. */
     var actualizarSola by mutableStateOf(true)
+
+    /** Las novedades que ya vio y las guías de primera vez que ya pasó. */
+    var novedades by mutableStateOf(com.aio.novedades.NovedadesVistas())
+    var guiasVistas by mutableStateOf(emptySet<String>())
 
     // ── Video de inicio
     var videoActivo by mutableStateOf(false)
@@ -57,11 +59,15 @@ class AjustesGenerales {
         negroPuro = p.getProperty("negroPuro")?.toBooleanStrictOrNull() ?: false
         textoGrande = p.getProperty("textoGrande")?.toBooleanStrictOrNull() ?: false
         formatoHora = FormatoHora.entries.find { it.name == p.getProperty("formatoHora") } ?: FormatoHora.Sistema
-        estrenoAnimado = p.getProperty("cine.estrenoAnimado")?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
         cineVistaPrevia = p.getProperty("cine.vistaPrevia")?.toBooleanStrictOrNull() ?: true
         cineAvisoEstreno = p.getProperty("cine.avisoEstreno")?.toBooleanStrictOrNull() ?: true
         prioridadBajaEnJuego = p.getProperty("prioridadBajaEnJuego")?.toBooleanStrictOrNull() ?: false
         actualizarSola = p.getProperty("actualizarSola")?.toBooleanStrictOrNull() ?: true
+        novedades = com.aio.novedades.NovedadesVistas(
+            p.getProperty("novedades.leida")?.takeIf { it.isNotBlank() }, p.getProperty("novedades.compilacion")?.toIntOrNull() ?: 0,
+            p.getProperty("novedades.desde")?.toIntOrNull() ?: 0, p.getProperty("novedades.ventana")?.takeIf { it.isNotBlank() },
+        )
+        guiasVistas = p.getProperty("guias.vistas").orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
         videoActivo = p.getProperty("video.activo")?.toBooleanStrictOrNull() ?: false
         videoAleatorio = p.getProperty("video.aleatorio")?.toBooleanStrictOrNull() ?: false
         videoVolumen = (p.getProperty("video.volumen")?.toIntOrNull() ?: 60).coerceIn(0, 100)
@@ -75,11 +81,17 @@ class AjustesGenerales {
         p.setProperty("negroPuro", negroPuro.toString())
         p.setProperty("textoGrande", textoGrande.toString())
         p.setProperty("formatoHora", formatoHora.name)
-        estrenoAnimado?.let { p.setProperty("cine.estrenoAnimado", it.toString()) }
         p.setProperty("cine.vistaPrevia", cineVistaPrevia.toString())
         p.setProperty("cine.avisoEstreno", cineAvisoEstreno.toString())
         p.setProperty("prioridadBajaEnJuego", prioridadBajaEnJuego.toString())
         p.setProperty("actualizarSola", actualizarSola.toString())
+        novedades.let { n ->
+            n.leida?.let { p.setProperty("novedades.leida", it) }
+            n.ventana?.let { p.setProperty("novedades.ventana", it) }
+            p.setProperty("novedades.compilacion", n.compilacion.toString())
+            p.setProperty("novedades.desde", n.desde.toString())
+        }
+        if (guiasVistas.isNotEmpty()) p.setProperty("guias.vistas", guiasVistas.sorted().joinToString(","))
         p.setProperty("video.activo", videoActivo.toString())
         p.setProperty("video.aleatorio", videoAleatorio.toString())
         p.setProperty("video.volumen", videoVolumen.toString())

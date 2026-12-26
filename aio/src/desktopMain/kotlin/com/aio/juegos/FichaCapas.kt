@@ -31,7 +31,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import com.aio.entrada.verticalConDedo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -410,7 +410,7 @@ private fun PanelSimilares(d: FichaDatos, estado: EstadoFicha, acciones: Accione
     val actual = d.similares.firstOrNull { it.id == (enfocadoId ?: estado.similarActual) } ?: d.similares.first()
     EnfocarAlAbrir(d.similares.map { it.id }) { it is String && it.startsWith("trailer:") }
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(26.dp)) {
-        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f).fillMaxHeight().verticalConDedo(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             d.similares.forEach { s -> key(s.id) { FilaSimilar(s, s.id == enfocadoId, d.trailer?.takeIf { it.id == s.id }, acciones) } }
         }
         Column(Modifier.width(400.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -530,7 +530,7 @@ internal fun BandaSonoraFicha(d: FichaDatos, estado: EstadoFicha, acciones: Acci
                         EstadoBanda.NoEncontrada -> MensajeBanda("No se encontró la banda sonora", "YouTube Music no tiene un álbum ni una lista con la música de ${d.nombre}.", acciones.alBuscarBanda)
                         EstadoBanda.SinRed -> MensajeBanda("No se pudo buscar", "No hubo respuesta de YouTube Music. Revisa tu internet y busca otra vez.", acciones.alBuscarBanda)
                         EstadoBanda.SinMusica -> MensajeBanda("Música no está disponible", "La banda sonora se toca con la sección Música, y esta compilación no la trae.")
-                        EstadoBanda.Lista -> Column(Modifier.fillMaxWidth().weight(1f).padding(bottom = 60.tv).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.tv)) {
+                        EstadoBanda.Lista -> Column(Modifier.fillMaxWidth().weight(1f).padding(bottom = 60.tv).verticalConDedo(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.tv)) {
                             b.pistas.forEachIndexed { i, p -> FilaPista(i, p, b.suena == i, b.sonando) { acciones.alReproducirPista(i) } }
                         }
                     }

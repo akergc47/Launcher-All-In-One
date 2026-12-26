@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import com.aio.entrada.verticalConDedo
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -85,6 +85,10 @@ class EntradaPrincipal(
     val detalle: String = "",
     val derecha: String = "",
     val colorIcono: Color? = null,
+    /** Una insignia de texto en naranja («NUEVO · 5»). */
+    val aviso: String? = null,
+    /** En lugar de la lista de [sub], su menú es esta tarjeta; A hace lo primero de [sub]. */
+    val tarjeta: (@Composable () -> Unit)? = null,
     /** Lo hace también X con su menú abierto; va fija abajo de la lista. */
     val enX: Boolean = false,
     val accion: () -> Unit = {},
@@ -193,6 +197,9 @@ fun MenuPrincipal(
                             Modifier.clip(RoundedCornerShape(999.dp)).background(AioColores.Rojo).padding(horizontal = 7.dp, vertical = 1.dp),
                             alineacion = Alignment.Center,
                         ) { Texto(if (e.insignia > 99) "99+" else "${e.insignia}", texto(11.sp, FontWeight.Bold, Color.White), sinCorte = true) }
+                        if (e.aviso != null) CajaCss(
+                            Modifier.clip(RoundedCornerShape(999.dp)).background(AioColores.NaranjaVivo).padding(horizontal = 9.dp, vertical = 3.dp), alineacion = Alignment.Center,
+                        ) { Texto(e.aviso, texto(11.sp, FontWeight.ExtraBold, Color(0xFF1A0F00)), sinCorte = true) }
                         if (e.sub != null) AioIcono(AioIconos.FlechaDerecha, color, 16.dp)
                     }
                 }
@@ -214,10 +221,12 @@ fun MenuPrincipal(
                         .border(1.dp, AioColores.BordeTarjeta, RoundedCornerShape(16.dp)).padding(11.dp),
                     separacion = 2.dp,
                 ) {
+                    val tarjeta = entradas[abierto].tarjeta
+                    if (tarjeta != null) { tarjeta(); return@ColumnaCss }
                     // la lista se desplaza si no cabe; lo de X queda siempre a la vista, abajo
                     val fijas = sub.count { it.enX }
                     androidx.compose.foundation.layout.Column(
-                        Modifier.heightIn(max = (altoPantalla - 124f - 22f - fijas * 46f).dp).verticalScroll(rememberScrollState()),
+                        Modifier.heightIn(max = (altoPantalla - 124f - 22f - fijas * 46f).dp).verticalConDedo(rememberScrollState()),
                         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
                     ) { sub.forEachIndexed { j, e -> if (!e.enX) FilaSub(e, j, estado) } }
                     sub.forEachIndexed { j, e -> if (e.enX) FilaSub(e, j, estado) }

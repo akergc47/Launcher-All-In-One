@@ -101,7 +101,7 @@ internal fun videoInicioVivo(estado: EstadoAio, visto: Boolean, rutaLibmpv: () -
 
 /** Lo elegido en Exportar e Importar configuración. Las contraseñas solo están aquí, mientras se ve Configuración. */
 private class EstadoConfig {
-    var exportar by mutableStateOf(com.aio.datos.ParteConfig.entries.filterNot { it.delicada }.toSet())
+    var exportar by mutableStateOf(com.aio.datos.ParteConfig.entries.filter { it.deFabrica }.toSet())
     var conContrasena by mutableStateOf(false)
     var contrasena by mutableStateOf("")
     var repetida by mutableStateOf("")

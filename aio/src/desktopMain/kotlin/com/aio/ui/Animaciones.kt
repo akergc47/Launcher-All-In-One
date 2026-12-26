@@ -1,5 +1,12 @@
 package com.aio.ui
 
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.State
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Composable
+import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.LinearEasing
@@ -9,9 +16,6 @@ val EaseCss: Easing = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
 
 /** ease-out de CSS. */
 val EaseOutCss: Easing = CubicBezierEasing(0f, 0f, 0.58f, 1f)
-
-/** ease-in de CSS. */
-val EaseInCss: Easing = CubicBezierEasing(0.42f, 0f, 1f, 1f)
 
 /**
  * @keyframes de CSS: el valor en el momento [t] (0–1) entre los [puntos] (momento, valor), con [curva] en cada
@@ -34,5 +38,27 @@ fun clavesCss(t: Float, curva: Easing, vararg puntos: Pair<Float, Float>): Float
 fun avanceCss(ms: Float, duracionMs: Float, retrasoMs: Float = 0f): Float =
     ((ms - retrasoMs) / duracionMs).coerceIn(0f, 1f)
 
-/** Curva lineal (para avanceCss + clavesCss con su propia curva). */
-val LinealCss: Easing = LinearEasing
+/**
+ * ¿Van las animaciones que no paran (el brillo de la portada, el borde naranja…)? No, con AIO detrás de otra ventana, con «Reducir
+ * animaciones sin cargador» sin el cargador, o si Windows tiene apagados los efectos de animación. Lo pone AppAio.
+ */
+val LocalAnimacionesVivas = staticCompositionLocalOf { true }
+
+/**
+ * El avance, de 0 a 1 y otra vez, de una animación de [duracionMs] que no termina. Se lee al dibujar: no vuelve a componer nada. Sin
+ * animaciones ([LocalAnimacionesVivas]) se queda en [quieto] y no pide ningún cuadro.
+ */
+@Composable
+fun cicloInfinito(duracionMs: Int, quieto: Float = 0f): State<Float> {
+    val vivas = LocalAnimacionesVivas.current
+    val avance = remember { mutableFloatStateOf(quieto) }
+    LaunchedEffect(vivas, duracionMs) {
+        if (!vivas) { avance.floatValue = quieto; return@LaunchedEffect }
+        var inicio = -1L
+        while (true) withInfiniteAnimationFrameNanos { t ->
+            if (inicio < 0) inicio = t
+            avance.floatValue = ((t - inicio) / 1_000_000L % duracionMs) / duracionMs.toFloat()
+        }
+    }
+    return avance
+}

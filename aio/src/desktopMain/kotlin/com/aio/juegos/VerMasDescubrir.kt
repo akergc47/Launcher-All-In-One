@@ -191,7 +191,7 @@ internal fun VerMasDescubrir(
                         val ancho = (maxWidth - aire * 2 - 16.tv * (ColumnasVerMas - 1)) / ColumnasVerMas
                         RejillaCine(
                             tarjetas.size, ColumnasVerMas, i, foco.fila == FilaTarjetas, ancho, 168.tv, Modifier.fillMaxSize(), margen = aire, separacion = 16.tv, aireArriba = 8.tv, aireAbajo = 40.tv,
-                            seguir = !foco.porRaton, clave = { tarjetas[it].id }, alFinal = { if (estado.hayMas(todas)) estado.paginas++ },
+                            seguir = !foco.porRaton, alArrastrar = foco::soltarVista, clave = { tarjetas[it].id }, alFinal = { if (estado.hayMas(todas)) estado.paginas++ },
                         ) { n ->
                             val t = tarjetas[n]
                             TarjetaVerMas(t, foco.esta(FilaTarjetas, n), Modifier.controlRaton(foco, FilaTarjetas, n) { estado.comparando = false; elegir(FilaTarjetas, n) })

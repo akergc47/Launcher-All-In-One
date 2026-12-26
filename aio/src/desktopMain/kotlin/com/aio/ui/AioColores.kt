@@ -29,6 +29,9 @@ object AioColores {
     val Amarillo = Color(0xFFF5C518)
     val Rojo = Color(0xFFE5484D)
     val Naranja = Color(0xFFF5A524)
+    /** El de lo que hay que mirar: la serie que se estrena, las guías y las novedades. */
+    val NaranjaVivo = Color(0xFFFF9A3D)
+    val NaranjaClaro = Color(0xFFFFE2BD)
 
     /** Colores principales que se pueden elegir (Apariencia y primer inicio). */
     val Acentos = listOf(Color(0xFF7C5CFF), Color(0xFF2F7BFF), Color(0xFFE5484D), Color(0xFFF5A524))

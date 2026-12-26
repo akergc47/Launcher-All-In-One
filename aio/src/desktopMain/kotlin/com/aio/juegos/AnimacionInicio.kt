@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import com.aio.entrada.verticalConDedo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -385,7 +385,7 @@ fun PaginaAnimacionInicio(
     LaunchedEffect(Unit) { withFrameNanos { inicio.longValue = it } }
     val base = inicio.longValue.coerceAtLeast(0L)
     ColumnaCss(
-        modifier.fillMaxSize().background(AioColores.Fondo).verticalScroll(rememberScrollState()).padding(vertical = 28.dp, horizontal = 36.dp),
+        modifier.fillMaxSize().background(AioColores.Fondo).verticalConDedo(rememberScrollState()).padding(vertical = 28.dp, horizontal = 36.dp),
         separacion = 22.dp,
     ) {
         FilaCss(Modifier.fillMaxWidth(), justificar = Justificar.Entre) {
