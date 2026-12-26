@@ -124,6 +124,7 @@ const Entrada = (() => {
 
   // ═════════════ El teclado ═════════════
   const Teclas = { ArrowUp: "Arriba", ArrowDown: "Abajo", ArrowLeft: "Izquierda", ArrowRight: "Derecha", Enter: "A", NumpadEnter: "A", KeyX: "X", KeyF: "Y", KeyQ: "LB", KeyE: "RB", PageUp: "LT", PageDown: "RT", KeyV: "Vista" };
+  const TeclasDescarga = { Menu: ["Home", "F10"], Y: ["KeyF"] };
   // Esc y Retroceso mantenidos salen; P mantenida pasa a imagen en imagen y de vuelta
   let sostenida = null;
   const sostener = (tecla, etiqueta, ms, hacer, toque) => {
@@ -156,6 +157,14 @@ const Entrada = (() => {
     if (e.key === "+" || e.key === "=" || e.code === "NumpadAdd") { usar(); volumen.cambiar(0.05); return; }
     if (e.key === "-" || e.code === "NumpadSubtract") { usar(); volumen.cambiar(-0.05); return; }
     if (/^Digit\d$/.test(e.code) && encima() === "pelicula" && Hud.listo()) { usar(); Hud.mostrar("barra"); Hud.irA(Number(e.code.slice(5)) / 10 * estado.durationMs); return; }
+    // con una descarga en curso, su tecla mantenida la oculta y la regresa; un toque hace lo de siempre
+    const d = Descarga.actual;
+    if (d && d.boton && d.tono !== "Lista" && (TeclasDescarga[d.boton] || []).includes(e.code)) {
+      usar(); if (e.repeat) return;
+      const t = Teclas[e.code];
+      sostener(e.code, d.etiqueta, 600, Descarga.alternar, t ? () => { boton(t, "pulsar"); boton(t, "soltar"); } : null);
+      return;
+    }
     const b = Teclas[e.code];
     if (!b) return;
     usar(); boton(b, e.repeat ? "repetir" : "pulsar");

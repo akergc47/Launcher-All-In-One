@@ -9,6 +9,8 @@ import com.aio.cine.FilaDato
 import com.aio.cine.FilaPanel
 import com.aio.cine.GrupoCineAjustes
 import com.aio.cine.TonoFila
+import com.aio.descargas.AtajoDescarga
+import com.aio.descargas.LugarDescarga
 
 /** Una de tus fuentes de juegos en Configuración. */
 data class FuenteAjuste(
@@ -61,6 +63,8 @@ private val Confianzas = listOf("Confiable", "Sin evaluar", "Con precaución", "
 fun apartadoFuentes(
     fuentes: List<FuenteAjuste>, ajustes: AjustesAlDescargar,
     estado: EstadoPaginaFuentes = EstadoPaginaFuentes(), a: AccionesFuentes = AccionesFuentes(), ocupado: String? = null,
+    /** Donde se guarda cómo es la notificación de descarga (null: sus ajustes no se muestran). */
+    p: com.aio.juegos.PreferenciasJuegos? = null,
 ) = ContenidoPagina(
     listOf(
         GrupoCineAjustes(
@@ -93,9 +97,32 @@ fun apartadoFuentes(
             boton("carpetaJuegos", "Carpeta de juegos descargados", ajustes.carpeta.trimEnd('\\', '/') + "\\<juego>", "Cambiar…", hacer = a.alCambiarCarpeta),
             uno("aLaVez", "Descargas a la vez", "Las demás esperan su turno.", (1..4).toList(), ajustes.aLaVez, { "$it" }, elegir = a.alCambiarALaVez),
             si("extraer", "Instalar o extraer al terminar", "Y borrar los archivos temporales.", ajustes.extraer, cambiar = a.alExtraer),
+            p?.let(::panelAvisoDescarga),
         ),
     ),
 )
+
+/** La notificación con la barra verde que acompaña mientras se baja un juego: una sola fila, con lo suyo dentro. */
+private fun panelAvisoDescarga(p: com.aio.juegos.PreferenciasJuegos) = FilaPanel(
+    "avisoDescarga", "Notificación de descarga", "Una barra verde con el avance que te acompaña por toda la app hasta que el juego termina de bajar.",
+    if (p.avisoDescarga) p.avisoDescargaLugar.titulo else "Apagada",
+) {
+    listOf(
+        grupo(
+            "",
+            si("avisoDescargaVer", "Ver la descarga en toda la app", "Apagada, el avance se ve solo en Descargas.", p.avisoDescarga) { p.avisoDescarga = it },
+            if (p.avisoDescarga) uno(
+                "avisoDescargaLugar", "Dónde va", "Se cambia de lugar sola si ahí taparía el reproductor de Música, el teclado o la película en la ventanita. Sobre una película va arriba.",
+                LugarDescarga.entries, p.avisoDescargaLugar, { it.titulo }, detalle = { it.detalle },
+            ) { p.avisoDescargaLugar = it } else null,
+            if (p.avisoDescarga) uno(
+                "avisoDescargaAtajo", "Ocultarla y regresarla", "El botón se mantiene presionado; un toque sigue haciendo lo de siempre. Solo cuenta mientras hay una descarga.",
+                AtajoDescarga.entries, p.avisoDescargaAtajo, { it.titulo }, detalle = { it.detalle },
+            ) { p.avisoDescargaAtajo = it } else null,
+            if (p.avisoDescarga) si("avisoDescargaSonido", "Sonido al terminar", "Usa el volumen de sonidos de AIO: si está en 0, tampoco suena.", p.avisoDescargaSonido) { p.avisoDescargaSonido = it } else null,
+        ),
+    )
+}
 
 private fun panelDeFuente(f: FuenteAjuste, a: AccionesFuentes) = listOf(
     grupo(

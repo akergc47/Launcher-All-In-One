@@ -34,6 +34,14 @@ import kotlin.math.roundToInt
  */
 data class Pista(val boton: String, val accion: String, val destacada: Boolean = false)
 
+/**
+ * Lo que las indicaciones de abajo comparten con la notificación de descarga: el lugar que ocupa a la izquierda ([reserva]) y su atajo, que
+ * solo sale donde sobra espacio (nunca encoge las de la pantalla).
+ */
+data class ExtraLeyendas(val reserva: androidx.compose.ui.unit.Dp = 0.dp, val pista: Pista? = null)
+
+val LocalExtraLeyendas = androidx.compose.runtime.compositionLocalOf { ExtraLeyendas() }
+
 /** Es la del menú de inicio. */
 internal val Pista.esMenu: Boolean get() = boton.startsWith("≡")
 
@@ -82,7 +90,8 @@ fun FilaPistas(pistas: List<Pista>, modifier: Modifier = Modifier, color: Color 
     val todas = remember(pistas, menu != null) { if (menu != null) conMenuInicio(pistas) else pistas.sortedBy { it.boton == "B" } }
     val familia = GlifosBotones.Local.current
     val teclado = conTeclas()
-    Box(modifier.fillMaxWidth().height(AltoBarraBotones).padding(horizontal = MargenLeyendas), contentAlignment = Alignment.CenterEnd) {
+    val extra = LocalExtraLeyendas.current.takeIf { conMenu } ?: ExtraLeyendas()
+    Box(modifier.fillMaxWidth().height(AltoBarraBotones).padding(start = maxOf(MargenLeyendas, extra.reserva), end = MargenLeyendas), contentAlignment = Alignment.CenterEnd) {
         Layout(
             content = {
                 FilaCss(separacion = 18.dp) {
@@ -98,13 +107,25 @@ fun FilaPistas(pistas: List<Pista>, modifier: Modifier = Modifier, color: Color 
                         }
                     }
                 }
+                extra.pista?.let { p ->
+                    FilaCss(Modifier.padding(end = 18.dp), separacion = 6.dp) {
+                        val b = p.boton.removePrefix("Mantener ")
+                        Texto("Mantener", texto(12.sp, color = AioColores.Apagado), sinCorte = true)
+                        Kbd(if (b != "≡") b else if (teclado) "Inicio" else if (familia == FamiliaControl.Xbox) "≡" else "Menú")
+                        Texto(p.accion, texto(12.sp, color = color), sinCorte = true)
+                    }
+                }
             },
             modifier = Modifier.medida("caja", MarcaLeyendas),
         ) { medibles, limites ->
             val f = medibles.first().measure(Constraints())
             val e = if (limites.hasBoundedWidth && f.width > limites.maxWidth) limites.maxWidth.toFloat() / f.width else 1f
-            layout((f.width * e).roundToInt(), f.height) {
-                f.placeWithLayer(0, 0) { scaleX = e; scaleY = e; transformOrigin = TransformOrigin(0f, 0.5f) }
+            // el atajo de la descarga, delante de todas y solo si sobra lugar
+            val x = medibles.getOrNull(1)?.measure(Constraints())?.takeIf { e == 1f && it.width + f.width <= limites.maxWidth }
+            val antes = x?.width ?: 0
+            layout(antes + (f.width * e).roundToInt(), f.height) {
+                x?.place(0, (f.height - x.height) / 2)
+                f.placeWithLayer(antes, 0) { scaleX = e; scaleY = e; transformOrigin = TransformOrigin(0f, 0.5f) }
             }
         }
     }

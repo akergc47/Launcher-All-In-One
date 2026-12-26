@@ -140,6 +140,13 @@ class Despachador(reloj: () -> Long = System::currentTimeMillis) {
 
     private fun repartir(e: EventoEntrada): Boolean {
         if (mantenedor.evento(e)) return true
+        return aPantallas(e)
+    }
+
+    /** El toque de un botón que también se puede mantener ([ReglaMantener.alToque]): llega a las pantallas como si no se mantuviera. */
+    fun toque(b: Boton) { for (t in listOf(TipoEvento.Pulsar, TipoEvento.Soltar)) aPantallas(EventoEntrada(b, t, aparato)) }
+
+    private fun aPantallas(e: EventoEntrada): Boolean {
         if (e.aparato == Aparato.Control && interceptor?.invoke(e) == true) return true
         for (m in encima.asReversed().toList() + pila.asReversed()) if (m(e)) {
             if (e.aparato == Aparato.Control && e.baja) alUsarControl?.invoke(e)

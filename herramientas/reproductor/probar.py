@@ -488,6 +488,53 @@ def el_circulo_de_mantener_va_abajo_a_la_derecha(p):
     cierto(abs(c[0] - 20 / 1440) < .001 and abs(c[1] - 64 / 810) < .002 and c[2] > .85, f'a 20 de la derecha y arriba de las indicaciones de botones: {c}')
 
 
+DESCARGA = "window.aioMensaje({ t: 'descarga', titulo: 'Hades II', detalle: '62 % · 24 MB/s · 7 min', avance: .62, tono: 'Avanza', cuantas: 1, oculta: false, terminada: false, boton: 'Menu', etiqueta: 'Ocultar descarga' })"
+def descarga(**x):
+    return DESCARGA.replace(' })', ''.join(f', {k}: {v}' for k, v in x.items()) + ' })')
+
+
+@prueba
+def la_descarga_no_quita_botones_ni_enfoque(p):
+    caja = lambda: p.val("(() => { const c = document.getElementById('descarga'), r = c.getBoundingClientRect(); return [c.className, Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; })()")
+    p.js("Hud.esconder()"); p.js(descarga()); p.espera(700); p.eventos()
+    igual(caja(), ['descarga visible avanza', 60, 36, 448, 59], 'arriba a la izquierda, con las medidas de AIO')
+    # los botones siguen siendo de la película
+    p.boton('A'); cierto('setPlaybackStateQuiet:0' in p.eventos(), 'A pausa'); p.boton('A'); p.boton('Y'); igual(p.encima(), 'menu', 'Y abre los subtítulos'); p.b(); p.b(); p.eventos()
+    # ni el clic ni el toque sobre ella llegan a la película
+    p.p.mouse.click(200, 65); p.espera(60); igual([x for x in p.eventos() if not x.startswith('aio')], [], 'un clic en la píldora no pausa')
+    p.p.mouse.click(60 + 448 - 29, 65); p.espera(60); cierto('aioDescarga:1' in p.eventos(), 'su botón la oculta')
+    cierto(p.val("document.activeElement && document.activeElement.closest('.descarga') === null"), 'no se lleva el foco')
+    # oculta: el anillo, y un clic la regresa
+    p.js(descarga(oculta='true')); p.espera(300); c = caja(); cierto('oculta' in c[0] and c[3] == c[4] and c[3] < 60, f'{c}')
+    p.p.mouse.click(c[1] + 25, c[2] + 25); p.espera(60); cierto('aioDescarga:1' in p.eventos(), 'un clic en el anillo')
+    # completa: sin botón, y se va por completo
+    p.js(descarga(tono="'Lista'", avance=1)); p.espera(200); p.p.mouse.click(60 + 448 - 29, 65); p.espera(60); cierto('aioDescarga:1' not in p.eventos(), 'completa ya no se oculta')
+    p.js("window.aioMensaje({ t: 'descarga' })"); p.espera(500); igual(p.val("getComputedStyle(document.getElementById('descarga')).visibility"), 'hidden', 'se quita')
+
+
+@prueba
+def la_descarga_se_oculta_con_su_tecla_mantenida(p):
+    p.js("Hud.esconder()"); k = p.p.keyboard
+    # sin descarga, Inicio no hace nada y F abre los subtítulos al presionarla
+    k.down('Home'); p.espera(750); k.up('Home'); cierto(not any('aioDescarga' in x for x in p.eventos()), 'sin descarga, nada')
+    p.js(descarga()); p.espera(50); p.eventos()
+    k.down('Home'); p.espera(300); k.up('Home'); p.espera(30); cierto(not any('aioDescarga' in x for x in p.eventos()), 'un toque no la oculta')
+    k.down('Home'); p.espera(750); k.up('Home'); igual([x for x in p.eventos() if 'aioDescarga' in x], ['aioDescarga:1'], 'mantenida, una vez')
+    # con F: el toque sigue abriendo los subtítulos
+    p.js(descarga(boton="'Y'")); k.press('f'); p.espera(60); igual(p.encima(), 'menu', 'F abre los subtítulos'); p.b(); p.eventos()
+    k.down('f'); p.espera(750); k.up('f'); igual([x for x in p.eventos() if 'aioDescarga' in x], ['aioDescarga:1']); igual(p.encima(), 'pelicula', 'y mantenida no los abre')
+
+
+@prueba
+def la_descarga_no_tapa_los_paneles(p):
+    p.js(descarga()); p.espera(300)
+    p.js("PanelAjustes.abrir('subtitulos')"); p.espera(500)
+    r = p.val("(() => { const a = document.getElementById('descarga').getBoundingClientRect(); return [...document.querySelectorAll('.ajustes [data-f]')].filter(b => { const c = b.getBoundingClientRect(); return c.width && c.left < a.right && c.right > a.left && c.top < a.bottom && c.bottom > a.top; }).map(b => b.dataset.f); })()")
+    igual(r, [], 'las pestañas de Ajustes quedan libres')
+    # la película en la ventanita: la notificación la dibuja AIO, no la página
+    p.js("PanelAjustes.cerrar(); mandar({ isInPip: true })"); p.espera(200); igual(p.val("getComputedStyle(document.getElementById('descarga')).display"), 'none')
+
+
 @prueba
 def mouse(p):
     m = p.p.mouse; p.js("Hud.esconder()"); p.eventos()
@@ -601,9 +648,15 @@ FOTOS = {
     'NombreDeEstilo': "PanelAjustes.abrir('subtitulos'); PanelAjustes.Dialogo.nombre('Guardar estilo', 'Mi estilo 1', () => {})",
     'Aviso': "Hud.mostrar(); window.aioMensaje({ t: 'aviso', texto: 'Subtítulo no disponible: español 2' }); AIO.volumen.poner(.6)",
     'Volumen': "Hud.esconder(); AIO.volumen.poner(.45)",
+    'Descarga': "Hud.mostrar('barra'); " + descarga(),
+    'DescargaOculta': descarga(oculta='true'),
+    'DescargaVarias': descarga(titulo="'Hades II y 2 más'", detalle="'38 % · 41 MB/s · 24 min'", avance=.38, cuantas=3),
+    'DescargaLista': descarga(tono="'Lista'", detalle="'Descarga completa'", avance=1),
+    'DescargaFallo': descarga(tono="'Fallo'", detalle="'No se pudo descargar'", terminada='true'),
+    'DescargaAjustes': "PanelAjustes.abrir('subtitulos'); " + descarga(),
     'Mantener': "window.aioMensaje({ t: 'mantener', id: 5, etiqueta: 'Salir de la película', ms: 800, lleva: 0 })",
 }
-ESPERAS = {'Controles': 2900, 'EnPausa': 5600, 'Recorrer': 2300, 'Mantener': 560, 'Capitulos': 1200}
+ESPERAS = {'Controles': 2900, 'EnPausa': 5600, 'Recorrer': 2300, 'Mantener': 560, 'Capitulos': 1200, 'DescargaLista': 640}
 
 
 def fotos(nav, carpeta, solo):

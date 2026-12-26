@@ -31,8 +31,8 @@ class SonidosTest {
         val raiz = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "settings.gradle.kts").isFile }
         val recursos = listOf("aio/src/desktopMain/resources", "composeApp/src/desktopMain/resources", "composeApp/src/commonMain/composeResources")
             .flatMap { File(raiz, it).walk() }.filter { it.extension.lowercase() in setOf("wav", "ogg", "mp3") }.map { it.name }
-        // los demás son los de las animaciones al abrir un juego
-        kotlin.test.assertEquals(listOf("navegar.wav"), recursos.filterNot { it.startsWith("inicio-juego-") })
+        // los demás son los de las animaciones al abrir un juego y el de la descarga lista
+        kotlin.test.assertEquals(listOf("descarga-lista.wav", "navegar.wav"), recursos.filterNot { it.startsWith("inicio-juego-") }.sorted())
         val viejo = Regex("""navigate\.wav|select\.wav|back\.wav|synthesize(Navigate|Select|Back)|fun cristal|fun suave|sintetizar\(""")
         val conRastro = listOf("aio/src/desktopMain", "composeApp/src/desktopMain", "composeApp/src/commonMain")
             .flatMap { File(raiz, it).walk() }.filter { it.extension in setOf("kt", "js", "html") && viejo.containsMatchIn(it.readText()) }.map { it.name }

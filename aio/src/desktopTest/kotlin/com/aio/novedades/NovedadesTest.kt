@@ -171,13 +171,16 @@ class NovedadesTest {
         assertTrue(texto(versiones[0].entradas[0].texto) != null)
         boton(Boton.Abajo)
         assertTrue(texto(versiones[1].entradas[0].texto) != null, "↓ enseña la versión anterior")
+        // la 1.3 trae más de lo que cabe
+        val larga = versiones.first { it.version == "1.3" }
+        while (texto(larga.entradas[0].texto) == null) boton(Boton.Abajo)
         // A entra a su lista, ↓ la recorre y B regresa a las versiones
-        val y = texto(versiones[1].entradas[0].texto)!!.y
+        val y = texto(larga.entradas[0].texto)!!.y
         boton(Boton.A, Boton.Abajo); cuadros(20)
-        assertTrue(texto(versiones[1].entradas[0].texto)!!.y < y, "se desplaza")
+        assertTrue(texto(larga.entradas[0].texto)!!.y < y, "se desplaza")
         guardar("Novedades_PantallaLista")
         boton(Boton.B); assertEquals(Encima.Novedades, estado.encima)
-        clic(versiones[2].nombre); assertTrue(texto(versiones[2].entradas[0].texto) != null, "con el ratón o el dedo")
+        clic(versiones[1].nombre); assertTrue(texto(versiones[1].entradas[0].texto) != null, "con el ratón o el dedo")
         boton(Boton.B)
         assertEquals(Encima.Nada, estado.encima); assertEquals(Seccion.Inicio, estado.seccion)
     }

@@ -1,6 +1,17 @@
 {
   "versiones": [
     {
+      "version": "1.5",
+      "fecha": "2026-12-26",
+      "entradas": [
+        { "tipo": "NUEVO", "texto": "Al bajar un juego, una notificación con barra verde te acompaña por toda la app: cuánto lleva, a qué velocidad y cuánto falta." },
+        { "tipo": "NUEVO", "texto": "Mantén presionado Menú (≡), o Inicio en el teclado, para ocultarla; queda un círculo con el avance y la regresas igual o con un toque." },
+        { "tipo": "NUEVO", "texto": "Al terminar suena un aviso, se llena con una palomita y se quita sola." },
+        { "tipo": "NUEVO", "texto": "Con varios juegos a la vez se juntan en una sola; tócala para ver cada uno, pausarlo o reintentarlo." },
+        { "tipo": "NUEVO", "texto": "Configuración › Juegos › Descargas de otras fuentes: enciéndela o apágala, y elige su lugar, su botón y si suena." }
+      ]
+    },
+    {
       "version": "1.4",
       "fecha": "2026-12-25",
       "entradas": [

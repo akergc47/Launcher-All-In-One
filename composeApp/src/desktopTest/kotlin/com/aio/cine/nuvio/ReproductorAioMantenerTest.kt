@@ -25,6 +25,19 @@ class ReproductorAioMantenerTest {
         ReproductorAio.opcionesVentanita = false
         ReproductorAio.alEvento = { _, _, _ -> }
         ReproductorAio.extra = {}
+        ReproductorAio.descarga = null
+        ReproductorAio.alOcultarDescarga = {}
+    }
+
+    @Test fun laDescargaVaEnElMensajeYEnLosControlesYSuBotonRegresaAAio() {
+        assertEquals(setOf("t"), ReproductorAio.mensajeDescarga(null).keys, "sin descarga, la página la quita")
+        ReproductorAio.descarga = com.aio.cine.DescargaEnPelicula("Juego \"raro\"", "62 % · 24 MB/s", 0.62f, "Avanza", 1, oculta = false, terminada = false, boton = "Menu", etiqueta = "Ocultar descarga")
+        // si la página cargó después, le llega con los controles
+        val d = leer(ReproductorAio.json()).getValue("descarga").jsonObject
+        assertEquals("Juego \"raro\"", d.texto("titulo")); assertEquals("Avanza", d.texto("tono")); assertEquals("Menu", d.texto("boton")); assertEquals("0.62", d.texto("avance"))
+        var veces = 0
+        ReproductorAio.alOcultarDescarga = { veces++ }
+        assertTrue(ReproductorAio.evento("aioDescarga", 1.0)); assertEquals(1, veces)
     }
 
     @Test fun sinNadaQueMantenerElMensajeQuitaElCirculoYNoSePrometeLaImagenEnImagen() {

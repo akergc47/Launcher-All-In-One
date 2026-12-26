@@ -83,6 +83,12 @@ class PreferenciasJuegos internal constructor(private val almacen: KeyValueStore
     /** «Agregar mis apps como juegos»: programas instalados que parecen juegos (fuera de las tiendas). */
     var appsComoJuegos by si("aio_apps_como_juegos", false)
 
+    // ── La notificación de descarga
+    var avisoDescarga by si("aio_descarga_aviso", true)
+    var avisoDescargaLugar by opcion("aio_descarga_lugar", com.aio.descargas.LugarDescarga.AbajoIzquierda)
+    var avisoDescargaAtajo by opcion("aio_descarga_atajo", com.aio.descargas.AtajoDescarga.Menu)
+    var avisoDescargaSonido by si("aio_descarga_sonido", true)
+
     // ── Mientras juegas
     var minimizarAlJugar by si("aio_minimizar_al_jugar", true)
     var volverAlSalir by si("aio_volver_al_salir", true)

@@ -226,6 +226,12 @@ interface MotorCine {
      */
     fun indicarMantener(m: com.aio.entrada.Mantenido?) = Unit
 
+    /**
+     * La notificación de descarga mientras se ve la película: la dibuja la interfaz del reproductor, encima del video. null: no hay. Tocar
+     * su botón (o mantener su tecla, que ahí llega a la página) llama a [ServiciosCine.alOcultarDescarga].
+     */
+    fun mostrarDescarga(d: DescargaEnPelicula?) = Unit
+
     /** Dónde está en el monitor la ventana pequeña de la imagen en imagen (null: no hay). */
     val ventanita: java.awt.Rectangle? get() = null
 
@@ -283,6 +289,12 @@ class AccionesFuentesCine(
     val alVolver: () -> Unit = {},
 )
 
+/** La notificación de descarga como la dibuja el reproductor. [tono]: Avanza, Pausa, Fallo o Lista; [boton]: el que se mantiene (null: sin atajo). */
+data class DescargaEnPelicula(
+    val titulo: String, val detalle: String, val avance: Float, val tono: String, val cuantas: Int, val oculta: Boolean, val terminada: Boolean,
+    val boton: String?, val etiqueta: String,
+)
+
 /** Lo que se le pide al reproductor además de sus botones ([MotorCine.botonReproductor]). */
 enum class OrdenReproductor {
     /**
@@ -317,6 +329,8 @@ class ServiciosCine(
     val alEmpezarReproduccion: () -> Unit = {},
     /** Se cerró el reproductor. */
     val alTerminarReproduccion: () -> Unit = {},
+    /** Ocultar o regresar la notificación de descarga, pedido desde la película. */
+    val alOcultarDescarga: () -> Unit = {},
 )
 
 /** Lo que está encima de las pestañas de Cine (la pila: B regresa a la anterior). */

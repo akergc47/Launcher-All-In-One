@@ -61,6 +61,7 @@ internal fun fuentesVivas(app: EstadoAio, m: MotoresJuegos): ContenidoPagina {
             alCerrarPanel = { app.ajustes.cerrarPanel() },
         ),
         ocupado = md.actualizando,
+        p = m.preferencias,
     )
 }
 

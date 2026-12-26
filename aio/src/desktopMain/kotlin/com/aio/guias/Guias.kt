@@ -35,6 +35,8 @@ class Guia(val id: String, val pasos: List<PasoGuia>)
 /** Las guías de AIO. */
 object Guias {
     const val FichaCine = "cine-ficha"
+    /** La primera descarga: una línea junto a la notificación, sin oscurecer ni esperar un botón (no debe estorbar). */
+    const val AvisoDescarga = "aviso-descarga"
     const val AnclaRapidos = "cine-ficha.rapidos"
     const val AnclaReproducir = "cine-ficha.reproducir"
 
@@ -89,6 +91,9 @@ class EstadoGuias(private val vistas: () -> Set<String>, private val guardar: (S
         paso = 0
         return true
     }
+
+    /** Una indicación que no es de pasos (no detiene nada) ya se mostró. */
+    fun marcarVista(id: String) { if (!vista(id)) guardar(vistas() + id) }
 
     /** El paso que sigue; en el último, termina. */
     fun siguiente() { val g = actual ?: return; if (paso < g.pasos.lastIndex) paso++ else cerrar() }

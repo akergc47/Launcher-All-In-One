@@ -58,7 +58,7 @@ internal class MotorDescargas(private val raiz: Path, almacen: KeyValueStore) {
 
     /** Todas las descargas, en el orden de la cola (las terminadas quedan en el historial). */
     var trabajos by mutableStateOf<List<DownloadJob>>(emptyList())
-        private set
+        internal set
     var despues by mutableStateOf<List<DescargaGuardada>>(emptyList())
         private set
 

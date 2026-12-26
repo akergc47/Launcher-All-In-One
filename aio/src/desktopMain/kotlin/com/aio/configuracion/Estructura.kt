@@ -103,6 +103,7 @@ val PalabrasAjustes: Map<ClaveAjuste, String> = buildMap {
     put(p(PaginaAjustes.Fuentes, "carpetaJuegos"), "descargas")
     put(p(PaginaAjustes.Fuentes, "aLaVez"), "simultáneas")
     put(p(PaginaAjustes.Fuentes, "extraer"), "zip rar")
+    put(p(PaginaAjustes.Fuentes, "avisoDescarga"), "notificación barra verde progreso avance juego flotante posición atajo ocultar sonido completa")
     put(p(PaginaAjustes.AlJugar, "minimizar"), "rendimiento")
     put(p(PaginaAjustes.AlJugar, "atajoLossless"), "fps escalado")
     put(p(PaginaAjustes.AlJugar, "rutaLossless"), "carpeta exe")

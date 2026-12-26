@@ -44,6 +44,11 @@ class EstadoAio(val persistir: Boolean = true) {
     /** Las guías de primera vez. En las pruebas no salen solas (cada una enciende las suyas). */
     val guias = com.aio.guias.EstadoGuias({ generales.guiasVistas }) { generales.guiasVistas = it; guardar() }.apply { habilitadas = persistir }
 
+    /** La notificación de descarga: qué sigue y si está guardada (mientras AIO está abierto). */
+    val descargas = com.aio.descargas.EstadoAvisoDescargas()
+    /** Cuánto se ve la que terminó (las pruebas lo acortan). */
+    internal var celebracionMs = com.aio.descargas.EstadoAvisoDescargas.CelebracionMs
+
     /** Abre la pantalla Novedades: con verla quedan leídas. */
     fun abrirNovedades() { novedades.cerrarVentana(); novedades.marcarLeidas(); encima = Encima.Novedades }
 

@@ -643,6 +643,7 @@ class MotorCineNuvio : MotorCine {
 
     override fun conectar(servicios: ServiciosCine) {
         this.servicios = servicios
+        ReproductorAio.alOcultarDescarga = { this.servicios.alOcultarDescarga() }
         EleccionNuvio.conectar({ this.servicios.preferenciasReproductor.datos }, servicios.preferenciasReproductor)
     }
 
@@ -689,6 +690,7 @@ class MotorCineNuvio : MotorCine {
     override fun indicarMantener(m: com.aio.entrada.Mantenido?) {
         ReproductorAio.mantener = m
     }
+    override fun mostrarDescarga(d: com.aio.cine.DescargaEnPelicula?) { ReproductorAio.descarga = d }
     override val ventanita: java.awt.Rectangle?
         get() = com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture.pipWindow?.takeIf { it.isShowing }?.bounds
 

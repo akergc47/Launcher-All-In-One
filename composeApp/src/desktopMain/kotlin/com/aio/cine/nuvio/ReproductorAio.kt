@@ -42,6 +42,13 @@ internal object ReproductorAio {
     var mantener: com.aio.entrada.Mantenido? = null
         set(v) { field = v; mensaje(mensajeMantener(v)) }
 
+    /** La notificación de descarga de un juego: la página la dibuja encima del video. */
+    var descarga: com.aio.cine.DescargaEnPelicula? = null
+        set(v) { if (field == v) return; field = v; mensaje(mensajeDescarga(v)) }
+
+    /** La página pidió ocultar o regresar la notificación de descarga. */
+    var alOcultarDescarga: () -> Unit = {}
+
     /** La imagen en imagen se puede (Windows y macOS): la página pone su botón y su pista solo si es cierto. */
     var imagenEnImagenPosible = false
 
@@ -94,9 +101,21 @@ internal object ReproductorAio {
         if (m != null) { put("id", m.desdeMs); put("etiqueta", m.etiqueta); put("ms", m.duracionMs); put("lleva", (ahora - m.desdeMs).coerceIn(0L, m.duracionMs)) }
     }
 
+    /** La notificación de descarga, o sin ella (solo «t»). */
+    fun mensajeDescarga(d: com.aio.cine.DescargaEnPelicula?): JsonObject = buildJsonObject {
+        put("t", "descarga")
+        if (d != null) {
+            put("titulo", d.titulo); put("detalle", d.detalle); put("avance", d.avance); put("tono", d.tono); put("cuantas", d.cuantas)
+            put("oculta", d.oculta); put("terminada", d.terminada); put("etiqueta", d.etiqueta)
+            d.boton?.let { put("boton", it) }
+        }
+    }
+
     /** Lo de AIO para la página (objeto JSON). */
     fun json(): String = buildJsonObject {
         put("pip", imagenEnImagenPosible)
+        // también aquí: si la página cargó después del último mensaje, no se queda sin ella
+        put("descarga", mensajeDescarga(descarga))
         extra()
     }.toString()
 
@@ -112,6 +131,7 @@ internal object ReproductorAio {
         if (!tipo.startsWith("aio") && !tipo.startsWith("mpvReply")) return false
         val nombre = tipo.substringBefore('|')
         if (nombre == "aioOpcionesVentanita") opcionesVentanita = valor != 0.0
+        if (nombre == "aioDescarga") { alOcultarDescarga(); return true }
         alEvento(nombre, tipo.substringAfter('|', ""), valor)
         return true
     }

@@ -208,6 +208,7 @@ fun AppAio(
                 abrirEnlace = abrirEnlace,
                 alEmpezarReproduccion = { reglas.alEmpezarCine() },
                 alTerminarReproduccion = { reglas.alTerminarCine() },
+                alOcultarDescarga = { estado.descargas.alternar() },
             ),
         )
         if (estado.persistir) cine?.ponerClaves(clavesDeCine())
@@ -278,6 +279,7 @@ fun AppAio(
         onDispose { despachador.paraAio = { true } }
     }
     AvisosDeAio(avisos, motores, despachador.hayControl)
+    SeguirDescargas(estado, motores, despachador)
     val actualizador = rememberActualizador(estado, avisos, motores)
     // primer inicio y video de inicio: el asistente sale la primera vez; después, el video si está encendido
     var reproduccion by remember { mutableStateOf<ReproduccionVideo?>(null) }
@@ -287,6 +289,7 @@ fun AppAio(
     }
     // L3 y R3 (y M y P) mantenidos: la música y la imagen en imagen
     AtajosMantenidos(estado, despachador, musica, estadoMusica, cine, estadoCine, avisos, bloqueado = { reproduccion != null || trailerGrande.abierto })
+    ConectarDescargas(estado, motores, juegos, despachador, cine, estadoCine, bloqueado = { reproduccion != null || trailerGrande.abierto })
     // el volumen con el control (Vista mantenida y ↑ ↓) y con + y −
     val volumen = remember { EstadoVolumen() }
     VolumenConMando(volumen, despachador, estado, musica, cine, estadoCine, bloqueado = { reproduccion != null || trailerGrande.abierto })
@@ -321,8 +324,12 @@ fun AppAio(
         val familia = control.familiaDeBotones()
         androidx.compose.runtime.SideEffect { com.aio.ui.GlifosBotones.actual = familia }
         val menuInicio = remember(sinLeer) { com.aio.shell.MenuInicio(sinLeer) { estado.abrirMenuLateral() } }
+        val descarga = with(densidadOriginal) {
+            rememberDescargasEnPantalla(estado, motores, juegos, estadoCine, estadoMusica, cine, teclado, maxWidth.toPx(), maxHeight.toPx(), escala.density, bloqueado = reproduccion != null)
+        }
         CompositionLocalProvider(
             LocalDensity provides escala,
+            com.aio.shell.LocalExtraLeyendas provides descarga.leyendas,
             LocalAioTema provides AioTema(estado.acento),
             LocalDespachador provides despachador,
             LocalFocoRaiz provides foco,
@@ -386,7 +393,7 @@ fun AppAio(
                     ReproductorDeCine(estado, cine, estadoCine, densidadOriginal)
                     // el mini reproductor de Música: arriba a la derecha de toda la app (asomado, o desplegado con L3 o M)
                     if (musica != null) MiniDeToda(estado, musica, estadoMusica, estadoCine, juegos, despachador, control, reglas)
-                    BarraVolumen(volumen, estadoMusica, Modifier.align(Alignment.TopEnd))
+                    BarraVolumen(volumen, estadoMusica, Modifier.align(Alignment.TopEnd), arriba = descarga.bajoVolumen.dp)
                     // encima de todo: el menú lateral (con las notificaciones)
                     if (estado.menuPrincipal) MenuPrincipalVivo(
                         estado, motores, juegos, avisos, hayMusica = musica != null, hayCine = cine != null,
@@ -400,12 +407,14 @@ fun AppAio(
                         PildoraImagenEnImagen(alVolver = { cine?.alternarImagenEnImagen() })
                     }
                     com.aio.cine.CapaTrailerGrande(trailerGrande)
+                    // la descarga de un juego, encima de todo menos de las guías y de «Esto es lo nuevo»
+                    DescargaDeToda(estado, motores, juegos, estadoCine, descarga)
                     com.aio.guias.CapaGuia(estado.guias)
                     if (estado.novedades.ventana) estado.novedades.pendientes().firstOrNull()?.let { v ->
                         com.aio.novedades.VentanaNovedades(v, alVerTodas = { estado.abrirNovedades() }, alCerrar = { estado.novedades.cerrarVentana() })
                     }
                     // el círculo de lo que se está manteniendo (L3, R3, M, P…)
-                    com.aio.entrada.CapaMantener(despachador.mantenedor) { corridoPorVentanita(cine?.ventanita, ventanaAio()?.bounds).dp }
+                    com.aio.entrada.CapaMantener(despachador.mantenedor) { (corridoPorVentanita(cine?.ventanita, ventanaAio()?.bounds) + descarga.corrido).dp }
                     }
                 }
                 // el teclado en pantalla, encima de todo lo de AIO

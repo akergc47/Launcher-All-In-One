@@ -84,6 +84,7 @@ fun apartadoControl(d: DatosControles, a: AccionesControles = AccionesControles(
                 FilaMando("b:LBRB", "Lo de al lado: sección de Configuración, orden o juego", "En el teclado, Q y E", "LB · RB"),
                 FilaMando("b:G", "Menú lateral", "En el teclado, Inicio", "Guía · Menú"),
                 FilaMando("b:L3", "Desplegar o guardar el mini reproductor", "En el teclado, M mantenida", "Mantener L3"),
+                FilaMando("b:descarga", "Ocultar o regresar la descarga en curso", "Se cambia en Juegos › Descargas de otras fuentes. En el teclado, Inicio mantenida", "Mantener ≡"),
                 FilaMando("b:Vista", "Subir y bajar el volumen", "En el teclado, + y −", "Mantener Vista y ↑ ↓"),
                 FilaMando("b:B", "Salir de una película en Cine", "Un toque solo cierra paneles. En el teclado, Esc mantenida", "Mantener ${fisicoDe(d, Boton.B)}"),
                 if (d.conImagenEnImagen) FilaMando("b:R3", "Imagen en imagen de Cine", "Mantenido de nuevo, vuelve. En el teclado, P mantenida", "Mantener R3") else null,

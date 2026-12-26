@@ -14,7 +14,7 @@ internal object NativePlayerBridge {
     /** AIO: los archivos de la interfaz del reproductor (resources/player-ui). */
     internal val PlayerUiFiles = listOf(
         "reproductor.html", "reproductor.css", "base.js", "hud.js", "paneles.js", "ajustes.js", "inferior.js", "pantallas.js",
-        "ventanita.js", "entrada.js",
+        "ventanita.js", "descarga.js", "entrada.js",
     )
     private val windowsNativeRuntimeDependencyNames = listOf(
         "vcruntime140.dll",

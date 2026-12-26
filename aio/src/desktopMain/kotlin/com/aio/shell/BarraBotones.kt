@@ -273,14 +273,17 @@ fun BarraBotones(
     val despachador = LocalDespachador.current.takeIf { conRaton }
     val menu = LocalMenuInicio.current.takeIf { conMenu }
     val todas = remember(pistas, menu != null) { if (menu != null) conMenuInicio(pistas) else pistas.sortedBy { it.boton == "B" } }
+    // la notificación de descarga: su lugar a la izquierda y, si sobra espacio, su atajo
+    val extra = LocalExtraLeyendas.current.takeIf { conMenu && margen == MargenLeyendas } ?: ExtraLeyendas()
     Box(
         modifier.fillMaxWidth().height(alto)
             .let { m -> if (linea) m.drawBehind { drawRect(Color(0xFF1B2030), size = Size(size.width, 1.dp.toPx())) } else m }
-            .padding(end = margen),
+            .padding(start = extra.reserva, end = margen),
         contentAlignment = Alignment.BottomEnd,
     ) {
         Layout(
             content = {
+                extra.pista?.let { Indicacion(it, color) }
                 todas.forEach { p ->
                     val b = botonDe(p.boton)
                     when {
@@ -295,7 +298,9 @@ fun BarraBotones(
             },
             modifier = Modifier.medida("caja", MarcaLeyendas).height(minOf(alto, AltoBarraBotones)),
         ) { medibles, limites ->
-            val hijos = medibles.map { it.measure(Constraints()) }
+            val medidos = medibles.map { it.measure(Constraints()) }
+            val cabeExtra = extra.pista != null && medidos.sumOf { it.width } + (medidos.size - 1) * 27.dp.roundToPx() <= limites.maxWidth
+            val hijos = if (extra.pista != null && !cabeExtra) medidos.drop(1) else medidos
             val huecos = (hijos.size - 1).coerceAtLeast(0)
             val ancho = if (limites.hasBoundedWidth) limites.maxWidth else Int.MAX_VALUE / 4
             val suma = hijos.sumOf { it.width }

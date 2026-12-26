@@ -10,13 +10,18 @@ import javax.sound.sampled.Clip
 /**
  * El sonido de AIO al navegar: un clic seco de 50 ms, el mismo en toda la app (al mover el enfoque, al elegir y al regresar, y
  * también en el reproductor de Cine y en lo que dibuja Nuvio). Es `aio/sonidos/navegar.wav`, sacado de la grabación del usuario.
- * Si la carpeta Sonidos tiene mover, elegir o atras (en .wav u .ogg), suenan esos. El volumen es el de Configuración.
+ * Si la carpeta Sonidos tiene mover, elegir o atras (en .wav u .ogg), suenan esos. El volumen es el de Configuración. Aparte está el de
+ * una descarga que termina (`descarga-lista.wav`, o tu archivo «descarga»), con el mismo volumen: en 0 tampoco suena.
  *
  * Está cargado en memoria y suena desde su propio hilo: nunca detiene la interfaz. Al moverse rápido suena a lo más un clic
  * cada [CadaMs] ms; los de más se pierden en lugar de amontonarse.
  */
 object SonidosNavegacion {
-    enum class Momento(val archivo: String) { Mover("mover"), Elegir("elegir"), Atras("atras") }
+    enum class Momento(val archivo: String) {
+        Mover("mover"), Elegir("elegir"), Atras("atras"),
+        /** Un juego terminó de bajarse: tres notas propias de AIO (las hace herramientas/sonidos/descarga_lista.py). */
+        DescargaLista("descarga"),
+    }
 
     /** Lo que decide qué suena (lo pone la app; null: no suena nada, como en las pruebas). */
     class Ajustes(val volumen: Int, val misArchivos: File?)
@@ -25,6 +30,7 @@ object SonidosNavegacion {
 
     /** El clic de fábrica, dentro de la app. */
     internal const val Recurso = "/aio/sonidos/navegar.wav"
+    internal const val RecursoDescarga = "/aio/sonidos/descarga-lista.wav"
     internal const val CadaMs = 40L
     /** Cuántas copias de cada sonido se tienen abiertas: a un clic cada 40 ms, el anterior siempre termina sin cortarse. */
     private const val Copias = 3
@@ -50,6 +56,9 @@ object SonidosNavegacion {
     fun mover() = sonar(Momento.Mover)
     fun elegir() = sonar(Momento.Elegir)
     fun atras() = sonar(Momento.Atras)
+
+    /** Terminó de bajarse un juego. No le toca el límite de los clics: aunque se esté navegando, suena. */
+    fun descargaLista() = sonar(Momento.DescargaLista)
 
     /** Cuántas veces se pidió un sonido (lo leen las pruebas: el carrusel y los menús deben pedirlo al moverse). */
     @Volatile var pedidos = 0
@@ -80,9 +89,9 @@ object SonidosNavegacion {
 
     private fun vocesDe(m: Momento, a: Ajustes): Voces {
         val propio = a.misArchivos?.let { dir -> listOf("wav", "ogg").map { File(dir, "${m.archivo}.$it") }.firstOrNull { it.isFile } }
-        val clave = if (propio != null) "archivo:${propio.absolutePath}:${propio.lastModified()}:${a.volumen}" else "navegar:${a.volumen}"
+        val clave = if (propio != null) "archivo:${propio.absolutePath}:${propio.lastModified()}:${a.volumen}" else "${if (m == Momento.DescargaLista) "descarga" else "navegar"}:${a.volumen}"
         voces[clave]?.let { return it }
-        val audio = if (propio != null) leerArchivo(propio, a.volumen) else deFabrica(a.volumen)
+        val audio = if (propio != null) leerArchivo(propio, a.volumen, if (m == Momento.DescargaLista) 5f else 2f) else deFabrica(a.volumen, m)
         val nuevas = Voces(List(Copias) {
             AudioSystem.getClip().apply {
                 open(AudioInputStream(ByteArrayInputStream(audio.pcm), audio.formato, audio.pcm.size.toLong() / audio.formato.frameSize))
@@ -90,7 +99,7 @@ object SonidosNavegacion {
         })
         voces[clave] = nuevas
         // al cambiar el volumen quedan los de antes
-        while (voces.size > 6) { val vieja = voces.keys.first(); voces.remove(vieja)?.cerrar() }
+        while (voces.size > 8) { val vieja = voces.keys.first(); voces.remove(vieja)?.cerrar() }
         return nuevas
     }
 
@@ -98,35 +107,38 @@ object SonidosNavegacion {
         pedidos++
         ultimo = m
         val a = runCatching { ajustes?.invoke() }.getOrNull() ?: return
-        if (a.volumen <= 0 || !ritmo.toca(System.nanoTime() / 1_000_000)) return
+        if (a.volumen <= 0 || (m != Momento.DescargaLista && !ritmo.toca(System.nanoTime() / 1_000_000))) return
         hilo.execute { runCatching { vocesDe(m, a).sonar() } }
     }
 
-    private val original: Audio by lazy {
-        AudioSystem.getAudioInputStream(ByteArrayInputStream(SonidosNavegacion::class.java.getResourceAsStream(Recurso)!!.use { it.readBytes() }))
+    private fun leerRecurso(r: String): Audio =
+        AudioSystem.getAudioInputStream(ByteArrayInputStream(SonidosNavegacion::class.java.getResourceAsStream(r)!!.use { it.readBytes() }))
             .use { Audio(it.format, it.readAllBytes()) }
-    }
 
-    /** El clic de AIO al volumen [volumen]. */
-    internal fun deFabrica(volumen: Int): Audio = Audio(original.formato, conVolumen(original.pcm, volumen / 100.0))
+    private val clic: Audio by lazy { leerRecurso(Recurso) }
+    private val descarga: Audio by lazy { leerRecurso(RecursoDescarga) }
+
+    /** El sonido de AIO para [m] (el clic, o el de la descarga lista) al volumen [volumen]. */
+    internal fun deFabrica(volumen: Int, m: Momento = Momento.Mover): Audio =
+        (if (m == Momento.DescargaLista) descarga else clic).let { Audio(it.formato, conVolumen(it.pcm, volumen / 100.0)) }
 
     /** Sonido ya leído: su formato (PCM de 16 bits) y sus muestras. */
     internal class Audio(val formato: AudioFormat, val pcm: ByteArray)
 
     /**
      * Un archivo tuyo como PCM de 16 bits con su misma frecuencia y canales (javax.sound no cambia la frecuencia), con
-     * el volumen aplicado; a lo más 2 s. El .wav lo lee javax.sound; el .ogg, JOrbis.
+     * el volumen aplicado; a lo más [segundos]. El .wav lo lee javax.sound; el .ogg, JOrbis.
      */
-    internal fun leerArchivo(f: File, volumen: Int): Audio {
+    internal fun leerArchivo(f: File, volumen: Int, segundos: Float = 2f): Audio {
         if (f.name.endsWith(".ogg", ignoreCase = true)) {
-            val (formatoOgg, pcm) = Ogg.decodificar(f.readBytes(), segundosMaximos = 2f) ?: error("No se pudo leer ${f.name}")
+            val (formatoOgg, pcm) = Ogg.decodificar(f.readBytes(), segundosMaximos = segundos) ?: error("No se pudo leer ${f.name}")
             return Audio(formatoOgg, conVolumen(pcm, volumen / 100.0))
         }
         val original = AudioSystem.getAudioInputStream(f)
         val base = original.format
         val destino = AudioFormat(AudioFormat.Encoding.PCM_SIGNED, base.sampleRate, 16, base.channels, base.channels * 2, base.sampleRate, false)
         val pcm = if (base.matches(destino)) original else AudioSystem.getAudioInputStream(destino, original)
-        val maximo = (destino.sampleRate * destino.frameSize * 2).toInt()
+        val maximo = (destino.sampleRate * segundos).toInt() * destino.frameSize
         val bytes = pcm.use { it.readNBytes(maximo) }.let { it.copyOf(it.size - it.size % destino.frameSize) }
         return Audio(destino, conVolumen(bytes, volumen / 100.0))
     }

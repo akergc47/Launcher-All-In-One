@@ -478,6 +478,11 @@ class MotorCineMuestra(
 
     override fun indicarMantener(m: com.aio.entrada.Mantenido?) { mantenidoIndicado = m }
 
+    /** Lo último que AIO pidió mostrar de las descargas sobre el video (null: nada). */
+    var descargaMostrada: com.aio.cine.DescargaEnPelicula? = null
+        private set
+    override fun mostrarDescarga(d: com.aio.cine.DescargaEnPelicula?) { descargaMostrada = d }
+
     private var volumen = 1f
     override fun cambiarVolumen(paso: Int): Float? {
         if (navegacionReproductor == null) return null

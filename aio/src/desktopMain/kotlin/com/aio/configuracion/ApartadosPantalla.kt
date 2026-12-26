@@ -103,7 +103,7 @@ fun apartadoSonidos(p: PreferenciasJuegos, carpetaSonidos: String, alAbrirSonido
         grupo(
             "Sonidos y animaciones",
             FilaBarra("sonidosVolumen", "Volumen de sonidos", "Es el volumen de los clics al navegar por AIO. No cambia la música ni las películas.", p.sonidosVolumen, paso = 5) { p.sonidosVolumen = it },
-            boton("misSonidos", "Mis sonidos", "Con archivos llamados mover, elegir y atras (.wav u .ogg) en $carpetaSonidos cambian los sonidos de AIO.", "Abrir carpeta", hacer = alAbrirSonidos),
+            boton("misSonidos", "Mis sonidos", "Con archivos llamados mover, elegir, atras y descarga (.wav u .ogg; «descarga» suena al terminar de bajar un juego) en $carpetaSonidos cambian los sonidos de AIO.", "Abrir carpeta", hacer = alAbrirSonidos),
             uno("transiciones", "Animaciones", "La entrada de la página de un juego, sus paneles y las chispas de Favorito.", Transiciones.entries, p.transiciones, { it.titulo }) { p.transiciones = it },
             si("reducir", "Reducir animaciones sin cargador", "Ahorra batería y procesador cuando la PC no está cargando.", p.reducirSinCargador) { p.reducirSinCargador = it },
         ),
