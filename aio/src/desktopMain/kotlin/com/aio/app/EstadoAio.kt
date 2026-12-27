@@ -65,6 +65,9 @@ class EstadoAio(val persistir: Boolean = true) {
 
     /** Los motores de Juegos que usa AppAio en una prueba que pone sus propios juegos (null: los suyos). */
     internal var motoresDePrueba: MotoresJuegos? = null
+    /** El equipo que ve «Conexiones rápidas» en una prueba (null: uno simulado; en la app, el de verdad). */
+    internal var conexionesDePrueba: com.aio.conexiones.ProveedorConexiones? = null
+    internal var losslessDePrueba: com.aio.conexiones.AccesoLossless? = null
     /** El teclado en pantalla de la ventana (lo anota AppAio). */
     internal var teclado: com.aio.teclado.EstadoTeclado? = null
     /** El actualizador que usa AppAio en una prueba (null: el de verdad). */

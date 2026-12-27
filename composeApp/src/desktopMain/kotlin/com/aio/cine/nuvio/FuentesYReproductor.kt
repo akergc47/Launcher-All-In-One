@@ -26,7 +26,6 @@ import com.aio.cine.reproductor.FuenteAutomatica
 import com.aio.cine.reproductor.ObjetivoFuente
 import com.aio.cine.reproductor.PreferenciaFuente
 import com.aio.cine.reproductor.nombreCorto
-import com.aio.reproduccion.LosslessCine
 import com.aio.reproduccion.LosslessScaling
 import com.nuvio.app.AioFuentes
 import com.nuvio.app.PlayerDestination
@@ -64,7 +63,8 @@ import kotlinx.coroutines.launch
  * «reemplazar» van a la pila de Cine).
  */
 internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
-    private val lossless = LosslessCine(enviar = { LosslessScaling.enviarAtajo(it, ventanaAio()) })
+    /** El mismo que el de Conexiones rápidas: los dos llevan una sola cuenta. */
+    private val lossless = LosslessScaling.interruptor
 
     fun pedir(p: PedidoReproduccion): Long {
         val t = p.titulo
@@ -469,10 +469,6 @@ private fun motivoFuentes(m: com.nuvio.app.features.streams.StreamsEmptyStateRea
     com.nuvio.app.features.streams.StreamsEmptyStateReason.NoStreamsFound -> "No se encontraron fuentes."
     com.nuvio.app.features.streams.StreamsEmptyStateReason.StreamFetchFailed -> "No se pudieron pedir las fuentes."
 }
-
-/** La ventana de AIO (Lossless Scaling escala la que está al frente). */
-private fun ventanaAio(): java.awt.Window? =
-    java.awt.Frame.getFrames().filter { it.isDisplayable && it.isVisible }.let { v -> v.firstOrNull { it.title == "AIO" } ?: v.firstOrNull() }
 
 private const val VideoDePrueba = "aio-video-de-prueba"
 private const val SinExterno = "En Windows solo está el reproductor de Cine."

@@ -80,6 +80,18 @@ object LosslessScaling {
         return null
     }
 
+    /**
+     * El único interruptor de AIO: el botón «LS» del reproductor de Cine y el de Conexiones rápidas son este mismo. Lossless Scaling no
+     * dice si está puesto y su atajo lo prende y lo apaga: con dos cuentas, una apagaría lo que la otra prendió.
+     */
+    val interruptor: LosslessCine by lazy { LosslessCine(enviar = { enviarAtajo(it, com.aio.app.ventanaAio()) }) }
+
+    /** Si ya estaba abierto, su ventana al frente. */
+    fun traerAlFrente(): Boolean = compatible && runCatching {
+        val suyos = ProcessHandle.allProcesses().filter { p -> p.info().command().orElse("").endsWith(com.aio.juegos.motor.DetectorLossless.Exe, ignoreCase = true) }.map { it.pid() }.toList().toSet()
+        com.aio.juegos.motor.SystemActions.focusProcessWindow(suyos)
+    }.getOrDefault(false)
+
     /** ¿Se encontró en esta PC? Mira muchas carpetas: fuera de la interfaz. */
     fun instalado(): Boolean = compatible && buscar().exe != null
 
@@ -111,7 +123,7 @@ enum class DisponibleLossless(val id: String) {
  * «Activar al empezar una película o serie») y, al salir del reproductor, se apaga.
  *
  * Lossless Scaling no dice si su efecto está puesto: [activo] es la cuenta de AIO (los atajos que mandó en esta película). Empieza
- * apagado con cada película y, si lo cambias tú con tu teclado, AIO no se entera: el botón manda el atajo igual y su letrero se
+ * apagado y, si lo cambias tú con tu teclado, AIO no se entera: el botón manda el atajo igual y su letrero se
  * empareja con otro toque.
  *
  * [asegurar] y [enviar] son los de [LosslessScaling] (en las pruebas, otros).

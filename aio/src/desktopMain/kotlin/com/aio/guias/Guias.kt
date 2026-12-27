@@ -40,8 +40,17 @@ object Guias {
     const val AnclaRapidos = "cine-ficha.rapidos"
     const val AnclaReproducir = "cine-ficha.reproducir"
 
+    const val Conexiones = "conexiones"
+    const val AnclaConexiones = "conexiones.secciones"
+
     /** Todas las que hay (Configuración › Ayuda las vuelve a mostrar). */
-    val Todas = listOf(FichaCine)
+    val Todas = listOf(FichaCine, Conexiones)
+
+    /** La del panel «Conexiones rápidas». */
+    fun conexiones(): Guia = Guia(
+        Conexiones,
+        listOf(PasoGuia(AnclaConexiones, "Conexiones rápidas", "Cambia de sección con **LB** y **RB**, o tócalas. Aquí conectas **Bluetooth** y **Wi-Fi**, eliges **pantalla** y ajustas **sonido** y **brillo** sin salir del menú.")),
+    )
 
     /** La de una película o serie. [objetivos]: los botones rápidos como están configurados; [automatica]: Reproducir elige sola la fuente. */
     fun fichaCine(objetivos: List<ObjetivoFuente>, automatica: Boolean): Guia = Guia(

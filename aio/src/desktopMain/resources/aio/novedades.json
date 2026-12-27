@@ -1,6 +1,20 @@
 {
   "versiones": [
     {
+      "version": "1.7",
+      "fecha": "2026-12-27",
+      "entradas": [
+        { "tipo": "NUEVO", "texto": "Menú inicio › Conexiones rápidas: un panel para manejar tu equipo sin salir de donde estás. LB y RB cambian de sección." },
+        { "tipo": "NUEVO", "texto": "Bluetooth: enciéndelo o apágalo, conecta o desconecta tus dispositivos, busca nuevos, emparéjalos u olvídalos." },
+        { "tipo": "NUEVO", "texto": "Wi-Fi: mira las redes con su señal, conéctate (con contraseña si la piden), desconéctate u olvida una red." },
+        { "tipo": "NUEVO", "texto": "Pantallas: duplicar, extender o usar una sola; elegir el monitor principal, su resolución y su frecuencia." },
+        { "tipo": "NUEVO", "texto": "Si un cambio de pantalla no se ve bien, no hagas nada: a los 15 segundos regresa como estaba." },
+        { "tipo": "NUEVO", "texto": "Sonido: volumen general y de cada aplicación, y por dónde se oye y se graba. También el brillo de la pantalla." },
+        { "tipo": "NUEVO", "texto": "Lossless Scaling: ábrelo, actívalo o desactívalo desde Conexiones rápidas. Es el mismo interruptor del reproductor de Cine." },
+        { "tipo": "NUEVO", "texto": "Sistema: modo avión, modo de energía, batería y red." }
+      ]
+    },
+    {
       "version": "1.6",
       "fecha": "2026-12-26",
       "entradas": [

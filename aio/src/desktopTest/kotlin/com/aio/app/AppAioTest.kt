@@ -69,8 +69,8 @@ class AppAioTest {
             // Configuración se abre desde el menú lateral (Configuración › General)
             tecla(e, Key.MoveHome)
             assertEquals(true, estado.menuPrincipal, "Inicio (Guía) abre el menú lateral")
-            // sin Música en esta prueba: Inicio, Juegos, Cine, Buscar, Notificaciones, Configuración
-            repeat(5) { tecla(e, Key.DirectionDown) }
+            // sin Música en esta prueba: Inicio, Juegos, Cine, Buscar, Notificaciones, Conexiones rápidas, Configuración
+            repeat(6) { tecla(e, Key.DirectionDown) }
             tecla(e, Key.Enter)
             tecla(e, Key.Enter)
             assertEquals(Encima.Configuracion, estado.encima, "Configuración › Pantalla y sonido")

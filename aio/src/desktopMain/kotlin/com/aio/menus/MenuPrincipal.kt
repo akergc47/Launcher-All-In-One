@@ -62,7 +62,7 @@ import com.aio.ui.texto
 /*
  * El menú lateral de AIO (el «Menú principal» de diseno/ilustraciones/MenuPrincipal.dc.html, como el de Steam Big
  * Picture): una barra de 340 que entra desde la izquierda sobre AIO oscurecida, con tu nombre, las secciones, Buscar,
- * Notificaciones (se leen ahí mismo), Configuración y Energía, y abajo la hora y la batería. Es la única forma de cambiar de
+ * Notificaciones (se leen ahí mismo), Conexiones rápidas, Configuración y Energía, y abajo la hora y la batería. Es la única forma de cambiar de
  * sección (no hay barra arriba). Se abre con Guía, con Menú (≡) solo, con la tecla Inicio o con el acceso de abajo a la
  * izquierda. Juegos (Biblioteca, Descubrir y Descargas), Buscar, Notificaciones, Configuración y Energía abren un menú al lado; lo que apaga, reinicia o cierra se confirma
  * eligiéndolo otra vez.
@@ -91,8 +91,16 @@ class EntradaPrincipal(
     val tarjeta: (@Composable () -> Unit)? = null,
     /** Lo hace también X con su menú abierto; va fija abajo de la lista. */
     val enX: Boolean = false,
+    /** En lugar de la lista, un espacio con lo suyo y sus propios botones (Conexiones rápidas). */
+    val panel: PanelMenu? = null,
     val accion: () -> Unit = {},
 )
+
+/**
+ * Un espacio de alto completo junto al menú lateral. [pistas]: sus indicaciones de abajo. [contenido] maneja sus botones y recibe cómo
+ * cerrarse (B: regresar al menú).
+ */
+class PanelMenu(val ancho: androidx.compose.ui.unit.Dp, val pistas: () -> List<Pista>, val contenido: @Composable (alCerrar: () -> Unit) -> Unit)
 
 /** Dónde está el enfoque del menú lateral. */
 class EstadoMenuPrincipal {
@@ -209,8 +217,15 @@ fun MenuPrincipal(
                 }
             }
             val abierto = estado.abierto
+            val panel = abierto?.let { entradas.getOrNull(it)?.panel }
             val sub = abierto?.let { entradas.getOrNull(it)?.sub }
-            if (abierto != null && sub != null) {
+            if (panel != null) Box(
+                Modifier.absolutoCss(izquierda = 356.dp, arriba = 24.dp, abajo = 72.dp, ancho = panel.ancho)
+                    .sombras(16f, Sombra(Color.Black.copy(alpha = 0.5f), y = 20f, desenfoque = 40f))
+                    .clip(RoundedCornerShape(16.dp)).background(AioColores.Tarjeta).border(1.dp, AioColores.BordeTarjeta, RoundedCornerShape(16.dp))
+                    .clickable(remember { MutableInteractionSource() }, null) { },
+            ) { panel.contenido { estado.abierto = null } }
+            else if (abierto != null && sub != null) {
                 // junto a su entrada, sin bajar de 100 antes del borde de abajo (como en la ilustración)
                 val arriba = minOf(posiciones[abierto] ?: 0f, altoPantalla - 100f - altoSub).coerceAtLeast(24f)
                 ColumnaCss(
@@ -233,7 +248,7 @@ fun MenuPrincipal(
                 }
             }
             BarraBotones(
-                listOfNotNull(Pista("A", "Elegir"), sub?.firstOrNull { it.enX }?.let { Pista("X", it.nombre) }, Pista("≡", "Cerrar menú"), Pista("B", if (sub != null) "Regresar" else "Cerrar menú")),
+                if (panel != null) panel.pistas() + Pista("≡", "Cerrar menú") else listOfNotNull(Pista("A", "Elegir"), sub?.firstOrNull { it.enX }?.let { Pista("X", it.nombre) }, Pista("≡", "Cerrar menú"), Pista("B", if (sub != null) "Regresar" else "Cerrar menú")),
                 Modifier.absolutoCss(izquierda = 340.dp, derecha = 0.dp, abajo = 0.dp).graphicsLayer { alpha = entrada.value }
                     // tapa la barra de la pantalla de atrás: solo se leen los botones del menú
                     .background(AioColores.Fondo),
@@ -311,7 +326,7 @@ fun ManejarMenuPrincipal(entradas: List<EntradaPrincipal>, estado: EstadoMenuPri
             Boton.Arriba, Boton.Abajo -> {
                 val d = if (e.boton == Boton.Arriba) -1 else 1
                 estado.confirmando = null
-                if (sub != null) estado.subFoco = (estado.subFoco + d).coerceIn(0, sub.lastIndex)
+                if (sub != null) estado.subFoco = if (sub.isEmpty()) 0 else (estado.subFoco + d).coerceIn(0, sub.lastIndex)
                 else estado.foco = (estado.foco + d).coerceIn(0, entradas.lastIndex)
                 com.aio.ui.SonidosNavegacion.mover()
             }

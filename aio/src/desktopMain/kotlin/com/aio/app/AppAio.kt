@@ -106,6 +106,9 @@ fun AppAio(
     LaunchedEffect(Unit) { runCatching { foco.requestFocus() } }
     // la biblioteca de juegos y sus descargas (en las pruebas, en una carpeta temporal y sin buscar en las tiendas)
     val motores = remember { estado.motoresDePrueba ?: MotoresJuegos.crear(estado.persistir) }
+    // Conexiones rápidas: no toca el equipo hasta que se abre su panel
+    val conexiones = remember { com.aio.conexiones.EstadoConexiones(estado.conexionesDePrueba ?: com.aio.conexiones.ProveedorConexiones.crear(estado.persistir) { com.aio.datos.Rutas.archivo("conexiones") }, alcance, estado.losslessDePrueba ?: if (estado.persistir) com.aio.conexiones.LosslessDeEstaPc { motores.preferencias.atajoLossless } else com.aio.conexiones.LosslessSimulado()) }
+    DisposableEffect(conexiones) { onDispose { conexiones.proveedor.cerrar() } }
     DisposableEffect(motores) { motores.iniciar(); onDispose { motores.detener() } }
     // el clic al navegar, con el volumen de Configuración; si la carpeta de sonidos tiene mover, elegir o atras (.wav u .ogg),
     // suenan esos
@@ -402,7 +405,7 @@ fun AppAio(
                         sistema = sistemaMenu, estadoSistema = sistema,
                         alBuscarMusica = if (musica != null) ({ estadoMusica.buscar() }) else null,
                         alBuscarCine = if (cine != null) ({ estadoCine.irA(com.aio.cine.PestanaCine.Buscar) }) else null,
-                        alCerrarAio = alCerrarAio,
+                        alCerrarAio = alCerrarAio, conexiones = conexiones,
                     )
                     // la película en imagen en imagen mientras ves otra parte de AIO (un clic o R3 mantenido la regresan)
                     if (estadoCine.enImagenEnImagen && !viendoPelicula(estado, estadoCine) && !estado.menuPrincipal) {

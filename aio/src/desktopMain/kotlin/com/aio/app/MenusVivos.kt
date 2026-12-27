@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import com.aio.avisos.DestinoAviso
+import com.aio.conexiones.pistas
 import com.aio.avisos.IconoAviso
 import com.aio.avisos.ServicioAvisos
 import com.aio.juegos.EstadoJuegos
@@ -61,6 +62,8 @@ internal fun MenuPrincipalVivo(
     alBuscarMusica: (() -> Unit)?,
     alBuscarCine: (() -> Unit)?,
     alCerrarAio: (() -> Unit)?,
+    /** Bluetooth, Wi-Fi, pantallas, sonido y brillo, sin salir del menú. */
+    conexiones: com.aio.conexiones.EstadoConexiones,
 ) {
     fun cerrar() { estado.menuPrincipal = false }
     fun ir(s: Seccion, pestana: PestanaJuegos? = null) {
@@ -104,6 +107,10 @@ internal fun MenuPrincipalVivo(
                 DestinoAviso.Actualizaciones -> { estado.abrirConfiguracion(com.aio.configuracion.PaginaAjustes.Actualizaciones); cerrar() }
             }
         })
+        add(EntradaPrincipal(
+            "conexiones", "Conexiones rápidas", { AioIconos.Deslizadores }, sub = emptyList(),
+            panel = com.aio.menus.PanelMenu(com.aio.conexiones.AnchoPanelConexiones, { conexiones.pistas() }) { alCerrar -> com.aio.conexiones.PanelConexiones(conexiones, siempre = !estado.persistir, alCerrar) },
+        ))
         add(EntradaPrincipal(
             "configuracion", "Configuración", { AioIconos.Engrane },
             sub = gruposVisibles(hayMusica, hayCine).map { g ->
