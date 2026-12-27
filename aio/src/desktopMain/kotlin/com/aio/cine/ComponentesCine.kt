@@ -133,6 +133,7 @@ internal fun DialogoCine(
     ancho: Dp = 400.dp,
     contenido: @Composable () -> Unit,
 ) {
+    com.aio.entrada.VentanaAbierta()
     val mapa = androidx.compose.runtime.remember(titulo) { MapaEnfoque().apply { enfocado = enfoqueInicial } }
     com.aio.entrada.ManejarMapa(mapa) { e ->
         if (e.tipo == com.aio.entrada.TipoEvento.Pulsar && e.boton == com.aio.entrada.Boton.B) {

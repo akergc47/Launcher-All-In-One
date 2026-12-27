@@ -71,6 +71,7 @@ internal val AnchoPanelConexiones = 800.dp
  */
 @Composable
 internal fun PanelConexiones(estado: EstadoConexiones, siempre: Boolean, alCerrar: () -> Unit) {
+    com.aio.entrada.VentanaAbierta()
     val filas = estado.filas()
     val enfocada = estado.enfocada(filas)
     val campo = remember { FocusRequester() }

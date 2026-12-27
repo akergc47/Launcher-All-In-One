@@ -62,6 +62,7 @@ internal fun MenuCine(m: OpcionesMenu, alCerrar: () -> Unit) {
     val lista = rememberScrollState()
     val d = LocalDensity.current
     LaunchedEffect(i) { if (!foco.porRaton) lista.animateScrollTo(with(d) { (66.tv * (i - 4).coerceAtLeast(0)).roundToPx() }) }
+    com.aio.entrada.VentanaAbierta()
     val nada = remember { MutableInteractionSource() }
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)).clickable(nada, null, onClick = alCerrar), contentAlignment = Alignment.Center) {
         val forma = RoundedCornerShape(32.tv)

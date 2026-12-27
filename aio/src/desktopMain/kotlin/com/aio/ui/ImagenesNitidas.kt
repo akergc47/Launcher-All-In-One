@@ -62,6 +62,13 @@ internal fun direccionNitida(url: String, ancho: Int, alto: Int): String {
     return url
 }
 
+/** La misma imagen en sus otros tamaños, los grandes primero (para usar el que ya esté en el disco). */
+internal fun otrosTamanos(url: String): List<String> {
+    Tmdb.matchEntire(url)?.let { m -> val ruta = m.groupValues[2]; return (listOf("original") + AnchosTmdb.reversed().map { "w$it" }).map { "https://image.tmdb.org/t/p/$it/$ruta" } }
+    Metahub.matchEntire(url)?.let { m -> val (servidor, clase, _, id) = m.destructured; return listOf("large", "medium", "small").map { "https://$servidor.metahub.space/$clase/$it/$id/img" } }
+    return listOf(url)
+}
+
 /** Una copia chica de la misma imagen para mostrar mientras baja [direccionNitida]; null si no vale la pena. */
 internal fun direccionMini(url: String, ancho: Int, alto: Int): String? {
     val nitida = direccionNitida(url, ancho, alto)

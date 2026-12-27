@@ -275,8 +275,8 @@ class ConfiguracionTest {
     /** Lo que se pidió: menos cosas. Si un apartado vuelve a crecer sin querer, esta prueba lo dice. */
     @Test fun laListaEsCorta() = enConfiguracion {
         val propias = nav.filas.filter { it.pagina is PaginaAjustes }
-        assertTrue(propias.size <= 92, "${propias.size} ajustes fuera de Cine: ${propias.groupBy { it.pagina }.mapValues { it.value.size }}")
-        assertTrue(PaginaAjustes.entries.size + PaginaCine.entries.size <= 27)
+        assertTrue(propias.size <= 98, "${propias.size} ajustes fuera de Cine: ${propias.groupBy { it.pagina }.mapValues { it.value.size }}")
+        assertTrue(PaginaAjustes.entries.size + PaginaCine.entries.size <= 28)
         for ((pagina, filas) in nav.filas.groupBy { it.pagina }) if (pagina != PaginaAjustes.Claves && pagina != PaginaCine.Catalogos && pagina != PaginaCine.Complementos) assertTrue(filas.size <= 14, "$pagina: ${filas.size}")
     }
 

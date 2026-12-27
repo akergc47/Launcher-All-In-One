@@ -37,9 +37,13 @@ internal object RatonDeVerdad {
     /** Se movió el enfoque con el control o el teclado. */
     fun alNavegar() { quieto = donde; if (manda) manda = false }
 
+    /** El ratón se queda quieto en [p]: no manda hasta moverse otra vez desde ahí (al cerrarse el salvapantallas). */
+    fun reposar(p: Offset?) { if (p != null) donde = p; alNavegar() }
+
     /** Todo lo que hace el puntero, antes de que lo vea nadie más (lo llama la raíz de AIO). */
     fun anotar(e: PointerEvent) {
-        if (Toque.es(e)) return
+        // lo que cerró el salvapantallas no cuenta
+        if (Toque.es(e) || e.changes.any { it.isConsumed }) return
         val p = e.changes.firstOrNull()?.position ?: return
         val clic = e.type == PointerEventType.Press
         if (e.type != PointerEventType.Move && e.type != PointerEventType.Enter && !clic) return

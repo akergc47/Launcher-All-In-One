@@ -1,6 +1,17 @@
 {
   "versiones": [
     {
+      "version": "2.0",
+      "fecha": "2026-12-27",
+      "entradas": [
+        { "tipo": "NUEVO", "texto": "Salvapantallas: sale tras 1 minuto sin usar AIO. Cualquier botón, tecla, toque o el mouse lo cierra y sigues donde estabas." },
+        { "tipo": "NUEVO", "texto": "En Cine: una película tuya a pantalla completa o un muro de carteles, que se turnan, o el próximo episodio de tu serie." },
+        { "tipo": "NUEVO", "texto": "En Juegos, el Inicio y Configuración: capturas y fondos de los juegos de tu biblioteca, con profundidad." },
+        { "tipo": "NUEVO", "texto": "No sale con música, una película o un juego. La descarga de un juego se sigue viendo encima." },
+        { "tipo": "NUEVO", "texto": "Configuración › Pantalla y sonido › Salvapantallas: apágalo, cambia la espera, elige qué muestra o pruébalo ahora." }
+      ]
+    },
+    {
       "version": "1.9",
       "fecha": "2026-12-27",
       "entradas": [

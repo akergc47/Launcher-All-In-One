@@ -12,7 +12,7 @@ import com.aio.ui.AioIconos
 
 /** Las secciones de Configuración, en orden de uso. [descripcion]: lo que contiene, en una línea. */
 enum class GrupoAjustes(val nombre: String, val icono: () -> ImageVector, val descripcion: String) {
-    PantallaSonido("Pantalla y sonido", { AioIconos.Monitor }, "Color, letra, sonidos y video de inicio"),
+    PantallaSonido("Pantalla y sonido", { AioIconos.Monitor }, "Color, letra, sonidos, video de inicio y salvapantallas"),
     Controles("Control", { AioIconos.Juegos }, "Tu control, el teclado en pantalla y el puntero"),
     Juegos("Juegos", { AioIconos.Biblioteca }, "Biblioteca, tiendas, descargas y qué pasa al jugar"),
     Musica("Música", { AioIconos.Musica }, "Aspecto, sonido, descargas, letras y tu música"),
@@ -27,6 +27,7 @@ enum class PaginaAjustes(val grupo: GrupoAjustes, val nombre: String) {
     Aspecto(GrupoAjustes.PantallaSonido, "Color, fondo y hora"),
     Sonidos(GrupoAjustes.PantallaSonido, "Sonidos y animaciones"),
     VideoInicio(GrupoAjustes.PantallaSonido, "Video de inicio"),
+    Salvapantallas(GrupoAjustes.PantallaSonido, "Salvapantallas"),
 
     Control(GrupoAjustes.Controles, "Control y botones"),
     Teclado(GrupoAjustes.Controles, "Teclado en pantalla y puntero"),
@@ -77,6 +78,9 @@ val PalabrasAjustes: Map<ClaveAjuste, String> = buildMap {
     put(p(PaginaAjustes.VideoInicio, "videoAleatorio"), "azar")
     put(p(PaginaAjustes.VideoInicio, "videoMensaje"), "saludo")
     put(p(PaginaAjustes.VideoInicio, "videoSubir"), "agregar video")
+    put(p(PaginaAjustes.Salvapantallas, "salvaActivo"), "protector de pantalla screensaver inactividad reposo oled quemado")
+    put(p(PaginaAjustes.Salvapantallas, "salvaMinutos"), "tiempo minutos inactividad")
+    put(p(PaginaAjustes.Salvapantallas, "salvaProbar"), "ver muestra")
     put(p(PaginaAjustes.Control, "btn:A"), "remapear botones intercambiar")
     put(p(PaginaAjustes.Control, "estiloBotones"), "xbox playstation nintendo glifos")
     put(p(PaginaAjustes.Control, "vibracion"), "vibrar")

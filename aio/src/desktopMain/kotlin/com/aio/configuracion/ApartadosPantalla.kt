@@ -194,3 +194,26 @@ private fun VistaDeVideo(v: VistaVideo?) {
         }
     }
 }
+
+/** Salvapantallas: si sale, cuándo, con qué y probarlo ahora. Aquí se explica también qué toca en cada parte de AIO. */
+internal fun apartadoSalvapantallas(g: com.aio.app.AjustesGenerales, guardar: () -> Unit, alProbar: () -> Unit) = ContenidoPagina(
+    listOf(
+        grupo(
+            "Salvapantallas",
+            si(
+                "salvaActivo", "Mostrar el salvapantallas",
+                "Sale cuando dejas de usar AIO. Cualquier botón, tecla, toque o movimiento del mouse lo cierra y regresas a donde estabas. No sale con música, una película, un juego o una ventana abierta.",
+                g.salvaActivo,
+            ) { g.salvaActivo = it; guardar() },
+            if (!g.salvaActivo) null else uno(
+                "salvaMinutos", "Tiempo de espera", "Cuánto tiempo sin usar AIO.", com.aio.app.AjustesGenerales.MinutosSalva, g.salvaMinutos,
+                { if (it == 1) "1 minuto" else "$it minutos" },
+            ) { g.salvaMinutos = it; guardar() },
+            boton("salvaProbar", "Probar el salvapantallas", "Cada vez muestra uno distinto de los que tienen algo que enseñar.", "Probar ahora", hacer = alProbar),
+            if (!g.salvaActivo) null else si("salvaPeliculas", "Con películas", "En Cine; también en el resto de AIO si no tienes juegos. Se turnan la película a pantalla completa y el muro de carteles.", g.salvaPeliculas) { g.salvaPeliculas = it; guardar() },
+            if (!g.salvaActivo) null else si("salvaSeries", "Con series", "En Cine, si lo último que abriste fue una serie: el próximo episodio de la que sigues.", g.salvaSeries) { g.salvaSeries = it; guardar() },
+            if (!g.salvaActivo) null else si("salvaJuegos", "Con videojuegos", "En Juegos, el Inicio y Configuración: capturas y fondos de los juegos de tu biblioteca.", g.salvaJuegos) { g.salvaJuegos = it; guardar() },
+            nota = "Si apagas lo que toca en una parte de AIO, sale otro de los encendidos. Sin nada que mostrar, sale el fondo de AIO con la hora. Con las animaciones reducidas (también sin cargador, si así lo elegiste) las imágenes se quedan quietas.",
+        ),
+    ),
+)

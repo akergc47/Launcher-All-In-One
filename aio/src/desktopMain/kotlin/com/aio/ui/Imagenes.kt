@@ -237,6 +237,40 @@ private suspend fun escalada(ubicacion: String, ancho: Int, alto: Int, exacta: B
 }
 
 /**
+ * La imagen a [ancho] × [alto] (recortada como object-fit: cover, con las esquinas de [radio] y oscurecida hacia abajo si [velo]) sin
+ * pasar por las cachés de la memoria: es del salvapantallas y se suelta con él, sin sacar de ahí las portadas de la app. [conRed]:
+ * se puede bajar; si no, solo lo que ya está en el disco, en el tamaño que haya. null: no hay.
+ */
+internal suspend fun cargarImagenSuelta(ubicacion: String, ancho: Int, alto: Int, radio: Float, velo: Boolean, conRed: Boolean): ImageBitmap? {
+    if (ancho <= 0 || alto <= 0) return null
+    val archivo = withContext(Dispatchers.IO) {
+        val nitido = archivoDe(direccionNitida(ubicacion, ancho, alto)).takeIf { it.isFile }
+        nitido ?: (if (conRed) archivoNitido(ubicacion, ancho, alto) else null) ?: otrosTamanos(ubicacion).firstNotNullOfOrNull { u -> archivoDe(u).takeIf { it.isFile } }
+    } ?: return null
+    return withContext(decodificar) { runCatching {
+        val original = org.jetbrains.skia.Image.makeFromEncoded(archivo.readBytes())
+        val e = maxOf(ancho.toFloat() / original.width, alto.toFloat() / original.height)
+        val justa = reescalar(original, org.jetbrains.skia.Rect.makeXYWH((original.width - ancho / e) / 2f, (original.height - alto / e) / 2f, ancho / e, alto / e), ancho, alto)
+        original.close()
+        val todo = org.jetbrains.skia.Rect.makeWH(ancho.toFloat(), alto.toFloat())
+        val s = org.jetbrains.skia.Surface.makeRasterN32Premul(ancho, alto)
+        if (radio > 0f) s.canvas.clipRRect(org.jetbrains.skia.RRect.makeXYWH(0f, 0f, todo.width, todo.height, radio), org.jetbrains.skia.ClipMode.INTERSECT, true)
+        s.canvas.drawImageRect(justa, org.jetbrains.skia.Rect.makeWH(justa.width.toFloat(), justa.height.toFloat()), todo, org.jetbrains.skia.SamplingMode.CATMULL_ROM, null, true)
+        justa.close()
+        if (velo) org.jetbrains.skia.Paint().use { p ->
+            p.shader = org.jetbrains.skia.Shader.makeLinearGradient(
+                0f, todo.height * 0.45f, 0f, todo.height,
+                org.jetbrains.skia.Gradient(org.jetbrains.skia.Gradient.Colors(arrayOf(org.jetbrains.skia.Color4f(0f, 0f, 0f, 0f), org.jetbrains.skia.Color4f(0f, 0f, 0f, 0.55f)), null, org.jetbrains.skia.FilterTileMode.CLAMP)),
+            )
+            s.canvas.drawRect(todo, p)
+        }
+        val lista = s.makeImageSnapshot()
+        s.close()
+        lista.toComposeImageBitmap().also { lista.close() }
+    }.getOrNull() }
+}
+
+/**
  * Unas pocas imágenes grandes ya preparadas (los fondos y los logos de Cine), las últimas [maximo]: se leen, se recortan
  * o se desenfocan una sola vez, fuera del hilo de la interfaz.
  */

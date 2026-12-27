@@ -53,6 +53,16 @@ class AjustesGenerales {
     /** El nombre del archivo elegido dentro de la carpeta de videos de inicio. */
     var videoElegido by mutableStateOf<String?>(null)
 
+    // ── Salvapantallas
+    var salvaActivo by mutableStateOf(true)
+    /** Minutos sin usar AIO: 1, 2, 5 o 10. */
+    var salvaMinutos by mutableIntStateOf(1)
+    var salvaPeliculas by mutableStateOf(true)
+    var salvaSeries by mutableStateOf(true)
+    var salvaJuegos by mutableStateOf(true)
+    /** Cuál de los dos de películas salió la última vez (1 o 2; 0: ninguno): se turnan. */
+    var salvaUltimaPelicula = 0
+
     fun leer(p: Properties) {
         primerInicioHecho = p.getProperty("primerInicioHecho")?.toBooleanStrictOrNull() ?: false
         carpetaPrincipal = p.getProperty("carpetaPrincipal")?.takeIf { it.isNotBlank() }
@@ -72,6 +82,12 @@ class AjustesGenerales {
         videoAleatorio = p.getProperty("video.aleatorio")?.toBooleanStrictOrNull() ?: false
         videoVolumen = (p.getProperty("video.volumen")?.toIntOrNull() ?: 60).coerceIn(0, 100)
         videoMensaje = p.getProperty("video.mensaje")?.toBooleanStrictOrNull() ?: true
+        salvaActivo = p.getProperty("salva.activo")?.toBooleanStrictOrNull() ?: true
+        salvaMinutos = p.getProperty("salva.minutos")?.toIntOrNull()?.takeIf { it in MinutosSalva } ?: 1
+        salvaPeliculas = p.getProperty("salva.peliculas")?.toBooleanStrictOrNull() ?: true
+        salvaSeries = p.getProperty("salva.series")?.toBooleanStrictOrNull() ?: true
+        salvaJuegos = p.getProperty("salva.juegos")?.toBooleanStrictOrNull() ?: true
+        salvaUltimaPelicula = p.getProperty("salva.ultimaPelicula")?.toIntOrNull()?.takeIf { it in 0..2 } ?: 0
         videoElegido = p.getProperty("video.elegido")?.takeIf { it.isNotBlank() }
     }
 
@@ -97,5 +113,13 @@ class AjustesGenerales {
         p.setProperty("video.volumen", videoVolumen.toString())
         p.setProperty("video.mensaje", videoMensaje.toString())
         videoElegido?.let { p.setProperty("video.elegido", it) }
+        p.setProperty("salva.activo", salvaActivo.toString())
+        p.setProperty("salva.minutos", salvaMinutos.toString())
+        p.setProperty("salva.peliculas", salvaPeliculas.toString())
+        p.setProperty("salva.series", salvaSeries.toString())
+        p.setProperty("salva.juegos", salvaJuegos.toString())
+        p.setProperty("salva.ultimaPelicula", salvaUltimaPelicula.toString())
     }
+
+    companion object { val MinutosSalva = listOf(1, 2, 5, 10) }
 }

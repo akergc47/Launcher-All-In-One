@@ -219,6 +219,7 @@ class ControlesAio(
         var ultimoBarrido = 0L
         var vistas = emptyList<InfoControl>()
         var ultimoPuntero = System.nanoTime()
+        var ultimaPalanca = 0L
         while (kotlinx.coroutines.currentCoroutineContext().isActive) {
             val ahoraMs = System.currentTimeMillis()
             // los lugares sin control XInput se revisan cada 2 s (cada medio segundo si no hay ningún control)
@@ -244,6 +245,11 @@ class ControlesAio(
             ultimoPuntero = ahoraNs
             // el puntero de la palanca derecha (lo que mueve y hace clic lo decide él)
             puntero?.paso(mezclador.derechaX, mezclador.derechaY, lecturas.flatMapTo(mutableSetOf()) { it.botones }, dtMs, ahoraMs)
+            // para el salvapantallas la palanca derecha también es usar AIO (con dos veces por segundo basta)
+            if (ahoraMs - ultimaPalanca >= 500 && maxOf(kotlin.math.abs(mezclador.derechaX), kotlin.math.abs(mezclador.derechaY)) > PalancaInclinada && despachador.paraAio()) {
+                ultimaPalanca = ahoraMs
+                withContext(Dispatchers.Main) { despachador.alMoverPalanca?.invoke() }
+            }
             val cambioLista = nueva != vistas
             if (eventos.isNotEmpty() || hay != despachador.hayControl || cambioLista || botones != presionados) {
                 vistas = nueva
@@ -259,6 +265,8 @@ class ControlesAio(
             delay(if (!conectado) 500 else if (detras) 100 else 16)
         }
     }
+
+    private companion object { /** Más que lo que se desvía sola una palanca gastada. */ const val PalancaInclinada = 0.4f }
 
     /** Los dos Joy-Con de un par se muestran como uno solo («Joy-Con (I) + (D)»). */
     private fun unirJoyCon(l: List<InfoControl>): List<InfoControl> {

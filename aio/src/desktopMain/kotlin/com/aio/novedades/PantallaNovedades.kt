@@ -186,6 +186,7 @@ private const val EnMenu = 3
 /** «Esto es lo nuevo»: sale una sola vez al abrir AIO después de actualizar. */
 @Composable
 internal fun VentanaNovedades(v: VersionNovedades, alVerTodas: () -> Unit, alCerrar: () -> Unit) {
+    com.aio.entrada.VentanaAbierta()
     ManejarEntrada(encima = true) { e ->
         if (e.tipo == TipoEvento.Pulsar) when (e.boton) {
             Boton.A -> { SonidosNavegacion.elegir(); alVerTodas() }

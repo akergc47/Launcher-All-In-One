@@ -111,6 +111,16 @@ class Despachador(reloj: () -> Long = System::currentTimeMillis) {
      */
     var captura: ((Boton) -> Unit)? = null
 
+    /** Ve cada botón antes que nadie, también la espera de [captura]. true: no pasa a ninguna parte (cerró el salvapantallas). */
+    var vigia: ((EventoEntrada) -> Boolean)? = null
+
+    /** La palanca derecha se está inclinando (no es un botón, pero cuenta como usar AIO). */
+    var alMoverPalanca: (() -> Unit)? = null
+
+    /** Cuántas ventanas hay encima de la pantalla (ver [VentanaAbierta]). */
+    var ventanasAbiertas by androidx.compose.runtime.mutableIntStateOf(0)
+        internal set
+
     /** Antes de la pantalla activa: el puntero con la palanca se come A, LT y RT mientras se usa. true: ya se usó. */
     var interceptor: ((EventoEntrada) -> Boolean)? = null
 
@@ -118,6 +128,8 @@ class Despachador(reloj: () -> Long = System::currentTimeMillis) {
     var alUsarControl: ((EventoEntrada) -> Unit)? = null
 
     fun enviar(original: EventoEntrada): Boolean {
+        val v = vigia
+        if (v != null && paraAio() && v(original)) return true
         var e = original
         if (e.aparato == Aparato.Control) {
             val c = captura
@@ -296,4 +308,11 @@ fun ManejarEntrada(activo: Boolean = true, encima: Boolean = false, manejar: (Ev
         d.agregar(encima, m)
         onDispose { d.quitar(m) }
     }
+}
+
+/** Lo que llama esto es una ventana encima de la pantalla: mientras esté, el salvapantallas no sale. */
+@Composable
+internal fun VentanaAbierta() {
+    val d = LocalDespachador.current ?: return
+    DisposableEffect(d) { d.ventanasAbiertas++; onDispose { d.ventanasAbiertas-- } }
 }

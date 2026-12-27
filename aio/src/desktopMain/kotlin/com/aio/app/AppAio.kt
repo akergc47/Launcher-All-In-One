@@ -44,6 +44,8 @@ import com.aio.juegos.aBiblioteca
 import com.aio.ui.CajaCss
 import com.aio.juegos.MotorJuegos
 import com.aio.juegos.PestanaJuegos
+import com.aio.salvapantallas.sinDibujarSiSeTapa
+import com.aio.salvapantallas.vigilarInactividad
 import com.aio.shell.Seccion
 import com.aio.ui.AioColores
 import com.aio.menus.EstadoSistema
@@ -311,11 +313,16 @@ fun AppAio(
     // lo que no para de moverse se detiene con AIO detrás de otra ventana, o si se pidió menos movimiento
     val alFrente = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
     val animacionesVivas = !estado.persistir || (alFrente && !pocasAnimaciones)
+    com.aio.salvapantallas.ConectarSalvapantallas(
+        estado, despachador, motores, juegos, estadoCine, musica, estadoMusica, alFrente,
+        bloqueado = { reproduccion != null || trailerGrande.abierto }, enTrailer = { reglas.enTrailer || (trailersJuegos.video != null && !trailersJuegos.quieto) },
+    )
     val densidadOriginal = LocalDensity.current
     val viendo = viendoPelicula(estado, estadoCine)
     DevolverTecladoAlSalirDelVideo(estado, viendo)
     BoxWithConstraints(
         Modifier.fillMaxSize().background(AioColores.Fondo)
+            .vigilarInactividad(estado.salvapantallas)
             .avisarSiUsaTecladoORaton(despachador, teclado)
             .esconderPunteroQuieto()
             .tecladoDeAio(despachador, foco, teclado, cedido = viendo),
@@ -382,6 +389,7 @@ fun AppAio(
                     )
                     estado.asistente -> AsistenteVivo(estado, motores, musica, cine) { estado.asistente = false }
                     else -> Box(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize().sinDibujarSiSeTapa(estado.salvapantallas)) {
                     when (estado.encima) {
                         Encima.Nada -> CajaCss(Modifier.fillMaxSize()) {
                             SeccionActual(estado, motores, juegos, cine, estadoCine, calendario, sistema.hora, densidadOriginal, abrirEnlace, musica, estadoMusica)
@@ -392,6 +400,7 @@ fun AppAio(
                         )
                         Encima.AnimacionInicio -> PantallaAnimacionInicio(estado, motores)
                         Encima.Novedades -> com.aio.novedades.PantallaNovedades(estado.novedades.todas) { estado.encima = Encima.Nada }
+                    }
                     }
                     // el reproductor de Cine: un solo lugar para toda la app, así sigue vivo (en una esquina) si lo pasas a
                     // imagen en imagen y sigues navegando
@@ -412,6 +421,7 @@ fun AppAio(
                         PildoraImagenEnImagen(alVolver = { cine?.alternarImagenEnImagen() })
                     }
                     com.aio.cine.CapaTrailerGrande(trailerGrande)
+                    com.aio.salvapantallas.CapaSalvapantallas(estado, motores, cine, estadoCine, calendario, despachador, leyendaAparte = descarga.corrido.dp)
                     // la descarga de un juego, encima de todo menos de las guías y de «Esto es lo nuevo»
                     DescargaDeToda(estado, motores, juegos, estadoCine, descarga)
                     com.aio.guias.CapaGuia(estado.guias)

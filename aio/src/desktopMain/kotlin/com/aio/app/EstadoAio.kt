@@ -49,6 +49,12 @@ class EstadoAio(val persistir: Boolean = true) {
     /** Cuánto se ve la que terminó (las pruebas lo acortan). */
     internal var celebracionMs = com.aio.descargas.EstadoAvisoDescargas.CelebracionMs
 
+    /** Cuánto hace que no se usa AIO y el salvapantallas. En las pruebas no sale solo, a menos que pongan [esperaSalvaMs]. */
+    internal var salvapantallas = com.aio.salvapantallas.EstadoSalvapantallas()
+    /** La espera del salvapantallas en ms (null: no sale solo). Las pruebas ponen la suya. */
+    internal var esperaSalvaDePrueba: Long? = null
+    internal val esperaSalvaMs: Long? get() = if (!generales.salvaActivo) null else esperaSalvaDePrueba ?: if (persistir) generales.salvaMinutos * 60_000L else null
+
     /** Abre la pantalla Novedades: con verla quedan leídas. */
     fun abrirNovedades() { novedades.cerrarVentana(); novedades.marcarLeidas(); encima = Encima.Novedades }
 

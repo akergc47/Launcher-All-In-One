@@ -4,6 +4,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
@@ -44,6 +48,9 @@ fun avanceCss(ms: Float, duracionMs: Float, retrasoMs: Float = 0f): Float =
  */
 val LocalAnimacionesVivas = staticCompositionLocalOf { true }
 
+/** El salvapantallas cubre toda la ventana: lo de atrás no se mueve. (Aparte de [LocalAnimacionesVivas]: cambiarlo compone todo otra vez.) */
+internal object AnimacionesTapadas { var si by mutableStateOf(false) }
+
 /**
  * El avance, de 0 a 1 y otra vez, de una animación de [duracionMs] que no termina. Se lee al dibujar: no vuelve a componer nada. Sin
  * animaciones ([LocalAnimacionesVivas]) se queda en [quieto] y no pide ningún cuadro.
@@ -55,9 +62,13 @@ fun cicloInfinito(duracionMs: Int, quieto: Float = 0f): State<Float> {
     LaunchedEffect(vivas, duracionMs) {
         if (!vivas) { avance.floatValue = quieto; return@LaunchedEffect }
         var inicio = -1L
-        while (true) withInfiniteAnimationFrameNanos { t ->
+        while (true) {
+            // tapada por el salvapantallas no pide cuadros
+            if (AnimacionesTapadas.si) androidx.compose.runtime.snapshotFlow { AnimacionesTapadas.si }.first { !it }
+            withInfiniteAnimationFrameNanos { t ->
             if (inicio < 0) inicio = t
             avance.floatValue = ((t - inicio) / 1_000_000L % duracionMs) / duracionMs.toFloat()
+            }
         }
     }
     return avance

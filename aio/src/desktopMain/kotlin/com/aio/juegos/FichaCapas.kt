@@ -125,6 +125,7 @@ internal fun PanelesFicha(d: FichaDatos, estado: EstadoFicha, acciones: Acciones
 /** El panel: título, de qué es y su contenido. Un clic afuera o en la ✕ lo cierran (con el control, B). [llenar]: usa todo el alto. */
 @Composable
 private fun PanelLiso(nombre: String, debajo: String, ancho: Dp, cerrar: () -> Unit, llenar: Boolean = false, contenido: @Composable () -> Unit) {
+    com.aio.entrada.VentanaAbierta()
     val soltar = LocalFocoRaiz.current
     val forma = RoundedCornerShape(21.dp)
     val entrada = remember { Animatable(0f) }
@@ -248,6 +249,7 @@ internal fun CambiarImagen(d: FichaDatos, estado: EstadoFicha, acciones: Accione
     var escrito by remember(d.nombre) { mutableStateOf(d.nombre) }
     var buscadoAntes by remember(d.nombre) { mutableStateOf(false) }
     val raiz = LocalFocoRaiz.current
+    com.aio.entrada.VentanaAbierta()
     val pedir = remember { FocusRequester() }
     fun buscar() { runCatching { raiz?.requestFocus() }; acciones.alBuscarImagen(t, escrito) }
     LaunchedEffect(estado.pedirTextoArte) { if (estado.pedirTextoArte > 0) runCatching { pedir.requestFocus() } }
@@ -498,6 +500,7 @@ internal fun BandaSonoraFicha(d: FichaDatos, estado: EstadoFicha, acciones: Acci
             estado.musicaSaliendo = false
         }
     }
+    com.aio.entrada.VentanaAbierta()
     val viva = d.bandaSonora ?: BandaSonora(EstadoBanda.Buscando)
     val alAbrir = remember { viva }
     val b = if (quieta) viva else alAbrir

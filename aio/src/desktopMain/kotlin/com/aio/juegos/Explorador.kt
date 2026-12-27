@@ -150,6 +150,7 @@ internal fun ExploradorArchivos(e: EstadoExplorador, alCerrar: () -> Unit, /** L
         }
         true
     }
+    com.aio.entrada.VentanaAbierta()
     Box(Modifier.fillMaxSize().background(Color(0xFF08090E).copy(alpha = 0.8f)).tapaElRaton(), contentAlignment = Alignment.Center) {
         Column(Modifier.width(860.dp).height(600.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF131723)).padding(start = 26.dp, end = 26.dp, top = 22.dp, bottom = 18.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -281,6 +281,7 @@ private fun CuadroMiniTrailer(d: DatosPaginaFuente, trailers: TrailersDeJuegos?,
 /** Un panel a la derecha sobre la página (Similares y De qué trata). */
 @Composable
 private fun PanelLateral(titulo: String, detalle: String, contenido: @Composable () -> Unit) {
+    com.aio.entrada.VentanaAbierta()
     Box(Modifier.fillMaxSize().background(Color(0xFF08090E).copy(alpha = 0.72f)).tapaElRaton(), contentAlignment = Alignment.CenterEnd) {
         Column(Modifier.fillMaxHeight().width(760.tv).background(Color(0xFF131723)).padding(start = 40.tv, end = 40.tv, top = 56.tv)) {
             Texto(titulo, titulo(38.tvsp), sinCorte = true)
