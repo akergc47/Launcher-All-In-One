@@ -1,6 +1,16 @@
 {
   "versiones": [
     {
+      "version": "1.9",
+      "fecha": "2026-12-27",
+      "entradas": [
+        { "tipo": "NUEVO", "texto": "Música: «Ir a álbum» en las opciones de cualquier canción. Abre su álbum completo con esa canción señalada; B regresa." },
+        { "tipo": "NUEVO", "texto": "Si una canción no dice de qué álbum es, AIO lo busca. También en la banda sonora de un juego y en el mini reproductor." },
+        { "tipo": "MEJORADO", "texto": "Clic derecho, o el dedo quieto un momento, abre las opciones de una canción también en la cola y en lo que suena." },
+        { "tipo": "NUEVO", "texto": "Mini reproductor: RB abre las opciones de la canción que suena o de la que elijas en la cola." }
+      ]
+    },
+    {
       "version": "1.8",
       "fecha": "2026-12-27",
       "entradas": [

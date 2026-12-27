@@ -206,7 +206,7 @@ private fun ReproduciendoTarjetas(motor: MotorMusica, estado: EstadoMusica) {
                     r.desde?.let { Texto("Desde «${it.titulo}»", tm(12, FontWeight.Medium, Color.White.copy(alpha = 0.6f)), Modifier.padding(start = 8.dp), lineas = 1) }
                 }
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    PortadaMusica(c?.portada, c?.id ?: "", c?.color, tam, 12.dp, Modifier.shadow(40.dp, RoundedCornerShape(12.dp)))
+                    PortadaMusica(c?.portada, c?.id ?: "", c?.color, tam, 12.dp, Modifier.shadow(40.dp, RoundedCornerShape(12.dp)).opcionesDeCancion(c, estado))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -281,7 +281,7 @@ private fun ColaTarjetas(motor: MotorMusica, estado: EstadoMusica) {
         }
         r.desde?.let { Texto("Desde «${it.titulo}»", tm(13, color = Color.White.copy(alpha = 0.6f)), Modifier.padding(bottom = 8.dp), lineas = 1) }
         Column(Modifier.weight(1f).verticalConDedo(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            FilasCola(motor, r, oscuro = false)
+            FilasCola(motor, estado, r, oscuro = false)
         }
         if (r.siguientes.isNotEmpty()) Box(Modifier.padding(top = 10.dp)) {
             BotonPildoraRp("Quitar lo que sigue", AioIconos.Basura, "cola:limpiar", false) { motor.limpiarCola() }
@@ -306,7 +306,7 @@ private fun ReproduciendoBarra(motor: MotorMusica, estado: EstadoMusica) {
         }
         Spacer(Modifier.weight(1f))
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-            PortadaMusica(c?.portada, c?.id ?: "", c?.color, 280.dp, 6.dp, Modifier.shadow(30.dp, RoundedCornerShape(6.dp)))
+            PortadaMusica(c?.portada, c?.id ?: "", c?.color, 280.dp, 6.dp, Modifier.shadow(30.dp, RoundedCornerShape(6.dp)).opcionesDeCancion(c, estado))
             Column(Modifier.weight(1f).padding(bottom = 6.dp)) {
                 Texto(c?.titulo ?: "No suena nada", tt(p, 60, FontWeight.Bold, Color.White), lineas = 2)
                 Texto(c?.artista ?: "", tm(22, FontWeight.Medium, Color.White.copy(alpha = 0.75f)), lineas = 1)
@@ -460,9 +460,13 @@ internal fun LetrasBarra(motor: MotorMusica, estado: EstadoMusica) {
 
 // ───────────── Cola ─────────────
 
-/** «Sonando» y «A continuación»: A pone una canción de la cola; RB, sus opciones. */
+/** Clic derecho (o el dedo quieto) sobre algo que es [c]: sus opciones. */
+private fun Modifier.opcionesDeCancion(c: CancionMusica?, estado: EstadoMusica): Modifier =
+    if (c == null) this else clicDerecho { pt -> estado.menu = MenuMusica(ObjetivoMenu.Cancion(c), ancla = pt) }
+
+/** «Sonando» y «A continuación»: A pone una canción de la cola; RB o clic derecho, sus opciones. */
 @Composable
-internal fun FilasCola(motor: MotorMusica, r: VistaReproduccion, oscuro: Boolean) {
+internal fun FilasCola(motor: MotorMusica, estado: EstadoMusica, r: VistaReproduccion, oscuro: Boolean) {
     val p = LocalPaleta.current
     val mapa = LocalMapaEnfoque.current
     val secundario = if (oscuro) p.secundario else Color.White.copy(alpha = 0.6f)
@@ -474,6 +478,7 @@ internal fun FilasCola(motor: MotorMusica, r: VistaReproduccion, oscuro: Boolean
         Row(
             Modifier.fillMaxWidth().height(56.dp).accion(clave, 6.dp) { motor.reproducirDeCola(i) }.clip(RoundedCornerShape(6.dp))
                 .background(if (enfocado) (if (oscuro) p.foco else Color.White.copy(alpha = 0.18f)) else Color.Transparent)
+                .opcionesDeCancion(c, estado)
                 .padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -510,6 +515,6 @@ internal fun PanelColaBarra(motor: MotorMusica, estado: EstadoMusica, modifier: 
             ) { Texto("Quitar lo que sigue", tm(12, FontWeight.SemiBold, p.secundario), sinCorte = true) }
             IconoMusica(AioIconos.Cerrar, "cola:cerrar", p.secundario, tamano = 32.dp, tamanoIcono = 16.dp) { estado.cola = false }
         }
-        Column(Modifier.weight(1f).verticalConDedo(rememberScrollState()).padding(top = 8.dp)) { FilasCola(motor, r, oscuro = true) }
+        Column(Modifier.weight(1f).verticalConDedo(rememberScrollState()).padding(top = 8.dp)) { FilasCola(motor, estado, r, oscuro = true) }
     }
 }

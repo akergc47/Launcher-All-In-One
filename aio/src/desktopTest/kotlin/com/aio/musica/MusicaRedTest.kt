@@ -55,6 +55,18 @@ class MusicaRedTest {
         assertTrue(mix.isNotEmpty())
     }
 
+    /** «Ir a álbum» con canciones de verdad que no dicen su álbum (solo se muestra: sin catálogo de YouTube Music en ese país no hay álbumes). */
+    @Test fun elAlbumDeCancionesDeVerdad() {
+        if (!conRed) return
+        val f = com.aio.musica.motor.FuenteAlbumPublica
+        for ((t, a) in listOf("Bohemian Rhapsody" to "Queen", "Eres" to "Café Tacvba", "Ella Baila Sola" to "Eslabon Armado", "Thriller" to "Michael Jackson")) {
+            println("$t: nombres ${f.nombres(t, a)}")
+            val t0 = System.currentTimeMillis()
+            val l = runCatching { com.aio.musica.motor.BuscadorAlbum.buscar(CancionMusica("yt:x", t, listOf(ArtistaRef(a))), f) }
+            println("$t: ${l.map { x -> x?.let { "${it.titulo} de ${it.autor}, ${it.canciones.size} canciones, ${it.id}" } }} en ${System.currentTimeMillis() - t0} ms; álbumes hallados: ${runCatching { f.albumes("$t $a").take(2) }}")
+        }
+    }
+
     /** Las recomendaciones con las listas de verdad (Apple Music y Deezer), de alguien que oye a tres artistas. */
     @Test fun recomendacionesDeVerdad() {
         if (!conRed) return

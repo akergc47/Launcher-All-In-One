@@ -70,7 +70,8 @@ internal fun MarcoBarra(motor: MotorMusica, estado: EstadoMusica, alAbrirAjustes
             Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(p.radioPanel)).background(p.panel)) {
                 if (estado.letras) LetrasBarra(motor, estado)
                 else when (val a = estado.arriba) {
-                    is PantallaMusica.Coleccion -> ColeccionBarra(motor, estado, a.ref)
+                    is PantallaMusica.Coleccion -> ColeccionBarra(motor, estado, a)
+                    is PantallaMusica.BuscandoAlbum -> BuscandoAlbumMusica(motor, estado, a)
                     is PantallaMusica.Artista -> ArtistaBarra(motor, estado, a)
                     null -> when (estado.destino) {
                         DestinoMusica.Inicio -> InicioBarra(motor, estado)
@@ -424,7 +425,7 @@ private fun BuscarBarra(motor: MotorMusica, estado: EstadoMusica) {
             r.principal?.let { c ->
                 Column(Modifier.weight(0.42f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     TituloSeccion("Resultado principal")
-                    PrincipalB(c, v.principalPorLetra) { reproducirDe(listOf(c) + r.canciones.filter { it.id != c.id }, 0) }
+                    PrincipalB(c, v.principalPorLetra, estado) { reproducirDe(listOf(c) + r.canciones.filter { it.id != c.id }, 0) }
                 }
             }
             if (r.conCanciones && r.canciones.isNotEmpty()) Column(Modifier.weight(0.58f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -493,13 +494,14 @@ private fun MosaicoB(t: TarjetaMusica, clave: String, estado: EstadoMusica, anch
 
 /** El resultado principal: portada, título grande, «Canción» y el artista; enfocado sale el botón verde. */
 @Composable
-private fun PrincipalB(c: CancionMusica, porLetra: Boolean, alElegir: () -> Unit) {
+private fun PrincipalB(c: CancionMusica, porLetra: Boolean, estado: EstadoMusica, alElegir: () -> Unit) {
     val p = LocalPaleta.current
     val mapa = LocalMapaEnfoque.current
     LocalObjetivos.current?.put("principal", ObjetivoMenu.Cancion(c))
     val enfocado = mapa?.enfocado == "principal"
     Box(
         Modifier.fillMaxWidth().height(232.dp).accion("principal", 8.dp, alElegir = alElegir).clip(RoundedCornerShape(8.dp)).background(if (enfocado) Color(0xFF282828) else Color(0xFF181818))
+            .clicDerecho { pt -> estado.menu = MenuMusica(ObjetivoMenu.Cancion(c), ancla = pt) }
             .padding(20.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -540,17 +542,17 @@ private fun EncabezadoTablaB(conAlbum: Boolean) {
 @Composable
 private fun FilaCancionB(
     c: CancionMusica, clave: String, numero: Int?, motor: MotorMusica, estado: EstadoMusica, sonando: Boolean,
-    conPortada: Boolean = false, conAlbum: Boolean = false, enPlaylist: String? = null, extra: String? = null, alElegir: () -> Unit,
+    conPortada: Boolean = false, conAlbum: Boolean = false, enPlaylist: String? = null, extra: String? = null, enAlbum: Boolean = false, senalada: Boolean = false, alElegir: () -> Unit,
 ) {
     val p = LocalPaleta.current
     val mapa = LocalMapaEnfoque.current
-    val objetivo = ObjetivoMenu.Cancion(c, enPlaylist)
+    val objetivo = ObjetivoMenu.Cancion(c, enPlaylist, enAlbum)
     LocalObjetivos.current?.put(clave, objetivo)
     val enfocado = mapa?.enfocado == clave
     val menuAbierto = (estado.menu?.objetivo as? ObjetivoMenu.Cancion)?.cancion?.id == c.id
     Row(
         Modifier.fillMaxWidth().height(56.dp).accion(clave, 4.dp, alElegir = alElegir).clip(RoundedCornerShape(4.dp))
-            .background(if (enfocado || menuAbierto) Color.White.copy(alpha = 0.1f) else Color.Transparent)
+            .background(if (enfocado || menuAbierto || senalada) Color.White.copy(alpha = 0.1f) else Color.Transparent)
             
             .clicDerecho { pt -> estado.menu = MenuMusica(objetivo, ancla = pt) }
             .padding(horizontal = 16.dp),
@@ -587,8 +589,9 @@ private fun FilaCancionB(
 // ───────────── Álbum y playlist ─────────────
 
 @Composable
-private fun ColeccionBarra(motor: MotorMusica, estado: EstadoMusica, ref: RefColeccion) {
+private fun ColeccionBarra(motor: MotorMusica, estado: EstadoMusica, pantalla: PantallaMusica.Coleccion) {
     val p = LocalPaleta.current
+    val ref = pantalla.ref
     val v = motor.vistaColeccion(ref)
     val sonando = idSonando(motor)
     val clave = "c:${ref.tipo}:${ref.id}"
@@ -598,6 +601,8 @@ private fun ColeccionBarra(motor: MotorMusica, estado: EstadoMusica, ref: RefCol
     val objetivoLista = ObjetivoMenu.Lista(TarjetaMusica(ref, v.titulo, v.tipo, v.portada, v.descargada, color = v.color), editable = v.editable, conEnlace = v.enlace != null)
     LocalObjetivos.current?.put("col:mas", objetivoLista)
     PrimerEnfoque("col:reproducir")
+    LlegarALaCancion(estado, visibles) { "c:${ref.id}:$it" }
+    val senalada = remember(visibles, pantalla.cancion) { pantalla.cancion?.let { lugarDeCancion(visibles, it) } ?: -1 }
     Desplazable(relleno = PaddingValues(bottom = 24.dp)) {
         Row(
             Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(tono, oscurecerMusica(tono)))).padding(start = MargenB, end = MargenB, top = 56.dp, bottom = MargenB),
@@ -646,7 +651,7 @@ private fun ColeccionBarra(motor: MotorMusica, estado: EstadoMusica, ref: RefCol
         EncabezadoTablaB(conAlbum)
         Column(Modifier.padding(horizontal = MargenB)) {
             visibles.forEachIndexed { i, c ->
-                FilaCancionB(c, "c:${ref.id}:$i", i + 1, motor, estado, c.id == sonando, conPortada = conAlbum, conAlbum = conAlbum, enPlaylist = if (v.editable) ref.id else null) {
+                FilaCancionB(c, "c:${ref.id}:$i", i + 1, motor, estado, c.id == sonando, conPortada = conAlbum, conAlbum = conAlbum, enPlaylist = if (v.editable) ref.id else null, enAlbum = ref.tipo == TipoColeccion.Album, senalada = i == senalada) {
                     motor.reproducir(visibles, i, false, ref)
                 }
             }
@@ -717,7 +722,8 @@ private fun BarraReproduccionB(motor: MotorMusica, estado: EstadoMusica) {
     Row(Modifier.fillMaxWidth().height(84.dp).background(p.fondo).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(0.3f), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(
-                Modifier.weight(1f, fill = false).accion("rep:abrir", 6.dp) { if (c != null) estado.abrirReproduciendo() }.clip(RoundedCornerShape(6.dp)).padding(4.dp),
+                Modifier.weight(1f, fill = false).accion("rep:abrir", 6.dp) { if (c != null) estado.abrirReproduciendo() }.clip(RoundedCornerShape(6.dp))
+                    .clicDerecho { pt -> if (c != null) estado.menu = MenuMusica(ObjetivoMenu.Cancion(c), ancla = pt) }.padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
                 PortadaMusica(c?.portada, c?.id ?: "", c?.color, 56.dp, 4.dp)

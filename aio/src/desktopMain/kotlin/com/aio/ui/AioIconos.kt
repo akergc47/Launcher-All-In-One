@@ -696,6 +696,14 @@ object AioIconos {
         }
     }
     val Disco: ImageVector get() = i096
+    /** Un álbum: el disco con su centro. */
+    val Album: ImageVector by lazy {
+        icono("icono-album") {
+        trazo("M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0z", relleno = false, linea = true)
+        trazo("M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z", relleno = false, linea = true)
+        trazo("M12 5.5a6.5 6.5 0 0 1 6.5 6.5", relleno = false, linea = true)
+        }
+    }
     val i097: ImageVector by lazy {
         icono("icono-097") {
         trazo("M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z", relleno = false, linea = true)

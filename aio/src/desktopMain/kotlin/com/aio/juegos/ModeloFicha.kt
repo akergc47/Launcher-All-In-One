@@ -30,7 +30,7 @@ enum class OpcionPista(val clave: String, val titulo: String) {
     Siguiente("siguiente", "Reproducir siguiente"), Cola("cola", "Agregar a la cola"),
     Biblioteca("biblioteca", "Agregar a tu biblioteca"), QuitarBiblioteca("quitarBiblioteca", "Quitar de tu biblioteca"),
     Descargar("descargar", "Descargar"), QuitarDescarga("quitarDescarga", "Quitar la descarga"),
-    VerEnMusica("verEnMusica", "Ver en la pestaña Música"), Artista("artista", "Buscar más del artista"), Album("album", "Abrir el álbum en Música"),
+    VerEnMusica("verEnMusica", "Ver en la pestaña Música"), Artista("artista", "Buscar más del artista"), Album("album", "Ir a álbum"),
     Enlace("enlace", "Copiar enlace"),
 }
 

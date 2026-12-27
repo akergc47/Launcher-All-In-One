@@ -32,6 +32,7 @@ import com.aio.musica.PlaylistInternet
 import com.aio.musica.PorRevisar
 import com.aio.musica.RefColeccion
 import com.aio.musica.Repetir
+import com.aio.musica.ResultadoAlbum
 import com.aio.musica.SalidaAudio
 import com.aio.musica.ServiciosMusica
 import com.aio.musica.TarjetaMusica
@@ -51,7 +52,11 @@ import com.aio.musica.leerLetra
 import com.aio.musica.lineaEn
 import com.aio.musica.normalizar
 import com.aio.musica.tamanoLegible
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -80,6 +85,10 @@ class MotorMusicaReal(
     fuenteRecomendaciones: FuenteRecomendaciones? = if (enLinea) FuentePublica else null,
     /** Busca una canción en YouTube Music (para las de las recomendaciones). */
     private val buscarCancion: (String) -> List<CancionMusica> = YouTubeMusica::buscarCanciones,
+    /** De dónde sale el álbum de una canción que no lo dice; null (sin internet): no se busca. */
+    private val fuenteAlbum: FuenteAlbum? = if (enLinea) FuenteAlbumPublica else null,
+    /** Lo más que se espera al buscarlo. */
+    private val esperaAlbumMs: Long = 20_000,
 ) : MotorMusica {
     private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val almacen = AlmacenMusica(carpetaDatos)
@@ -106,6 +115,8 @@ class MotorMusicaReal(
     private val relacionadasListas = mutableStateMapOf<String, VistaColeccionMusica>()
     private val letras = mutableStateMapOf<String, LetraMusica>()
     private val sinLetra = mutableStateMapOf<String, String>()
+    /** Los álbumes que ya se buscaron para «Ir a álbum» (o se están buscando), por canción. */
+    private val albumes = ConcurrentHashMap<String, Deferred<ResultadoAlbum>>()
     private val audios = ConcurrentHashMap<String, Pair<AudioResuelto, Long>>()
 
     private val generacion = AtomicLong(0)
@@ -381,7 +392,7 @@ class MotorMusicaReal(
         TipoColeccion.Descargas -> descargadas()
         TipoColeccion.EnMiPc -> pcOrdenado()
         TipoColeccion.Playlist -> datos.playlists.firstOrNull { it.id == ref.id }?.canciones?.mapNotNull { cancion(it) }.orEmpty()
-        TipoColeccion.Album, TipoColeccion.PlaylistInternet -> (listasYt[ref.id] ?: runCatching { YouTubeMusica.lista(ref.id).also { listasYt[ref.id] = it } }.getOrNull())
+        TipoColeccion.Album, TipoColeccion.PlaylistInternet -> if (esAlbumPc(ref)) cancionesDeAlbumPc(ref) else (listasYt[ref.id] ?: runCatching { YouTubeMusica.lista(ref.id).also { listasYt[ref.id] = it } }.getOrNull())
             ?.canciones?.map(::conEstado).orEmpty()
         TipoColeccion.Artista -> (artistasYt[ref.id] ?: runCatching { YouTubeMusica.artista(ref.id).also { artistasYt[ref.id] = it } }.getOrNull())?.populares.orEmpty()
         TipoColeccion.Relacionadas -> if (ref.id == "top") masEscuchadas() else relacionadasListas[ref.id]?.canciones.orEmpty()
@@ -671,7 +682,7 @@ class MotorMusicaReal(
         val avances = progresos.toMap()
         val pcs = archivosPc
         when (ref.tipo) {
-            TipoColeccion.Album, TipoColeccion.PlaylistInternet -> LaunchedEffect(ref.id) { if (listasYt[ref.id] == null) cargarLista(ref) }
+            TipoColeccion.Album, TipoColeccion.PlaylistInternet -> LaunchedEffect(ref.id) { if (listasYt[ref.id] == null && !esAlbumPc(ref)) cargarLista(ref) }
             TipoColeccion.Artista -> LaunchedEffect(ref.id) { if (artistasYt[ref.id] == null) cargarArtista(ref.id) }
             else -> Unit
         }
@@ -701,6 +712,10 @@ class MotorMusicaReal(
                     vista(p.nombre, "Playlist", p.canciones.mapNotNull { cancion(it) }, extra = p.servicio?.let { "traída de $it" }, editable = true, enlace = p.enlace)
                 } ?: VistaColeccionMusica(ref, ref.titulo, "Playlist", "", carga = CargaMusica.Error, mensaje = "Esta playlist ya no existe.")
                 TipoColeccion.Album, TipoColeccion.PlaylistInternet -> when {
+                    esAlbumPc(ref) -> cancionesDeAlbumPc(ref).let { l ->
+                        val autor = l.firstOrNull()?.artistas?.firstOrNull()
+                        vista(ref.titulo, "Álbum", l, extra = listOfNotNull(autor?.nombre, "en tu PC").joinToString(" · "), autor = listOfNotNull(autor))
+                    }
                     yt != null -> vista(
                         yt.titulo, if (ref.tipo == TipoColeccion.Album) "Álbum" else "Playlist", yt.canciones,
                         extra = yt.autor.ifBlank { null }, enlace = yt.url, portada = yt.portada,
@@ -733,6 +748,33 @@ class MotorMusicaReal(
         runCatching { YouTubeMusica.lista(ref.id) }
             .onSuccess { l -> listasYt[ref.id] = l; recordarLista(ref.copy(titulo = l.titulo), l.autor, l.portada) }
             .onFailure { errores[ref.id] = "No se pudo cargar «${ref.titulo}» (${it.message ?: "sin conexión"})." }
+    }
+
+    // un álbum de «En mi PC» (sus archivos, por el nombre del álbum y el artista): para cuando no está en internet
+    private fun idAlbumPc(c: CancionMusica) = "pc:${normalizar(c.album.orEmpty())}|${normalizar(c.artistas.firstOrNull()?.nombre.orEmpty())}"
+    private fun esAlbumPc(ref: RefColeccion) = ref.tipo == TipoColeccion.Album && ref.id.startsWith("pc:")
+    private fun cancionesDeAlbumPc(ref: RefColeccion) = pcOrdenado().filter { !it.album.isNullOrBlank() && idAlbumPc(it) == ref.id }
+
+    override suspend fun albumDe(cancion: CancionMusica): ResultadoAlbum {
+        val c = conEstado(cancion)
+        c.albumId?.let { return ResultadoAlbum.Hallado(RefColeccion(TipoColeccion.Album, it, c.album ?: "Álbum")) }
+        val enPc = if (c.origen == OrigenCancion.MiPc && !c.album.isNullOrBlank()) ResultadoAlbum.Hallado(RefColeccion(TipoColeccion.Album, idAlbumPc(c), c.album)) else null
+        val fuente = fuenteAlbum ?: return enPc ?: ResultadoAlbum.SinRespuesta
+        val clave = claveCancion(c) + "|" + normalizar(c.album.orEmpty())
+        val busqueda = albumes.computeIfAbsent(clave) {
+            alcance.async {
+                try {
+                    BuscadorAlbum.buscar(c, fuente)?.let { l ->
+                        listasYt[l.id] = l
+                        ResultadoAlbum.Hallado(RefColeccion(TipoColeccion.Album, l.id, l.titulo))
+                    } ?: ResultadoAlbum.NoHallado
+                } catch (e: CancellationException) { throw e } catch (e: Exception) { ResultadoAlbum.SinRespuesta }
+            }
+        }
+        // si tarda demasiado sigue buscando por su cuenta: la próxima vez ya está
+        val r = withTimeoutOrNull(esperaAlbumMs) { busqueda.await() } ?: ResultadoAlbum.SinRespuesta
+        if (r == ResultadoAlbum.SinRespuesta && busqueda.isCompleted) albumes.remove(clave, busqueda)
+        return if (r is ResultadoAlbum.Hallado) r else enPc ?: r
     }
 
     private suspend fun cargarArtista(id: String) = withContext(Dispatchers.IO) {

@@ -79,6 +79,9 @@ class MapaEnfoque {
     /** ¿[clave] está en la pantalla? (para las pruebas) */
     internal fun tiene(clave: Any): Boolean = clave in lugares
 
+    /** Dónde está [clave] (para las pruebas). */
+    internal fun lugar(clave: Any): Rect? = lugares[clave]?.rect
+
     /** Todo lo que se puede enfocar ahora (para las pruebas). */
     internal val claves: Set<Any> get() = lugares.keys.toSet()
 

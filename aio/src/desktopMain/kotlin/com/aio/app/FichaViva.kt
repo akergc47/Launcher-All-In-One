@@ -99,6 +99,9 @@ internal fun PantallaFicha(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuego
                 portadaAnimada = p.portadasAnimadas && !reducir
                 transicionesBanda = p.transiciones
                 transiciones = if (reducir) Transiciones.Ninguna else p.transiciones
+                // se regresa de ver el álbum de una de sus canciones: la banda sonora sigue abierta
+                if (estado.volverABanda == g.id) this.musica = true
+                estado.volverABanda = null
             }
         }
         // RT: abrir el juego con la animación de inicio (antes era Start; Menú ahora abre el menú lateral)
@@ -159,7 +162,10 @@ internal fun PantallaFicha(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuego
                 opcionesDePista = { i -> opcionesDePista(m.bandas[g.id], i, musica) },
                 alOpcionPista = { i, o ->
                     val b = m.bandas[g.id]
-                    if (b != null && musica != null && estadoMusica != null) hacerConPista(o, b, i, musica, estadoMusica, aviso = { estado.aviso = it }) {
+                    val seccion = app.seccion
+                    val encima = app.encima
+                    val regresar = { app.seccion = seccion; app.encima = encima; estado.volverABanda = g.id; estado.ficha = g.id }
+                    if (b != null && musica != null && estadoMusica != null) hacerConPista(o, b, i, musica, estadoMusica, aviso = { estado.aviso = it }, alRegresar = regresar) {
                         // se va a Música: la página se cierra (lo que suena sigue)
                         ficha.musica = false
                         estado.ficha = null
@@ -292,8 +298,8 @@ internal fun opcionesDePista(b: com.aio.juegos.BandaHallada?, i: Int, musica: Mo
     )
 }
 
-/** Hace [o] con la canción [i] de [b], con la cola, la biblioteca y las descargas de Música. [irAMusica]: abre la pestaña Música. */
-internal fun hacerConPista(o: OpcionPista, b: com.aio.juegos.BandaHallada, i: Int, musica: MotorMusica, estado: com.aio.musica.EstadoMusica, aviso: (String) -> Unit, irAMusica: () -> Unit) {
+/** Hace [o] con la canción [i] de [b], con la cola, la biblioteca y las descargas de Música. [irAMusica]: abre la pestaña Música; [alRegresar]: vuelve a esta banda (B en el álbum). */
+internal fun hacerConPista(o: OpcionPista, b: com.aio.juegos.BandaHallada, i: Int, musica: MotorMusica, estado: com.aio.musica.EstadoMusica, aviso: (String) -> Unit, alRegresar: (() -> Unit)? = null, irAMusica: () -> Unit) {
     val c = b.canciones.getOrNull(i) ?: return
     fun buscarEnMusica(texto: String) { estado.irA(com.aio.musica.DestinoMusica.Buscar); estado.busqueda = texto; irAMusica() }
     when (o) {
@@ -309,8 +315,8 @@ internal fun hacerConPista(o: OpcionPista, b: com.aio.juegos.BandaHallada, i: In
             if (a?.id != null) { estado.abrirArtista(a.id, a.nombre); irAMusica() } else buscarEnMusica(a?.nombre ?: b.autor)
         }
         OpcionPista.Album -> {
-            val album = c.albumId?.let { com.aio.musica.RefColeccion(TipoColeccion.Album, it, c.album ?: b.titulo) } ?: b.ref?.takeIf { it.tipo == TipoColeccion.Album }
-            if (album != null) { estado.abrirColeccion(album); irAMusica() } else buscarEnMusica(c.album ?: b.titulo)
+            estado.irAAlbum(c, conocido = b.ref?.takeIf { it.tipo == TipoColeccion.Album }, afuera = alRegresar)
+            irAMusica()
         }
         OpcionPista.Enlace -> musica.enlace(c)?.let { l ->
             val bien = runCatching { java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(java.awt.datatransfer.StringSelection(l), null) }.isSuccess

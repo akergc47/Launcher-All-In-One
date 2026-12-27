@@ -54,7 +54,7 @@ import kotlin.test.assertTrue
 
 /** La página de un juego dentro de AIO: a pantalla completa, sin que nada pase a lo de atrás, y sus paneles con el control. */
 class FichaVivaTest {
-    private class Prueba(val e: ImageComposeScene, val d: Despachador, val estado: EstadoAio, val juegos: EstadoJuegos, val motores: MotoresJuegos, val musica: MotorMusicaMuestra) {
+    private class Prueba(val e: ImageComposeScene, val d: Despachador, val estado: EstadoAio, val juegos: EstadoJuegos, val motores: MotoresJuegos, val musica: MotorMusicaMuestra, val estadoMusica: EstadoMusica) {
         var t = 0L
         fun cuadros(n: Int = 4) = repeat(n) { t += 16_666_667L; e.render(t).close() }
         fun boton(b: Boton) { d.enviar(EventoEntrada(b, TipoEvento.Pulsar, Aparato.Control)); d.enviar(EventoEntrada(b, TipoEvento.Soltar, Aparato.Control)); cuadros() }
@@ -153,12 +153,12 @@ class FichaVivaTest {
             motores.descubrir.guardadas.writeCache("f1", """{"name":"Mi fuente 1","downloads":[${nombres.mapIndexed { i, n -> """{"title":"$n","uris":["magnet:?xt=urn:btih:$i"],"uploadDate":"2026-01-%02dT10:00:00.000Z","fileSize":"${3 + i} GB"}""".format(28 - i % 28) }.joinToString(",")}]}""")
         }
         val estado = EstadoAio(persistir = false).apply { motoresDePrueba = motores }
-        val juegos = EstadoJuegos(); val d = Despachador(); val musica = MotorMusicaMuestra()
+        val juegos = EstadoJuegos(); val d = Despachador(); val musica = MotorMusicaMuestra(); val estadoMusica = EstadoMusica()
         val e = ImageComposeScene(1440, 810, Density(1f)) {
-            AppAio(cine = cine, abrirEnlace = {}, estado = estado, juegos = juegos, estadoCine = EstadoCine(), musica = musica, estadoMusica = EstadoMusica(), despachador = d)
+            AppAio(cine = cine, abrirEnlace = {}, estado = estado, juegos = juegos, estadoCine = EstadoCine(), musica = musica, estadoMusica = estadoMusica, despachador = d)
         }
         try {
-            Prueba(e, d, estado, juegos, motores, musica).run {
+            Prueba(e, d, estado, juegos, motores, musica, estadoMusica).run {
                 cuadros()
                 hasta("la biblioteca y las fuentes") { motores.biblioteca.cargado && motores.descubrir.cargado }
                 for (n in listOf("Hades", "Otro juego", "Un tercero")) motores.biblioteca.agregar(n, Path.of("/tmp/${n.replace(' ', '-')}.exe"), esJuego = true)
@@ -352,6 +352,27 @@ class FichaVivaTest {
         assertEquals(0, panelBanda())
         boton(Boton.B)
         assertNull(juegos.ficha)
+    }
+
+    @Test fun irAAlbumDesdeLaBandaSonoraYBRegresaAElla() = probar {
+        abrir(); elegirBoton(1)
+        hasta("la banda sonora") { motores.bandas[id] != null }
+        cuadros(60)
+        boton(Boton.Abajo); boton(Boton.X); cuadros(10)
+        val opciones = opcionesDePista(motores.bandas[id], 1, musica)
+        assertTrue(com.aio.juegos.OpcionPista.Album in opciones)
+        assertEquals("Ir a álbum", com.aio.juegos.OpcionPista.Album.titulo)
+        repeat(opciones.indexOf(com.aio.juegos.OpcionPista.Album)) { boton(Boton.Abajo) }
+        captura("App_BandaSonoraIrAAlbum")
+        boton(Boton.A); cuadros(10)
+        assertEquals(Seccion.Musica, estado.seccion); assertNull(juegos.ficha)
+        val p = estadoMusica.arriba as com.aio.musica.PantallaMusica.Coleccion
+        assertEquals("OLAK1", p.ref.id); assertEquals("yt:b2", p.cancion?.id)
+        boton(Boton.B); cuadros(60)
+        assertEquals(id, juegos.ficha, "B regresa al juego"); assertNull(estadoMusica.arriba)
+        assertTrue(panelBanda() in 620..664, "con su banda sonora abierta")
+        boton(Boton.B); cuadros(60)
+        assertEquals(0, panelBanda()); assertEquals(id, juegos.ficha)
     }
 
     /** Un tráiler de mentira: suena en cuanto se le pide y no se acaba. */

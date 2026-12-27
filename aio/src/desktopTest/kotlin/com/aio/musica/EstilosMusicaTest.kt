@@ -226,8 +226,10 @@ class EstilosMusicaTest {
         elegir("mini:bajar"); boton(Boton.A); assertEquals(v - 10, motor.ahora.volumen)
         elegir("mini:silencio"); assertTrue(motor.ahora.silencio)
         // los demás botones no llegan a la pantalla de atrás
-        for (b in listOf(Boton.Y, Boton.LB, Boton.RB, Boton.X)) boton(b)
+        for (b in listOf(Boton.Y, Boton.LB, Boton.X)) boton(b)
         assertEquals(Seccion.Juegos, aio.seccion); assertEquals(com.aio.app.Encima.Nada, aio.encima)
+        // RB: las opciones de la canción, encima del mini
+        boton(Boton.RB); assertTrue(m.menu?.enMini == true, "$es: RB abre las opciones"); boton(Boton.B); assertNull(m.menu)
         assertTrue(m.miniAbierto)
         // la cola se despliega y B la cierra antes que al mini
         elegir("mini:cola")

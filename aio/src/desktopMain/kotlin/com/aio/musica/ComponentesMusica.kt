@@ -43,6 +43,9 @@ import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import com.aio.entrada.Toque
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
@@ -202,7 +205,8 @@ internal fun DeslizadorMusica(
 }
 
 /**
- * Clic derecho del ratón: avisa con el punto donde se hizo (en dp, respecto a la ventana de AIO) para abrir ahí el menú.
+ * Clic derecho del ratón, o el dedo quieto un momento: avisa con el punto donde se hizo (en dp, respecto a la ventana de AIO) para
+ * abrir ahí el menú. Va después de [accion] en la cadena: al dejar el dedo, el clic y el arrastre de la lista se cancelan.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 internal fun Modifier.clicDerecho(alAbrir: (Offset) -> Unit): Modifier = composed {
@@ -215,6 +219,22 @@ internal fun Modifier.clicDerecho(alAbrir: (Offset) -> Unit): Modifier = compose
                 val p = ev.changes.firstOrNull()?.position ?: return@onPointerEvent
                 actual(Offset((origen.x + p.x) / d, (origen.y + p.y) / d))
                 ev.changes.forEach { it.consume() }
+            }
+        }
+        .pointerInput(d) {
+            awaitEachGesture {
+                val abajo = awaitFirstDown(requireUnconsumed = false)
+                if (!Toque.es(currentEvent)) return@awaitEachGesture
+                // se levantó, se movió (es un arrastre) o lo tomó otro control: no es dejar el dedo
+                val siguio = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                    while (true) {
+                        val c = awaitPointerEvent().changes.firstOrNull { it.id == abajo.id } ?: break
+                        if (!c.pressed || c.isConsumed || (c.position - abajo.position).getDistance() > viewConfiguration.touchSlop * 0.7f) break
+                    }
+                } != null
+                if (siguio) return@awaitEachGesture
+                actual(Offset((origen.x + abajo.position.x) / d, (origen.y + abajo.position.y) / d))
+                do { val ev = awaitPointerEvent(); ev.changes.forEach { it.consume() } } while (ev.changes.any { it.pressed })
             }
         }
 }

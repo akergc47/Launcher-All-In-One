@@ -116,6 +116,9 @@ interface MotorMusica {
     /** «Buscar ›» del menú: abre una lista con lo que se halle. */
     fun relacionadas(cancion: CancionMusica, tipo: BusquedaRelacionada): RefColeccion
 
+    /** El álbum de [cancion] («Ir a álbum»): el que ya trae o el que se halle en internet (se recuerda). Tarda a lo más unos segundos. */
+    suspend fun albumDe(cancion: CancionMusica): ResultadoAlbum
+
     /** Guarda [texto] en las búsquedas recientes. */
     fun guardarBusqueda(texto: String)
 
@@ -165,6 +168,14 @@ interface MotorMusica {
 
     /** Al cerrar AIO: detiene el audio y guarda. */
     fun cerrar()
+}
+
+/** Lo que salió de buscar el álbum de una canción. */
+sealed interface ResultadoAlbum {
+    data class Hallado(val ref: RefColeccion) : ResultadoAlbum
+    data object NoHallado : ResultadoAlbum
+    /** No se pudo preguntar (sin internet, o tardó demasiado). */
+    data object SinRespuesta : ResultadoAlbum
 }
 
 /** Lo que AIO pone a disposición de Música. */

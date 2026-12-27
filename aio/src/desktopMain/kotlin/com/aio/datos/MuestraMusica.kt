@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.aio.musica.AjustesMusica
+import com.aio.musica.ResultadoAlbum
+import com.aio.musica.lugarDeCancion
 import com.aio.musica.ArtistaRef
 import com.aio.musica.BusquedaRelacionada
 import com.aio.musica.CancionMusica
@@ -345,6 +347,11 @@ class MotorMusicaMuestra(
         if (cancion.origen == OrigenCancion.YouTube) "https://music.youtube.com/watch?v=${cancion.id.removePrefix("yt:")}" else null
     override fun relacionadas(cancion: CancionMusica, tipo: BusquedaRelacionada) =
         RefColeccion(TipoColeccion.Relacionadas, "${tipo.name}:${cancion.id}", "${tipo.titulo}: ${cancion.titulo}")
+    /** Lo que se halla al buscar el álbum de una canción que no lo dice (las pruebas lo cambian; también tarda lo que quieran). */
+    var buscarAlbum: suspend (CancionMusica) -> ResultadoAlbum = { c ->
+        if (lugarDeCancion(MuestraMusica.album, c) >= 0) ResultadoAlbum.Hallado(RefColeccion(TipoColeccion.Album, "OLAKruta57", "Ruta 57")) else ResultadoAlbum.NoHallado
+    }
+    override suspend fun albumDe(cancion: CancionMusica): ResultadoAlbum { registro += "album ${cancion.id}"; return buscarAlbum(cancion) }
     override fun guardarBusqueda(texto: String) { registro += "buscar $texto" }
     override fun descargar(canciones: List<CancionMusica>) { registro += "descargar ${canciones.size}" }
     override fun descargarColeccion(ref: RefColeccion) { registro += "descargar ${ref.id}" }

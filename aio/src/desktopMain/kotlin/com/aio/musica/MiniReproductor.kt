@@ -140,14 +140,17 @@ val EstadoMusica.anchoMini: Dp get() = if (!miniAbierto) 0.dp else if (miniEnsan
 
 private const val AnimacionMiniMs = 170
 
-/** El mini reproductor con su entrada y su salida: al guardarse se desvanece, ya sin recibir botones ni clics. */
+/**
+ * El mini reproductor con su entrada y su salida: al guardarse se desvanece, ya sin recibir botones ni clics. [enMusica]: está sobre
+ * la pantalla de Música. [alIrAMusica]: una opción de una canción lleva a Música; da cómo volver a donde se estaba.
+ */
 @Composable
-fun MiniDesplegable(motor: MotorMusica, estado: EstadoMusica, cinePausado: Boolean, alAbrirMusica: () -> Unit) {
+fun MiniDesplegable(motor: MotorMusica, estado: EstadoMusica, cinePausado: Boolean, enMusica: Boolean = true, alIrAMusica: () -> (() -> Unit)? = { null }, alAbrirMusica: () -> Unit) {
     val aparicion = remember { Animatable(0f) }
     LaunchedEffect(estado.miniAbierto) { aparicion.animateTo(if (estado.miniAbierto) 1f else 0f, tween(AnimacionMiniMs)) }
     val presente by remember(estado) { derivedStateOf { estado.miniAbierto || aparicion.value > 0.01f } }
     // cada vez que se abre empieza de cero (en reposo y con el enfoque en pausa)
-    if (presente) key(estado.vecesMini) { MiniReproductor(motor, estado, cinePausado, alAbrirMusica) { aparicion.value } }
+    if (presente) key(estado.vecesMini) { MiniReproductor(motor, estado, cinePausado, alAbrirMusica, enMusica, alIrAMusica) { aparicion.value } }
 }
 
 /**
@@ -155,7 +158,7 @@ fun MiniDesplegable(motor: MotorMusica, estado: EstadoMusica, cinePausado: Boole
  * sección Música con la pantalla de reproducción. [aparicion]: 0 guardado, 1 a la vista.
  */
 @Composable
-private fun MiniReproductor(motor: MotorMusica, estado: EstadoMusica, cinePausado: Boolean, alAbrirMusica: () -> Unit, aparicion: () -> Float) {
+private fun MiniReproductor(motor: MotorMusica, estado: EstadoMusica, cinePausado: Boolean, alAbrirMusica: () -> Unit, enMusica: Boolean, alIrAMusica: () -> (() -> Unit)?, aparicion: () -> Float) {
     val r = reproduccionQuieta(motor)
     val c = r.actual
     // sin nada cargado (se detuvo o se vació la cola) se cierra solo
@@ -166,8 +169,9 @@ private fun MiniReproductor(motor: MotorMusica, estado: EstadoMusica, cinePausad
     val mapa = remember { MapaEnfoque().apply { enfocado = "mini:pausa" } }
     // se guarda solo: cada botón, clic o movimiento del mouse sobre él vuelve a contar
     var toques by remember { mutableIntStateOf(0) }
-    LaunchedEffect(toques, estado.miniCola, activo) {
-        if (estado.miniCola || !activo) return@LaunchedEffect
+    val menu = estado.menu?.takeIf { it.enMini }
+    LaunchedEffect(toques, estado.miniCola, menu != null, activo) {
+        if (estado.miniCola || menu != null || !activo) return@LaunchedEffect
         kotlinx.coroutines.delay(EsperaMiniMs)
         estado.cerrarMini()
     }
@@ -194,6 +198,11 @@ private fun MiniReproductor(motor: MotorMusica, estado: EstadoMusica, cinePausad
             Boton.RT -> motor.siguiente()
             Boton.Vista -> motor.alternarPausa()
             // se ensancha para que se vea el corazón encendido
+            // las opciones de la canción de la cola que está enfocada, o de la que suena
+            Boton.RB -> {
+                val i = (mapa.enfocado as? String)?.takeIf { it.startsWith("mini:cola:") }?.substringAfterLast(':')?.toIntOrNull()
+                (i?.let { motor.ahora.cola.getOrNull(it) } ?: motor.ahora.actual)?.let { estado.menu = MenuMusica(ObjetivoMenu.Cancion(it), enMini = true) }
+            }
             Boton.X -> motor.ahora.actual?.let { estado.ensancharMini(); motor.alternarMeGusta(it) }
             else -> Unit
         }
@@ -225,9 +234,21 @@ private fun MiniReproductor(motor: MotorMusica, estado: EstadoMusica, cinePausad
                     Box(Modifier.padding(top = 10.dp).width(452.dp).cajaMini(RoundedCornerShape(20.dp)).then(vigilar)) { ColaMini(motor, r, estado) }
                 }
             }
+            menu?.takeIf { activo }?.let { m ->
+                MenuOpcionesMusica(motor, estado, m) { op ->
+                    // estas se ven en Música: el mini se guarda y se va para allá
+                    if (op !in OpcionesQueVanAMusica) null else { estado.cerrarMini(); alIrAMusica() }
+                }
+            }
+            if (!enMusica) estado.aviso?.let { com.aio.cine.AvisoCine(it) { estado.aviso = null } }
         }
     }
 }
+
+private val OpcionesQueVanAMusica = setOf(OpcionMenuMusica.IrAlAlbum, OpcionMenuMusica.IrAlArtista, OpcionMenuMusica.Buscar, OpcionMenuMusica.AgregarAPlaylist)
+
+/** Clic derecho (o el dedo quieto) sobre una canción del mini: sus opciones. */
+private fun Modifier.opcionesEnMini(c: CancionMusica, estado: EstadoMusica): Modifier = clicDerecho { pt -> estado.menu = MenuMusica(ObjetivoMenu.Cancion(c), ancla = pt, enMini = true) }
 
 /** El fondo oscuro con borde y sombra de la píldora y de su cola; los clics no pasan a lo de atrás. */
 private fun Modifier.cajaMini(forma: RoundedCornerShape): Modifier =
@@ -262,8 +283,8 @@ private fun Modifier.ensancharConMouseODedo(estado: EstadoMusica): Modifier = po
 /** Lo que va en la píldora, de izquierda a derecha. [ensanche]: 0 en reposo, 1 con todos los botones. */
 @Composable
 private fun RowScope.FilaMini(motor: MotorMusica, estado: EstadoMusica, r: VistaReproduccion, c: CancionMusica, acento: Color, ensanche: () -> Float, alAbrirMusica: () -> Unit) {
-    PortadaMusica(c.portada, c.id, c.color, 56.dp, 28.dp)
-    Column(Modifier.padding(start = 12.dp, end = 8.dp).width(150.dp)) {
+    PortadaMusica(c.portada, c.id, c.color, 56.dp, 28.dp, Modifier.opcionesEnMini(c, estado))
+    Column(Modifier.opcionesEnMini(c, estado).padding(start = 12.dp, end = 8.dp).width(150.dp)) {
         Texto(c.titulo, tm(14, FontWeight.Bold, Color.White), lineas = 1)
         Texto(c.artista, tm(12, color = GrisMini), lineas = 1)
     }
@@ -373,7 +394,7 @@ private fun ColaMini(motor: MotorMusica, r: VistaReproduccion, estado: EstadoMus
                 val enfocado = mapa?.enfocado == clave
                 Row(
                     Modifier.fillMaxWidth().height(48.dp).accion(clave, 8.dp, anillo = false) { motor.reproducirDeCola(i); estado.miniCola = false; mapa?.enfocado = "mini:pausa" }.clip(RoundedCornerShape(8.dp)).background(if (enfocado) Color.White.copy(alpha = 0.14f) else Color.Transparent)
-                        
+                        .opcionesEnMini(s, estado)
                         .padding(horizontal = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {

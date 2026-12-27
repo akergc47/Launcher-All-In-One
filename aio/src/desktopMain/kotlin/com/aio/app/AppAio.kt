@@ -441,6 +441,14 @@ private fun androidx.compose.foundation.layout.BoxScope.MiniDeToda(
     com.aio.musica.MiniDesplegable(
         musica, estadoMusica, reglas.cinePausadoPorMusica,
         alAbrirMusica = { estado.seccion = Seccion.Musica; estado.encima = Encima.Nada; estadoMusica.abrirReproduciendo() },
+        enMusica = estado.encima == Encima.Nada && estado.seccion == Seccion.Musica,
+        alIrAMusica = {
+            val seccion = estado.seccion
+            val encima = estado.encima
+            estado.seccion = Seccion.Musica
+            estado.encima = Encima.Nada
+            if (seccion == Seccion.Musica && encima == Encima.Nada) null else ({ estado.seccion = seccion; estado.encima = encima })
+        },
     )
     if (!seAsomaElMini(estado, estadoMusica, estadoCine, juegos)) return
     com.aio.musica.EtiquetaMini(musica, Modifier.align(Alignment.TopEnd)) { estadoMusica.abrirMini(true) }

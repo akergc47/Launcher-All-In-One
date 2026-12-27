@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -92,7 +93,8 @@ fun SeccionMusica(
     val siguienteFoco = remember { arrayOfNulls<Any>(1) }
     val focoRaiz = com.aio.app.LocalFocoRaiz.current
     val despachador = LocalDespachador.current
-    val hayVentana = estado.menu != null || estado.elegirPlaylist != null || estado.importar != null || estado.nombrar != null ||
+    val menu = estado.menu?.takeIf { !it.enMini }
+    val hayVentana = menu != null || estado.elegirPlaylist != null || estado.importar != null || estado.nombrar != null ||
         estado.menuCrear || estado.filtrar != null || estado.reproduciendo
 
     AnotarMapa(estado, mapa)
@@ -110,6 +112,15 @@ fun SeccionMusica(
             despachador?.aparato == Aparato.Control -> primero.clave?.takeIf { mapa.tiene(it) }?.let { mapa.enfocado = it }
         }
     }
+
+    // la opción que se elija puede llevar a otra pantalla («Ir a álbum»): al regresar, el enfoque vuelve a esa canción
+    LaunchedEffect(menu != null) {
+        val m = menu ?: return@LaunchedEffect
+        val clave = if (m.ancla != null) objetivos.entries.firstOrNull { it.value == m.objetivo }?.key else mapa.enfocado
+        if (clave != null && !estado.reproduciendo) recordado[vista] = clave
+    }
+    // al dejar Música, B ya no regresa a donde se eligió «Ir a álbum» fuera de ella
+    DisposableEffect(estado) { onDispose { estado.olvidarAfuera() } }
 
     fun claveLado(): Any? {
         val a = estado.arriba
@@ -198,7 +209,7 @@ fun SeccionMusica(
             if (estado.reproduciendo) Reproduciendo(motor, estado)
             estado.filtrar?.let { PanelFiltrarMusica(estado, it, estado.totalFiltrado) }
             if (estado.menuCrear) MenuCrearMusica(motor, estado)
-            estado.menu?.let { MenuOpcionesMusica(motor, estado, it) }
+            menu?.let { MenuOpcionesMusica(motor, estado, it) }
             estado.elegirPlaylist?.let { ElegirPlaylistVentana(motor, estado, it) }
             estado.nombrar?.let { NombrarPlaylistVentana(motor, estado, it, focoRaiz) }
             estado.importar?.let { ImportarMusica(motor, estado, it, focoRaiz) }

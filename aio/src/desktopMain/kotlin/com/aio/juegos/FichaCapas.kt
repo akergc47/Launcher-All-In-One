@@ -70,6 +70,7 @@ import com.aio.entrada.LocalMapaEnfoque
 import com.aio.entrada.accion
 import com.aio.ui.AioColores
 import com.aio.ui.AioIcono
+import com.aio.musica.clicDerecho
 import com.aio.ui.AioIconos
 import com.aio.ui.AlinearCss
 import com.aio.ui.CajaCss
@@ -565,7 +566,7 @@ private fun FilaPista(i: Int, p: PistaBanda, puesta: Boolean, sonando: Boolean, 
     val mapa = LocalMapaEnfoque.current
     val clave = "pista:$i"
     val si = enfocada(clave)
-    Row(Modifier.medida("caja", "pista").filaLila(clave, 64, alElegir).padding(horizontal = 20.tv), horizontalArrangement = Arrangement.spacedBy(18.tv), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.medida("caja", "pista").filaLila(clave, 64, alElegir).clicDerecho { mapa?.enfocado = clave; alOpciones() }.padding(horizontal = 20.tv), horizontalArrangement = Arrangement.spacedBy(18.tv), verticalAlignment = Alignment.CenterVertically) {
         Texto("${i + 1}", texto(18.tvsp, color = TextoTenue), Modifier.width(28.tv), sinCorte = true)
         Texto(p.titulo, texto(21.tvsp, if (si || puesta) FontWeight.SemiBold else FontWeight.Medium), Modifier.weight(1f), lineas = 1)
         Texto((if (puesta) (if (sonando) "Reproduciendo · " else "En pausa · ") else "") + p.duracion, texto(18.tvsp, color = TextoTenue), sinCorte = true)
@@ -606,7 +607,7 @@ internal fun OpcionesDePista(d: FichaDatos, estado: EstadoFicha, acciones: Accio
                             OpcionPista.Siguiente -> AioIconos.Reproducir; OpcionPista.Cola -> AioIconos.Lista
                             OpcionPista.Biblioteca, OpcionPista.QuitarBiblioteca -> AioIconos.Corazon
                             OpcionPista.Descargar, OpcionPista.QuitarDescarga -> AioIconos.Descargar
-                            OpcionPista.VerEnMusica -> AioIconos.Musica; OpcionPista.Artista -> AioIconos.Usuario; OpcionPista.Album -> AioIconos.Capas; OpcionPista.Enlace -> AioIconos.Enlace
+                            OpcionPista.VerEnMusica -> AioIconos.Musica; OpcionPista.Artista -> AioIconos.Usuario; OpcionPista.Album -> AioIconos.Album; OpcionPista.Enlace -> AioIconos.Enlace
                         },
                         if (enfocada(clave)) Color.White else TextoTenue, 22.tv,
                     )

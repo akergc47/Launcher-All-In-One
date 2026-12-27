@@ -66,7 +66,8 @@ internal fun MarcoTarjetas(motor: MotorMusica, estado: EstadoMusica, alAbrirAjus
         LadoTarjetas(motor, estado, alAbrirAjustes)
         Box(Modifier.weight(1f).fillMaxHeight().background(p.panel)) {
             when (val a = estado.arriba) {
-                is PantallaMusica.Coleccion -> ColeccionTarjetas(motor, estado, a.ref)
+                is PantallaMusica.Coleccion -> ColeccionTarjetas(motor, estado, a)
+                is PantallaMusica.BuscandoAlbum -> BuscandoAlbumMusica(motor, estado, a)
                 is PantallaMusica.Artista -> ArtistaTarjetas(motor, estado, a)
                 null -> when (estado.destino) {
                     DestinoMusica.Inicio -> EscucharAhora(motor, estado)
@@ -282,11 +283,11 @@ private fun TituloPaginaT(texto: String, derecha: @Composable () -> Unit = {}) {
 @Composable
 private fun FilaCancionT(
     c: CancionMusica, clave: String, numero: Int?, motor: MotorMusica, estado: EstadoMusica, sonando: Boolean,
-    conPortada: Boolean = false, conAlbum: Boolean = false, enPlaylist: String? = null, extra: String? = null, alElegir: () -> Unit,
+    conPortada: Boolean = false, conAlbum: Boolean = false, enPlaylist: String? = null, extra: String? = null, enAlbum: Boolean = false, senalada: Boolean = false, alElegir: () -> Unit,
 ) {
     val p = LocalPaleta.current
     val mapa = LocalMapaEnfoque.current
-    val objetivo = ObjetivoMenu.Cancion(c, enPlaylist)
+    val objetivo = ObjetivoMenu.Cancion(c, enPlaylist, enAlbum)
     LocalObjetivos.current?.put(clave, objetivo)
     val enfocado = mapa?.enfocado == clave
     val menuAbierto = (estado.menu?.objetivo as? ObjetivoMenu.Cancion)?.cancion?.id == c.id
@@ -295,7 +296,7 @@ private fun FilaCancionT(
     Column {
         Row(
             Modifier.fillMaxWidth().height(if (conPortada) 52.dp else 44.dp).accion(clave, 6.dp, anillo = false, alElegir = alElegir).clip(RoundedCornerShape(6.dp))
-                .background(if (enfocado) p.acento else if (menuAbierto) p.foco else Color.Transparent)
+                .background(if (enfocado) p.acento else if (menuAbierto || senalada) p.foco else Color.Transparent)
                 
                 .clicDerecho { pt -> estado.menu = MenuMusica(objetivo, ancla = pt) }
                 .padding(horizontal = 10.dp),
@@ -451,7 +452,7 @@ private fun BuscarTarjetas(motor: MotorMusica, estado: EstadoMusica) {
             r.principal?.let { c ->
                 Column(Modifier.width(360.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     TituloSeccion(if (v.principalPorLetra) "Resultado principal · por la letra" else "Resultado principal")
-                    TarjetaPrincipalT(c, motor) { reproducirDe(listOf(c) + r.canciones.filter { it.id != c.id }, 0) }
+                    TarjetaPrincipalT(c, motor, estado) { reproducirDe(listOf(c) + r.canciones.filter { it.id != c.id }, 0) }
                 }
             }
             if (r.conCanciones && r.canciones.isNotEmpty()) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -498,13 +499,14 @@ private fun BuscarTarjetas(motor: MotorMusica, estado: EstadoMusica) {
 
 /** El resultado principal: una tarjeta grande con portada, título, «Canción · artista» y reproducir. */
 @Composable
-private fun TarjetaPrincipalT(c: CancionMusica, motor: MotorMusica, alElegir: () -> Unit) {
+private fun TarjetaPrincipalT(c: CancionMusica, motor: MotorMusica, estado: EstadoMusica, alElegir: () -> Unit) {
     val p = LocalPaleta.current
     val mapa = LocalMapaEnfoque.current
     LocalObjetivos.current?.put("principal", ObjetivoMenu.Cancion(c))
     val enfocado = mapa?.enfocado == "principal"
     Column(
         Modifier.fillMaxWidth().anilloMusica(enfocado, p.radioPanel).accion("principal", p.radioPanel, anillo = false, alElegir = alElegir).clip(RoundedCornerShape(p.radioPanel)).background(if (enfocado) p.foco else p.elevado)
+            .clicDerecho { pt -> estado.menu = MenuMusica(ObjetivoMenu.Cancion(c), ancla = pt) }
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -521,8 +523,9 @@ private fun TarjetaPrincipalT(c: CancionMusica, motor: MotorMusica, alElegir: ()
 }
 
 @Composable
-private fun ColeccionTarjetas(motor: MotorMusica, estado: EstadoMusica, ref: RefColeccion) {
+private fun ColeccionTarjetas(motor: MotorMusica, estado: EstadoMusica, pantalla: PantallaMusica.Coleccion) {
     val p = LocalPaleta.current
+    val ref = pantalla.ref
     val v = motor.vistaColeccion(ref)
     val sonando = idSonando(motor)
     val clave = "c:${ref.tipo}:${ref.id}"
@@ -530,6 +533,8 @@ private fun ColeccionTarjetas(motor: MotorMusica, estado: EstadoMusica, ref: Ref
     val objetivoLista = ObjetivoMenu.Lista(TarjetaMusica(ref, v.titulo, v.tipo, v.portada, v.descargada, color = v.color), editable = v.editable, conEnlace = v.enlace != null)
     LocalObjetivos.current?.put("col:mas", objetivoLista)
     PrimerEnfoque("col:reproducir")
+    LlegarALaCancion(estado, visibles) { "c:${ref.id}:$it" }
+    val senalada = remember(visibles, pantalla.cancion) { pantalla.cancion?.let { lugarDeCancion(visibles, it) } ?: -1 }
     Desplazable(relleno = PaddingValues(start = MargenT, end = MargenT, top = 46.dp, bottom = HuecoFlotante)) {
         Row(horizontalArrangement = Arrangement.spacedBy(30.dp), verticalAlignment = Alignment.Bottom) {
             PortadaMusica(v.portada, ref.id, v.color, 250.dp, p.radioPortada, Modifier.shadow(18.dp, RoundedCornerShape(p.radioPortada)))
@@ -567,7 +572,7 @@ private fun ColeccionTarjetas(motor: MotorMusica, estado: EstadoMusica, ref: Ref
         visibles.forEachIndexed { i, c ->
             FilaCancionT(
                 c, "c:${ref.id}:$i", if (ref.tipo == TipoColeccion.Album && !estado.filtroCanciones(clave).activo) i + 1 else null, motor, estado, c.id == sonando,
-                conPortada = conPortada, conAlbum = conPortada, enPlaylist = if (v.editable) ref.id else null,
+                conPortada = conPortada, conAlbum = conPortada, enPlaylist = if (v.editable) ref.id else null, enAlbum = ref.tipo == TipoColeccion.Album, senalada = i == senalada,
             ) { motor.reproducir(visibles, i, false, ref) }
         }
         when {
@@ -650,7 +655,8 @@ private fun BarraFlotante(motor: MotorMusica, estado: EstadoMusica, modifier: Mo
     ) {
         Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(
-                Modifier.width(260.dp).accion("rep:abrir", 10.dp) { if (c != null) estado.abrirReproduciendo() }.clip(RoundedCornerShape(10.dp)).padding(4.dp),
+                Modifier.width(260.dp).accion("rep:abrir", 10.dp) { if (c != null) estado.abrirReproduciendo() }.clip(RoundedCornerShape(10.dp))
+                    .clicDerecho { pt -> if (c != null) estado.menu = MenuMusica(ObjetivoMenu.Cancion(c), ancla = pt) }.padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
                 PortadaMusica(c?.portada, c?.id ?: "", c?.color, 44.dp, 6.dp)

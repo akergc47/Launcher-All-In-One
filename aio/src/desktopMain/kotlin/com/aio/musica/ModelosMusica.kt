@@ -312,7 +312,7 @@ enum class OpcionMenuMusica(val titulo: String) {
     DescargarLista("Descargar playlist"),
     QuitarDescarga("Quitar la descarga"),
     IrAlArtista("Ir al artista"),
-    IrAlAlbum("Ir al álbum"),
+    IrAlAlbum("Ir a álbum"),
     Buscar("Buscar"),
     VerLetras("Ver letras"),
     CompartirEnlace("Compartir enlace"),

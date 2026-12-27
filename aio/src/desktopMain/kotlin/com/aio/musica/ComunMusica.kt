@@ -371,7 +371,7 @@ private fun iconoOpcion(op: OpcionMenuMusica): ImageVector = when (op) {
     OpcionMenuMusica.DescargarLista, OpcionMenuMusica.Descargar, OpcionMenuMusica.QuitarDescarga -> AioIconos.Descargar
     OpcionMenuMusica.AgregarAOtraPlaylist, OpcionMenuMusica.AgregarAPlaylist -> AioIconos.Lista
     OpcionMenuMusica.IrAlArtista -> AioIconos.Usuario
-    OpcionMenuMusica.IrAlAlbum -> AioIconos.Capas
+    OpcionMenuMusica.IrAlAlbum -> AioIconos.Album
     OpcionMenuMusica.Buscar -> AioIconos.Buscar
     OpcionMenuMusica.VerLetras -> AioIconos.Microfono
     OpcionMenuMusica.MeGusta, OpcionMenuMusica.QuitarMeGusta -> AioIconos.Corazon
@@ -383,14 +383,17 @@ private fun iconoOpcion(op: OpcionMenuMusica): ImageVector = when (op) {
 /**
  * El menú de opciones (RB o clic derecho): ↑↓ eligen, A hace, → o A en «Buscar» abre su submenú, ← lo cierra, B o RB
  * cierran. En Barra es una lista oscura y compacta; en Tarjetas, una tarjeta redondeada con separadores.
+ * [alElegirAfuera]: se abrió fuera de la pantalla de Música (el mini): avisa qué se eligió, antes de hacerlo, y da cómo volver.
  */
 @Composable
-internal fun MenuOpcionesMusica(motor: MotorMusica, estado: EstadoMusica, m: MenuMusica) {
+internal fun MenuOpcionesMusica(motor: MotorMusica, estado: EstadoMusica, m: MenuMusica, alElegirAfuera: ((OpcionMenuMusica) -> (() -> Unit)?)? = null) {
     val p = LocalPaleta.current
+    fun ejecutar(op: OpcionMenuMusica, o: ObjetivoMenu) = ejecutarOpcion(op, o, motor, estado, p.estilo, alElegirAfuera?.invoke(op))
+    fun relacionadas(c: CancionMusica, b: BusquedaRelacionada) { alElegirAfuera?.invoke(OpcionMenuMusica.Buscar); estado.menu = null; estado.abrirColeccion(motor.relacionadas(c, b)) }
     val c = (m.objetivo as? ObjetivoMenu.Cancion)?.cancion
     val opciones = opcionesMenu(m.objetivo, c?.let { motor.esMeGusta(it.id) } ?: false)
     val sub = BusquedaRelacionada.entries
-    ManejarEntrada { e ->
+    ManejarEntrada(encima = m.enMini) { e ->
         if (!e.baja) return@ManejarEntrada true
         val actual = estado.menu ?: return@ManejarEntrada true
         when (e.boton) {
@@ -404,10 +407,10 @@ internal fun MenuOpcionesMusica(motor: MotorMusica, estado: EstadoMusica, m: Men
             BotonEntrada.Izquierda -> if (actual.submenu) estado.menu = actual.copy(submenu = false)
             BotonEntrada.A -> if (e.tipo == TipoEvento.Pulsar) {
                 com.aio.ui.SonidosNavegacion.elegir()
-                if (actual.submenu && c != null) { estado.menu = null; estado.abrirColeccion(motor.relacionadas(c, sub[actual.enfocadaSub.coerceIn(sub.indices)])) }
+                if (actual.submenu && c != null) relacionadas(c, sub[actual.enfocadaSub.coerceIn(sub.indices)])
                 else {
                     val op = opciones[actual.enfocada.coerceIn(opciones.indices)]
-                    if (op == OpcionMenuMusica.Buscar && c != null) estado.menu = actual.copy(submenu = true) else ejecutarOpcion(op, actual.objetivo, motor, estado, p.estilo)
+                    if (op == OpcionMenuMusica.Buscar && c != null) estado.menu = actual.copy(submenu = true) else ejecutar(op, actual.objetivo)
                 }
             }
             BotonEntrada.B, BotonEntrada.RB -> if (e.tipo == TipoEvento.Pulsar) { com.aio.ui.SonidosNavegacion.atras(); estado.volver() }
@@ -456,13 +459,13 @@ internal fun MenuOpcionesMusica(motor: MotorMusica, estado: EstadoMusica, m: Men
                             else -> false
                         }
                         Fila(op.titulo, iconoOpcion(op), !m.submenu && i == m.enfocada, "menu:${op.name}", op == OpcionMenuMusica.Buscar && c != null, sep && i < opciones.lastIndex) {
-                            if (op == OpcionMenuMusica.Buscar && c != null) estado.menu = m.copy(enfocada = i, submenu = true) else ejecutarOpcion(op, m.objetivo, motor, estado, p.estilo)
+                            if (op == OpcionMenuMusica.Buscar && c != null) estado.menu = m.copy(enfocada = i, submenu = true) else ejecutar(op, m.objetivo)
                         }
                     }
                 }
                 if (m.submenu && c != null) Lista(260.dp) {
                     sub.forEachIndexed { i, b ->
-                        Fila(b.titulo, null, i == m.enfocadaSub, "sub:${b.name}", false, false) { estado.menu = null; estado.abrirColeccion(motor.relacionadas(c, b)) }
+                        Fila(b.titulo, null, i == m.enfocadaSub, "sub:${b.name}", false, false) { relacionadas(c, b) }
                     }
                 }
             }
@@ -473,8 +476,8 @@ internal fun MenuOpcionesMusica(motor: MotorMusica, estado: EstadoMusica, m: Men
     }
 }
 
-/** Lo que hace cada opción del menú. */
-internal fun ejecutarOpcion(op: OpcionMenuMusica, o: ObjetivoMenu, motor: MotorMusica, estado: EstadoMusica, estilo: EstiloMusica) {
+/** Lo que hace cada opción del menú. [afuera]: cómo volver a donde se estaba, si era fuera de Música. */
+internal fun ejecutarOpcion(op: OpcionMenuMusica, o: ObjetivoMenu, motor: MotorMusica, estado: EstadoMusica, estilo: EstiloMusica, afuera: (() -> Unit)? = null) {
     val c = (o as? ObjetivoMenu.Cancion)?.cancion
     val t = (o as? ObjetivoMenu.Lista)?.tarjeta
     estado.menu = null
@@ -493,7 +496,7 @@ internal fun ejecutarOpcion(op: OpcionMenuMusica, o: ObjetivoMenu, motor: MotorM
             t?.ref?.tipo == TipoColeccion.Artista -> estado.abrirArtista(t.ref.id, t.titulo)
             t != null -> { estado.irA(DestinoMusica.Buscar); estado.busqueda = artistaDeTarjeta(t) ?: t.titulo }
         }
-        OpcionMenuMusica.IrAlAlbum -> c?.albumId?.let { estado.abrirColeccion(RefColeccion(TipoColeccion.Album, it, c.album ?: "Álbum")) }
+        OpcionMenuMusica.IrAlAlbum -> c?.let { estado.irAAlbum(it, afuera = afuera) }
         OpcionMenuMusica.Buscar -> if (c != null) estado.menu = MenuMusica(o, submenu = true) else t?.let { estado.irA(DestinoMusica.Buscar); estado.busqueda = it.titulo }
         OpcionMenuMusica.VerLetras -> { t?.let { motor.reproducirColeccion(it.ref) }; if (!estado.letras || estilo == EstiloMusica.Tarjetas && !estado.reproduciendo) estado.alternarLetras(estilo) }
         OpcionMenuMusica.CompartirEnlace -> c?.let { motor.enlace(it) }?.let { estado.aviso = if (copiar(it)) "Enlace copiado." else it }

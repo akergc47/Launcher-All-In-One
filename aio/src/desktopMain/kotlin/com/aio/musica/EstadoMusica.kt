@@ -38,22 +38,39 @@ fun tituloDestino(d: DestinoMusica, estilo: EstiloMusica): String = when (d) {
 
 /** Lo que está encima del destino (la pila: B regresa). */
 sealed interface PantallaMusica {
-    /** [desde]: de dónde se abrió («Inicio», «Buscar»), para la ruta de arriba. */
-    data class Coleccion(val ref: RefColeccion, val desde: String? = null) : PantallaMusica
+    /** Lo que B vuelve a abrir además de quitar esta pantalla (null: nada, se ve lo que estaba debajo). */
+    val regreso: RegresoMusica? get() = null
+
+    /**
+     * [desde]: de dónde se abrió («Inicio», «Buscar»), para la ruta de arriba. [cancion]: la canción desde la que se llegó a su
+     * álbum («Ir a álbum»): queda señalada en la lista.
+     */
+    data class Coleccion(val ref: RefColeccion, val desde: String? = null, val cancion: CancionMusica? = null, override val regreso: RegresoMusica? = null) : PantallaMusica
+    /** «Ir a álbum» de una canción que no dice de qué álbum es: se busca y, al hallarlo, su página ocupa este lugar. */
+    data class BuscandoAlbum(val cancion: CancionMusica, val desde: String? = null, override val regreso: RegresoMusica? = null) : PantallaMusica
     data class Artista(val id: String, val nombre: String = "", val desde: String? = null) : PantallaMusica
 }
 
+/**
+ * Dónde estaba quien eligió «Ir a álbum», si no era solo una pantalla de la pila: la pantalla de reproducción (con sus letras o su
+ * cola), o fuera de Música ([afuera] lo vuelve a abrir: la banda sonora de un juego, la sección donde se abrió el mini).
+ */
+class RegresoMusica(val reproduciendo: Boolean = false, val letras: Boolean = false, val cola: Boolean = false, val afuera: (() -> Unit)? = null)
+
 /** Sobre qué se abrió el menú de opciones (RB o clic derecho). */
 sealed interface ObjetivoMenu {
-    /** [enPlaylist]: la canción está en una playlist tuya (se puede quitar de ahí). */
-    data class Cancion(val cancion: CancionMusica, val enPlaylist: String? = null) : ObjetivoMenu
+    /**
+     * [enPlaylist]: la canción está en una playlist tuya (se puede quitar de ahí). [enAlbum]: es un renglón de la página de su
+     * álbum (ahí «Ir a álbum» no llevaría a ningún lado).
+     */
+    data class Cancion(val cancion: CancionMusica, val enPlaylist: String? = null, val enAlbum: Boolean = false) : ObjetivoMenu
     /** [editable]: es una playlist tuya (se renombra y se borra). [conEnlace]: tiene enlace para compartir. */
     data class Lista(val tarjeta: TarjetaMusica, val editable: Boolean = tarjeta.ref.tipo == TipoColeccion.Playlist, val conEnlace: Boolean = false) : ObjetivoMenu
 }
 
 /**
  * El menú de opciones abierto: sobre qué, la opción enfocada y si está abierto «Buscar ›». [ancla]: dónde se abre, en
- * dp de la ventana (donde se hizo clic derecho); null: junto a lo enfocado, al centro.
+ * dp de la ventana (donde se hizo clic derecho o se dejó el dedo); null: al centro.
  */
 data class MenuMusica(
     val objetivo: ObjetivoMenu,
@@ -61,6 +78,8 @@ data class MenuMusica(
     val submenu: Boolean = false,
     val enfocadaSub: Int = 0,
     val ancla: androidx.compose.ui.geometry.Offset? = null,
+    /** Se abrió en el mini reproductor: lo dibuja él, esté donde esté AIO. */
+    val enMini: Boolean = false,
 )
 
 /** La ventana para ponerle nombre a una playlist: [id] null = una nueva (con [canciones] o las de [desde]); si no, renombrar. */
@@ -225,7 +244,7 @@ class EstadoMusica {
     }
 
     /** Lo guarda: queda asomada la etiqueta con la canción. */
-    fun cerrarMini() { miniAbierto = false; miniCola = false }
+    fun cerrarMini() { miniAbierto = false; miniCola = false; if (menu?.enMini == true) menu = null }
 
     /** La ✕ del mini: lo guarda y quita también la etiqueta. */
     fun quitarMini() { cerrarMini(); miniQuitado = true }
@@ -279,8 +298,55 @@ class EstadoMusica {
 
     fun abrirArtista(id: String, nombre: String = "") = abrir(PantallaMusica.Artista(id, nombre, desdeAhora()))
 
+    /** La canción que la página de su álbum tiene que enfocar y dejar a la vista en cuanto la tenga (null: ya está, o ninguna). */
+    var porSenalar by mutableStateOf<CancionMusica?>(null)
+
+    /**
+     * «Ir a álbum»: lo llaman todos los menús de una canción (Música, la cola, el mini reproductor y la banda sonora de un juego).
+     * Abre la página de su álbum con [c] señalada; si no se sabe cuál es, primero la que lo busca. Si ya se está viendo ese
+     * álbum, va a la canción. B regresa a donde se estaba. [conocido]: el álbum, si quien llama ya lo sabe; [afuera]: si se
+     * venía de fuera de Música, cómo volver ahí.
+     */
+    fun irAAlbum(c: CancionMusica, conocido: RefColeccion? = null, afuera: (() -> Unit)? = null) {
+        val ref = c.albumId?.let { RefColeccion(TipoColeccion.Album, it, c.album ?: conocido?.titulo ?: "Álbum") } ?: conocido
+        val regreso = if (reproduciendo || letras || afuera != null) RegresoMusica(reproduciendo, letras, cola, afuera) else null
+        val desde = desdeAhora()
+        cerrarEncima()
+        reproduciendo = false
+        letras = false
+        if (ref == null) pila.add(PantallaMusica.BuscandoAlbum(c, desde, regreso)) else ponerAlbum(ref, c, desde, regreso)
+    }
+
+    private fun ponerAlbum(ref: RefColeccion, c: CancionMusica, desde: String?, regreso: RegresoMusica?) {
+        val a = arriba as? PantallaMusica.Coleccion
+        if (regreso == null && a != null && a.ref.tipo == ref.tipo && a.ref.id == ref.id) pila[pila.lastIndex] = a.copy(cancion = c)
+        else pila.add(PantallaMusica.Coleccion(ref, desde, c, regreso))
+        porSenalar = c
+    }
+
+    /** Se halló el álbum que buscaba [p]: su página toma ese lugar (si ya se salió de ahí, no se abre nada). */
+    fun albumHallado(p: PantallaMusica.BuscandoAlbum, ref: RefColeccion) {
+        if (arriba !== p) return
+        pila.removeAt(pila.lastIndex)
+        ponerAlbum(ref, p.cancion, p.desde, p.regreso)
+    }
+
+    /** Se salió de Música por otro lado: B ya no regresa a lo de fuera. */
+    fun olvidarAfuera() {
+        for (i in pila.indices) {
+            val r = pila[i].regreso?.takeIf { it.afuera != null } ?: continue
+            val nuevo = RegresoMusica(r.reproduciendo, r.letras, r.cola)
+            pila[i] = when (val p = pila[i]) {
+                is PantallaMusica.Coleccion -> p.copy(regreso = nuevo)
+                is PantallaMusica.BuscandoAlbum -> p.copy(regreso = nuevo)
+                is PantallaMusica.Artista -> p
+            }
+        }
+    }
+
     private fun desdeAhora(): String = when (val a = arriba) {
         is PantallaMusica.Coleccion -> a.ref.titulo
+        is PantallaMusica.BuscandoAlbum -> a.cancion.album ?: a.cancion.titulo
         is PantallaMusica.Artista -> a.nombre
         null -> destino.name
     }
@@ -331,7 +397,12 @@ class EstadoMusica {
             ajustando != null -> ajustando = null
             reproduciendo -> { reproduciendo = false; letras = false }
             letras -> letras = false
-            pila.isNotEmpty() -> pila.removeAt(pila.lastIndex)
+            pila.isNotEmpty() -> pila.removeAt(pila.lastIndex).regreso?.let { r ->
+                reproduciendo = r.reproduciendo
+                letras = r.letras
+                if (r.reproduciendo) cola = r.cola
+                r.afuera?.invoke()
+            }
             else -> return false
         }
         return true
@@ -348,7 +419,7 @@ fun opcionesMenu(o: ObjetivoMenu, meGusta: Boolean): List<OpcionMenuMusica> = wh
             add(if (o.cancion.descarga == EstadoDescarga.Descargada) OpcionMenuMusica.QuitarDescarga else OpcionMenuMusica.Descargar)
         }
         if (o.cancion.artistas.isNotEmpty()) add(OpcionMenuMusica.IrAlArtista)
-        if (o.cancion.albumId != null) add(OpcionMenuMusica.IrAlAlbum)
+        if (!o.enAlbum) add(OpcionMenuMusica.IrAlAlbum)
         add(OpcionMenuMusica.Buscar)
         if (o.enPlaylist != null) add(OpcionMenuMusica.QuitarDePlaylist)
         if (o.cancion.origen == OrigenCancion.YouTube) add(OpcionMenuMusica.CompartirEnlace)

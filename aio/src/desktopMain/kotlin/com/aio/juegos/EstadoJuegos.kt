@@ -22,6 +22,8 @@ class EstadoJuegos {
     var lossless by mutableStateOf(false)
     /** La página del juego abierta (id), encima de lo demás. */
     var ficha by mutableStateOf<String?>(null)
+    /** Se regresa a la página de este juego con su banda sonora abierta (B en el álbum que se vio desde ahí). */
+    var volverABanda: String? = null
     /** La página abierta de un juego de tus fuentes (de Descubrir), encima de las pestañas. */
     var descarga by mutableStateOf<String?>(null)
     /** La lista de fuentes de ese juego (la página de descarga de siempre), encima de su página. */
