@@ -160,6 +160,23 @@ internal class DownloadEngine(
         }
     }
 
+    /** Extracts again what is still packed in a finished download (7-Zip was missing, or the user added files). */
+    fun extractAgain(job: DownloadJob) {
+        if (!running.add(job.id)) return
+        executor.execute {
+            try {
+                val folder = Paths.get(job.folder)
+                val first = ArchiveTools.pending(folder).map { folder.relativize(it).toString() }
+                val again = ArchiveTools.expandVolumes(folder, first)
+                postProcess(folder, again, job.copy(message = null, installer = null), scan = false) { onUpdate(it) }
+            } catch (e: Exception) {
+                onUpdate(job.copy(state = DownloadState.DONE, message = "No se pudo extraer: ${e.message}"))
+            } finally {
+                running.remove(job.id)
+            }
+        }
+    }
+
     fun pause(id: String) {
         stops[id] = Stop.PAUSE
     }
@@ -418,11 +435,11 @@ internal class DownloadEngine(
 
     // ----------------------------------------------------------------------- after downloading
 
-    private fun postProcess(folder: Path, files: List<String>, start: DownloadJob, emit: (DownloadJob) -> Unit) {
+    private fun postProcess(folder: Path, files: List<String>, start: DownloadJob, scan: Boolean = true, emit: (DownloadJob) -> Unit) {
         var job = start
         val opts = options()
         val notes = ArrayList<String>()
-        if (opts.defenderScan && WinEnv.isWindows) {
+        if (scan && opts.defenderScan && WinEnv.isWindows) {
             job = job.copy(state = DownloadState.SCANNING, message = "Microsoft Defender está revisando los archivos…")
             emit(job)
             when (ArchiveTools.defenderScan(folder)) {
@@ -433,7 +450,7 @@ internal class DownloadEngine(
         }
         val archives = ArchiveTools.firstVolumes(files)
         var installer: String? = null
-        if (opts.autoExtract && archives.isNotEmpty()) {
+        if ((opts.autoExtract || !scan) && archives.isNotEmpty()) {
             var allOk = true
             archives.forEachIndexed { i, name ->
                 job = job.copy(state = DownloadState.EXTRACTING, progress = 0f, message = "Extrayendo ${i + 1} de ${archives.size}: $name")
@@ -453,6 +470,16 @@ internal class DownloadEngine(
             }
         }
         installer = ArchiveTools.findInstaller(folder)?.toString()
+        // a veces adentro del comprimido viene otro (o un .iso) con el juego: se abre también, una vez más
+        if (opts.autoExtract && installer == null && com.aio.juegos.EjecutableJuego.buscar(folder, 6) == null) {
+            for (inner in ArchiveTools.pending(folder).take(6)) {
+                job = job.copy(state = DownloadState.EXTRACTING, progress = 0f, message = "Extrayendo ${inner.fileName}…")
+                emit(job)
+                val result = ArchiveTools.extract(inner, inner.parent, opts.sevenZip) { p -> emit(job.copy(progress = p)) }
+                if (!result.ok) notes += result.message
+            }
+            installer = ArchiveTools.findInstaller(folder)?.toString()
+        }
         job = job.copy(
             state = DownloadState.DONE,
             progress = 1f,
@@ -540,7 +567,11 @@ internal object ArchiveTools {
                 return runTool(listOf(tool.toString(), "x", "-y", "-o+", archive.toString(), destination.toString() + File.separator), progress, archive)
             }
         }
-        return Result(false, "Instala 7-Zip (gratis) para extraer ${archive.fileName}")
+        // Windows 11 opens .rar, .7z and .iso by itself (tar.exe); older versions can't read them and fail
+        WinEnv.systemTar()?.let { tar ->
+            if (runTool(listOf(tar.toString(), "-xf", archive.toString(), "-C", destination.toString()), progress, archive).ok) return Result(true, "")
+        }
+        return Result(false, "Falta 7-Zip para extraer ${archive.fileName}: instálalo (es gratis, 7-zip.org) y presiona Instalar otra vez")
     }
 
     private fun runTool(command: List<String>, progress: (Float) -> Unit, archive: Path): Result {
@@ -566,7 +597,8 @@ internal object ArchiveTools {
         val code = runCatching { process.waitFor() }.getOrDefault(-1)
         val text = output.toString()
         return when {
-            code == 0 || code == 1 -> Result(true, "")
+            // 7-Zip: 1 is only a warning; for the others it is an error
+            code == 0 || code == 1 && command.first().lowercase(Locale.ROOT).contains("7z") -> Result(true, "")
             text.contains("password", ignoreCase = true) || text.contains("contraseña", ignoreCase = true) ->
                 Result(false, "${archive.fileName} tiene contraseña: extráelo a mano")
             else -> Result(false, "No se pudo extraer ${archive.fileName} (código $code)")
@@ -603,16 +635,22 @@ internal object ArchiveTools {
         override fun close() = inner.close()
     }
 
-    /** setup.exe and similar at the top of the folder (or one level down). */
-    fun findInstaller(folder: Path): Path? {
-        val names = Regex("""^(setup|install|installer|instalar)[\w\-. ]*\.exe$""", RegexOption.IGNORE_CASE)
-        fun look(dir: Path): Path? = runCatching {
-            Files.list(dir).use { s -> s.filter { Files.isRegularFile(it) && names.matches(it.fileName.toString()) }.findFirst().orElse(null) }
-        }.getOrNull()
-        look(folder)?.let { return it }
-        val subDirs = runCatching { Files.list(folder).use { s -> s.filter { Files.isDirectory(it) }.toList() } }.getOrDefault(emptyList())
-        return subDirs.firstNotNullOfOrNull { look(it) }
+    /** The most likely installer anywhere inside the folder. */
+    fun findInstaller(folder: Path): Path? = com.aio.juegos.Instaladores.buscar(folder).firstOrNull()?.ruta
+
+    /** [first] volumes plus the rest of the parts in their folders, relative to [folder]. */
+    fun expandVolumes(folder: Path, first: List<String>): List<String> = first.map { folder.resolve(it).parent }.distinct().flatMap { dir ->
+        runCatching { Files.list(dir).use { s -> s.filter { Files.isRegularFile(it) && isArchivePart(it.fileName.toString()) }.map { folder.relativize(it).toString() }.toList() } }.getOrDefault(emptyList())
     }
+
+    /** Archives (and disc images) still packed inside the folder. */
+    fun pending(folder: Path): List<Path> = runCatching {
+        Files.walk(folder, 4).use { s -> s.filter { Files.isRegularFile(it) }.toList() }
+            .groupBy { it.parent }.flatMap { (dir, files) ->
+                val names = files.map { it.fileName.toString() }
+                (firstVolumes(names) + names.filter { it.endsWith(".iso", ignoreCase = true) }).map { dir.resolve(it) }
+            }
+    }.getOrDefault(emptyList())
 
     private fun mpCmdRun(): Path? {
         val platform = WinEnv.programData.resolve("Microsoft/Windows Defender/Platform")

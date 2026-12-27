@@ -23,6 +23,9 @@ internal object WinEnv {
     val programFilesX86: Path get() = env("ProgramFiles(x86)")?.let(Paths::get) ?: Paths.get("C:/Program Files (x86)")
     val publicDir: Path get() = env("PUBLIC")?.let(Paths::get) ?: Paths.get("C:/Users/Public")
     val winDir: Path get() = env("WINDIR")?.let(Paths::get) ?: Paths.get("C:/Windows")
+    /** The archiver that comes with Windows 10 and 11 (null elsewhere). */
+    fun systemTar(): Path? = if (!isWindows) null else winDir.resolve("System32/tar.exe").takeIf { runCatching { Files.isRegularFile(it) }.getOrDefault(false) }
+
     val userName: String get() = env("USERNAME") ?: System.getProperty("user.name").orEmpty()
 
     /** The Documents folder, following a OneDrive / custom location when Windows reports one. */

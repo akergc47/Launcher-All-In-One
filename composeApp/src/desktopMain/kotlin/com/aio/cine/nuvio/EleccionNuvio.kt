@@ -15,6 +15,10 @@ import com.aio.cine.reproductor.PreferenciasReproductor
 import com.aio.cine.reproductor.idiomasParaElegir
 import com.aio.sistema.PantallaHdr
 import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.mdblist.MdbListSettingsRepository
+import com.nuvio.app.features.mdblist.MdbListSettingsStorage
+import com.nuvio.app.features.p2p.P2pSettingsRepository
+import com.nuvio.app.features.p2p.P2pSettingsStorage
 import com.nuvio.app.features.player.AudioLanguageOption
 import com.nuvio.app.features.player.AvailableLanguageOptions
 import com.nuvio.app.features.player.DeviceLanguagePreferences
@@ -25,6 +29,8 @@ import com.nuvio.app.features.streams.StreamAutoPlayMode
 import com.nuvio.app.features.streams.StreamBestMatch
 import com.nuvio.app.features.streams.StreamDebridCacheState
 import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.tmdb.TmdbSettingsRepository
+import com.nuvio.app.features.tmdb.TmdbSettingsStorage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -118,9 +124,20 @@ internal object EleccionNuvio {
         if (g.loadStreamAutoPlayMode() == null) r.setStreamAutoPlayMode(StreamAutoPlayMode.BEST_MATCH)
         if (g.loadPreferredAudioLanguage() == null) r.setPreferredAudioLanguage(IdiomasDeFabrica.first())
         else if (r.uiState.value.preferredAudioLanguage == AudioLanguageOption.DEFAULT) r.setPreferredAudioLanguage(AudioLanguageOption.ORIGINAL)
+        serviciosDeFabrica()
         eraForzados = r.uiState.value.preferredSubtitleLanguage == SubtitleLanguageOption.FORCED
         if (g.loadPreferredSubtitleLanguage() == null) r.setPreferredSubtitleLanguage(IdiomasDeFabrica.first())
         else if (eraForzados) { r.setPreferredSubtitleLanguage(SubtitleLanguageOption.NONE); forzados(true) }
+    }
+
+    /**
+     * Las fichas con TMDB, las calificaciones de MDBList y los torrents (P2P) vienen encendidos. Solo se pone lo que nunca se
+     * tocó (no hay nada guardado); lo que apagaste sigue apagado. Sin su clave, TMDB y MDBList no hacen nada.
+     */
+    internal fun serviciosDeFabrica() {
+        if (TmdbSettingsStorage.loadEnabled() == null) TmdbSettingsRepository.setEnabled(true)
+        if (MdbListSettingsStorage.loadEnabled() == null) MdbListSettingsRepository.setEnabled(true)
+        if (P2pSettingsRepository.isVisible && P2pSettingsStorage.loadP2pEnabled() == null) P2pSettingsRepository.setP2pEnabled(true)
     }
 
     private var eraForzados = false

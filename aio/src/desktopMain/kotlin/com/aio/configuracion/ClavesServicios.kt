@@ -111,6 +111,17 @@ enum class ServicioClave(
         ),
         opcional = true,
     ),
+    Trakt(
+        GrupoClaves.Cine, { AioIconos.Sincronizar }, "Trakt", "Tu avance, tu lista y lo que ya viste, también en otros equipos",
+        "trakt.tv/oauth/applications", "crea una app gratis y copia su Client ID y su Client Secret",
+        listOf(
+            "Entra a trakt.tv/oauth/applications con tu cuenta (es gratis) y crea una aplicación nueva («New Application» o el botón +).",
+            "Name: AIO. En «Redirect URI» escribe exactamente urn:ietf:wg:oauth:2.0:oob y guarda. Lo demás puede quedar vacío.",
+            "Copia el Client ID y pégalo abajo; después copia el Client Secret y pégalo también.",
+            "Luego ve a Configuración › Cine › Servicios conectados › Seguimiento (Trakt) y presiona Conectar.",
+        ),
+        dosCampos = true,
+    ),
     TorBox(
         GrupoClaves.Descargas, { AioIconos.Nube }, "TorBox", "Descargas en la nube y fuentes rápidas en Cine",
         "torbox.app/settings", "sección «API Key»",
@@ -193,7 +204,7 @@ fun apartadoClaves(claves: Map<ServicioClave, Clave>, mostrar: Boolean, a: Accio
         val todas = if (n == 0) listOf(boton("probarTodas", "Probar todas las claves", "Revisa con cada servicio si tus claves funcionan.", "Probar", claves.values.any { it.valor.isNotBlank() }, hacer = a.alProbarTodas)) else emptyList()
         GrupoCineAjustes(
             g.nombre, todas + filas,
-            "Todas son gratis. Se guardan solo en esta PC, nunca se suben ni se comparten. Trakt no usa clave: se conecta con un código en Cine › Servicios conectados.",
+            "Todas son gratis. Se guardan solo en esta PC, nunca se suben ni se comparten. La de Trakt solo prepara la conexión: después entra a Cine › Servicios conectados › Seguimiento.",
         )
     },
 )

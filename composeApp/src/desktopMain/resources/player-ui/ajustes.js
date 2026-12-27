@@ -95,7 +95,8 @@ const PanelAjustes = (() => {
   };
 
   // ───── Imagen ─────
-  const Aspectos = [["Ajustar (original)", "Con franjas: se ve el cuadro completo"], ["Recorte automático", "Quita las franjas negras que vienen dibujadas en el video"], ["Recortar", "Corta las orillas para llenar la pantalla"], ["Zoom ligero", "Se acerca a la mitad: menos franjas y se corta menos"], ["Estirar", "Llena la pantalla (puede deformar la imagen)"]];
+  // en el orden de AspectoVideo.kt
+  const Aspectos = [["Automática (original)", "El cuadro completo, con la forma del video"], ["Rellenar", "Llena la pantalla sin deformar: corta las orillas y quita las franjas negras"], ["Zoom", "Acerca la imagen un 15 %"], ["Estirar", "Llena la pantalla; puede deformar la imagen"], ["16:9", "Pantalla ancha"], ["4:3", "Televisión de antes"], ["21:9", "Cine, muy ancha"], ["Quitar franjas negras", "Las que vienen dibujadas en el video; se nota más en pantallas 21:9"]];
   const paginaImagen = () => `<div class="columnas"><div class="columna" style="--ancho:72">${encabezado("Relación de aspecto")}<p class="nota">Cómo llena el video la pantalla</p><div class="lista tarjetas" data-grupo="aspecto">${Aspectos.map(([t, d], i) => boton(`a:${i}`, `tarjeta${aio().aspecto === i ? " elegida" : ""}`, `<span><b>${t}</b><em>${d}</em></span>${aio().aspecto === i ? icono("palomita") : ""}`, () => enviar("aioAspecto", i))).join("")}</div></div></div>`;
 
   // ───── Gestos ─────

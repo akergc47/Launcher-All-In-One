@@ -22,7 +22,7 @@ class PreferenciasReproductorTest {
         p.cambiar {
             it.copy(
                 paso = 30, horaFin = false, horaActual = false, vistaPrevia = false, segmentosEnBarra = false, datosEncima = true, mantenerAcelera = false,
-                gestosMouse = false, igualarFrecuencia = true, botonesOcultos = setOf(BotonReproductor.Velocidad), recorteAutomatico = true, retardoAudio = -150,
+                gestosMouse = false, igualarFrecuencia = true, botonesOcultos = setOf(BotonReproductor.Velocidad), aspecto = AspectoVideo.Rellenar, retardoAudio = -150,
                 recordarAudio = true, porDispositivo = true, retardos = mapOf("wasapi/{a}" to 120), ganancia = 6, suave = true, dialogo = 2, lugarSecundario = LugarSecundario.Encima,
             ).moverBoton(BotonReproductor.Audio, -1)
         }

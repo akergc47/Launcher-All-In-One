@@ -4,6 +4,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineStart
 import com.aio.entrada.arrastrable
+import com.aio.entrada.RatonDeVerdad
 import com.aio.entrada.Toque
 import com.aio.entrada.Inercia
 import com.aio.entrada.Arrastre
@@ -302,7 +303,7 @@ internal fun TiraCine(
                 }
             }
         }
-        if (encima && alPasar != null) {
+        if (encima && RatonDeVerdad.manda && alPasar != null) {
             if (i > 0) FlechaTira(Modifier.align(Alignment.CenterStart).padding(start = 20.tv), izquierda = true) { alPasar(-1) }
             if (i < anchos.lastIndex) FlechaTira(Modifier.align(Alignment.CenterEnd).padding(end = 20.tv), izquierda = false) { alPasar(1) }
         }
@@ -382,7 +383,15 @@ internal fun Modifier.ruedaCine(alRodar: (com.aio.entrada.Boton) -> Unit): Modif
 @Composable
 internal fun Modifier.alPasarRaton(alEntrar: () -> Unit): Modifier {
     val entrar by rememberUpdatedState(alEntrar)
-    return this.onPointerEvent(PointerEventType.Enter) { if (!Toque.reciente()) entrar() }
+    // con el control, lo que se mueve es la pantalla y no el ratón: «entrar» en lo que pasa por debajo de un puntero quieto no
+    // cuenta. En cuanto el ratón se mueve de verdad, toma lo que tenga debajo aunque ya estuviera ahí
+    val visto = remember { intArrayOf(-1) }
+    fun revisar(entro: Boolean) {
+        if (Toque.reciente() || !RatonDeVerdad.manda || (!entro && visto[0] == RatonDeVerdad.vuelta)) return
+        visto[0] = RatonDeVerdad.vuelta
+        entrar()
+    }
+    return this.onPointerEvent(PointerEventType.Enter) { revisar(true) }.onPointerEvent(PointerEventType.Move) { revisar(false) }
 }
 
 /** Un control que se enfoca al pasar el ratón y se elige con un clic. */

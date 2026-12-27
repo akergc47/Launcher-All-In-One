@@ -1,6 +1,25 @@
 {
   "versiones": [
     {
+      "version": "1.6",
+      "fecha": "2026-12-26",
+      "entradas": [
+        { "tipo": "CORREGIDO", "texto": "Cine: la relación de aspecto ahora sí cambia la imagen: Rellenar, Zoom, Estirar, 16:9, 4:3, 21:9 y Quitar franjas negras." },
+        { "tipo": "NUEVO", "texto": "La película pequeña (R3) va dentro de AIO en el modo Xbox. Muévela con la cruceta y cambia su tamaño con LB y RB." },
+        { "tipo": "CORREGIDO", "texto": "Con el control, un ratón quieto ya no mueve el enfoque ni te regresa a otro lugar." },
+        { "tipo": "NUEVO", "texto": "Configuración: arriba dice dónde estás, a la izquierda están los apartados y Vista abre un índice para saltar a cualquiera." },
+        { "tipo": "CORREGIDO", "texto": "Instalar un juego descargado: AIO busca el instalador en todas sus carpetas y Windows te pide permiso para abrirlo." },
+        { "tipo": "MEJORADO", "texto": "Mis descargas con el control: A entra a las opciones de cada una (instalar, abrir carpeta, quitar) y A otra vez la elige." },
+        { "tipo": "CORREGIDO", "texto": "La banda sonora de un juego vuelve a bajar con su animación, también sin cargador." },
+        { "tipo": "NUEVO", "texto": "Banda sonora: X abre las opciones de cada canción: agregarla a tu biblioteca, a la cola, descargarla o ver su álbum." },
+        { "tipo": "MEJORADO", "texto": "Juegos similares: la lista sale mucho más rápido y el mini tráiler empieza solo al pasar por cada juego." },
+        { "tipo": "MEJORADO", "texto": "Cine: TMDB y MDBList vienen encendidos. Sin su clave (Configuración › Cuentas) no hacen nada." },
+        { "tipo": "MEJORADO", "texto": "Cine: los torrents (P2P) vienen encendidos. Otros pares ven tu dirección IP; se apagan en Cine › Servicios conectados." },
+        { "tipo": "CORREGIDO", "texto": "Trakt: ya puedes poner tu propia clave en Cuentas, y si algo falla te dice qué pasó y cómo reconectar." },
+        { "tipo": "MEJORADO", "texto": "El botón de Lossless Scaling tiene un icono nuevo: verde cuando está activado, gris y tachado cuando no." }
+      ]
+    },
+    {
       "version": "1.5",
       "fecha": "2026-12-26",
       "entradas": [

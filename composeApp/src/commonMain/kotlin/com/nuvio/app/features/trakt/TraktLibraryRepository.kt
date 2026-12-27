@@ -31,7 +31,7 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-private const val BASE_URL = "https://api.trakt.tv"
+private val BASE_URL: String get() = TraktCredentials.apiBaseUrl
 private const val WATCHLIST_KEY = "trakt:watchlist"
 private const val PERSONAL_LIST_PREFIX = "trakt:list:"
 private const val LIST_FETCH_CONCURRENCY = 3

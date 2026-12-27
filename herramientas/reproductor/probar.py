@@ -33,8 +33,8 @@ def preparar():
     for n in os.listdir(UI):
         shutil.copy(os.path.join(UI, n), d)
     os.makedirs(os.path.join(d, 'letras'))
-    for p in ('Regular', 'Medium', 'SemiBold', 'Bold'):
-        shutil.copy(os.path.join(FUENTES, f'Inter-{p}.ttf'), os.path.join(d, 'letras'))
+    for p in ('Inter-Regular', 'Inter-Medium', 'Inter-SemiBold', 'Inter-Bold', 'SpaceGrotesk-Bold'):
+        shutil.copy(os.path.join(FUENTES, f'{p}.ttf'), os.path.join(d, 'letras'))
     with open(os.path.join(d, 'cuadro.svg'), 'w') as f:
         f.write(CUADRO)
     return d
@@ -392,7 +392,11 @@ def ajustes_audio_velocidad_imagen(p):
     igual(p.val("document.querySelector('.ajuste .valor').textContent"), '0.100s')
     p.boton('LB', 'RB', 'RB'); igual(p.val("PanelAjustes.pestana"), 'velocidad'); p.boton('Abajo', 'Derecha', 'Abajo'); cierto(p.foco().startswith('s:'), p.foco()); p.eventos()
     p.js("PanelAjustes.foco.ir('s:30')"); p.boton('A'); igual([x for x in p.eventos() if x.startswith('aioPaso')], ['aioPaso:30'])
-    p.boton('RB', 'Abajo', 'Abajo', 'Abajo', 'Abajo', 'A'); igual([x for x in p.eventos() if x.startswith('aioAsp')], ['aioAspecto:3'], 'Zoom ligero')
+    # cada opción manda la suya y la palomita la sigue
+    p.boton('RB'); p.eventos()
+    for i, nombre in enumerate(['Automática (original)', 'Rellenar', 'Zoom', 'Estirar', '16:9', '4:3', '21:9', 'Quitar franjas negras']):
+        p.boton('Abajo', 'A'); igual([x for x in p.eventos() if x.startswith('aioAsp')], [f'aioAspecto:{i}'], nombre)
+        igual(p.val("document.querySelector('.tarjeta.elegida b').textContent"), nombre)
 
 
 # ───────────── El panel de abajo ─────────────
@@ -442,10 +446,25 @@ def si_falla_se_puede_elegir_otra_fuente(p):
 
 
 @prueba
+def ventanita_dentro_de_aio_se_arrastra_sin_mover_la_ventana(p):
+    p.js("mandar({ isInPip: true, aio: { pipDentro: true } })"); p.eventos()
+    p.p.mouse.move(600, 500); p.p.mouse.down(); p.p.mouse.move(640, 470, steps=4); p.p.mouse.up()
+    e = p.eventos(); cierto(not any(x.startswith(('dragWindow', 'resizeWindow')) for x in e), e); igual(e[-1], 'aioVentanitaSoltar:0', 'el teclado regresa a AIO')
+    d = [list(map(int, x.split('|')[1].split(':')[0].split(','))) for x in e if x.startswith('aioVentanitaArrastrar')]
+    igual([sum(x) for x in zip(*d)], [40, -30], 'sigue al dedo sin perder nada')
+    p.p.mouse.wheel(0, -100); p.espera(50); igual(p.eventos(), ['aioVentanitaTamano:1'])
+    # la orilla tampoco redimensiona la ventana de AIO
+    p.p.mouse.move(2, 500); p.p.mouse.down(); p.p.mouse.up(); cierto(not any(x.startswith('resizeWindow') for x in p.eventos()), 'orilla')
+    # aparte, la mueve Windows como siempre
+    p.js("mandar({ aio: { pipDentro: false } })"); p.eventos(); p.p.mouse.move(600, 500); p.p.mouse.down(); p.p.mouse.move(640, 470, steps=4); p.p.mouse.up(); cierto('dragWindow:0' in p.eventos(), 'aparte')
+
+
+@prueba
 def ventanita_opciones_y_esquinas(p):
     p.js("mandar({ isInPip: true })"); p.eventos(); p.boton('A', 'X', 'Abajo'); igual(p.eventos(), [], 'cerrada no usa los botones')
     p.js("window.aioMensaje({ t: 'orden', o: 'opciones' })"); igual(p.eventos(), ['aioOpcionesVentanita:1']); igual(p.foco(), 'completa')
     p.boton('Derecha', 'Derecha', 'Derecha', 'A', 'Arriba', 'Izquierda', 'A'); igual(p.eventos(), ['aioVentanitaEsquina:1', 'aioVentanitaEsquina:0'])
+    p.boton('A', 'RB', 'LB', 'A'); igual(p.eventos(), ['aioVentanitaTamano:1', 'aioVentanitaTamano:-1'], 'LB y RB le cambian el tamaño')
     p.b(); igual(p.eventos(), ['aioOpcionesVentanita:0'])
     p.js("window.aioMensaje({ t: 'orden', o: 'opciones' })"); p.eventos(); p.boton('A'); igual(p.eventos(), ['aioOpcionesVentanita:0', 'aioVentanitaVolver:0'])
 
@@ -629,6 +648,7 @@ FOTOS = {
     'SubtitulosIdioma': "Hud.mostrar(); Paneles.abrirMenu('subtitulos'); document.querySelector('[data-f=\"i:es\"]').click()",
     'Audio': "Hud.mostrar(); Paneles.abrirMenu('audio')",
     'Lossless': "mandar({ aio: { lossless: { activo: true, abriendo: false, disponible: 'abierto' } } }); Hud.mostrar('cast')",
+    'Aspecto': "mandar({ aio: { aspecto: 6 } }); PanelAjustes.abrir('imagen'); PanelAjustes.foco.ir('a:6', { callado: true }); window.aioMensaje({ t: 'aviso', texto: 'Relación de aspecto: 21:9' })",
     'LosslessApagado': "mandar({ aio: { lossless: { activo: false, abriendo: false, disponible: 'abierto' } } }); Hud.mostrar('cast')",
     'EnviarAPantalla': "Hud.mostrar('cast'); PanelPantallas.abrir(); " + CAST,
     'EnviarVlc': "Hud.mostrar('cast'); PanelPantallas.abrir(); " + VLC,

@@ -308,6 +308,9 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
         val mejoras = remember(clave) { MejorasReproductor(alcance, s.preferenciasReproductor, s.aviso, { com.nuvio.app.rutaLibmpvAio() }, s.atajoLossless, lossless) }
         DisposableEffect(clave) {
             ReproductorAio.imagenEnImagenPosible = motor.admiteImagenEnImagen
+            val pip = com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture
+            pip.dentroDeAio = { s.preferenciasReproductor.datos.lugarPip.dentro(com.aio.sistema.ModoXbox::activo) }
+            pip.alPasarDentro = { s.aviso("La película pequeña va dentro de AIO: Windows no dejó abrirla aparte") }
             ReproductorAio.mantener = null
             ReproductorAio.extra = { mejoras.escribir(this) }
             ReproductorAio.alCrearse = { mejoras.alCrearse() }
@@ -348,7 +351,7 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
         }
         // se cambió el estilo de los subtítulos (desde Ajustes): el estilo guardado en uso cambia con él; y la imagen
         LaunchedEffect(ajustes.subtitleStyle, ajustes.assSubtitleStyle) { mejoras.alCambiarEstilo() }
-        LaunchedEffect(ajustes.resizeMode, ajustes.showPlayerLoadingStatus) { ReproductorAio.refrescar() }
+        LaunchedEffect(ajustes.showPlayerLoadingStatus) { ReproductorAio.refrescar() }
         val externalPlayerLauncher = com.nuvio.app.features.player.rememberExternalPlayerLauncher { }
         EntornoNuvio {
             PlayerDestination(
@@ -371,6 +374,8 @@ internal class FuentesYReproductor(private val motor: MotorCineNuvio) {
     private fun evento(tipo: String, valor: Double, nav: NavegacionCine) {
         when (tipo) {
             // la ventanita: a pantalla completa, cerrar la película o cambiarla de esquina (0 a 3)
+            // dentro de AIO, el arrastre lo hace AIO («aioVentanitaArrastrar|x,y», en píxeles)
+            "aioVentanitaTamano" -> com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture.cambiarTamano(valor.toInt())
             "aioVentanitaVolver" -> motor.alternarImagenEnImagen()
             "aioVentanitaEsquina" -> com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture.moverAEsquina(valor.toInt())
             "aioExit" -> if (!PlayerControllerBridge.dispatch(PlayerCommand.Back)) nav.volver()

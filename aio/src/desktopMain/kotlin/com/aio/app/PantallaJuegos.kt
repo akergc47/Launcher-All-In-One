@@ -1,6 +1,11 @@
 package com.aio.app
 
+import com.aio.juegos.ResultadoInstalar
 import com.aio.juegos.enPortada
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.aio.juegos.tiendaVisible
 import com.aio.juegos.tiendaDe
 import com.aio.juegos.esApp
@@ -112,12 +117,11 @@ internal fun CapasDeJuegos(
     app: EstadoAio, m: MotoresJuegos, estado: EstadoJuegos, abrirEnlace: (String) -> Unit,
     /** Para la banda sonora de un juego (null: Música no está disponible). */
     musica: com.aio.musica.MotorMusica? = null,
-    /** Dónde está libmpv (los mini tráileres). */
-    rutaLibmpv: () -> String? = { null },
+    estadoMusica: com.aio.musica.EstadoMusica? = null,
 ) {
     m.descubrir.juego(estado.descarga)?.let { j -> PantallaPaginaFuente(m, estado, j, abrirEnlace) }
     m.descubrir.juego(estado.fuentesDe)?.let { j -> PantallaDescarga(app, m, estado, j, abrirEnlace) }
-    m.biblioteca.juego(estado.ficha)?.let { g -> PantallaFicha(app, m, estado, g, musica, rutaLibmpv) }
+    m.biblioteca.juego(estado.ficha)?.let { g -> PantallaFicha(app, m, estado, g, musica, estadoMusica) }
     estado.agregar?.takeIf { estado.lossless }?.let { e -> PantallaLossless(m, estado, e) }
     if (app.seccion == Seccion.Juegos && estado.pestana == PestanaJuegos.Agregar) estado.agregar?.let { ExploradorDeAgregar(it) }
     m.biblioteca.juego(estado.iniciandoConStart)?.let { g ->
@@ -220,6 +224,8 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
                     PestanaJuegos.Biblioteca -> { b.menuOrden = false; b.panelAbierto = !b.panelAbierto }
                     // Descargas: Y va a la búsqueda
                     PestanaJuegos.Descargas -> {
+                        estado.descargas.abierta = null
+                        estado.descargas.instaladores = emptyList()
                         estado.descargas.modo = ModoDescargas.Buscar
                         mapa.enfocado = "buscarDescargas"
                         runCatching { estado.descargas.pedirBusqueda.requestFocus() }
@@ -249,6 +255,8 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
             }
             Boton.B -> {
                 runCatching { focoRaiz?.requestFocus() }
+                // Descargas: B regresa de las acciones a la fila
+                if (estado.pestana == PestanaJuegos.Descargas) estado.descargas.regresar()?.let { k -> mapa.permite = null; mapa.enfocado = k; return@ManejarMapa true }
                 when {
                     estado.pestana == PestanaJuegos.Biblioteca && b.panelAbierto -> b.panelAbierto = false
                     // la edición sigue abierta: B solo regresa a la Biblioteca
@@ -473,10 +481,11 @@ private fun PestanaDescargas(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
         resultados.isEmpty() -> "Nada coincide con «${e.busqueda.trim()}» en tus fuentes."
         else -> null
     }
-    val filas = dl.trabajos.map { filaDe(it, dl) }
+    val enBiblioteca = remember(m.biblioteca.juegos) { m.biblioteca.juegos.mapNotNull { it.exePath?.lowercase() } }
+    val filas = dl.trabajos.map { filaDe(it, dl, enBiblioteca) }
     val activas = filas.filter { it.estado in setOf(EstadoFila.Descargando, EstadoFila.Pausada, EstadoFila.EnCola) }
     val hechas = dl.trabajos.filter { it.state.finished && (ahora - (it.finishedMs ?: 0L)) < 86_400_000L }
-        .sortedByDescending { it.finishedMs ?: 0L }.map { filaDe(it, dl) }
+        .sortedByDescending { it.finishedMs ?: 0L }.map { filaDe(it, dl, enBiblioteca) }
     val enCurso = activas.take(3) + hechas.take((3 - activas.size).coerceAtLeast(0).coerceAtMost(1))
     val corriendo = dl.trabajos.filter { it.state == DownloadState.DOWNLOADING || it.state == DownloadState.IN_SERVICE }
     val resumen = corriendo.firstOrNull()?.let { j ->
@@ -488,6 +497,20 @@ private fun PestanaDescargas(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
     }
     val abrirFuentes = {
         app.abrirConfiguracion(com.aio.configuracion.PaginaAjustes.Fuentes)
+    }
+    val alcance = rememberCoroutineScope()
+    fun instalar(f: FilaDescarga, cual: java.nio.file.Path?) {
+        alcance.launch {
+            // buscar el instalador lee la carpeta y la pregunta de Windows espera: nunca en el hilo de la interfaz
+            val r = withContext(Dispatchers.IO) { dl.instalar(f.id, cual) }
+            when (r) {
+                is ResultadoInstalar.Elegir -> { e.abierta = "trabajo:${f.id}"; e.instaladores = r.opciones; return@launch }
+                is ResultadoInstalar.SinExtraer -> dl.extraer(f.id)
+                else -> {}
+            }
+            e.instaladores = emptyList()
+            estado.aviso = avisoDeInstalar(r, f.titulo)
+        }
     }
     DescargasJuegos(
         e, resultados, enCurso, resumen, fuentes, mod,
@@ -504,7 +527,14 @@ private fun PestanaDescargas(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
             alReanudar = { dl.reanudar(it.id) },
             alCancelar = { dl.cancelar(it.id) },
             alQuitar = { dl.quitar(it.id) },
-            alInstalar = { if (!dl.instalar(it.id)) estado.aviso = "No se encontró el instalador." },
+            alInstalar = { instalar(it, null) },
+            alInstalarEste = { f, i -> instalar(f, i.ruta) },
+            alAgregarABiblioteca = { f ->
+                alcance.launch {
+                    val nombre = withContext(Dispatchers.IO) { m.hallarJuego(f.id) }?.let { m.agregarDescarga(f.id, it) }
+                    estado.aviso = if (nombre != null) "$nombre está en tu biblioteca." else "No se reconoció el juego en su carpeta. Agrégalo desde Agregar juegos eligiendo su .exe."
+                }
+            },
             alAbrirCarpeta = { dl.abrirCarpeta(it.id) },
             alDescargarDespues = { x ->
                 dl.despues.firstOrNull { it.id == x.id }?.let { g -> dl.agregar(g.titulo, g.gameId, g.sourceId, g.uri, primero = true) }
@@ -519,8 +549,19 @@ private fun PestanaDescargas(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
     )
 }
 
+/** Lo que se le dice al usuario después de «Instalar». */
+internal fun avisoDeInstalar(r: ResultadoInstalar, juego: String): String = when (r) {
+    is ResultadoInstalar.Abierto -> "Se abrió ${r.nombre}. Cuando termine de instalar, $juego sale en tu biblioteca al buscar juegos."
+    ResultadoInstalar.Cancelado -> "No se instaló: se necesita tu permiso en la pregunta de Windows."
+    is ResultadoInstalar.SinInstalador -> if (r.juego != null) "$juego no necesita instalarse. Usa «Agregar a la biblioteca» para jugarlo." else "No hay instalador en la carpeta de $juego. Ábrela para revisar qué se descargó."
+    is ResultadoInstalar.SinExtraer -> "Faltaba extraer ${r.archivo}. Se está extrayendo; al terminar presiona Instalar otra vez."
+    is ResultadoInstalar.Fallo -> r.motivo + "."
+    is ResultadoInstalar.Elegir -> "Elige qué instalador abrir."
+}
+
 /** Cómo se ve una descarga en la tarjeta y en «Mis descargas». */
-private fun filaDe(j: DownloadJob, dl: MotorDescargas): FilaDescarga {
+private fun filaDe(j: DownloadJob, dl: MotorDescargas, enBiblioteca: List<String>): FilaDescarga {
+    val dentro = j.state == DownloadState.DONE && (j.folder.lowercase() + java.io.File.separator).let { c -> enBiblioteca.any { it.startsWith(c) } }
     val pct = "${(j.progress * 100).toInt()}%"
     val estado = when (j.state) {
         DownloadState.QUEUED -> EstadoFila.EnCola
@@ -547,7 +588,7 @@ private fun filaDe(j: DownloadJob, dl: MotorDescargas): FilaDescarga {
         DownloadState.DONE -> j.message?.takeIf { it.startsWith("Listo") } ?: ("Listo · en ${carpetaCorta(j.folder)}" + (j.message?.let { " · $it" } ?: ""))
         else -> j.message ?: j.state.label
     }
-    return FilaDescarga(j.id, dl.nombreJuego(j.title), pct, j.progress, detalle, estado, instalable = j.state == DownloadState.DONE && j.installer != null)
+    return FilaDescarga(j.id, dl.nombreJuego(j.title), pct, j.progress, detalle, estado, instalable = j.state == DownloadState.DONE && !dentro, enBiblioteca = dentro)
 }
 
 /** «18.2 GB», «850 MB». */

@@ -54,7 +54,7 @@ internal fun DevolverTecladoAlSalirDelVideo(estado: EstadoAio, viendo: Boolean) 
 }
 
 /** Da el foco de AWT a lo que lee el teclado de Compose dentro de la ventana de AIO (si la ventana es la que está al frente). */
-private fun enfocarLienzo() {
+fun enfocarLienzo() {
     val v = ventanaAio()?.takeIf { it.isFocused || it.isActive } ?: return
     fun buscar(c: java.awt.Component): java.awt.Component? {
         if (c is java.awt.Container) for (h in c.components) buscar(h)?.let { return it }

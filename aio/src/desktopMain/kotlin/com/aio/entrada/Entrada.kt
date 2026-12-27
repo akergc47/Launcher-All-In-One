@@ -148,6 +148,8 @@ class Despachador(reloj: () -> Long = System::currentTimeMillis) {
 
     private fun aPantallas(e: EventoEntrada): Boolean {
         if (e.aparato == Aparato.Control && interceptor?.invoke(e) == true) return true
+        // desde aquí manda el control o el teclado: un puntero quieto ya no le quita el enfoque a nadie
+        if (e.baja) RatonDeVerdad.alNavegar()
         for (m in encima.asReversed().toList() + pila.asReversed()) if (m(e)) {
             if (e.aparato == Aparato.Control && e.baja) alUsarControl?.invoke(e)
             return true

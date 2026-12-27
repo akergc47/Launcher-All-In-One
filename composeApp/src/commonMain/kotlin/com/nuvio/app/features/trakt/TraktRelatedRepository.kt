@@ -14,7 +14,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.math.roundToInt
 
-private const val BASE_URL = "https://api.trakt.tv"
+private val BASE_URL: String get() = TraktCredentials.apiBaseUrl
 private const val RELATED_LIMIT = 20
 private const val RELATED_CACHE_TTL_MS = 10 * 60_000L
 

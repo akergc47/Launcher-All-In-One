@@ -2,7 +2,6 @@ package com.aio.cine.nuvio
 
 import com.aio.cine.reproductor.AspectoVideo
 import com.aio.cine.reproductor.EstiloSubtitulos
-import com.nuvio.app.features.player.PlayerResizeMode
 import com.nuvio.app.features.player.SubtitleStyleState
 import com.nuvio.app.features.player.desktop.NativePlayerBridge.PlayerUiFiles
 import kotlin.test.Test
@@ -26,9 +25,9 @@ class InterfazReproductorTest {
         }
     }
 
-    @Test fun laRelacionDeAspectoVaYVuelve() {
-        PlayerResizeMode.entries.forEach { assertEquals(it, aspecto(it, false).deNuvio()) }
-        AspectoVideo.entries.forEach { a -> assertEquals(a, aspecto(a.deNuvio(), a == AspectoVideo.RecorteAutomatico)) }
+    @Test fun lasOpcionesDeAspectoDeLaPaginaSonLasDeAioYEnSuOrden() {
+        val lista = recurso("ajustes.js")!!.substringAfter("const Aspectos = [").substringBefore("]];")
+        assertEquals(AspectoVideo.entries.map { it.nombre }, Regex("""\["([^"]+)", "[^"]+"""").findAll(lista).map { it.groupValues[1] }.toList())
     }
 
     @Test fun unEstiloDeSubtitulosVaYVuelveIgual() {

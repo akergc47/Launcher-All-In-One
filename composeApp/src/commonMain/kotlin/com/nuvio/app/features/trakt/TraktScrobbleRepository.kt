@@ -20,7 +20,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlin.math.abs
 
-private const val BASE_URL = "https://api.trakt.tv"
+private val BASE_URL: String get() = TraktCredentials.apiBaseUrl
 
 internal sealed interface TraktScrobbleItem {
     val itemKey: String

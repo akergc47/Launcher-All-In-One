@@ -38,7 +38,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 
 object TraktAuthRepository : TrackingAuthProvider {
-    private const val BASE_URL = "https://api.trakt.tv"
+    private val BASE_URL: String get() = TraktCredentials.apiBaseUrl
     private const val AUTHORIZE_URL = "https://trakt.tv/oauth/authorize"
     private const val DEVICE_ACTIVATE_URL = "https://trakt.tv/activate"
     private const val API_VERSION = "2"
@@ -122,7 +122,54 @@ object TraktAuthRepository : TrackingAuthProvider {
     }
 
     fun hasRequiredCredentials(): Boolean =
-        TraktConfig.CLIENT_ID.isNotBlank() && TraktConfig.CLIENT_SECRET.isNotBlank()
+        TraktCredentials.configured
+
+    /**
+     * AIO: the user typed, changed or removed their own Trakt application. A session made with another one can't be
+     * renewed, so it is closed and the user is asked to connect again.
+     */
+    fun setOwnCredentials(id: String, secret: String) {
+        val before = TraktCredentials.clientId
+        TraktCredentials.setOwn(id, secret)
+        if (!hasLoaded) return
+        if (before != TraktCredentials.clientId) {
+            devicePollingJob?.cancel()
+            clearPendingAuthorization()
+            if (belongsToAnotherApplication()) authState = TraktAuthState()
+            persist(currentProfileId)
+        }
+        publish(isLoading = false, statusMessage = null, errorMessage = null, failure = null)
+    }
+
+    private fun belongsToAnotherApplication(): Boolean =
+        authState.isAuthenticated && authState.clientId != null && TraktCredentials.configured && authState.clientId != TraktCredentials.clientId
+
+    /** AIO: asks Trakt whether the session works, renewing it if needed. Null when it does. */
+    suspend fun checkConnection(profileId: Int = currentProfileId): TraktFailure? {
+        ensureLoaded(profileId)
+        publish(isLoading = true, failure = null)
+        var failure = checkOnce(profileId)
+        // the token may have been revoked or replaced: one try with a new one
+        if (failure == TraktFailure.SESSION_EXPIRED && refreshTokenIfNeeded(force = true, profileId = profileId)) failure = checkOnce(profileId)
+        publish(isLoading = false, failure = failure)
+        return failure
+    }
+
+    private suspend fun checkOnce(profileId: Int): TraktFailure? {
+        val headers = authorizedHeaders(profileId) ?: return _uiState.value.failure ?: TraktFailure.SESSION_EXPIRED
+        val response = try {
+            httpRequestRaw(method = "GET", url = "$BASE_URL/users/settings", headers = headers, body = "")
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            return TraktFailure.OFFLINE
+        }
+        return when (response.status) {
+            in 200..299 -> null
+            401 -> TraktFailure.SESSION_EXPIRED
+            else -> TraktFailure.ofStatus(response.status)
+        }
+    }
 
     fun onConnectRequested(profileId: Int = ProfileRepository.activeProfileId): String? {
         ensureLoaded(profileId)
@@ -164,7 +211,7 @@ object TraktAuthRepository : TrackingAuthProvider {
         devicePollingJob?.cancel()
         clearPendingAuthorization()
         persist(profileId)
-        publish(statusMessage = null, errorMessage = null)
+        publish(isLoading = false, statusMessage = null, errorMessage = null, failure = null)
     }
 
     fun onCancelDeviceFlow(profileId: Int = ProfileRepository.activeProfileId) {
@@ -179,8 +226,8 @@ object TraktAuthRepository : TrackingAuthProvider {
         val profileId = ProfileRepository.activeProfileId
         ensureLoaded(profileId)
         if (isDesktop) return
-        if (!callbackUrl.startsWith("${TraktConfig.REDIRECT_URI}?", ignoreCase = true) &&
-            !callbackUrl.equals(TraktConfig.REDIRECT_URI, ignoreCase = true)
+        if (!callbackUrl.startsWith("${TraktCredentials.redirectUri}?", ignoreCase = true) &&
+            !callbackUrl.equals(TraktCredentials.redirectUri, ignoreCase = true)
         ) {
             return
         }
@@ -197,7 +244,7 @@ object TraktAuthRepository : TrackingAuthProvider {
     }
 
     private fun isTraktAuthCallback(url: String): Boolean =
-        url == TraktConfig.REDIRECT_URI || url.startsWith("${TraktConfig.REDIRECT_URI}?")
+        url == TraktCredentials.redirectUri || url.startsWith("${TraktCredentials.redirectUri}?")
 
     suspend fun authorizedHeaders(profileId: Int = currentProfileId): Map<String, String>? {
         ensureLoaded(profileId)
@@ -211,7 +258,7 @@ object TraktAuthRepository : TrackingAuthProvider {
 
         return mapOf(
             "trakt-api-version" to API_VERSION,
-            "trakt-api-key" to TraktConfig.CLIENT_ID,
+            "trakt-api-key" to TraktCredentials.clientId,
             "Authorization" to "Bearer $accessToken",
         )
     }
@@ -270,6 +317,7 @@ object TraktAuthRepository : TrackingAuthProvider {
             isLoading = true,
             statusMessage = localizedString(Res.string.trakt_device_authorization_starting),
             errorMessage = null,
+            failure = null,
         )
         val generation = profileGeneration
         scope.launch {
@@ -280,8 +328,9 @@ object TraktAuthRepository : TrackingAuthProvider {
 
     private suspend fun requestDeviceAuthorization(profileId: Int, generation: Long) {
         val body = json.encodeToString(
-            TraktDeviceCodeRequest(clientId = TraktConfig.CLIENT_ID),
+            TraktDeviceCodeRequest(clientId = TraktCredentials.clientId),
         )
+        var offline = false
         val response = runCatching {
             postTraktJson<TraktDeviceCodeResponse>(
                 url = "$BASE_URL/oauth/device/code",
@@ -289,6 +338,7 @@ object TraktAuthRepository : TrackingAuthProvider {
             )
         }.onFailure { error ->
             if (error is CancellationException) throw error
+            offline = true
             log.w { "Failed to start Trakt device authorization: ${error.message}" }
         }.getOrNull()
         if (currentProfileId != profileId || profileGeneration != generation) return
@@ -306,6 +356,7 @@ object TraktAuthRepository : TrackingAuthProvider {
                 isLoading = false,
                 statusMessage = null,
                 errorMessage = localizedString(Res.string.trakt_device_authorization_failed),
+                failure = if (offline) TraktFailure.OFFLINE else TraktFailure.ofStatus(response?.status ?: 0),
             )
             return
         }
@@ -373,6 +424,7 @@ object TraktAuthRepository : TrackingAuthProvider {
                     isLoading = false,
                     statusMessage = null,
                     errorMessage = localizedString(Res.string.trakt_device_authorization_expired),
+                    failure = TraktFailure.CODE_EXPIRED,
                 )
                 return
             }
@@ -384,8 +436,9 @@ object TraktAuthRepository : TrackingAuthProvider {
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
+                // AIO: one request lost on the way does not cancel the code; it is still good until it expires
                 log.w { "Failed to poll Trakt device authorization: ${error.message}" }
-                TraktDeviceTokenResult.Failed(null)
+                TraktDeviceTokenResult.Unreachable
             }
 
             when (result) {
@@ -395,8 +448,11 @@ object TraktAuthRepository : TrackingAuthProvider {
                     return
                 }
 
+                TraktDeviceTokenResult.Unreachable -> publish(isLoading = false, failure = TraktFailure.OFFLINE)
+
                 TraktDeviceTokenResult.Pending -> {
                     publish(
+                        failure = null,
                         isLoading = false,
                         statusMessage = localizedString(Res.string.trakt_device_authorization_waiting),
                         errorMessage = null,
@@ -419,6 +475,7 @@ object TraktAuthRepository : TrackingAuthProvider {
                         isLoading = false,
                         statusMessage = null,
                         errorMessage = localizedString(Res.string.trakt_device_authorization_expired),
+                        failure = TraktFailure.CODE_EXPIRED,
                     )
                     return
                 }
@@ -430,6 +487,7 @@ object TraktAuthRepository : TrackingAuthProvider {
                         isLoading = false,
                         statusMessage = null,
                         errorMessage = localizedString(Res.string.trakt_authorization_denied),
+                        failure = TraktFailure.DENIED,
                     )
                     return
                 }
@@ -442,6 +500,7 @@ object TraktAuthRepository : TrackingAuthProvider {
                         statusMessage = null,
                         errorMessage = result.message
                             ?: localizedString(Res.string.trakt_sign_in_complete_failed),
+                        failure = result.failure,
                     )
                     return
                 }
@@ -453,8 +512,8 @@ object TraktAuthRepository : TrackingAuthProvider {
         val body = json.encodeToString(
             TraktDeviceTokenRequest(
                 code = deviceCode,
-                clientId = TraktConfig.CLIENT_ID,
-                clientSecret = TraktConfig.CLIENT_SECRET,
+                clientId = TraktCredentials.clientId,
+                clientSecret = TraktCredentials.clientSecret,
             ),
         )
         val response = postTraktJson<TraktTokenResponse>(
@@ -470,11 +529,14 @@ object TraktAuthRepository : TrackingAuthProvider {
             410 -> TraktDeviceTokenResult.Expired
             418 -> TraktDeviceTokenResult.Denied
             429 -> TraktDeviceTokenResult.SlowDown
+            // Trakt is overloaded: the code is still good
+            in 500..599 -> TraktDeviceTokenResult.Unreachable
             else -> {
                 val error = decodeTraktBody<TraktOAuthErrorResponse>(response.rawBody)
                 TraktDeviceTokenResult.Failed(
                     error?.errorDescription?.takeIf { it.isNotBlank() }
                         ?: error?.error?.takeIf { it.isNotBlank() },
+                    if (response.status == 404 || response.status == 409) TraktFailure.CODE_REJECTED else TraktFailure.ofStatus(response.status),
                 )
             }
         }
@@ -548,9 +610,9 @@ object TraktAuthRepository : TrackingAuthProvider {
         val body = json.encodeToString(
             TraktAuthorizationCodeRequest(
                 code = code,
-                clientId = TraktConfig.CLIENT_ID,
-                clientSecret = TraktConfig.CLIENT_SECRET,
-                redirectUri = TraktConfig.REDIRECT_URI,
+                clientId = TraktCredentials.clientId,
+                clientSecret = TraktCredentials.clientSecret,
+                redirectUri = TraktCredentials.redirectUri,
             ),
         )
 
@@ -598,10 +660,12 @@ object TraktAuthRepository : TrackingAuthProvider {
             tokenType = parsed.tokenType,
             createdAt = parsed.createdAt,
             expiresIn = parsed.expiresIn,
+            clientId = TraktCredentials.clientId,
         )
         persist(profileId)
         refreshUserSettings(profileId)
         publish(
+            failure = null,
             isLoading = false,
             statusMessage = localizedString(Res.string.trakt_connected_status),
             errorMessage = null,
@@ -617,8 +681,8 @@ object TraktAuthRepository : TrackingAuthProvider {
             val body = json.encodeToString(
                 TraktRevokeRequest(
                     token = token,
-                    clientId = TraktConfig.CLIENT_ID,
-                    clientSecret = TraktConfig.CLIENT_SECRET,
+                    clientId = TraktCredentials.clientId,
+                    clientSecret = TraktCredentials.clientSecret,
                 ),
             )
             runCatching {
@@ -639,6 +703,7 @@ object TraktAuthRepository : TrackingAuthProvider {
             isLoading = false,
             statusMessage = localizedString(Res.string.trakt_disconnected_status),
             errorMessage = null,
+            failure = null,
         )
     }
 
@@ -657,9 +722,9 @@ object TraktAuthRepository : TrackingAuthProvider {
         val body = json.encodeToString(
             TraktRefreshTokenRequest(
                 refreshToken = refreshToken,
-                clientId = TraktConfig.CLIENT_ID,
-                clientSecret = TraktConfig.CLIENT_SECRET,
-                redirectUri = TraktConfig.REDIRECT_URI,
+                clientId = TraktCredentials.clientId,
+                clientSecret = TraktCredentials.clientSecret,
+                redirectUri = TraktCredentials.redirectUri,
             ),
         )
 
@@ -676,7 +741,10 @@ object TraktAuthRepository : TrackingAuthProvider {
         }.onFailure { error ->
             if (error is CancellationException) throw error
             log.w { "Trakt token refresh transport failure: ${error.message}" }
-        }.getOrNull() ?: return@withLock false
+        }.getOrNull() ?: run {
+            publish(failure = TraktFailure.OFFLINE)
+            return@withLock false
+        }
 
         if (ProfileRepository.activeProfileId != profileId || authState.refreshToken != refreshToken) {
             return@withLock false
@@ -691,6 +759,8 @@ object TraktAuthRepository : TrackingAuthProvider {
 
             TraktTokenRefreshResponseAction.TRANSIENT_FAILURE -> {
                 log.w { "Trakt token refresh failed with HTTP ${response.status}" }
+                // AIO: it used to fail in silence and still say "connected"
+                publish(failure = if (response.status == 401) TraktFailure.SESSION_EXPIRED else TraktFailure.ofStatus(response.status))
                 return@withLock false
             }
 
@@ -707,9 +777,10 @@ object TraktAuthRepository : TrackingAuthProvider {
             tokenType = parsed.tokenType,
             createdAt = parsed.createdAt,
             expiresIn = parsed.expiresIn,
+            clientId = TraktCredentials.clientId,
         )
         persist(profileId)
-        publish()
+        publish(failure = null)
         true
     }
 
@@ -720,6 +791,7 @@ object TraktAuthRepository : TrackingAuthProvider {
             isLoading = false,
             statusMessage = null,
             errorMessage = localizedString(Res.string.trakt_authorization_expired_reconnect),
+            failure = TraktFailure.SESSION_EXPIRED,
         )
     }
 
@@ -738,7 +810,11 @@ object TraktAuthRepository : TrackingAuthProvider {
                     TraktAuthState()
                 }
         }
-        publish(statusMessage = null, errorMessage = null)
+        if (belongsToAnotherApplication()) {
+            authState = TraktAuthState()
+            persist(profileId)
+        }
+        publish(statusMessage = null, errorMessage = null, failure = null)
         startDevicePollingIfNeeded(profileId)
     }
 
@@ -758,6 +834,7 @@ object TraktAuthRepository : TrackingAuthProvider {
         isLoading: Boolean = _uiState.value.isLoading,
         statusMessage: String? = _uiState.value.statusMessage,
         errorMessage: String? = _uiState.value.errorMessage,
+        failure: TraktFailure? = _uiState.value.failure,
     ) {
         val tokenExpiresAtMillis = authState.createdAt
             ?.let { createdAtSeconds ->
@@ -788,6 +865,7 @@ object TraktAuthRepository : TrackingAuthProvider {
             pendingDeviceExpiresAtMillis = authState.pendingDeviceExpiresAtMillis,
             statusMessage = statusMessage,
             errorMessage = errorMessage,
+            failure = failure,
         )
     }
 
@@ -797,8 +875,8 @@ object TraktAuthRepository : TrackingAuthProvider {
 
     private fun buildAuthorizationUrl(state: String): String {
         val responseType = "code"
-        val encodedClientId = TraktConfig.CLIENT_ID.encodeURLParameter()
-        val encodedRedirectUri = TraktConfig.REDIRECT_URI.encodeURLParameter()
+        val encodedClientId = TraktCredentials.clientId.encodeURLParameter()
+        val encodedRedirectUri = TraktCredentials.redirectUri.encodeURLParameter()
         val encodedState = state.encodeURLParameter()
         return "$AUTHORIZE_URL?response_type=$responseType&client_id=$encodedClientId&redirect_uri=$encodedRedirectUri&state=$encodedState"
     }
@@ -882,7 +960,8 @@ private sealed interface TraktDeviceTokenResult {
     data object SlowDown : TraktDeviceTokenResult
     data object Expired : TraktDeviceTokenResult
     data object Denied : TraktDeviceTokenResult
-    data class Failed(val message: String?) : TraktDeviceTokenResult
+    data object Unreachable : TraktDeviceTokenResult
+    data class Failed(val message: String?, val failure: TraktFailure) : TraktDeviceTokenResult
 }
 
 @Serializable

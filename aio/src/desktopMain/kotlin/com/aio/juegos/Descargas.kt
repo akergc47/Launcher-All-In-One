@@ -2,6 +2,8 @@ package com.aio.juegos
 
 import com.aio.shell.BarraBotones
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -80,8 +82,14 @@ data class FilaDescarga(
     /** «11.3 de 18.2 GB · faltan 3 min · …», «Listo · instalado en Juegos\Hades II». */
     val detalle: String,
     val estado: EstadoFila,
+    /** Terminó y todavía no está en la biblioteca: se puede instalar. */
     val instalable: Boolean = false,
+    /** Ya está en la biblioteca. */
+    val enBiblioteca: Boolean = false,
 )
+
+/** Una acción de una fila: [clave] la distingue entre las de su fila. */
+class AccionFila(val clave: String, val texto: String, val principal: Boolean = false, val hacer: () -> Unit)
 
 /** Una descarga guardada para después. */
 data class FilaDespues(val id: String, val titulo: String)
@@ -109,6 +117,21 @@ class EstadoDescargas {
     var detalle by mutableStateOf<String?>(null)
     val pedirBusqueda = FocusRequester()
 
+    /** La fila de la que se están eligiendo las acciones («trabajo:…» o «despues:…»): A entra, B regresa. */
+    var abierta by mutableStateOf<String?>(null)
+    /** Los instaladores entre los que hay que elegir, de la descarga [abierta]. */
+    var instaladores by mutableStateOf<List<Instalador>>(emptyList())
+    /** Una descarga que hay que enfocar al llegar a «Mis descargas». */
+    var irA by mutableStateOf<String?>(null)
+
+    /** B: regresa de los instaladores a las acciones, y de las acciones a la fila. null: no había nada abierto; si no, qué enfocar. */
+    fun regresar(): String? {
+        val k = abierta ?: return null
+        if (instaladores.isNotEmpty()) { instaladores = emptyList(); return "$k:instalar" }
+        abierta = null
+        return k
+    }
+
     fun alternar(f: FiltroBusqueda) {
         filtros = if (f in filtros) filtros - f else filtros + f
     }
@@ -122,6 +145,9 @@ class AccionesDescargas(
     val alCancelar: (FilaDescarga) -> Unit = {},
     val alQuitar: (FilaDescarga) -> Unit = {},
     val alInstalar: (FilaDescarga) -> Unit = {},
+    /** Uno de los instaladores entre los que se pidió elegir. */
+    val alInstalarEste: (FilaDescarga, Instalador) -> Unit = { _, _ -> },
+    val alAgregarABiblioteca: (FilaDescarga) -> Unit = {},
     val alAbrirCarpeta: (FilaDescarga) -> Unit = {},
     val alDescargarDespues: (FilaDespues) -> Unit = {},
     val alQuitarDespues: (FilaDespues) -> Unit = {},
@@ -131,7 +157,30 @@ class AccionesDescargas(
     val alFavorita: (FilaFuente) -> Unit = {},
 )
 
-private val PistasDescargas = listOf(Pista("A", "Descargar"), Pista("X", "Detalles del archivo"), Pista("Y", "Buscar"), Pista("B", "Atrás"))
+/** Lo que hace cada botón, según lo que esté enfocado. */
+internal fun pistasDescargas(e: EstadoDescargas, enfocado: String?, accion: String?): List<Pista> = when {
+    e.modo == ModoDescargas.Buscar -> listOf(Pista("A", if (enfocado == null || enfocado.startsWith("resultado:")) "Descargar" else "Elegir"), Pista("X", "Detalles del archivo"), Pista("Y", "Buscar"), Pista("B", "Atrás"))
+    e.abierta != null -> listOf(Pista("← →", "Moverse", destacada = true), Pista("A", accion ?: "Elegir"), Pista("B", if (e.instaladores.isNotEmpty()) "Regresar" else "Cerrar opciones"))
+    enfocado != null && enfocado.count { it == ':' } == 1 && (enfocado.startsWith("trabajo:") || enfocado.startsWith("despues:")) -> listOf(Pista("↑ ↓", "Descargas"), Pista("A", "Opciones", destacada = true), Pista("Y", "Buscar"), Pista("B", "Atrás"))
+    else -> listOf(Pista("A", "Elegir"), Pista("Y", "Buscar"), Pista("B", "Atrás"))
+}
+
+/** Las acciones de una descarga, según cómo va. La que se usa más va primero (ahí cae el enfoque al entrar). */
+internal fun accionesDe(f: FilaDescarga, a: AccionesDescargas): List<AccionFila> = buildList {
+    val carpeta = AccionFila("carpeta", "Abrir carpeta") { a.alAbrirCarpeta(f) }
+    when (f.estado) {
+        EstadoFila.Descargando, EstadoFila.EnCola -> { add(AccionFila("alternar", "Pausar") { a.alPausar(f) }); add(AccionFila("cancelar", "Cancelar") { a.alCancelar(f) }) }
+        EstadoFila.Pausada -> { add(AccionFila("alternar", "Reanudar", true) { a.alReanudar(f) }); add(carpeta); add(AccionFila("cancelar", "Cancelar") { a.alCancelar(f) }) }
+        EstadoFila.Error -> { add(AccionFila("alternar", "Reintentar", true) { a.alReanudar(f) }); add(carpeta); add(AccionFila("quitar", "Quitar de la lista") { a.alQuitar(f) }) }
+        EstadoFila.Lista -> {
+            if (f.instalable) add(AccionFila("instalar", "Instalar", true) { a.alInstalar(f) })
+            add(carpeta)
+            if (f.instalable) add(AccionFila("biblioteca", "Agregar a la biblioteca") { a.alAgregarABiblioteca(f) })
+            add(AccionFila("quitar", "Quitar de la lista") { a.alQuitar(f) })
+        }
+        EstadoFila.Enviada, EstadoFila.Cancelada -> add(AccionFila("quitar", "Quitar de la lista") { a.alQuitar(f) })
+    }
+}
 
 private val Confianzas = listOf("Confiable", "Sin evaluar", "Con precaución", "No confiable")
 
@@ -174,18 +223,20 @@ fun DescargasJuegos(
                             ModoDescargas.MisDescargas -> "Mis descargas"
                             ModoDescargas.MisFuentes -> "Mis fuentes (${fuentes.size})"
                         }
-                        ChipJuegos(t, estado.modo == m, Modifier.accion("modo:${m.name}", 999.dp) { estado.modo = m })
+                        ChipJuegos(t, estado.modo == m, Modifier.accion("modo:${m.name}", 999.dp) { estado.abierta = null; estado.instaladores = emptyList(); estado.modo = m })
                     }
                 }
                 when (estado.modo) {
                     ModoDescargas.Buscar -> Buscar(estado, resultados, acciones, aviso, enfocadoSinMapa)
-                    ModoDescargas.MisDescargas -> MisDescargas(todas, despues, acciones)
+                    ModoDescargas.MisDescargas -> MisDescargas(estado, todas, despues, acciones)
                     ModoDescargas.MisFuentes -> MisFuentes(fuentes, acciones)
                 }
             }
-            TarjetaDescargando(enCurso, resumen, fuentes, acciones)
+            TarjetaDescargando(enCurso, resumen, fuentes, acciones) { estado.modo = ModoDescargas.MisDescargas; estado.irA = it.id }
         }
-        BarraBotones(PistasDescargas)
+        val enfocado = LocalMapaEnfoque.current?.enfocado as? String
+        val nombre = estado.abierta?.let { k -> todas.firstOrNull { "trabajo:${it.id}" == k } }?.let { f -> accionesDe(f, acciones).firstOrNull { enfocado == "trabajo:${f.id}:${it.clave}" }?.texto }
+        BarraBotones(pistasDescargas(estado, enfocado, nombre))
     }
 }
 
@@ -261,68 +312,105 @@ private fun Buscar(estado: EstadoDescargas, resultados: List<ResultadoBusqueda>,
 
 /** Todas tus descargas (las que van, las que esperan y las terminadas) y las guardadas para después. */
 @Composable
-private fun MisDescargas(todas: List<FilaDescarga>, despues: List<FilaDespues>, acciones: AccionesDescargas) {
-    val acento = LocalAioTema.current.acento
+private fun MisDescargas(estado: EstadoDescargas, todas: List<FilaDescarga>, despues: List<FilaDespues>, acciones: AccionesDescargas) {
+    val mapa = LocalMapaEnfoque.current
+    val claves = todas.map { "trabajo:${it.id}" } + despues.map { "despues:${it.id}" }
+    val abierta = estado.abierta
+    // con las acciones de una fila abiertas, la cruceta no se sale de ellas
+    val propias = abierta?.let { if (estado.instaladores.isEmpty()) "$it:" else "$it:instalador:" }
+    if (mapa != null) androidx.compose.runtime.DisposableEffect(mapa, propias) {
+        if (propias != null) mapa.permite = { _, _, hacia -> hacia is String && hacia.startsWith(propias) }
+        onDispose { mapa.permite = null }
+    }
+    var orden by androidx.compose.runtime.remember { mutableStateOf(claves) }
+    androidx.compose.runtime.LaunchedEffect(claves, abierta) {
+        // la fila se quitó: el enfoque pasa a la que quedó en su lugar
+        if (abierta != null && abierta !in claves) {
+            estado.abierta = null; estado.instaladores = emptyList()
+            mapa?.enfocado = claves.getOrNull(orden.indexOf(abierta).coerceIn(0, claves.lastIndex.coerceAtLeast(0))) ?: "modo:${ModoDescargas.MisDescargas.name}"
+        }
+        orden = claves
+    }
+    // al abrir una fila, a su primera acción; y si la acción enfocada desapareció (pausar algo que terminó), a la que quede
+    if (propias != null && mapa != null) androidx.compose.runtime.LaunchedEffect(abierta, estado.instaladores, mapa.enfocado) {
+        val k = mapa.enfocado as? String
+        if (k?.startsWith(propias) == true) return@LaunchedEffect
+        repeat(3) {
+            androidx.compose.runtime.withFrameNanos { }
+            if (mapa.enfocarPrimero { it is String && it.startsWith(propias) }) return@LaunchedEffect
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(estado.irA, claves) {
+        val k = estado.irA?.let { "trabajo:$it" } ?: return@LaunchedEffect
+        if (k !in claves) return@LaunchedEffect
+        repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+        mapa?.enfocado = k
+        estado.irA = null
+    }
     if (todas.isEmpty()) Texto("Todavía no has descargado nada. Busca un juego en tus fuentes o en Descubrir.", texto(14.sp, color = AioColores.Apagado), Modifier.padding(vertical = 6.dp))
     todas.forEach { f ->
-        FilaCss(
-            Modifier.fillMaxWidth().accion("trabajo:${f.id}", 12.dp) {
-                when (f.estado) {
-                    EstadoFila.Descargando, EstadoFila.EnCola -> acciones.alPausar(f)
-                    EstadoFila.Pausada, EstadoFila.Error -> acciones.alReanudar(f)
-                    EstadoFila.Lista -> if (f.instalable) acciones.alInstalar(f) else acciones.alAbrirCarpeta(f)
-                    else -> {}
-                }
-            }.clip(RoundedCornerShape(12.dp)).background(AioColores.Tarjeta).padding(vertical = 12.dp, horizontal = 14.dp),
-            separacion = 14.dp,
-        ) {
-            ColumnaCss(Modifier.pesoCss(1f), separacion = 6.dp) {
-                FilaCss(Modifier.fillMaxWidth(), justificar = Justificar.Entre) {
-                    Texto(f.titulo, texto(14.sp, FontWeight.SemiBold), Modifier.pesoCss(1f), lineas = 1)
-                    Texto(f.porcentaje, texto(12.sp, color = AioColores.Apagado), sinCorte = true)
-                }
-                BarraProgreso(f.avance, Modifier.fillMaxWidth(), alto = 6.dp)
-                Texto(f.detalle, texto(12.sp, color = if (f.estado == EstadoFila.Error) AioColores.Naranja else AioColores.Apagado))
+        val clave = "trabajo:${f.id}"
+        FilaConAcciones(estado, clave, accionesDe(f, acciones), debajo = {
+            if (estado.abierta == clave && estado.instaladores.isNotEmpty()) ElegirInstalador(clave, estado.instaladores) { acciones.alInstalarEste(f, it) }
+        }) {
+            FilaCss(Modifier.fillMaxWidth(), justificar = Justificar.Entre) {
+                Texto(f.titulo, texto(14.sp, FontWeight.SemiBold), Modifier.pesoCss(1f), lineas = 1)
+                Texto(f.porcentaje, texto(12.sp, color = AioColores.Apagado), sinCorte = true)
             }
-            when (f.estado) {
-                EstadoFila.Descargando, EstadoFila.EnCola -> {
-                    BotonChico("Pausar", "trabajo:${f.id}:pausar") { acciones.alPausar(f) }
-                    BotonChico("Cancelar", "trabajo:${f.id}:cancelar") { acciones.alCancelar(f) }
-                }
-                EstadoFila.Pausada -> {
-                    BotonChico("Reanudar", "trabajo:${f.id}:reanudar") { acciones.alReanudar(f) }
-                    BotonChico("Cancelar", "trabajo:${f.id}:cancelar") { acciones.alCancelar(f) }
-                }
-                EstadoFila.Error -> {
-                    BotonChico("Reintentar", "trabajo:${f.id}:reanudar") { acciones.alReanudar(f) }
-                    BotonChico("Quitar", "trabajo:${f.id}:quitar") { acciones.alQuitar(f) }
-                }
-                EstadoFila.Lista -> {
-                    if (f.instalable) Boton(Modifier.accion("trabajo:${f.id}:instalar", 12.dp) { acciones.alInstalar(f) }, fondo = acento) {
-                        Texto("Instalar", texto(14.sp, FontWeight.Bold), sinCorte = true)
-                    }
-                    BotonChico("Abrir carpeta", "trabajo:${f.id}:carpeta") { acciones.alAbrirCarpeta(f) }
-                    BotonChico("Quitar", "trabajo:${f.id}:quitar") { acciones.alQuitar(f) }
-                }
-                EstadoFila.Enviada, EstadoFila.Cancelada -> BotonChico("Quitar", "trabajo:${f.id}:quitar") { acciones.alQuitar(f) }
-            }
+            BarraProgreso(f.avance, Modifier.fillMaxWidth(), alto = 6.dp)
+            Texto(f.detalle, texto(12.sp, color = if (f.estado == EstadoFila.Error) AioColores.Naranja else AioColores.Apagado))
         }
     }
     if (despues.isNotEmpty()) {
         Texto("Descargar después", texto(12.sp, FontWeight.Bold, AioColores.TextoSecundario), Modifier.padding(top = 6.dp))
         despues.forEach { d ->
-            FilaCss(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(AioColores.Tarjeta).padding(vertical = 12.dp, horizontal = 14.dp),
-                separacion = 14.dp,
-            ) {
-                Texto(d.titulo, texto(14.sp, FontWeight.SemiBold), Modifier.pesoCss(1f), lineas = 1)
-                Boton(Modifier.accion("despues:${d.id}:descargar", 12.dp) { acciones.alDescargarDespues(d) }, fondo = acento) {
-                    AioIcono(AioIconos.Descargar, AioColores.Texto, 16.dp)
-                    Texto("Descargar", texto(14.sp, FontWeight.Bold), sinCorte = true)
-                }
-                BotonChico("Quitar", "despues:${d.id}:quitar") { acciones.alQuitarDespues(d) }
+            FilaConAcciones(estado, "despues:${d.id}", listOf(AccionFila("descargar", "Descargar", true) { acciones.alDescargarDespues(d) }, AccionFila("quitar", "Quitar de la lista") { acciones.alQuitarDespues(d) })) {
+                Texto(d.titulo, texto(14.sp, FontWeight.SemiBold), lineas = 1)
             }
         }
+    }
+}
+
+/**
+ * Una fila con sus acciones a la vista. Con el control: A sobre la fila entra a ellas, ← → escoge, A de nuevo la hace y B regresa a la
+ * fila. Con el dedo o el ratón se tocan directo.
+ */
+@Composable
+private fun FilaConAcciones(estado: EstadoDescargas, clave: String, acciones: List<AccionFila>, debajo: @Composable () -> Unit = {}, contenido: @Composable () -> Unit) {
+    val dentro = estado.abierta == clave
+    val acento = LocalAioTema.current.acento
+    ColumnaCss(
+        Modifier.fillMaxWidth().accion(clave, 12.dp) { estado.instaladores = emptyList(); estado.abierta = clave }
+            .let { if (dentro) it.contornoCss(2.dp, acento, 12.dp, 2.dp) else it }
+            .clip(RoundedCornerShape(12.dp)).background(if (dentro) AioColores.Boton else AioColores.Tarjeta).padding(vertical = 12.dp, horizontal = 14.dp),
+        separacion = 10.dp,
+    ) {
+        FilaCss(Modifier.fillMaxWidth(), separacion = 14.dp) {
+            ColumnaCss(Modifier.pesoCss(1f), separacion = 6.dp) { contenido() }
+            FilaCss(separacion = 8.dp) {
+                acciones.forEach { a ->
+                    val fondo = if (a.principal) acento else if (dentro) Color(0xFF2A3142) else AioColores.Boton
+                    Boton(
+                        // solo se alcanzan con la cruceta después de entrar a la fila
+                        (if (dentro) Modifier.accion("$clave:${a.clave}", 10.dp, alElegir = a.hacer) else Modifier.clickable(androidx.compose.runtime.remember { MutableInteractionSource() }, null, onClick = a.hacer)),
+                        fondo = fondo, forma = RoundedCornerShape(10.dp), relleno = PaddingValues(vertical = 8.dp, horizontal = 12.dp), clase = "smb",
+                    ) { Texto(a.texto, texto(12.sp, if (a.principal) FontWeight.Bold else FontWeight.Normal, if (a.principal) AioColores.Texto else AioColores.TextoVidrio), sinCorte = true) }
+                }
+            }
+        }
+        debajo()
+    }
+}
+
+/** La descarga trae varios instaladores: cuál abrir. */
+@Composable
+private fun ElegirInstalador(clave: String, opciones: List<Instalador>, alElegir: (Instalador) -> Unit) {
+    Texto("Trae varios instaladores. ¿Cuál abres?", texto(13.sp, FontWeight.Bold))
+    opciones.forEachIndexed { i, o ->
+        Boton(
+            Modifier.fillMaxWidth().accion("$clave:instalador:$i", 10.dp) { alElegir(o) },
+            fondo = Color(0xFF2A3142), forma = RoundedCornerShape(10.dp), relleno = PaddingValues(vertical = 9.dp, horizontal = 14.dp),
+        ) { Texto(o.donde + if (i == 0) "  ·  el más probable" else "", texto(13.sp, color = AioColores.TextoVidrio), lineas = 1) }
     }
 }
 
@@ -371,7 +459,7 @@ private fun BotonChico(t: String, clave: String, alElegir: () -> Unit) {
 
 /** «Descargando»: lo que va (y lo último que terminó) y tus fuentes con «Agregar fuente». */
 @Composable
-private fun TarjetaDescargando(enCurso: List<FilaDescarga>, resumen: String?, fuentes: List<FilaFuente>, acciones: AccionesDescargas) {
+private fun TarjetaDescargando(enCurso: List<FilaDescarga>, resumen: String?, fuentes: List<FilaFuente>, acciones: AccionesDescargas, alVer: (FilaDescarga) -> Unit) {
     ColumnaCss(Modifier.flexCss(crecer = 0f, encoger = 1f, base = 380.dp, minimo = 300.dp).tarjeta().padding(18.dp)) {
         FilaCss(Modifier.fillMaxWidth(), justificar = Justificar.Entre) {
             Texto("Descargando", titulo(18.sp), sinCorte = true)
@@ -382,7 +470,7 @@ private fun TarjetaDescargando(enCurso: List<FilaDescarga>, resumen: String?, fu
         }
         enCurso.forEach { f ->
             // padding 12 0 y border-bottom de 1 (la raya ocupa su propio pixel abajo)
-            ColumnaCss(Modifier.fillMaxWidth().bordeAbajo().padding(top = 12.dp, bottom = 13.dp), separacion = 6.dp) {
+            ColumnaCss(Modifier.fillMaxWidth().accion("curso:${f.id}", 8.dp) { alVer(f) }.bordeAbajo().padding(top = 12.dp, bottom = 13.dp), separacion = 6.dp) {
                 FilaCss(Modifier.fillMaxWidth(), justificar = Justificar.Entre) {
                     Texto(f.titulo, texto(14.sp, FontWeight.SemiBold), Modifier.pesoCss(1f), lineas = 1)
                     Texto(f.porcentaje, texto(12.sp, color = AioColores.Apagado), sinCorte = true)

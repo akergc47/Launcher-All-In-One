@@ -83,14 +83,16 @@ class AccionesFicha(
     /** Pasar al juego de al lado de la lista de donde se abrió (null: no hay uno de ese lado). */
     val alAnterior: (() -> Unit)? = null,
     val alSiguiente: (() -> Unit)? = null,
-    /** Similares: el mini tráiler de uno (otra vez: lo detiene), abrirlo en Descubrir y, sin juegos ahí, agregar una fuente. */
-    val alTrailer: (SimilarFicha) -> Unit = {},
-    val alDetenerTrailer: () -> Unit = {},
+    /** Similares: callar o volver a oír su mini tráiler (empieza solo), abrirlo en Descubrir y, sin juegos ahí, agregar una fuente. */
+    val alSonidoTrailer: () -> Unit = {},
     val alAbrirEnDescubrir: (SimilarFicha) -> Unit = {},
     val alAgregarFuentes: () -> Unit = {},
     /** Banda sonora: tocar desde una pista (la que suena: pausa o sigue) y buscarla otra vez. */
     val alReproducirPista: (Int) -> Unit = {},
     val alBuscarBanda: () -> Unit = {},
+    /** Las opciones de una canción de la banda sonora, y hacer una. */
+    val opcionesDePista: (Int) -> List<OpcionPista> = { emptyList() },
+    val alOpcionPista: (Int, OpcionPista) -> Unit = { _, _ -> },
     /** Portada, fondo y logo: otras 10, poner una y agregar la clave de SteamGridDB. */
     val alOtrasImagenes: (TipoImagen) -> Unit = {},
     val alElegirImagen: (TipoImagen, String) -> Unit = { _, _ -> },
@@ -118,8 +120,9 @@ internal fun pistasFicha(estado: EstadoFicha, enfocada: Any?, d: FichaDatos): Li
     if (estado.iniciando) return listOf(Pista("B", "Cerrar la animación"))
     if (estado.captura >= 0) return emptyList() // el visor lleva la suya
     if (estado.musica && !estado.musicaSaliendo) {
+        if (estado.opcionesPista >= 0) return listOf(Pista("↑ ↓", "Moverse"), Pista("A", "Elegir"), Pista("B", "Cerrar opciones"))
         val suena = d.bandaSonora?.suena?.let { k == "pista:$it" } == true
-        return listOf(Pista("↑ ↓", "Moverse"), Pista("A", if (k == "buscarBanda") "Buscar" else if (suena && d.bandaSonora.sonando) "Pausar" else if (suena) "Seguir" else "Reproducir"), Pista("B", "Cerrar (sube)"))
+        return listOfNotNull(Pista("↑ ↓", "Moverse"), Pista("A", if (k == "buscarBanda") "Buscar" else if (suena && d.bandaSonora.sonando) "Pausar" else if (suena) "Seguir" else "Reproducir"), Pista("X", "Opciones").takeIf { k?.startsWith("pista:") == true }, Pista("B", "Cerrar (sube)"))
     }
     return when (estado.panel) {
         PanelFicha.Portadas -> listOf(
@@ -127,12 +130,8 @@ internal fun pistasFicha(estado: EstadoFicha, enfocada: Any?, d: FichaDatos): Li
             Pista("LB · RB", "Portada / Fondo / Logo"), Pista("B", "Regresar"),
         )
         PanelFicha.Similares -> listOfNotNull(
-            Pista("↑ ↓", "Moverse"), Pista("← →", "Tráiler o Descubrir").takeIf { d.similares.isNotEmpty() },
-            Pista("A", when {
-                k?.startsWith("trailer:") == true -> if (d.trailer?.id == k.removePrefix("trailer:") && d.trailer.fase in setOf(FaseTrailer.Buscando, FaseTrailer.Sonando)) "Detener el tráiler" else "Ver mini tráiler"
-                k?.startsWith("descubrir:") == true -> "Abrir en Descubrir"
-                else -> "Elegir"
-            }), Pista("B", if (d.trailer != null) "Quitar el tráiler" else "Regresar"),
+            Pista("↑ ↓", "Moverse"), Pista("A", if (k?.startsWith("similar:") == true) "Abrir en Descubrir" else "Elegir"),
+            Pista("X", "Sonido del tráiler").takeIf { d.trailer?.fase == FaseTrailer.Sonando }, Pista("B", "Regresar"),
         )
         PanelFicha.Editar -> listOf(PistaMoverse, Pista("A", if (k?.startsWith("campo:") == true) "Escribir" else "Elegir"), Pista("B", "Cancelar"))
         PanelFicha.Partidas -> listOf(Pista("↑ ↓", "Moverse"), Pista("A", "Elegir"), Pista("B", "Regresar"))
@@ -146,7 +145,7 @@ internal fun pistasFicha(estado: EstadoFicha, enfocada: Any?, d: FichaDatos): Li
 
 /** La página y sus capas. */
 @Composable
-fun FichaJuego(
+internal fun FichaJuego(
     d: FichaDatos,
     estado: EstadoFicha,
     modifier: Modifier = Modifier,
@@ -155,8 +154,8 @@ fun FichaJuego(
     mapaPagina: MapaEnfoque = rememberMapaEnfoque(),
     /** Hacia dónde se llegó: -1 vino del anterior (la página entra desde la izquierda), 1 del siguiente, 0 se abrió. */
     direccion: Int = 0,
-    /** El cuadro de ahora del mini tráiler (se lee solo al dibujarlo). */
-    cuadroTrailer: () -> ImageBitmap? = { null },
+    /** El mini tráiler de los juegos similares. */
+    trailers: TrailersDeJuegos? = null,
 ) {
     // con el control: la cruceta recorre la página o, si hay algo abierto encima, solo lo suyo. Cada capa tiene su mapa: la
     // que se está yendo no se queda con el enfoque de la que llega
@@ -164,6 +163,7 @@ fun FichaJuego(
     val mapaArte = rememberMapaEnfoque()
     val mapaPanel = rememberMapaEnfoque()
     val mapaMusica = rememberMapaEnfoque()
+    val mapaPista = rememberMapaEnfoque()
     val arte = estado.panel == PanelFicha.Portadas
     val panel = estado.panel != PanelFicha.Ninguno && !arte
     val captura = estado.captura in d.capturas.indices
@@ -173,7 +173,7 @@ fun FichaJuego(
     // lo que no usa la página no pasa a la pantalla de atrás (salvo los menús)
     fun propio(e: EventoEntrada) = e.boton !in BotonesGlobales
     fun calificar(r: Int) { estado.calificar(r); acciones.alCalificar(r) }
-    fun cerrarPanel() { acciones.alDetenerTrailer(); estado.panel = PanelFicha.Ninguno }
+    fun cerrarPanel() { estado.panel = PanelFicha.Ninguno }
     fun abrirOpciones() { mapaOpciones.enfocado = OpcionFicha.Favorito.clave; estado.opciones = true }
     fun cambiarArte(t: TipoImagen) { if (t != estado.tipoArte) { estado.tipoArte = t; mapaArte.enfocado = null; SonidosNavegacion.mover() } }
 
@@ -203,9 +203,9 @@ fun FichaJuego(
         }
     }
     ManejarMapa(mapaPanel, activa = libre && panel) { e ->
+        if (e.tipo == TipoEvento.Pulsar && e.boton == Boton.X && estado.panel == PanelFicha.Similares) { acciones.alSonidoTrailer(); SonidosNavegacion.elegir(); return@ManejarMapa true }
         if (e.tipo != TipoEvento.Pulsar || e.boton != Boton.B) return@ManejarMapa propio(e)
-        // con un tráiler puesto, B primero lo quita
-        if (estado.panel == PanelFicha.Similares && d.trailer != null) acciones.alDetenerTrailer() else cerrarPanel()
+        cerrarPanel()
         true
     }
     ManejarMapa(mapaArte, activa = libre && arte) { e ->
@@ -218,8 +218,18 @@ fun FichaJuego(
             else -> propio(e)
         }
     }
-    ManejarMapa(mapaMusica, activa = musica && !estado.iniciando) { e ->
-        if (e.tipo == TipoEvento.Pulsar && e.boton == Boton.B) { estado.musicaSaliendo = true; true } else propio(e)
+    val conOpcionesPista = musica && estado.opcionesPista >= 0
+    ManejarMapa(mapaMusica, activa = musica && !conOpcionesPista && !estado.iniciando) { e ->
+        val pista = (mapaMusica.enfocado as? String)?.takeIf { it.startsWith("pista:") }?.removePrefix("pista:")?.toIntOrNull()
+        when {
+            e.tipo != TipoEvento.Pulsar -> propio(e)
+            e.boton == Boton.B -> { estado.musicaSaliendo = true; true }
+            e.boton == Boton.X && pista != null -> { SonidosNavegacion.elegir(); estado.opcionesPista = pista; true }
+            else -> propio(e)
+        }
+    }
+    ManejarMapa(mapaPista, activa = conOpcionesPista && !estado.iniciando) { e ->
+        if (e.tipo == TipoEvento.Pulsar && (e.boton == Boton.B || e.boton == Boton.X)) { estado.opcionesPista = -1; true } else propio(e)
     }
     fun cerrarCaptura() { mapaPagina.enfocado = "captura:${estado.captura}"; estado.captura = -1; SonidosNavegacion.atras() }
     fun irACaptura(i: Int) { if (i in d.capturas.indices) { estado.captura = i; SonidosNavegacion.mover() } }
@@ -258,11 +268,14 @@ fun FichaJuego(
         AnimatedVisibility(estado.opciones, enter = entra(slideInHorizontally(tween(260, easing = com.aio.ui.EaseOutCss)) { it / 3 } + fadeIn(tween(200))), exit = sale(slideOutHorizontally(tween(180)) { it / 3 } + fadeOut(tween(160)))) {
             CompositionLocalProvider(LocalMapaEnfoque provides mapaOpciones.takeIf { conEnfoque }) { OpcionesFicha(d, estado, acciones) { estado.opciones = false } }
         }
-        CompositionLocalProvider(LocalMapaEnfoque provides mapaPanel.takeIf { conEnfoque }) { if (panel) PanelesFicha(d, estado, acciones, cuadroTrailer, ::cerrarPanel) }
+        CompositionLocalProvider(LocalMapaEnfoque provides mapaPanel.takeIf { conEnfoque }) { if (panel) PanelesFicha(d, estado, acciones, trailers, ::cerrarPanel) }
         AnimatedVisibility(arte, enter = entra(fadeIn(tween(220))), exit = sale(fadeOut(tween(180)))) {
             CompositionLocalProvider(LocalMapaEnfoque provides mapaArte.takeIf { conEnfoque }) { CambiarImagen(d, estado, acciones, ::cambiarArte) }
         }
         CompositionLocalProvider(LocalMapaEnfoque provides mapaMusica.takeIf { conEnfoque }) { if (estado.musica) BandaSonoraFicha(d, estado, acciones) }
+        AnimatedVisibility(conOpcionesPista, enter = entra(fadeIn(tween(160)) + slideInHorizontally(tween(220, easing = com.aio.ui.EaseOutCss)) { it / 12 }), exit = sale(fadeOut(tween(140)))) {
+            CompositionLocalProvider(LocalMapaEnfoque provides mapaPista.takeIf { conEnfoque }) { OpcionesDePista(d, estado, acciones) }
+        }
         BarraFicha(estado, d, mapaPagina, mapaOpciones, mapaPanel, mapaArte, mapaMusica, Modifier.align(Alignment.BottomEnd))
         // la última que se vio se queda mientras se desvanece
         var vista by remember { mutableIntStateOf(0) }

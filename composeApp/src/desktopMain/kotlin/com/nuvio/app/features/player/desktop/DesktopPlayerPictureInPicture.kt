@@ -26,6 +26,19 @@ internal object DesktopPlayerPictureInPicture {
     private var host: NativePlayerHost? = null
     private var controller: NativePlayerController? = null
     internal var pipWindow: DesktopPlayerPipWindow? = null
+    /** AIO: la imagen en imagen va dentro de la ventana de AIO (modo Xbox, o si así se eligió). */
+    var dentroDeAio: () -> Boolean = { false }
+
+    /** AIO: Windows no dejó la ventana pequeña en su lugar y la película pasó a la ventana de AIO. */
+    var alPasarDentro: () -> Unit = {}
+    private var dentro: PipDentroDeAio? = null
+
+    /** AIO: ¿está ahora mismo dentro de la ventana de AIO? */
+    val estaDentro: Boolean get() = dentro != null
+
+    /** AIO: dónde está la película pequeña, en el monitor. */
+    val limitesEnPantalla: Rectangle?
+        get() = dentro?.panel?.takeIf { it.isShowing }?.let { Rectangle(it.locationOnScreen, it.size) } ?: pipWindow?.takeIf { it.isShowing }?.bounds
     private var windowTitle = ""
     private var lastVideoSize = IntSize.Zero
     private var transition = false
@@ -48,7 +61,9 @@ internal object DesktopPlayerPictureInPicture {
     }
 
     fun update(isPlaying: Boolean, videoSize: IntSize) = onEdt {
+        val cambio = lastVideoSize != videoSize
         lastVideoSize = videoSize
+        if (cambio) dentro?.acomodar()
         pipWindow?.let { window ->
             if (videoSize.width > 0 && videoSize.height > 0) {
                 val ratio = videoSize.width.toFloat() / videoSize.height.toFloat()
@@ -84,6 +99,7 @@ internal object DesktopPlayerPictureInPicture {
      * izquierda, 3 abajo a la derecha), deslizándola un cuarto de segundo.
      */
     fun moverAEsquina(esquina: Int) = onEdt {
+        dentro?.let { d -> d.poner(d.lugar.enEsquina(esquina)); return@onEdt }
         val w = pipWindow ?: return@onEdt
         val pantalla = w.graphicsConfiguration.bounds
         val m = ToolkitInsets.get(w.graphicsConfiguration)
@@ -100,6 +116,25 @@ internal object DesktopPlayerPictureInPicture {
         }.apply { start() }
     }
 
+    /** AIO: un tamaño más grande (1) o más chico (-1), sin moverla de su esquina. */
+    fun cambiarTamano(paso: Int) = onEdt {
+        dentro?.let { d -> d.poner(d.lugar.conTamano(paso)); return@onEdt }
+        val w = pipWindow ?: return@onEdt
+        val pantalla = w.graphicsConfiguration.bounds
+        val ancho = (w.width * if (paso > 0) 1.25 else 0.8).toInt().coerceIn(320, pantalla.width / 2)
+        val alto = (ancho / w.aspectRatio).toInt()
+        val x = if (w.x + w.width / 2 > pantalla.x + pantalla.width / 2) w.x + w.width - ancho else w.x
+        val y = if (w.y + w.height / 2 > pantalla.y + pantalla.height / 2) w.y + w.height - alto else w.y
+        w.setBounds(x, y, ancho, alto)
+        w.validate()
+        onEdtLuego { controller?.layoutNativeSubviews() }
+    }
+
+    /** AIO: la mueve con el dedo o el mouse cuando está dentro de AIO (la ventana aparte la mueve Windows). */
+    fun arrastrarDentro(dx: Int, dy: Int) = onEdt { dentro?.arrastrar(dx, dy) }
+
+    private fun onEdtLuego(accion: () -> Unit) = SwingUtilities.invokeLater(accion)
+
     /** AIO: la ventanita queda arriba de las indicaciones de botones, que van abajo a la derecha en todas las pantallas. */
     internal fun margenDeAbajo(pantalla: Rectangle): Int {
         val escala = minOf(pantalla.width / 1440f, pantalla.height / 810f).coerceAtLeast(0.5f)
@@ -115,6 +150,8 @@ internal object DesktopPlayerPictureInPicture {
         isEnabled = false
         controller?.setPictureInPictureActive(false)
         window?.dispose()
+        dentro?.quitar()
+        dentro = null
         host = null
         controller = null
         lastVideoSize = IntSize.Zero
@@ -126,6 +163,7 @@ internal object DesktopPlayerPictureInPicture {
         val mainHost = host ?: return
         val player = controller ?: return
         if (!mainHost.isDisplayable) return
+        if (dentroDeAio() && enterDentro(mainHost, player)) return
 
         transition = true
         val owner = currentWindow() ?: SwingUtilities.getWindowAncestor(mainHost)
@@ -179,9 +217,50 @@ internal object DesktopPlayerPictureInPicture {
         notifyChanged()
         window.toFront()
         window.requestFocus()
+        vigilarVentana(window)
+    }
+
+    /**
+     * AIO: la película como una capa de la ventana de AIO. Es la misma técnica que a pantalla completa (el video cuelga de un
+     * componente de esa ventana), así que funciona donde Windows no deja tener una segunda ventana encima.
+     */
+    private fun enterDentro(mainHost: NativePlayerHost, player: NativePlayerController): Boolean {
+        val duena = SwingUtilities.getWindowAncestor(mainHost)?.takeIf { it is javax.swing.RootPaneContainer } ?: return false
+        transition = true
+        val d = PipDentroDeAio(duena, ::videoAspectRatio, { margenDeAbajo(Rectangle(duena.size)) }) { onEdtLuego { controller?.layoutNativeSubviews() } }
+        if (!d.mostrar() || !player.reparentSurface(d.panel)) {
+            log.w { "in-app PiP not available" }
+            d.quitar()
+            transition = false
+            return false
+        }
+        dentro = d
+        player.setPictureInPictureActive(true)
+        isEnabled = true
+        transition = false
+        notifyChanged()
+        return true
+    }
+
+    /** AIO: poco después de abrir la ventana pequeña se revisa que siga en su lugar; si Windows la agrandó o la escondió, va dentro. */
+    private fun vigilarVentana(window: DesktopPlayerPipWindow) {
+        if (DesktopHostOs.current != DesktopHostOs.WINDOWS) return
+        val pedido = Rectangle(window.bounds)
+        javax.swing.Timer(900) {
+            if (pipWindow !== window || !isEnabled || transition) return@Timer
+            val pantalla = window.graphicsConfiguration.bounds
+            // si el usuario la agrandó en ese segundo, sigue siendo suya: solo cuenta lo que llena la pantalla
+            if (!pipFueraDeLugar(pedido, window.bounds, pantalla, window.isShowing, PipDentroDeAio.ocultaPorWindows(window))) return@Timer
+            log.w { "PiP window misplaced by the shell: ${window.bounds} instead of $pedido" }
+            val mainHost = host ?: return@Timer
+            val player = controller ?: return@Timer
+            pipWindow = null
+            if (enterDentro(mainHost, player)) { window.isVisible = false; window.dispose(); alPasarDentro() } else pipWindow = window
+        }.apply { isRepeats = false; start() }
     }
 
     private fun restoreOnEdt() {
+        dentro?.let { restoreDentro(it); return }
         val window = pipWindow ?: return
         val mainHost = host
         val player = controller
@@ -200,6 +279,22 @@ internal object DesktopPlayerPictureInPicture {
         window.isVisible = false
         window.dispose()
         pipWindow = null
+        isEnabled = false
+        transition = false
+        notifyChanged()
+    }
+
+    private fun restoreDentro(d: PipDentroDeAio) {
+        val mainHost = host
+        val player = controller
+        transition = true
+        if (mainHost != null && mainHost.isDisplayable && player != null) {
+            player.reparentSurface(mainHost)
+            mainHost.requestFocusInWindow()
+        }
+        player?.setPictureInPictureActive(false)
+        d.quitar()
+        dentro = null
         isEnabled = false
         transition = false
         notifyChanged()

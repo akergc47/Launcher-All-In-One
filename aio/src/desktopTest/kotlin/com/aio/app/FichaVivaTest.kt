@@ -145,7 +145,7 @@ class FichaVivaTest {
         override fun lista(id: String) = (1..14).map { CancionMusica("yt:b$it", "Pista de ejemplo $it", listOf(ArtistaRef("Estudio de ejemplo")), duracionSeg = 150 + it * 7) }
     }
 
-    private fun probar(catalogo: Int = 30, banda: FuenteBanda = Banda(true), enLinea: Boolean = true, proveedor: ProveedorCatalogo = SteamDePrueba(), cuerpo: Prueba.() -> Unit): Unit = enHiloUi {
+    private fun probar(catalogo: Int = 30, banda: FuenteBanda = Banda(true), enLinea: Boolean = true, proveedor: ProveedorCatalogo = SteamDePrueba(), cine: com.aio.cine.MotorCine? = null, cuerpo: Prueba.() -> Unit): Unit = enHiloUi {
         val motores = MotoresJuegos.crear(false, proveedor).apply { proveedorArte = arte; fuenteBanda = banda; fuenteLogros = { com.aio.juegos.LogrosJuego(31, 54) } }
         if (catalogo > 0) {
             val nombres = listOf("Hades II", "Dead Cells", "Bastion", "Transistor", "Pyre", "Curse of the Dead Gods", "Children of Morta", "Cult of the Lamb", "Rogue Legacy 2", "Balatro", "Ravenswatch", "Celeste") + (13..catalogo).map { "Juego $it" }
@@ -155,7 +155,7 @@ class FichaVivaTest {
         val estado = EstadoAio(persistir = false).apply { motoresDePrueba = motores }
         val juegos = EstadoJuegos(); val d = Despachador(); val musica = MotorMusicaMuestra()
         val e = ImageComposeScene(1440, 810, Density(1f)) {
-            AppAio(cine = null, abrirEnlace = {}, estado = estado, juegos = juegos, estadoCine = EstadoCine(), musica = musica, estadoMusica = EstadoMusica(), despachador = d)
+            AppAio(cine = cine, abrirEnlace = {}, estado = estado, juegos = juegos, estadoCine = EstadoCine(), musica = musica, estadoMusica = EstadoMusica(), despachador = d)
         }
         try {
             Prueba(e, d, estado, juegos, motores, musica).run {
@@ -294,11 +294,11 @@ class FichaVivaTest {
     @Test fun diezSimilaresYSeAbrenEnDescubrir() = probar(enLinea = false) {
         abrir()
         elegirOpcion(2)
-        hasta("los parecidos") { motores.descubrir.juegos.isNotEmpty() && run { boton(Boton.Abajo); boton(Boton.Derecha); d.aparato == Aparato.Control } }
+        hasta("los parecidos") { motores.descubrir.juegos.isNotEmpty() && run { boton(Boton.Abajo); d.aparato == Aparato.Control } }
         repeat(30) { Thread.sleep(5); cuadros(1) }
         captura("App_FichaSimilares")
         // abajo del todo son 10: al abrir el enfocado, su lista tiene los 10
-        boton(Boton.Derecha); boton(Boton.A)
+        boton(Boton.A)
         hasta("Descubrir") { juegos.descarga != null }
         assertNull(juegos.ficha)
         assertEquals(Seccion.Juegos, estado.seccion); assertEquals(PestanaJuegos.Descubrir, juegos.pestana)
@@ -352,6 +352,73 @@ class FichaVivaTest {
         assertEquals(0, panelBanda())
         boton(Boton.B)
         assertNull(juegos.ficha)
+    }
+
+    /** Un tráiler de mentira: suena en cuanto se le pide y no se acaba. */
+    private class TrailerFalso : com.aio.cine.VideoTarjeta {
+        var cerrado = false; var volumen = 0; var corre = false
+        override fun abrir(t: com.aio.cine.TrailerCorto, ancho: Int, alto: Int, conSonido: Boolean) = true
+        override fun volumen(v: Int) { volumen = v }
+        override val listo get() = true
+        override val posicionMs get() = 5_000L
+        override val duracionMs get() = 60_000L
+        override val acabado get() = false
+        override val cuadro = androidx.compose.ui.graphics.ImageBitmap(16, 9)
+        override fun correr() { corre = true }
+        override fun pausar() { corre = false }
+        override fun volverAlInicio() {}
+        override fun agrandar(ancho: Int, alto: Int) {}
+        override fun achicar() {}
+        override fun saltar(ms: Long) {}
+        override fun cerrar() { cerrado = true }
+    }
+
+    @Test fun elTrailerDeLosSimilaresEmpiezaSolo() {
+        val videos = mutableListOf<TrailerFalso>()
+        val steam = SteamDePrueba()
+        val conTrailer = object : ProveedorCatalogo by steam {
+            override fun trailer(appId: String) = com.aio.juegos.motor.TrailerJuego("T", "https://ejemplo.invalid/$appId.m3u8", null)
+        }
+        probar(proveedor = conTrailer, cine = com.aio.datos.MotorCineMuestra().apply { video = { TrailerFalso().also { videos += it } } }) {
+            abrir(); elegirOpcion(2)
+            hasta("los parecidos y su tráiler, sin pulsar nada") { videos.any { it.corre } }
+            assertFalse(musica.ahora.sonando, "la música se pausa mientras suena")
+            captura("App_FichaSimilaresTrailer")
+            val primero = videos.last { it.corre }
+            boton(Boton.Abajo)
+            hasta("el de la siguiente") { primero.cerrado && videos.last() !== primero && videos.last().corre }
+            // X le quita el sonido
+            hasta("con sonido") { videos.last().volumen > 0 }
+            boton(Boton.X); hasta("sin sonido") { videos.last().volumen == 0 }
+            boton(Boton.B)
+            hasta("al salir se cierra") { videos.all { it.cerrado } }
+            assertEquals(id, juegos.ficha)
+        }
+    }
+
+    @Test fun lasOpcionesDeUnaCancionDeLaBandaSonora() = probar {
+        abrir(); elegirBoton(1)
+        hasta("la banda sonora") { motores.bandas[id] != null }
+        cuadros(60)
+        val sonaba = musica.ahora.actual?.id
+        boton(Boton.Abajo); boton(Boton.X); cuadros(20)
+        captura("App_BandaSonoraOpciones")
+        // Sonar después, Agregar a la cola, Agregar a tu biblioteca…: la segunda va a la cola sin cambiar lo que suena
+        boton(Boton.Abajo); boton(Boton.A); cuadros(20)
+        assertTrue(musica.ahora.cola.any { it.id == "yt:b2" }, "va a la cola")
+        assertEquals(sonaba, musica.ahora.actual?.id)
+        assertTrue(panelBanda() > 600, "el panel sigue abierto")
+        // la biblioteca
+        assertFalse(musica.esMeGusta("yt:b2"))
+        boton(Boton.X); repeat(2) { boton(Boton.Abajo) }; boton(Boton.A); cuadros(20)
+        assertTrue(musica.esMeGusta("yt:b2"))
+        // B cierra solo las opciones, y A vuelve a tocar la misma canción
+        boton(Boton.X); boton(Boton.B); cuadros(20)
+        assertTrue(panelBanda() > 600)
+        boton(Boton.A); assertEquals("yt:b2", musica.ahora.actual?.id)
+        // ver en Música (después de Descargar): cierra la página y abre la sección
+        boton(Boton.X); repeat(4) { boton(Boton.Abajo) }; boton(Boton.A); cuadros(20)
+        assertNull(juegos.ficha); assertEquals(Seccion.Musica, estado.seccion)
     }
 
     @Test fun laBandaSonoraQueNoSeEncuentraLoDiceYSeBuscaOtraVez() = probar(banda = Banda(false)) {

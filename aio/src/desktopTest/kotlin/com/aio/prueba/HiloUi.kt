@@ -9,6 +9,8 @@ import javax.swing.SwingUtilities
  * los dos se cruzan y a veces falla con «LayoutNode … not found in RectList» (CMP-10678). Así no hay carrera.
  */
 fun <T> enHiloUi(bloque: () -> T): T {
+    // quién manda (ratón o control) es de toda la app: que no pase de una prueba a otra
+    com.aio.entrada.RatonDeVerdad.olvidar()
     if (SwingUtilities.isEventDispatchThread()) return bloque()
     var resultado: Result<T>? = null
     try {

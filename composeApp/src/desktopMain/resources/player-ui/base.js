@@ -20,6 +20,17 @@ const AIO = (() => {
   };
   const enviarTexto = (tipo, texto, valor = 0) => enviar(`${tipo}|${texto}`, valor);
 
+  // el navegador repite el movimiento del ratón cuando algo cambia debajo de él: un puntero quieto no le quita el enfoque al control
+  let raton = null, deBoton = null;
+  window.addEventListener("pointermove", e => {
+    if (e.pointerType !== "mouse" || e.buttons) return;
+    const p = { x: e.screenX, y: e.screenY }, lejos = (a, d) => !a || Math.hypot(p.x - a.x, p.y - a.y) > d;
+    // después de un botón del control hay que moverlo de verdad, no un temblor
+    if (deBoton ? !lejos(deBoton, 6) : raton && !lejos(raton, 0)) { e.stopImmediatePropagation(); return; }
+    raton = p; deBoton = null;
+  }, true);
+  const conBoton = () => { if (raton) deBoton = raton; };
+
   // ───── El estado ─────
   const estado = {
     title: "", episodeText: "", durationMs: 0, positionMs: 0, bufferedPositionMs: 0, isPlaying: false, isLoading: true, volumeLevel: null,
@@ -83,14 +94,17 @@ const AIO = (() => {
     mover: '<path d="M12 3v18M3 12h18M12 3L9.300 5.700M12 3l2.700 2.700M12 21l-2.700-2.700M12 21l2.700-2.700M3 12l2.700-2.700M3 12l2.700 2.700M21 12l-2.700-2.700M21 12l-2.700 2.700"/>',
     altavoz: '<rect x="6" y="2.500" width="12" height="19" rx="2.600"/><circle cx="12" cy="14.500" r="3.400"/><circle cx="12" cy="6.800" r="1.200" fill="currentColor" stroke="none"/>',
     // la imagen que crece hacia las dos esquinas y el destello de que se ve mejor (dibujo de AIO)
-    ls: '<path d="M15 3.800h5.200V9M20.200 3.800l-4.600 4.600M9 20.200H3.800V15M3.800 20.200l4.600-4.600"/><path d="M12 7.400c.5 3 1.600 4.100 4.600 4.600-3 .5-4.100 1.600-4.600 4.600-.5-3-1.600-4.100-4.600-4.600 3-.5 4.100-1.600 4.600-4.600z" fill="currentColor" stroke="none"/>',
     cast: '<path d="M3 8V6.500A2.500 2.500 0 0 1 5.500 4h13A2.500 2.500 0 0 1 21 6.500v11a2.500 2.500 0 0 1-2.500 2.500H15"/><path d="M3 12a8 8 0 0 1 8 8M3 16a4 4 0 0 1 4 4"/><circle cx="3.600" cy="19.600" r="1" fill="currentColor" stroke="none"/>',
     recargar: '<path d="M20 11.500A8 8 0 1 0 17.600 17.700M20 5v6.500h-6.500"/>', borrar: '<path d="M8.500 5H21v14H8.500L2.500 12zM11.500 9.200l5.600 5.600M17.100 9.200l-5.600 5.600"/>',
   };
   const icono = (n, clase = "") => `<svg class="ic ${clase}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round">${Trazos[n] || ""}</svg>`;
   /** El mismo ícono cruzado por una línea: apagado. La línea lleva un hueco a los lados para que se distinga. */
   const tachado = trazos => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round"><mask id="corte" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="#fff" stroke="none"/><path d="M3.600 3.600l16.800 16.800" stroke="#000" stroke-width="6"/></mask><g mask="url(#corte)">${trazos}</g><path class="linea" d="M3.600 3.600l16.800 16.800"/></svg>`;
-  const iconoTachado = n => tachado(Trazos[n] || "");
+  /** Lossless Scaling: el monograma «LS» que eligió el usuario. Verde con brillo: activado; gris y tachado: desactivado. */
+  const Letras = c => `<text x="50" y="64" text-anchor="middle" font-family="Space Grotesk,Inter AIO,sans-serif" font-weight="700" font-size="44" fill="${c}">LS</text>`;
+  const monogramaLs = si => si
+    ? `<svg class="ls" viewBox="0 0 100 100" aria-hidden="true"><rect x="6" y="6" width="88" height="88" rx="24" fill="#3FCF8E"/>${Letras("#06130d")}</svg>`
+    : `<svg class="ls" viewBox="0 0 100 100" aria-hidden="true"><rect x="8" y="8" width="84" height="84" rx="22" fill="#1B2030" stroke="#6B7490" stroke-width="4"/>${Letras("#6B7490")}<line class="linea" x1="14" y1="86" x2="86" y2="14" stroke="#FF6B6B" stroke-width="7" stroke-linecap="round"/></svg>`;
   const rueda = () => `<svg class="rueda" viewBox="0 0 40 40" aria-hidden="true">${Array.from({ length: 8 }, (_, i) => `<rect x="18" y="3" width="4" height="10" rx="2" transform="rotate(${i * 45} 20 20)" style="animation-delay:${(i / 8 - 1).toFixed(3)}s"/>`).join("")}</svg>`;
 
   // ───── El movimiento: los resortes de la app de Apple TV como curvas de CSS ─────
@@ -305,9 +319,9 @@ const AIO = (() => {
     if (JSON.stringify(pistas) !== JSON.stringify(estado.audioTracks)) { estado.audioTracks = pistas; decir("controles"); }
     decir("avance");
   };
-  window.aioMensaje = m => { if (m && m.t === "aviso") avisar(m.texto); else if (m && m.t) decir(m.t, m); };
+  window.aioMensaje = m => { if (m && m.t === "boton") conBoton(); if (m && m.t === "aviso") avisar(m.texto); else if (m && m.t) decir(m.t, m); };
   window.nuvioNativeViewportChanged = () => raiz.classList.add("cambiando");
   window.nuvioNativeResizeEnded = () => raiz.classList.remove("cambiando");
 
-  return { $, raiz, enviar, enviarTexto, estado, get aio() { return aio; }, al, decir, texto, entre, reloj, hora, idioma, icono, tachado, iconoTachado, rueda, sonido, vidrio, Enfoque, pintar, avisar, volumen, reproducir, alternar };
+  return { $, raiz, enviar, enviarTexto, estado, get aio() { return aio; }, al, decir, texto, entre, reloj, hora, idioma, icono, tachado, monogramaLs, rueda, sonido, vidrio, Enfoque, pintar, avisar, volumen, reproducir, alternar };
 })();

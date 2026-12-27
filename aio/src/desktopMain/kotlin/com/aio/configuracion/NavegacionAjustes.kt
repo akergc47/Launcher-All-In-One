@@ -78,7 +78,7 @@ fun apartadosDe(g: GrupoAjustes): List<Any> = if (g == GrupoAjustes.Cine) Pagina
  * con [publicar] y aquí se sabe cuál está enfocada, qué paneles hay abiertos y qué hace cada botón:
  *
  * - ↑ ↓ recorren la lista; ← → cambian el valor; A activa o abre; B cierra Configuración.
- * - LB/RB saltan de sección; LT/RT, de apartado; Y abre el buscador.
+ * - LB/RB saltan de sección; LT/RT, de apartado; Y abre el buscador; Vista, el índice con todos los apartados.
  * - A sostenido (o Alt con ↑ ↓) sobre una fila que se ordena la levanta: ↑ ↓ la llevan, soltar A la deja y B la regresa.
  * - X abre las demás opciones de una fila que se enciende y se ordena.
  * - Con un panel abierto, todo eso pasa dentro de él y B regresa un paso.
@@ -291,6 +291,107 @@ class NavegacionAjustes {
         }
     }
 
+    // ── Dónde estás
+
+    /** El apartado que se está viendo cuando la lista se mueve con el dedo o la rueda (el enfoque se queda atrás). */
+    var paginaALaVista by mutableStateOf<Any?>(null)
+
+    /** El apartado que se marca en el índice y en las migas. */
+    val apartado: Any get() = paginaALaVista ?: claveEnfocada.pagina
+
+    /** El nombre del grupo en el que está lo enfocado (null: su apartado no tiene grupos, o se está viendo otro). */
+    val grupoDelApartado: String? by derivedStateOf {
+        if (paginaALaVista != null && paginaALaVista != claveEnfocada.pagina) return@derivedStateOf null
+        val c = claveEnfocada
+        var ultimo: String? = null
+        for (e in elementos) {
+            if (e.pagina != c.pagina) continue
+            if (e is ElementoLista.Grupo) ultimo = e.nombre
+            if (e is ElementoLista.Fila && e.clave == c) return@derivedStateOf ultimo
+        }
+        null
+    }
+
+    /** «3 de 12»: el lugar de lo enfocado entre los ajustes de su apartado. */
+    val lugarEnApartado: Pair<Int, Int> by derivedStateOf {
+        val suyas = filas.filter { it.pagina == apartado }
+        (if (apartado == claveEnfocada.pagina) suyas.indexOfFirst { it.clave == claveEnfocada } + 1 else 0) to suyas.size
+    }
+
+    /** Un lugar del índice: un apartado o uno de sus grupos ([esGrupo]). */
+    data class LugarIndice(val nombre: String, val clave: ClaveAjuste, val esGrupo: Boolean, val ajustes: Int)
+
+    /** Lo que se puede saltar de una sección. */
+    fun lugaresDe(g: GrupoAjustes): List<LugarIndice> = buildList {
+        val suyos = elementos.filter { it.pagina.seccionDeAjustes == g }
+        suyos.forEachIndexed { i, e ->
+            when (e) {
+                is ElementoLista.Titulo -> add(LugarIndice(e.nombre, ClaveAjuste(e.pagina), false, suyos.count { it is ElementoLista.Fila && it.pagina == e.pagina }))
+                is ElementoLista.Grupo -> {
+                    val dentro = suyos.drop(i + 1).takeWhile { it is ElementoLista.Fila }
+                    (dentro.firstOrNull() as? ElementoLista.Fila)?.let { add(LugarIndice(e.nombre, it.clave, true, dentro.size)) }
+                }
+                is ElementoLista.Fila -> {}
+            }
+        }
+    }
+
+    /** El índice completo, encima de la lista (Vista, V o un clic en las migas). */
+    var indiceAbierto by mutableStateOf(false)
+        private set
+    /** La sección que se está viendo en el índice y el lugar enfocado en ella (-1: el enfoque está en las secciones). */
+    var indiceSeccion by mutableStateOf(GrupoAjustes.PantallaSonido)
+        private set
+    var indiceLugar by mutableIntStateOf(-1)
+        private set
+
+    fun abrirIndice() {
+        paneles.clear()
+        cerrarBusqueda()
+        indiceSeccion = apartado.seccionDeAjustes
+        // en el lugar donde ya estás: el grupo o, si no tiene, el apartado
+        val l = lugaresDe(indiceSeccion)
+        val suyos = l.indices.filter { l[it].clave.pagina == apartado }
+        indiceLugar = suyos.firstOrNull { l[it].esGrupo && l[it].nombre == grupoDelApartado } ?: suyos.firstOrNull() ?: -1
+        indiceAbierto = true
+    }
+
+    fun cerrarIndice() { indiceAbierto = false }
+
+    fun verEnIndice(g: GrupoAjustes) { indiceSeccion = g; indiceLugar = -1 }
+
+    /** Salta a [l] y lo resalta un momento. */
+    fun irALugar(l: LugarIndice) {
+        indiceAbierto = false
+        saltar(l.clave)
+        if (l.clave.clave != null) resaltado = l.clave
+    }
+
+    private fun manejarIndice(e: EventoEntrada): Boolean {
+        val pulsar = e.tipo == TipoEvento.Pulsar
+        val lugares = lugaresDe(indiceSeccion)
+        fun seccion(d: Int) {
+            val i = (grupos.indexOf(indiceSeccion) + d).coerceIn(0, grupos.lastIndex.coerceAtLeast(0))
+            val g = grupos.getOrNull(i) ?: return
+            if (g != indiceSeccion) { indiceSeccion = g; if (indiceLugar >= 0) indiceLugar = 0; SonidosNavegacion.mover() }
+        }
+        when (e.boton) {
+            Boton.Arriba, Boton.Abajo -> {
+                val d = if (e.boton == Boton.Arriba) -1 else 1
+                if (indiceLugar < 0) seccion(d)
+                else (indiceLugar + d).coerceIn(0, lugares.lastIndex.coerceAtLeast(0)).let { if (it != indiceLugar) { indiceLugar = it; SonidosNavegacion.mover() } }
+            }
+            Boton.Derecha -> if (indiceLugar < 0 && lugares.isNotEmpty()) { indiceLugar = 0; SonidosNavegacion.mover() }
+            Boton.Izquierda -> if (indiceLugar >= 0) { indiceLugar = -1; SonidosNavegacion.mover() }
+            Boton.LB, Boton.RB -> if (pulsar) seccion(if (e.boton == Boton.LB) -1 else 1)
+            Boton.A -> if (pulsar) (lugares.getOrNull(indiceLugar.coerceAtLeast(0)))?.let { SonidosNavegacion.elegir(); irALugar(it) }
+            Boton.B, Boton.Vista -> if (pulsar) { SonidosNavegacion.atras(); cerrarIndice() }
+            Boton.Menu, Boton.Guia -> return false
+            else -> {}
+        }
+        return true
+    }
+
     /** La fila enfocada de la lista. */
     val enfocada: ElementoLista.Fila? get() = filas.getOrNull(indice)
 
@@ -306,13 +407,14 @@ class NavegacionAjustes {
 
     fun enfocar(c: ClaveAjuste) {
         foco = c
+        paginaALaVista = null
         (c.pagina as? PaginaCine)?.let { ultimaCine = it }
         val suyas = filas.filter { it.pagina == c.pagina }
         ultimaPosicion = suyas.indexOfFirst { it.clave == c }.coerceAtLeast(0)
         if (resaltado != null && resaltado != c) resaltado = null
     }
 
-    private fun saltar(c: ClaveAjuste) { paneles.clear(); resaltado = null; enfocar(c); saltos++ }
+    private fun saltar(c: ClaveAjuste) { paneles.clear(); indiceAbierto = false; resaltado = null; enfocar(c); saltos++ }
 
     /**
      * Lleva a [p]; con [ajuste], a ese ajuste (y lo resalta un momento). [nivel] ya no cambia nada: antes decía si el enfoque
@@ -475,6 +577,7 @@ class NavegacionAjustes {
 
     fun abrirBusqueda() {
         paneles.clear()
+        indiceAbierto = false
         buscando = true
         resultado = -1
         pedirEscribir++
@@ -497,8 +600,9 @@ class NavegacionAjustes {
 
     /** Un botón con Configuración abierta. [cerrar]: sale de Configuración. true: se usó. */
     fun manejar(e: EventoEntrada, cerrar: () -> Unit): Boolean {
-        if (!buscando && paneles.isEmpty()) manejarMover(e)?.let { return it }
+        if (!buscando && !indiceAbierto && paneles.isEmpty()) manejarMover(e)?.let { return it }
         if (e.tipo == TipoEvento.Soltar) return false
+        if (indiceAbierto) return manejarIndice(e)
         if (buscando) return manejarBusqueda(e)
         if (paneles.isNotEmpty()) return manejarPanel(e)
         val pulsar = e.tipo == TipoEvento.Pulsar
@@ -514,6 +618,7 @@ class NavegacionAjustes {
             Boton.LB, Boton.RB -> if (pulsar) moverSeccion(if (e.boton == Boton.LB) -1 else 1)
             Boton.LT, Boton.RT -> if (pulsar) moverApartado(if (e.boton == Boton.LT) -1 else 1)
             Boton.Y -> if (pulsar) abrirBusqueda()
+            Boton.Vista -> if (pulsar) { abrirIndice(); SonidosNavegacion.elegir() }
             Boton.X -> {
                 val f = enfocada?.fila as? FilaElemento
                 if (f?.conOpciones != true) return false

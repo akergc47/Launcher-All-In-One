@@ -158,9 +158,9 @@ fun PantallaAjustes(nav: NavegacionAjustes, modifier: Modifier = Modifier, solta
             Column(Modifier.fillMaxSize()) {
                 Cabecera(nav, soltarFoco)
                 Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 64.n), horizontalArrangement = Arrangement.spacedBy(40.n)) {
-                    Indice(nav, Modifier.width(230.n).fillMaxHeight())
+                    Indice(nav, Modifier.width(250.n).fillMaxHeight())
                     Box(Modifier.weight(1f).fillMaxHeight()) {
-                        if (nav.buscando) Resultados(nav) else Lista(nav)
+                        if (nav.buscando) Resultados(nav) else Column(Modifier.fillMaxSize()) { Migas(nav); Box(Modifier.weight(1f)) { Lista(nav) } }
                         // lo último se desvanece hacia abajo
                         val fondo = AioColores.Fondo
                         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(60.n).drawBehind { drawRect(Brush.verticalGradient(listOf(fondo.copy(alpha = 0f), fondo))) })
@@ -168,7 +168,7 @@ fun PantallaAjustes(nav: NavegacionAjustes, modifier: Modifier = Modifier, solta
                     Ayuda(nav, Modifier.padding(top = 24.n).width(560.n))
                 }
             }
-            if (nav.desplegable != null) Desplegable(nav) else if (nav.paneles.isNotEmpty()) Panel(nav, soltarFoco)
+            if (nav.indiceAbierto) IndiceCompleto(nav) else if (nav.desplegable != null) Desplegable(nav) else if (nav.paneles.isNotEmpty()) Panel(nav, soltarFoco)
         }
         Barra(nav)
     }
@@ -213,10 +213,11 @@ internal fun pistasDe(nav: NavegacionAjustes, teclado: Boolean = false): List<Pi
     }
     val subir = Pista("↑ ↓", "Subir y bajar")
     return when {
+        nav.indiceAbierto -> listOf(Pista("↑ ↓ ← →", "Moverse"), Pista("LB · RB", "Sección"), Pista("A", "Ir ahí"), Pista("B", "Cerrar el índice"))
         nav.llevando != null -> listOf(Pista("↑ ↓", "Mover", destacada = true), Pista(if (teclado) "Enter" else "A", "Suelta para dejarlo aquí"), Pista("B", "Regresarlo a su lugar"))
         nav.buscando -> listOf(Pista("↑ ↓", "Resultados"), Pista("A", if (nav.resultado < 0) "Escribir" else "Ir al ajuste"), Pista("Y", "Escribir"), Pista("B", "Cerrar la búsqueda"))
         nav.paneles.isNotEmpty() -> listOf(subir) + de(nav.focoDelPanel()) + Pista("B", "Regresar")
-        else -> listOf(subir) + de(nav.enfocada?.fila) + Pista("LT · RT", "Apartado") + Pista("B", "Salir")
+        else -> listOf(subir) + de(nav.enfocada?.fila) + Pista("LT · RT", "Apartado") + Pista("Vista", "Índice") + Pista("B", "Salir")
     }
 }
 
@@ -291,11 +292,12 @@ private fun CampoBuscar(nav: NavegacionAjustes, soltarFoco: () -> Unit, modifier
 
 // ───────────── El índice ─────────────
 
-/** Las secciones: la actual en blanco con su rayita; un clic salta a ella. */
+/** Las secciones y, debajo de la que estás viendo, sus apartados. Siempre a la vista: un clic salta a cualquiera. */
 @Composable
 private fun Indice(nav: NavegacionAjustes, modifier: Modifier) {
-    val actual = nav.grupo
-    Column(modifier.padding(top = 24.n), verticalArrangement = Arrangement.spacedBy(20.n)) {
+    val actual = nav.apartado.seccionDeAjustes
+    fun ir(hacer: () -> Unit) { if (nav.buscando) nav.cerrarBusqueda(); hacer() }
+    Column(modifier.padding(top = 24.n), verticalArrangement = Arrangement.spacedBy(16.n)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.n), verticalAlignment = Alignment.CenterVertically) {
             BotonesDe("LB · RB")
             Texto("saltar de sección", texto(15.ns, color = ColoresAjustes.Detalle), sinCorte = true)
@@ -303,14 +305,99 @@ private fun Indice(nav: NavegacionAjustes, modifier: Modifier) {
         for (g in nav.grupos) {
             val si = g == actual
             Row(
-                Modifier.fillMaxWidth().clic { if (nav.buscando) nav.cerrarBusqueda(); nav.irASeccion(g) },
+                Modifier.fillMaxWidth().clic { ir { nav.irASeccion(g) } },
                 horizontalArrangement = Arrangement.spacedBy(12.n), verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(if (si) 18.n else 8.n, 8.n).clip(RoundedCornerShape(4.n)).background(if (si) ColoresAjustes.acento else ColoresAjustes.Riel))
-                Texto(g.nombre, texto(17.ns, if (si) FontWeight.Bold else FontWeight.Normal, if (si) Color.White else ColoresAjustes.Tenue), sinCorte = true)
+                Texto(g.nombre, texto(18.ns, if (si) FontWeight.Bold else FontWeight.Normal, if (si) Color.White else ColoresAjustes.Tenue), sinCorte = true)
+            }
+            val apartados = if (si) nav.lugaresDe(g).filter { !it.esGrupo } else emptyList()
+            if (apartados.size > 1) Column(Modifier.padding(start = 9.n)) {
+                for (a in apartados) {
+                    val aqui = a.clave.pagina == nav.apartado
+                    val riel = if (aqui) ColoresAjustes.acento else ColoresAjustes.Riel
+                    Texto(
+                        a.nombre, texto(15.ns, if (aqui) FontWeight.SemiBold else FontWeight.Normal, if (aqui) Color.White else ColoresAjustes.Detalle), lineas = 1,
+                        modifier = Modifier.medida("caja", "apartado").fillMaxWidth().clic { ir { nav.irALugar(a) } }
+                            .drawBehind { drawRect(riel, size = Size((if (aqui) 3 else 1) * density, size.height)) }.padding(start = 20.n, top = 5.n, bottom = 5.n),
+                    )
+                }
             }
         }
     }
+}
+
+/** «Juegos › Descargas de otras fuentes › Notificación», siempre arriba de la lista: dónde estás. Un clic abre el índice. */
+@Composable
+private fun Migas(nav: NavegacionAjustes) {
+    val (va, de) = nav.lugarEnApartado
+    Row(
+        Modifier.medida("caja", "migas").fillMaxWidth().padding(top = 14.n, bottom = 6.n).height(48.n).clip(RoundedCornerShape(14.n)).background(ColoresAjustes.Panel)
+            .clic { nav.abrirIndice() }.padding(horizontal = 24.n),
+        horizontalArrangement = Arrangement.spacedBy(10.n), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AioIcono(nav.apartado.seccionDeAjustes.icono(), ColoresAjustes.acento, 20.n)
+        val partes = listOfNotNull(nav.apartado.seccionDeAjustes.nombre, nav.apartado.nombreDeApartado, nav.grupoDelApartado)
+        Texto(
+            androidx.compose.ui.text.buildAnnotatedString {
+                partes.forEachIndexed { i, p ->
+                    if (i > 0) { pushStyle(androidx.compose.ui.text.SpanStyle(ColoresAjustes.Tenue)); append("  ›  "); pop() }
+                    pushStyle(androidx.compose.ui.text.SpanStyle(if (i == partes.lastIndex) Color.White else ColoresAjustes.Detalle, fontWeight = if (i == partes.lastIndex) FontWeight.Bold else FontWeight.Normal)); append(p); pop()
+                }
+            },
+            texto(17.ns), Modifier.weight(1f), lineas = 1,
+        )
+        if (va > 0) Texto("$va de $de", texto(15.ns, color = ColoresAjustes.Tenue), sinCorte = true)
+        GlifoBoton("Vista")
+    }
+}
+
+/** El índice completo: a la izquierda las secciones y a la derecha sus apartados con sus grupos; A (o un clic) salta ahí. */
+@Composable
+private fun IndiceCompleto(nav: NavegacionAjustes) {
+    val g = nav.indiceSeccion
+    val lugares = nav.lugaresDe(g)
+    Box(Modifier.fillMaxSize().background(AioColores.Fondo.copy(alpha = 0.82f)).clic { nav.cerrarIndice() }, contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.medida("caja", "indice").width(1180.n).padding(vertical = 30.n).clip(RoundedCornerShape(28.n)).background(ColoresAjustes.Panel)
+                .border(1.dp, Color(0xFF232A3C), RoundedCornerShape(28.n)).clic {}.padding(34.n),
+            verticalArrangement = Arrangement.spacedBy(16.n),
+        ) {
+            Texto("Ir a…", titulo(28.ns), sinCorte = true)
+            Row(Modifier.weight(1f, fill = false), horizontalArrangement = Arrangement.spacedBy(28.n)) {
+                Column(Modifier.width(400.n), verticalArrangement = Arrangement.spacedBy(4.n)) {
+                    for (s in nav.grupos) {
+                        val elegida = s == g
+                        RenglonIndice(elegida && nav.indiceLugar < 0, { nav.verEnIndice(s) }, resaltado = elegida) {
+                            AioIcono(s.icono(), if (elegida) ColoresAjustes.acento else ColoresAjustes.Detalle, 22.n)
+                            Texto(s.nombre, texto(20.ns, if (elegida) FontWeight.Bold else FontWeight.Normal, if (elegida) Color.White else ColoresAjustes.Valor), Modifier.weight(1f), lineas = 1)
+                            if (elegida) Texto("›", texto(20.ns, color = ColoresAjustes.Detalle), sinCorte = true)
+                        }
+                    }
+                }
+                val estado = rememberLazyListState()
+                LaunchedEffect(g, nav.indiceLugar) { if (nav.indiceLugar <= 3) estado.requestScrollToItem(0) else estado.animateScrollToItem((nav.indiceLugar - 5).coerceAtLeast(0)) }
+                LazyColumn(Modifier.weight(1f).height(660.n).arrastrarConDedo(estado, Orientation.Vertical), estado) {
+                    itemsIndexed(lugares) { i, l ->
+                        RenglonIndice(i == nav.indiceLugar, { nav.irALugar(l) }, sangria = l.esGrupo) {
+                            Texto(l.nombre, if (l.esGrupo) texto(17.ns, color = ColoresAjustes.Ayuda) else texto(20.ns, FontWeight.SemiBold), Modifier.weight(1f), lineas = 1)
+                            Texto(if (l.ajustes == 1) "1 ajuste" else "${l.ajustes} ajustes", texto(14.ns, color = ColoresAjustes.Tenue), sinCorte = true)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RenglonIndice(enfocado: Boolean, alTocar: () -> Unit, resaltado: Boolean = false, sangria: Boolean = false, contenido: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    val forma = RoundedCornerShape(14.n)
+    Row(
+        Modifier.padding(start = if (sangria) 26.n else 0.n).fillMaxWidth().height(if (sangria) 46.n else 56.n).clip(forma).background(if (enfocado) ColoresAjustes.foco else if (resaltado) ColoresAjustes.Caja else Color.Transparent)
+            .let { if (enfocado) it.border(1.5.dp, ColoresAjustes.acento, forma) else it }.clic(alTocar).padding(horizontal = 18.n),
+        horizontalArrangement = Arrangement.spacedBy(14.n), verticalAlignment = Alignment.CenterVertically, content = contenido,
+    )
 }
 
 // ───────────── La lista ─────────────
@@ -324,11 +411,18 @@ private fun Lista(nav: NavegacionAjustes) {
     AlSostenerA(nav)
     SeguirArrastre(nav, estado, arrastre)
     val moviendo = nav.llevando != null || nav.acomodando != null
+    // al moverla con el dedo o la rueda, el índice y las migas dicen lo que se está viendo aunque el enfoque siga atrás
+    LaunchedEffect(estado) {
+        androidx.compose.runtime.snapshotFlow {
+            val v = estado.layoutInfo.visibleItemsInfo
+            if (v.isEmpty() || v.any { it.key == nav.claveEnfocada }) null else v.firstOrNull { it.offset + it.size > 60 }?.index
+        }.collect { i -> nav.paginaALaVista = i?.let { nav.elementos.getOrNull(it)?.pagina } }
+    }
     LazyColumn(state = estado, modifier = Modifier.fillMaxSize().arrastrarFilas(nav, estado, arrastre).arrastrarConDedo(estado, Orientation.Vertical), contentPadding = PaddingValues(bottom = 90.n)) {
         items(elementos, key = { it.llave }, contentType = { it.javaClass }) { e ->
             when (e) {
                 is ElementoLista.Titulo -> TituloApartado(e)
-                is ElementoLista.Grupo -> Texto(e.nombre, texto(16.ns, FontWeight.SemiBold, ColoresAjustes.Detalle), Modifier.padding(start = 24.n, top = 18.n, bottom = 4.n), lineas = 1)
+                is ElementoLista.Grupo -> Texto(e.nombre, texto(18.ns, FontWeight.SemiBold, ColoresAjustes.acento), Modifier.padding(start = 24.n, top = 18.n, bottom = 4.n), lineas = 1)
                 is ElementoLista.Fila -> {
                     val enfocada by remember(e.clave) { derivedStateOf { nav.claveEnfocada == e.clave } }
                     LaunchedEffect(e.pagina) { nav.marcarVisto(e.pagina) }
@@ -351,12 +445,13 @@ private fun Lista(nav: NavegacionAjustes) {
     }
 }
 
-/** «PANTALLA Y SONIDO», y en los demás apartados de la sección «PANTALLA Y SONIDO · NOTIFICACIONES». */
+/** El título de un apartado: su nombre en grande, de qué sección es y una raya que lo separa del anterior. */
 @Composable
 private fun TituloApartado(e: ElementoLista.Titulo) {
-    Row(Modifier.fillMaxWidth().padding(start = 24.n, end = 24.n, top = if (e.primera) 22.n else 34.n, bottom = 8.n)) {
-        Texto("${e.seccion.nombre} · ".uppercase(), etiqueta(), sinCorte = true)
-        Texto(e.nombre.uppercase(), etiqueta().copy(color = ColoresAjustes.Ayuda), lineas = 1)
+    val raya = ColoresAjustes.Riel
+    Column(Modifier.fillMaxWidth().padding(start = 24.n, end = 24.n, top = if (e.primera) 12.n else 30.n, bottom = 6.n).let { m -> if (e.primera) m else m.drawBehind { drawRect(raya.copy(alpha = 0.6f), size = Size(size.width, 1.dp.toPx())) }.padding(top = 18.n) }) {
+        Texto(e.seccion.nombre.uppercase(), etiqueta(), lineas = 1)
+        Texto(e.nombre, titulo(25.ns), lineas = 1)
     }
 }
 

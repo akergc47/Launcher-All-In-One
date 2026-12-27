@@ -337,8 +337,8 @@ internal object NativePlayerBridge {
         val files = linkedMapOf(
             // AIO: el reproductor de Cine (la interfaz es toda de AIO; PlayerUiFiles dice qué archivos son)
             *PlayerUiFiles.map { it to readResourceBytes("/player-ui/$it") }.toTypedArray(),
-            // la letra de AIO (del módulo aio)
-            *listOf("Regular", "Medium", "SemiBold", "Bold").map { "letras/Inter-$it.ttf" to readResourceBytes("/aio/fuentes/Inter-$it.ttf") }.toTypedArray(),
+            // las letras de AIO (del módulo aio)
+            *listOf("Inter-Regular", "Inter-Medium", "Inter-SemiBold", "Inter-Bold", "SpaceGrotesk-Bold").map { "letras/$it.ttf" to readResourceBytes("/aio/fuentes/$it.ttf") }.toTypedArray(),
         )
         val root = DesktopCache.installVersionedFiles("player-ui", files).toFile()
         return ControlsPageAssets(

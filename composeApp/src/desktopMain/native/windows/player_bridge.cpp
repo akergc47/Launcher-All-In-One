@@ -1163,7 +1163,8 @@ public:
             SetWindowLongPtrW(self->containerHwnd, GWL_STYLE, style);
             self->layoutNativeSubviews();
             ShowWindow(self->containerHwnd, SW_SHOW);
-            self->focusNativeControls();
+            // AIO: in-app picture in picture must not take the keyboard away from the app
+            if (!GetPropW(newHost, L"AioSinFoco")) self->focusNativeControls();
         });
     }
 

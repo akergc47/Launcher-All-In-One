@@ -90,7 +90,7 @@ class FichaPartesTest {
 
     @Test fun elMotorJuntaSusDatosYLasEtiquetas() {
         val raiz = Files.createTempDirectory("aio-similares")
-        var pedidos = 0
+        val pedidos = java.util.concurrent.atomic.AtomicInteger() // las etiquetas se piden a la vez
         val motor = MotorDescubrir(raiz, object : ProveedorCatalogo {
             override fun buscar(nombre: String) = CoincidenciaSteam("77", nombre)
             override fun detalles(appId: String) = InfoSteam(appId, "Hades")
@@ -99,17 +99,56 @@ class FichaPartesTest {
             override fun ofertas(appId: String, tiendas: Map<String, String>) = PreciosJuego(emptyList())
             override fun tipoCambio(): Double? = null
             override fun trailer(appId: String) = TrailerJuego("T", "https://video/$appId", null)
-            override fun conEtiqueta(etiqueta: String): Map<String, JuegoEtiqueta> { pedidos++; return mapOf("5" to JuegoEtiqueta("Dead Cells", 900), "6" to JuegoEtiqueta("Balatro")) }
+            override fun conEtiqueta(etiqueta: String): Map<String, JuegoEtiqueta> { pedidos.incrementAndGet(); return mapOf("5" to JuegoEtiqueta("Dead Cells", 900), "6" to JuegoEtiqueta("Balatro")) }
         })
         try {
             val b = runBlocking(Dispatchers.Default) { enOtroHilo { motor.parecidosA("Hades", null) } }
             assertEquals("77", b.info?.appId)
-            assertEquals(2, pedidos, "«Action» no dice nada: solo se piden las propias")
+            assertEquals(2, pedidos.get(), "«Action» no dice nada: solo se piden las propias")
             assertEquals(setOf("Roguelike", "Mythology"), b.comunes.getValue("dead cells").etiquetas)
             runBlocking(Dispatchers.Default) { enOtroHilo { motor.parecidosA("Hades", null) } }
-            assertEquals(2, pedidos, "y se recuerdan")
+            assertEquals(2, pedidos.get(), "y se recuerdan")
             assertEquals("https://video/77", motor.trailer("hades")?.url)
         } finally { motor.detener() }
+    }
+
+    /** Servicios que tardan lo suyo (a escala 1:10): la lista sale con lo primero que llegue y no con la suma de todos. */
+    @Test fun losParecidosSalenEnseguidaYSeCompletanALaVez() {
+        val raiz = Files.createTempDirectory("aio-similares-lentos")
+        val etiquetas = listOf("Roguelike", "Mythology", "Dungeon Crawler", "Bullet Hell", "Fantasy")
+        fun motor(red: Boolean, pedidos: java.util.concurrent.atomic.AtomicInteger) = MotorDescubrir(raiz, object : ProveedorCatalogo {
+            fun espera(ms: Long) { pedidos.incrementAndGet(); if (!red) throw java.io.IOException("sin red"); Thread.sleep(ms) }
+            override fun buscar(nombre: String): CoincidenciaSteam { espera(40); return CoincidenciaSteam("77", nombre) }
+            override fun detalles(appId: String): InfoSteam { espera(150); return InfoSteam(appId, "Hades") }
+            override fun etiquetas(appId: String): Triple<List<String>, Int?, Int?> { espera(120); return Triple(etiquetas, 90, 10) }
+            override fun tiendas() = emptyMap<String, String>()
+            override fun ofertas(appId: String, tiendas: Map<String, String>) = PreciosJuego(emptyList())
+            override fun tipoCambio(): Double? = null
+            override fun conEtiqueta(etiqueta: String): Map<String, JuegoEtiqueta> { espera(300); return mapOf("5" to JuegoEtiqueta("Dead Cells", 900), etiqueta to JuegoEtiqueta("Juego $etiqueta")) }
+        })
+        val pedidos = java.util.concurrent.atomic.AtomicInteger()
+        val m = motor(true, pedidos)
+        val avances = java.util.concurrent.CopyOnWriteArrayList<Pair<Long, BaseSimilares>>()
+        val t0 = System.nanoTime()
+        fun ms() = (System.nanoTime() - t0) / 1_000_000
+        try {
+            val b = runBlocking(Dispatchers.Default) { m.parecidosA("Hades", null) { avances += ms() to it } }
+            val total = ms()
+            println("parecidos: lo primero a los ${avances.first().first} ms, con datos de Steam a los ${avances.first { it.second.info != null }.first} ms, completos a los $total ms (uno por uno serían ${40 + 150 + 120 + 5 * 300} ms)")
+            assertTrue(avances.first().first < 100, "la primera lista no espera a nadie")
+            assertTrue(total < 1_200, "$total ms")
+            assertEquals(etiquetas.toSet(), b.comunes.getValue("dead cells").etiquetas)
+            assertTrue(avances.size >= 4, "mejora según llega cada parte: ${avances.size}")
+            // otra vez: ya no pregunta nada
+            val antes = pedidos.get(); runBlocking(Dispatchers.Default) { m.parecidosA("Hades", null) }; assertEquals(antes, pedidos.get())
+        } finally { m.detener() }
+        // al abrir AIO otra vez las etiquetas salen del disco, aunque no haya red
+        val otro = motor(false, java.util.concurrent.atomic.AtomicInteger())
+        try {
+            otro.datos = mapOf("hades" to InfoSteam("77", "Hades", etiquetas = etiquetas, completo = true))
+            val b = runBlocking(Dispatchers.Default) { otro.parecidosA("Hades", null) }
+            assertEquals(etiquetas.toSet(), b.comunes.getValue("dead cells").etiquetas); assertFalse(b.sinRed)
+        } finally { otro.detener() }
     }
 
     private suspend fun <T> enOtroHilo(b: suspend () -> T): T = b()

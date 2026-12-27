@@ -18,6 +18,8 @@ data class TraktAuthState(
     val pendingDeviceVerificationUrl: String? = null,
     val pendingDeviceIntervalSeconds: Int? = null,
     val pendingDeviceExpiresAtMillis: Long? = null,
+    /** AIO: the application this session was made with. */
+    val clientId: String? = null,
 ) {
     val isAuthenticated: Boolean
         get() = !accessToken.isNullOrBlank() && !refreshToken.isNullOrBlank()
@@ -47,6 +49,7 @@ data class TraktAuthUiState(
     val pendingDeviceExpiresAtMillis: Long? = null,
     val statusMessage: String? = null,
     val errorMessage: String? = null,
+    val failure: TraktFailure? = null,
 )
 
 enum class TraktBrandAsset {

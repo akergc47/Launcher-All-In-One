@@ -53,7 +53,7 @@ data class TraktPublicListSearchResult(
 object TraktPublicListSourceResolver {
     const val PAGE_LIMIT = 50
 
-    private const val BASE_URL = "https://api.trakt.tv"
+    private val BASE_URL: String get() = TraktCredentials.apiBaseUrl
     private const val API_VERSION = "2"
 
     private val log = Logger.withTag("TraktPublicListSource")
@@ -159,7 +159,7 @@ object TraktPublicListSourceResolver {
         endpoint: String,
         query: Map<String, String> = emptyMap(),
     ): RawHttpResponse {
-        if (TraktConfig.CLIENT_ID.isBlank()) {
+        if (TraktCredentials.clientId.isBlank()) {
             error(getString(Res.string.collections_trakt_credentials_missing))
         }
         val url = buildTraktUrl(endpoint, query)
@@ -169,7 +169,7 @@ object TraktPublicListSourceResolver {
             headers = mapOf(
                 "Accept" to "application/json",
                 "trakt-api-version" to API_VERSION,
-                "trakt-api-key" to TraktConfig.CLIENT_ID,
+                "trakt-api-key" to TraktCredentials.clientId,
             ),
             body = "",
         )

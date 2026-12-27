@@ -692,7 +692,7 @@ class MotorCineNuvio : MotorCine {
     }
     override fun mostrarDescarga(d: com.aio.cine.DescargaEnPelicula?) { ReproductorAio.descarga = d }
     override val ventanita: java.awt.Rectangle?
-        get() = com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture.pipWindow?.takeIf { it.isShowing }?.bounds
+        get() = com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture.limitesEnPantalla
 
     override fun cambiarVolumen(paso: Int): Float? = ReproductorAio.cambiarVolumen(paso)
 

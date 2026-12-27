@@ -121,7 +121,8 @@ internal object Similares {
             val t = VistaCatalogo.tarjeta(p.j, datos[p.j.clave], precio(p.j.clave))
             SimilarFicha(
                 id = t.id, nombre = t.nombre, detalle = t.detalle, color = t.color,
-                portada = t.portada ?: base.comunes[p.j.clave]?.let { SteamLibrary.coverUrlSmall(it.appId) },
+                // en la lista mide 33 × 48: con la chica basta
+                portada = (t.portada ?: base.comunes[p.j.clave]?.let { SteamLibrary.coverUrlSmall(it.appId) })?.replace("library_600x900_2x.jpg", "library_600x900.jpg"),
                 precio = t.precio, parecido = p.puntos >= Minimo,
                 motivo = when {
                     p.saga -> "De la misma saga"

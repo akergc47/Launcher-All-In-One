@@ -279,8 +279,9 @@ internal fun PantallaPaginaFuente(m: MotoresJuegos, estado: EstadoJuegos, j: Jue
     LaunchedEffect(j.clave) { md.completarFicha(j.clave, m.fichaEnLinea) }
     var similares by remember(j.clave) { mutableStateOf<List<SimilarFicha>?>(null) }
     LaunchedEffect(j.clave, md.juegos) {
-        val base = withContext(Dispatchers.IO) { md.parecidosA(j.nombre, md.datos[j.clave]?.appId, m.fichaEnLinea) }
-        similares = withContext(Dispatchers.Default) { Similares.elegir(j.nombre, base, md.juegos, md.datos, precio = md::precio) }
+        md.parecidosPorPartes(j.nombre, md.datos[j.clave]?.appId, m.fichaEnLinea).collect { base ->
+            similares = withContext(Dispatchers.Default) { Similares.elegir(j.nombre, base, md.juegos, md.datos, precio = md::precio) }
+        }
     }
     // el mini tráiler: solo al abrir, dos veces y quieto; con el cuadro (A) empieza otra vez
     var intento by remember(j.clave) { mutableIntStateOf(0) }

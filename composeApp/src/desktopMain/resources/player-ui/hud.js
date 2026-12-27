@@ -30,12 +30,12 @@ const Hud = (() => {
     audio: { nombre: "Audio", icono: "audio", hay: () => true, hacer: () => Paneles.abrirMenu("audio") },
     velocidad: { nombre: "Velocidad", icono: "velocidad", hay: () => true, hacer: () => Paneles.abrirMenu("velocidad") },
     ls: { get nombre() { const l = AIO.aio.lossless || {}; return l.abriendo ? "Abriendo Lossless Scaling…" : l.disponible === "no" ? "Lossless Scaling no está instalado" : l.activo ? "Desactivar Lossless Scaling" : l.disponible === "cerrado" ? "Abrir y activar Lossless Scaling" : "Activar Lossless Scaling"; }, hay: () => !!AIO.aio.lossless, clase: () => { const l = AIO.aio.lossless || {}; return (l.activo ? "prendido" : "apagado") + (l.abriendo ? " abriendo" : l.disponible === "no" ? " no-disponible" : ""); },
-      // sin línea: activado; cruzado por la línea: desactivado. Con un dibujo tuyo (Iconos/lossless.png o .svg), ese
+      // verde: activado; gris y cruzado por la línea: desactivado. Con un dibujo tuyo (Iconos/lossless.png o .svg), ese
       presionado: () => !!(AIO.aio.lossless || {}).activo,
       dibujo: () => {
         const l = AIO.aio.lossless || {}, mio = /^data:image\/(png|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(l.icono || "") ? `<image href="${l.icono}" x="2" y="2" width="20" height="20"/>` : "";
         if (mio) return l.activo ? `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${mio}</svg>` : AIO.tachado(mio);
-        return l.activo ? icono("ls") : AIO.iconoTachado("ls");
+        return AIO.monogramaLs(!!l.activo);
       }, hacer: () => enviar("aioLossless") },
     cast: { nombre: "Enviar a pantalla", icono: "cast", clase: () => PanelPantallas.fase !== "apagado" ? "activo" : "", hay: () => !!AIO.aio.cast, hacer: () => PanelPantallas.abrir() },
     mas: { nombre: "Ajustes", icono: "mas", hay: () => true, hacer: () => PanelAjustes.abrir() },

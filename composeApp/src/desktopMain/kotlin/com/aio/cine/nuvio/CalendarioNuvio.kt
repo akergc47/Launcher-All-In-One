@@ -39,7 +39,7 @@ internal object CalendarioNuvio : FuentesCalendario {
 
     override suspend fun trakt(ruta: String): String? {
         val cabeceras = TraktAuthRepository.authorizedHeaders() ?: return null
-        return pedir("https://api.trakt.tv/$ruta", cabeceras)
+        return pedir("${com.nuvio.app.features.trakt.TraktCredentials.apiBaseUrl}/$ruta", cabeceras)
     }
 
     private suspend fun pedir(url: String, cabeceras: Map<String, String> = emptyMap()): String {

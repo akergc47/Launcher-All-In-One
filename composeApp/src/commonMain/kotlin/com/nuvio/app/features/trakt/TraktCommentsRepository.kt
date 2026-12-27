@@ -72,7 +72,7 @@ object TraktCommentsRepository {
             TraktCommentsType.MOVIE -> "movies"
             TraktCommentsType.SHOW -> "shows"
         }
-        val url = "https://api.trakt.tv/$endpoint/${target.pathId}/comments/$COMMENTS_SORT?page=$page&limit=$COMMENTS_LIMIT"
+        val url = "${TraktCredentials.apiBaseUrl}/$endpoint/${target.pathId}/comments/$COMMENTS_SORT?page=$page&limit=$COMMENTS_LIMIT"
 
         val response = try {
             httpRequestRaw(
@@ -173,7 +173,7 @@ object TraktCommentsRepository {
         tmdbId: Int,
     ): ResolvedCommentsTarget? {
         val headers = TraktAuthRepository.authorizedHeaders() ?: return null
-        val url = "https://api.trakt.tv/search/tmdb/$tmdbId?type=${type.apiValue}"
+        val url = "${TraktCredentials.apiBaseUrl}/search/tmdb/$tmdbId?type=${type.apiValue}"
         return try {
             val responseText = httpGetTextWithHeaders(url, headers)
             val results = commentsJson.decodeFromString<List<TraktCommentsSearchResultDto>>(responseText)

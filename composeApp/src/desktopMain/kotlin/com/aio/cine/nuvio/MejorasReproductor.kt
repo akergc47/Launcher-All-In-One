@@ -19,7 +19,6 @@ import com.aio.sistema.FrecuenciaPantalla
 import com.aio.video.CuadrosVideo
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
 import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
-import com.nuvio.app.features.player.PlayerResizeMode
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.player.PlayerStreamsRepository
 import com.nuvio.app.features.player.SubtitleStyleState
@@ -53,21 +52,6 @@ import java.io.File
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 import javax.imageio.ImageIO
-
-/** La relación de aspecto de AIO a partir de la de Nuvio (el recorte automático es solo de AIO). */
-internal fun aspecto(deNuvio: PlayerResizeMode, recorteAutomatico: Boolean): AspectoVideo = if (recorteAutomatico) AspectoVideo.RecorteAutomatico else when (deNuvio) {
-    PlayerResizeMode.Fit -> AspectoVideo.Ajustar
-    PlayerResizeMode.Fill -> AspectoVideo.Recortar
-    PlayerResizeMode.Zoom -> AspectoVideo.ZoomLigero
-    PlayerResizeMode.Stretch -> AspectoVideo.Estirar
-}
-
-internal fun AspectoVideo.deNuvio(): PlayerResizeMode = when (this) {
-    AspectoVideo.Ajustar, AspectoVideo.RecorteAutomatico -> PlayerResizeMode.Fit
-    AspectoVideo.Recortar -> PlayerResizeMode.Fill
-    AspectoVideo.ZoomLigero -> PlayerResizeMode.Zoom
-    AspectoVideo.Estirar -> PlayerResizeMode.Stretch
-}
 
 /** «No hay subtítulos en español»: lo que se dice una vez al empezar sin ellos. */
 internal fun sinSubtitulos(codigo: String): String =
@@ -114,6 +98,7 @@ internal class MejorasReproductor(
     private val descargas = ArrayDeque<Double>()
 
     init {
+        ReproductorAio.aspecto = { d.aspecto }
         com.nuvio.app.features.player.OwnSubtitleLanguages.showAll = d.todosLosIdiomas
         aplicarIdiomas()
         com.nuvio.app.features.player.OwnSubtitleLanguages.onMissing = { codigo -> avisar(sinSubtitulos(EleccionNuvio.idiomaDe(codigo) ?: codigo)) }
@@ -213,7 +198,7 @@ internal class MejorasReproductor(
             var intentos = 0
             while (isActive && !ReproductorAio.hayImagen() && intentos++ < 240) delay(500)
             leerSalidas()
-            if (d.recorteAutomatico) recortar()
+            if (d.aspecto != AspectoVideo.Automatica) { avisarAspecto(); if (d.aspecto.buscaFranjas) recortar() }
             secundario?.let { ponerSecundario(it) }
             if (d.igualarFrecuencia) igualarFrecuencia()
         }
@@ -223,6 +208,7 @@ internal class MejorasReproductor(
     fun alCambiarPreferencias() { aplicarSonido(); aplicarIdiomas() }
 
     fun cerrar() {
+        ReproductorAio.aspecto = { null }
         com.nuvio.app.features.player.OwnSubtitleLanguages.onMissing = null
         trabajoInfo?.cancel()
         trabajoLossless?.cancel()
@@ -336,34 +322,65 @@ internal class MejorasReproductor(
     // ───── Imagen ─────
 
     private fun ponerAspecto(a: AspectoVideo) {
-        preferencias.cambiar { it.copy(recorteAutomatico = a == AspectoVideo.RecorteAutomatico) }
+        preferencias.cambiar { it.copy(aspecto = a) }
         enMpv { it.ponerAio("video-crop", "") }
-        PlayerSettingsRepository.setResizeMode(a.deNuvio())
-        if (a == AspectoVideo.RecorteAutomatico) recortar()
+        control?.aplicarAspecto()
+        avisarAspecto()
+        if (a.buscaFranjas) recortar()
         ReproductorAio.refrescar()
     }
 
-    /** Busca las franjas negras del video en seis momentos y las recorta (`video-crop` de mpv). */
+    /** Dice cuál quedó puesta (y si con este video no puede cambiar nada). */
+    private fun avisarAspecto() {
+        val a = d.aspecto
+        alcance.launch {
+            val c = control
+            val (video, pantalla) = withContext(mpv) {
+                fun n(p: String) = c?.propiedadAio(p)?.toDoubleOrNull()?.takeIf { it > 0 }
+                // sin video-params/par: con una forma impuesta ya trae la nueva
+                val video = n("video-dec-params/w")?.let { w -> n("video-dec-params/h")?.let { h -> w / h * (n("video-dec-params/par") ?: 1.0) } }
+                video to n("osd-width")?.let { w -> n("osd-height")?.let { h -> w / h } }
+            }
+            if (d.aspecto == a) avisar(a.aviso(video, pantalla))
+        }
+    }
+
+    /** Un cuadro de lo que se está viendo, tal como viene en el video (sin pedirle nada más a la fuente). */
+    private suspend fun cuadroActual(i: Int): File? {
+        carpeta.mkdirs()
+        val f = File(carpeta, "franjas-$i.jpg")
+        val listo = kotlinx.coroutines.CompletableDeferred<Boolean>()
+        comando("screenshot-to-file", f.absolutePath, "video") { listo.complete(it) }
+        return f.takeIf { kotlinx.coroutines.withTimeoutOrNull(3_000) { listo.await() } == true }
+    }
+
+    /**
+     * Busca las franjas negras que vienen dibujadas en el video y las recorta (`video-crop` de mpv): en seis momentos de la
+     * película o, con las fuentes que se descargan según se ven (P2P y Usenet), en lo que se va viendo.
+     */
     private fun recortar() {
         if (recortando) return
-        if (!miniaturas) { avisar("El recorte automático no está disponible con esta fuente (P2P o Usenet)"); return }
         recortando = true
         alcance.launch {
             val c = control
+            val a = d.aspecto
             val (ancho, alto, ms) = withContext(mpv) {
                 Triple(c?.propiedadAio("video-params/w")?.toIntOrNull() ?: 0, c?.propiedadAio("video-params/h")?.toIntOrNull() ?: 0, ((c?.propiedadAio("duration")?.toDoubleOrNull() ?: 0.0) * 1000).toLong())
             }
-            val momentos = listOf(0.12, 0.27, 0.41, 0.55, 0.68, 0.81)
-            val llegados = kotlinx.coroutines.channels.Channel<File?>(momentos.size)
-            momentos.forEachIndexed { i, p -> cuadros.pedir("recorte-$i", (ms * p).toLong(), 1) { llegados.trySend(it) } }
-            val fotos = momentos.mapNotNull { kotlinx.coroutines.withTimeoutOrNull(12_000) { llegados.receive() } }
+            val fotos = if (miniaturas) {
+                val momentos = listOf(0.12, 0.27, 0.41, 0.55, 0.68, 0.81)
+                val llegados = kotlinx.coroutines.channels.Channel<File?>(momentos.size)
+                momentos.forEachIndexed { i, p -> cuadros.pedir("recorte-$i", (ms * p).toLong(), 1) { llegados.trySend(it) } }
+                momentos.mapNotNull { kotlinx.coroutines.withTimeoutOrNull(12_000) { llegados.receive() } }
+            } else (0 until 4).mapNotNull { i -> if (i > 0) delay(2_500); if (control === c && d.aspecto == a) cuadroActual(i) else null }
             val r = withContext(Dispatchers.IO) { RecorteAutomatico.calcular(fotos.mapNotNull { runCatching { ImageIO.read(it) }.getOrNull() }, ancho, alto) }
             recortando = false
-            if (control !== c || !d.recorteAutomatico) return@launch
+            // se cambió de película o de opción mientras tanto
+            if (control !== c) return@launch
+            if (d.aspecto != a) { if (d.aspecto.buscaFranjas) recortar(); return@launch }
             when {
-                fotos.size < 2 -> avisar("No se pudieron buscar las franjas negras en esta fuente")
-                r == null -> avisar("Este video no tiene franjas negras dibujadas")
-                else -> withContext(mpv) { c?.ponerAio("video-crop", r.mpv) }
+                r != null -> withContext(mpv) { c?.ponerAio("video-crop", r.mpv) }
+                a == AspectoVideo.QuitarFranjas -> avisar(if (fotos.size < 2) "No se pudieron buscar las franjas negras en esta fuente" else "Este video no tiene franjas negras dibujadas")
             }
         }
     }
@@ -624,7 +641,7 @@ internal class MejorasReproductor(
         val familia = com.aio.ui.GlifosBotones.actual
         putJsonObject("glifos") { for (b in listOf("A", "B", "X", "Y", "LB", "RB", "LT", "RT")) put(b, com.aio.ui.GlifosBotones.etiqueta(b, familia)) }
         if (lossless != null && LosslessScaling.compatible) putJsonObject("lossless") { put("activo", lossless.activo); put("abriendo", lossless.abriendo); put("disponible", lossless.disponible.id); iconoLossless?.let { put("icono", it) } }
-        put("aspecto", aspecto(PlayerSettingsRepository.uiState.value.resizeMode, d.recorteAutomatico).indice)
+        put("aspecto", d.aspecto.indice)
         put("retardo", retardo); put("ganancia", d.ganancia); put("suave", d.suave); put("dialogo", d.dialogo)
         putJsonArray("salidas") { salidas.forEach { add(JsonPrimitive(it.second)) } }
         put("salida", salidas.indexOfFirst { it.first == salida })

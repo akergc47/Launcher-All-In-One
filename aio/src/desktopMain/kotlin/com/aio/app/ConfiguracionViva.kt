@@ -287,6 +287,7 @@ internal fun clavesDeCine(): com.aio.cine.ClavesCine {
         mdblist = v(com.aio.configuracion.ServicioClave.MdbList),
         torbox = v(com.aio.configuracion.ServicioClave.TorBox),
         realDebrid = v(com.aio.configuracion.ServicioClave.RealDebrid),
+        trakt = v(com.aio.configuracion.ServicioClave.Trakt),
     )
 }
 

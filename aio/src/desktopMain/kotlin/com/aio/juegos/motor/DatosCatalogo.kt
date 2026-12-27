@@ -360,7 +360,7 @@ internal object FuentesDatos {
 
     fun conEtiqueta(etiqueta: String): Map<String, JuegoEtiqueta> {
         turno("spy")
-        return LecturaCatalogo.conEtiqueta(Http.getJson("https://steamspy.com/api.php?" + Http.query(mapOf("request" to "tag", "tag" to etiqueta))))
+        return LecturaCatalogo.conEtiqueta(JSONObject(Http.getText("https://steamspy.com/api.php?" + Http.query(mapOf("request" to "tag", "tag" to etiqueta)), mapOf("Accept" to "application/json"), timeoutMs = 9_000)))
     }
 
     fun tiendasCheapShark(): Map<String, String> {

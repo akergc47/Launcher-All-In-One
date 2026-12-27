@@ -37,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -89,6 +90,7 @@ import com.aio.ui.degradadoLinealCss
 import com.aio.ui.medida
 import com.aio.ui.rellenar
 import com.aio.ui.sombras
+import com.aio.ui.sombraHorneada
 import com.aio.ui.tapaElRaton
 import com.aio.ui.texto
 import com.aio.ui.titulo
@@ -108,13 +110,13 @@ internal fun Modifier.clicFicha(alTocar: () -> Unit): Modifier {
 }
 
 @Composable
-internal fun PanelesFicha(d: FichaDatos, estado: EstadoFicha, acciones: AccionesFicha, cuadroTrailer: () -> ImageBitmap?, cerrar: () -> Unit) {
+internal fun PanelesFicha(d: FichaDatos, estado: EstadoFicha, acciones: AccionesFicha, trailers: TrailersDeJuegos?, cerrar: () -> Unit) {
     when (estado.panel) {
         PanelFicha.Editar -> PanelLiso("Editar datos", d.nombre, 760.dp, cerrar) { PanelEditar(d, acciones, cerrar) }
         PanelFicha.Partidas -> PanelLiso("Partidas guardadas", d.nombre, 760.dp, cerrar) { PanelPartidas(d) }
         PanelFicha.Similares -> PanelLiso(
             "Juegos similares", listOf("Parecidos a ${d.nombre}", d.temaSimilares).filter { it.isNotBlank() }.joinToString(" · "), 1240.dp, cerrar, llenar = true,
-        ) { PanelSimilares(d, estado, acciones, cuadroTrailer) }
+        ) { PanelSimilares(d, estado, acciones, trailers) }
         PanelFicha.Portadas, PanelFicha.Ninguno -> {}
     }
 }
@@ -392,11 +394,11 @@ private fun PanelPartidas(d: FichaDatos) {
 // ───────────── Similares
 
 /**
- * Los 10 juegos parecidos de Descubrir, en lista: cada fila con su portada, qué tienen en común y sus dos botones (el mini
- * tráiler y abrirlo en Descubrir). A la derecha, el tráiler y los datos de la fila enfocada.
+ * Los 10 juegos parecidos de Descubrir, en lista: cada fila con su portada y qué tienen en común. A la derecha, los datos de la
+ * enfocada y su mini tráiler, que empieza solo. A la abre en Descubrir (con el dedo o el mouse: un toque la enfoca y otro la abre).
  */
 @Composable
-private fun PanelSimilares(d: FichaDatos, estado: EstadoFicha, acciones: AccionesFicha, cuadroTrailer: () -> ImageBitmap?) {
+private fun PanelSimilares(d: FichaDatos, estado: EstadoFicha, acciones: AccionesFicha, trailers: TrailersDeJuegos?) {
     if (d.similares.isEmpty()) {
         MensajePanel(AioIconos.Capas, if (d.sinFuentes) "Todavía no hay juegos en Descubrir" else d.avisoSimilares ?: "Buscando juegos parecidos…", if (d.sinFuentes) d.avisoSimilares.orEmpty() else "") {
             if (d.sinFuentes) BotonPanel("agregarFuentes", "Agregar una fuente", AioIconos.Mas, principal = true) { acciones.alAgregarFuentes() }
@@ -405,16 +407,16 @@ private fun PanelSimilares(d: FichaDatos, estado: EstadoFicha, acciones: Accione
         return
     }
     val mapa = LocalMapaEnfoque.current
-    val enfocadoId = (mapa?.enfocado as? String)?.takeIf { it.startsWith("trailer:") || it.startsWith("descubrir:") }?.substringAfter(':')
+    val enfocadoId = (mapa?.enfocado as? String)?.takeIf { it.startsWith("similar:") }?.removePrefix("similar:")
     SideEffect { if (enfocadoId != null) estado.similarActual = enfocadoId }
     val actual = d.similares.firstOrNull { it.id == (enfocadoId ?: estado.similarActual) } ?: d.similares.first()
-    EnfocarAlAbrir(d.similares.map { it.id }) { it is String && it.startsWith("trailer:") }
+    EnfocarAlAbrir(d.similares.map { it.id }) { it is String && it.startsWith("similar:") }
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(26.dp)) {
         Column(Modifier.weight(1f).fillMaxHeight().verticalConDedo(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            d.similares.forEach { s -> key(s.id) { FilaSimilar(s, s.id == enfocadoId, d.trailer?.takeIf { it.id == s.id }, acciones) } }
+            d.similares.forEach { s -> key(s.id) { FilaSimilar(s, s.id == enfocadoId, acciones) } }
         }
         Column(Modifier.width(400.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            CajaTrailer(d, actual, cuadroTrailer)
+            CajaTrailer(d.trailer?.takeIf { it.id == actual.id }, actual, trailers)
             Texto(actual.nombre, titulo(21.sp), lineas = 2)
             Texto(actual.detalle, texto(14.sp, color = ColoresAjustes.Ayuda), lineas = 2)
             Texto(actual.motivo, texto(14.sp, color = if (actual.parecido) AioColores.Texto else ColoresAjustes.Tenue), lineas = 2)
@@ -426,12 +428,13 @@ private fun PanelSimilares(d: FichaDatos, estado: EstadoFicha, acciones: Accione
 }
 
 @Composable
-private fun FilaSimilar(s: SimilarFicha, si: Boolean, trailer: TrailerFicha?, acciones: AccionesFicha) {
+private fun FilaSimilar(s: SimilarFicha, si: Boolean, acciones: AccionesFicha) {
     val forma = RoundedCornerShape(12.dp)
-    val viendo = trailer?.fase == FaseTrailer.Buscando || trailer?.fase == FaseTrailer.Sonando
+    val clave = "similar:${s.id}"
+    val mapa = LocalMapaEnfoque.current
     Row(
-        Modifier.medida("caja", "similar").fillMaxWidth().height(57.dp).clip(forma).background(if (si) ColoresAjustes.foco else Color.Transparent)
-            .let { if (si) it.border(1.5.dp, ColoresAjustes.acento, forma) else it }.padding(horizontal = 12.dp),
+        Modifier.medida("caja", "similar").fillMaxWidth().height(57.dp).accion(clave, 12.dp, anillo = false) { if (mapa == null || mapa.enfocado == clave) acciones.alAbrirEnDescubrir(s) else mapa.enfocado = clave }
+            .clip(forma).background(if (si) ColoresAjustes.foco else Color.Transparent).let { if (si) it.border(1.5.dp, ColoresAjustes.acento, forma) else it }.padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(33.dp, 48.dp).clip(RoundedCornerShape(6.dp)).background(s.color)) { s.portada?.let { ImagenPortadaEscalada(it, 33.dp, 48.dp, Modifier.fillMaxSize()) } }
@@ -439,37 +442,26 @@ private fun FilaSimilar(s: SimilarFicha, si: Boolean, trailer: TrailerFicha?, ac
             Texto(s.nombre, texto(15.5.sp, FontWeight.SemiBold), lineas = 1)
             Texto(s.motivo, texto(12.sp, color = ColoresAjustes.Detalle), lineas = 1)
         }
-        BotonPanel("trailer:${s.id}", if (viendo) "Detener" else "Mini tráiler", if (viendo) AioIconos.Cerrar else AioIconos.Reproducir, chico = true) { acciones.alTrailer(s) }
-        BotonPanel("descubrir:${s.id}", "Abrir en Descubrir", AioIconos.FlechaDerecha, chico = true) { acciones.alAbrirEnDescubrir(s) }
+        if (si) Texto("Abrir en Descubrir  ›", texto(13.sp, FontWeight.SemiBold, ColoresAjustes.Valor), sinCorte = true)
     }
 }
 
-/** Donde se ve el mini tráiler: el video, su miniatura mientras abre o por qué no se puede. */
+/** Donde se ve el mini tráiler: el video o, mientras tanto (o si no hay), la portada. */
 @Composable
-private fun CajaTrailer(d: FichaDatos, actual: SimilarFicha, cuadro: () -> ImageBitmap?) {
-    val t = d.trailer
+private fun CajaTrailer(t: TrailerFicha?, actual: SimilarFicha, trailers: TrailersDeJuegos?) {
     Box(Modifier.medida("caja", "trailer").size(400.dp, 225.dp).clip(RoundedCornerShape(14.dp)).background(Color.Black), contentAlignment = Alignment.Center) {
+        actual.portada?.let { ImagenPortadaEscalada(it, 400.dp, 225.dp, Modifier.fillMaxSize().graphicsLayer { alpha = 0.3f }) }
         when (t?.fase) {
-            FaseTrailer.Sonando -> CuadroTrailer(cuadro)
-            FaseTrailer.Buscando -> {
-                t.miniatura?.let { ImagenPortada(it, Modifier.fillMaxSize().graphicsLayer { alpha = 0.45f }) }
-                Texto("Abriendo el tráiler…", texto(14.sp, FontWeight.SemiBold), sinCorte = true)
+            FaseTrailer.Sonando -> {
+                CuadroTrailerJuego(trailers, actual.id)
+                if (trailers?.clave == actual.id) { EtiquetaSonido(trailers, Modifier.align(Alignment.TopStart).padding(9.dp)); BarraTrailer(trailers, Modifier.align(Alignment.BottomStart)) }
             }
+            FaseTrailer.Buscando -> Texto("Abriendo el tráiler…", texto(14.sp, FontWeight.SemiBold), sinCorte = true)
             FaseTrailer.NoHay, FaseTrailer.Fallo -> Texto(t.mensaje, texto(14.sp, color = ColoresAjustes.Ayuda).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center), Modifier.padding(24.dp))
-            null -> {
-                actual.portada?.let { ImagenPortada(it, Modifier.fillMaxSize().graphicsLayer { alpha = 0.3f }) }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AioIcono(rellenar(AioIconos.Jugar), Color.White, 20.dp)
-                    Texto("Mini tráiler de 30 s", texto(14.sp, FontWeight.SemiBold), sinCorte = true)
-                }
-            }
+            null -> {}
         }
     }
 }
-
-/** El video aparte: solo esto se dibuja otra vez con cada cuadro. */
-@Composable
-private fun CuadroTrailer(cuadro: () -> ImageBitmap?) { cuadro()?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } }
 
 // ───────────── Banda sonora
 
@@ -481,17 +473,22 @@ private fun CuadroTrailer(cuadro: () -> ImageBitmap?) { cuadro()?.let { Image(it
 @Composable
 internal fun BandaSonoraFicha(d: FichaDatos, estado: EstadoFicha, acciones: AccionesFicha) {
     val t = remember { Animatable(0f) }
+    // mientras baja no cambia lo de adentro: componer todas las canciones a media animación la hacía brincar
+    var quieta by remember { mutableStateOf(false) }
     LaunchedEffect(estado.musicaSaliendo) {
         // Completas (con rebote), Sencillas (sin rebote y más rápidas) o Ninguna
         if (!estado.musicaSaliendo) {
+            // el panel se arma antes de moverse: si no, el tiempo que tarda en armarse se lo come la animación
+            if (t.value == 0f) repeat(2) { withFrameNanos { } }
             // desde donde esté: abrirla otra vez mientras sube la regresa sin saltos
-            when (estado.transiciones) {
+            when (estado.transicionesBanda) {
                 Transiciones.Completas -> t.animateTo(1f, tween(600, easing = CubicBezierEasing(0.2f, 1.02f, 0.3f, 1f)))
                 Transiciones.Sencillas -> t.animateTo(1f, tween(300, easing = LinearOutSlowInEasing))
                 Transiciones.Ninguna -> t.snapTo(1f)
             }
+            quieta = true
         } else {
-            when (estado.transiciones) {
+            when (estado.transicionesBanda) {
                 Transiciones.Completas -> t.animateTo(0f, tween(480, easing = CubicBezierEasing(0.5f, 0f, 0.75f, 0f)))
                 Transiciones.Sencillas -> t.animateTo(0f, tween(220, easing = FastOutLinearInEasing))
                 Transiciones.Ninguna -> t.snapTo(0f)
@@ -500,14 +497,16 @@ internal fun BandaSonoraFicha(d: FichaDatos, estado: EstadoFicha, acciones: Acci
             estado.musicaSaliendo = false
         }
     }
-    val b = d.bandaSonora ?: BandaSonora(EstadoBanda.Buscando)
+    val viva = d.bandaSonora ?: BandaSonora(EstadoBanda.Buscando)
+    val alAbrir = remember { viva }
+    val b = if (quieta) viva else alAbrir
     val cerrar = { estado.musicaSaliendo = true }
     Box(Modifier.fillMaxSize().tapaElRaton()) {
         // la página se oscurece mientras baja; un clic en lo que queda a la vista lo cierra
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = t.value.coerceIn(0f, 1f) }.background(Color(0xFF08090E).copy(alpha = 0.8f)).clicFicha(cerrar))
         Box(
             Modifier.fillMaxWidth().height(880.tv).graphicsLayer { translationY = -(1f - t.value) * (size.height + 70.tv.toPx()) }
-                .sombras(27f, Sombra(Color.Black.copy(alpha = 0.7f), y = 22.5f, desenfoque = 52.5f))
+                .sombraHorneada(27f, 80f, Sombra(Color.Black.copy(alpha = 0.7f), y = 22.5f, desenfoque = 52.5f))
                 // la curva de la entrada pasa un poco de largo: el fondo sigue hacia arriba para que no se vea un hueco
                 .drawBehind { drawRect(PanelBanda, Offset(0f, -40.tv.toPx()), Size(size.width, 80.tv.toPx())) }
                 .clip(RoundedCornerShape(bottomStart = 36.tv, bottomEnd = 36.tv)).background(PanelBanda).clicFicha {},
@@ -531,7 +530,7 @@ internal fun BandaSonoraFicha(d: FichaDatos, estado: EstadoFicha, acciones: Acci
                         EstadoBanda.SinRed -> MensajeBanda("No se pudo buscar", "No hubo respuesta de YouTube Music. Revisa tu internet y busca otra vez.", acciones.alBuscarBanda)
                         EstadoBanda.SinMusica -> MensajeBanda("Música no está disponible", "La banda sonora se toca con la sección Música, y esta compilación no la trae.")
                         EstadoBanda.Lista -> Column(Modifier.fillMaxWidth().weight(1f).padding(bottom = 60.tv).verticalConDedo(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.tv)) {
-                            b.pistas.forEachIndexed { i, p -> FilaPista(i, p, b.suena == i, b.sonando) { acciones.alReproducirPista(i) } }
+                            b.pistas.forEachIndexed { i, p -> FilaPista(i, p, b.suena == i, b.sonando, { estado.opcionesPista = i }) { acciones.alReproducirPista(i) } }
                         }
                     }
                 }
@@ -562,14 +561,64 @@ private fun MensajeBanda(nombre: String, detalle: String, buscar: (() -> Unit)? 
 }
 
 @Composable
-private fun FilaPista(i: Int, p: PistaBanda, puesta: Boolean, sonando: Boolean, alElegir: () -> Unit) {
+private fun FilaPista(i: Int, p: PistaBanda, puesta: Boolean, sonando: Boolean, alOpciones: () -> Unit, alElegir: () -> Unit) {
+    val mapa = LocalMapaEnfoque.current
     val clave = "pista:$i"
     val si = enfocada(clave)
     Row(Modifier.medida("caja", "pista").filaLila(clave, 64, alElegir).padding(horizontal = 20.tv), horizontalArrangement = Arrangement.spacedBy(18.tv), verticalAlignment = Alignment.CenterVertically) {
         Texto("${i + 1}", texto(18.tvsp, color = TextoTenue), Modifier.width(28.tv), sinCorte = true)
         Texto(p.titulo, texto(21.tvsp, if (si || puesta) FontWeight.SemiBold else FontWeight.Medium), Modifier.weight(1f), lineas = 1)
         Texto((if (puesta) (if (sonando) "Reproduciendo · " else "En pausa · ") else "") + p.duracion, texto(18.tvsp, color = TextoTenue), sinCorte = true)
+        // «Opciones»: con X en la enfocada; con el dedo o el mouse, en cualquiera
+        Row(
+            Modifier.medida("caja", "opcionesPista").height(40.tv).clip(RoundedCornerShape(20.tv)).background(Color.White.copy(alpha = if (si) 0.16f else 0.06f)).clicFicha { mapa?.enfocado = clave; alOpciones() }.padding(horizontal = 16.tv),
+            horizontalArrangement = Arrangement.spacedBy(8.tv), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (si) { com.aio.shell.GlifoBoton("X"); Texto("Opciones", texto(17.tvsp, FontWeight.SemiBold), sinCorte = true) } else Texto("···", texto(17.tvsp, FontWeight.Bold, TextoTenue), sinCorte = true)
+        }
     }
+}
+
+/** Las opciones de una canción de la banda sonora: a la derecha, encima del panel. */
+@Composable
+internal fun OpcionesDePista(d: FichaDatos, estado: EstadoFicha, acciones: AccionesFicha) {
+    // al cerrarse se queda la última mientras se desvanece
+    var i by remember { mutableIntStateOf(estado.opcionesPista) }
+    if (estado.opcionesPista >= 0) i = estado.opcionesPista
+    val p = d.bandaSonora?.pistas?.getOrNull(i) ?: return
+    val opciones = acciones.opcionesDePista(i)
+    Box(Modifier.fillMaxSize().background(Color(0xFF08090E).copy(alpha = 0.6f)).clicFicha { estado.opcionesPista = -1 }) {
+        Column(
+            Modifier.medida("caja", "menuPista").align(Alignment.TopEnd).padding(top = 80.tv, end = 84.tv).width(560.tv).clip(RoundedCornerShape(24.tv)).background(Color(0xFF131723))
+                .border(1.dp, Color(0xFF2E3650), RoundedCornerShape(24.tv)).clicFicha {}.padding(26.tv),
+            verticalArrangement = Arrangement.spacedBy(8.tv),
+        ) {
+            Texto(p.titulo, titulo(26.tvsp), lineas = 2)
+            Texto(listOf(d.nombre, p.duracion).filter { it.isNotBlank() }.joinToString(" · "), texto(17.tvsp, color = TextoTenue), Modifier.padding(bottom = 8.tv), lineas = 1)
+            opciones.forEach { o ->
+                val clave = "opcionPista:${o.clave}"
+                Row(
+                    Modifier.filaLila(clave, 58) { estado.opcionesPista = -1; acciones.alOpcionPista(i, o) }.padding(horizontal = 18.tv),
+                    horizontalArrangement = Arrangement.spacedBy(16.tv), verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AioIcono(
+                        when (o) {
+                            OpcionPista.Siguiente -> AioIconos.Reproducir; OpcionPista.Cola -> AioIconos.Lista
+                            OpcionPista.Biblioteca, OpcionPista.QuitarBiblioteca -> AioIconos.Corazon
+                            OpcionPista.Descargar, OpcionPista.QuitarDescarga -> AioIconos.Descargar
+                            OpcionPista.VerEnMusica -> AioIconos.Musica; OpcionPista.Artista -> AioIconos.Usuario; OpcionPista.Album -> AioIconos.Capas; OpcionPista.Enlace -> AioIconos.Enlace
+                        },
+                        if (enfocada(clave)) Color.White else TextoTenue, 22.tv,
+                    )
+                    Texto(o.titulo, texto(19.tvsp, FontWeight.Medium), Modifier.weight(1f), lineas = 1)
+                }
+            }
+        }
+    }
+    // cada vez que se abre, en la primera
+    val mapa = LocalMapaEnfoque.current
+    LaunchedEffect(i) { mapa?.enfocado = null }
+    EnfocarAlAbrir(i) { it == "opcionPista:${opciones.firstOrNull()?.clave}" }
 }
 
 // ───────────── El aviso y la animación de inicio

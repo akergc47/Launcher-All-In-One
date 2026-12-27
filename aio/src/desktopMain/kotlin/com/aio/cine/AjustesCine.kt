@@ -227,4 +227,4 @@ data class FilaMando(
 data class GrupoCineAjustes(val titulo: String, val filas: List<FilaCineAjuste>, val nota: String? = null)
 
 /** Las claves de Configuración › Cuentas que Cine usa (vacío: no hay). */
-data class ClavesCine(val tmdb: String = "", val mdblist: String = "", val torbox: String = "", val realDebrid: String = "")
+data class ClavesCine(val tmdb: String = "", val mdblist: String = "", val torbox: String = "", val realDebrid: String = "", /** «Client ID:Client Secret» de tu app de Trakt. */ val trakt: String = "")

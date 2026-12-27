@@ -22,14 +22,15 @@ enum class BotonReproductor(val id: String, val nombre: String) {
     companion object { fun de(id: String): BotonReproductor? = entries.firstOrNull { it.id == id } }
 }
 
-/** Cómo llena la pantalla el video. [indice]: con el que se lo dice la página del reproductor. */
-enum class AspectoVideo(val id: String) {
-    Ajustar("ajustar"), RecorteAutomatico("auto"), Recortar("recortar"), ZoomLigero("zoom"), Estirar("estirar"),
+/** Dónde va la película pequeña (imagen en imagen). */
+enum class LugarImagenEnImagen(val id: String, val nombre: String) {
+    Automatico("auto", "Automático"), Dentro("dentro", "Dentro de AIO"), Ventana("ventana", "Ventana aparte"),
     ;
 
-    val indice: Int get() = ordinal
+    /** ¿Va dentro de AIO? En automático, solo en el modo Xbox de Windows. */
+    fun dentro(modoXbox: () -> Boolean): Boolean = when (this) { Dentro -> true; Ventana -> false; Automatico -> modoXbox() }
 
-    companion object { fun de(i: Int): AspectoVideo = entries.getOrElse(i) { Ajustar } }
+    companion object { fun de(id: String?): LugarImagenEnImagen = entries.firstOrNull { it.id == id } ?: Automatico }
 }
 
 /** Dónde se lee el subtítulo secundario. */
@@ -93,7 +94,9 @@ data class DatosReproductor(
     val igualarFrecuencia: Boolean = false,
     val botones: List<BotonReproductor> = BotonReproductor.entries,
     val botonesOcultos: Set<BotonReproductor> = emptySet(),
-    val recorteAutomatico: Boolean = false,
+    /** Cómo llena el video la pantalla (se recuerda de una película a otra). */
+    val aspecto: AspectoVideo = AspectoVideo.Automatica,
+    val lugarPip: LugarImagenEnImagen = LugarImagenEnImagen.Automatico,
     val retardoAudio: Int = 0,
     val recordarAudio: Boolean = false,
     val porDispositivo: Boolean = false,
@@ -219,7 +222,7 @@ class PreferenciasReproductor(private val archivo: File? = null) {
             .put("segmentos", d.segmentosEnBarra).put("datosEncima", d.datosEncima).put("mantenerAcelera", d.mantenerAcelera)
             .put("gestosMouse", d.gestosMouse).put("igualarFrecuencia", d.igualarFrecuencia)
             .put("botones", JSONArray(d.botones.map { it.id })).put("ocultos", JSONArray(d.botonesOcultos.map { it.id }))
-            .put("recorteAutomatico", d.recorteAutomatico).put("retardoAudio", d.retardoAudio).put("recordarAudio", d.recordarAudio)
+            .put("aspecto", d.aspecto.id).put("lugarPip", d.lugarPip.id).put("retardoAudio", d.retardoAudio).put("recordarAudio", d.recordarAudio)
             .put("porDispositivo", d.porDispositivo).put("retardos", JSONObject(d.retardos)).put("ganancia", d.ganancia)
             .put("calidades", JSONArray(d.calidades.map { it.id })).put("alDia", d.alDia).put("idiomas", JSONArray(d.idiomas)).put("todosLosIdiomas", d.todosLosIdiomas)
             .put("idiomaSubtitulos", d.idiomaSubtitulos ?: JSONObject.NULL)
@@ -259,7 +262,9 @@ class PreferenciasReproductor(private val archivo: File? = null) {
                 // los que falten (una versión nueva trae uno más) van al final
                 botones = botones + BotonReproductor.entries.filter { it !in botones },
                 botonesOcultos = textos("ocultos")?.mapNotNull(BotonReproductor::de)?.toSet().orEmpty(),
-                recorteAutomatico = j.optBoolean("recorteAutomatico", b.recorteAutomatico),
+                // antes el recorte automático se guardaba aparte
+                aspecto = AspectoVideo.de(j.optString("aspecto")) ?: if (j.optBoolean("recorteAutomatico", false)) AspectoVideo.QuitarFranjas else b.aspecto,
+                lugarPip = LugarImagenEnImagen.de(j.optString("lugarPip")),
                 retardoAudio = j.optInt("retardoAudio", 0).coerceIn(-DatosReproductor.RetardoMaximo, DatosReproductor.RetardoMaximo),
                 recordarAudio = j.optBoolean("recordarAudio", b.recordarAudio), porDispositivo = j.optBoolean("porDispositivo", b.porDispositivo),
                 retardos = j.optJSONObject("retardos")?.let { r -> r.keys().asSequence().associateWith { r.optInt(it, 0) } }.orEmpty(),

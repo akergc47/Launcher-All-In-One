@@ -2,6 +2,7 @@
  * El reproductor de Cine. Las medidas son los puntos de la app de Apple TV (pantalla de 1920 × 1080): 1rem = 10 puntos, y
  * todo crece o se achica con la ventana (16:9, 16:10 o la que sea) sin deformarse.
  */
+@font-face { font-family: "Space Grotesk"; src: url("letras/SpaceGrotesk-Bold.ttf"); font-weight: 700; font-display: block; }
 @font-face { font-family: "Inter AIO"; src: url("letras/Inter-Regular.ttf"); font-weight: 400; font-display: block; }
 @font-face { font-family: "Inter AIO"; src: url("letras/Inter-Medium.ttf"); font-weight: 500; font-display: block; }
 @font-face { font-family: "Inter AIO"; src: url("letras/Inter-SemiBold.ttf"); font-weight: 600; font-display: block; }
@@ -88,8 +89,9 @@ h1, h2, h3, p, em, i, b, u, strong, small { margin: 0; font-style: normal; font-
 .botones { display: flex; gap: 1.8rem; }
 .botones button { position: relative; width: 7rem; height: 7rem; border-radius: 50%; display: grid; place-items: center; font-size: 3rem; color: #fff; background: rgba(120, 120, 130, .42); box-shadow: inset 0 0 0 .1rem rgba(255, 255, 255, .2), inset 0 .14rem .1rem -.05rem rgba(255, 255, 255, .42), 0 .2rem 1rem rgba(0, 0, 0, .14); transition: transform .14s ease-out, background .1s ease-out, color .1s ease-out; }
 .botones button.activo:not(.foco) { background: rgba(48, 209, 88, .78); } .botones button.activo::after { content: ""; position: absolute; right: .5rem; top: .5rem; width: 1.3rem; height: 1.3rem; border-radius: 50%; background: #30D158; box-shadow: 0 0 0 .25rem rgba(0, 0, 0, .45); }
-.botones button.no-disponible:not(.foco) { opacity: .45; } .botones button.abriendo .ic { animation: latir .7s ease-in-out infinite alternate; } @keyframes latir { from { opacity: 1; } to { opacity: .25; } }
+.botones button.no-disponible:not(.foco) { opacity: .45; } .botones button.abriendo :is(.ic, .ls) { animation: latir .7s ease-in-out infinite alternate; } @keyframes latir { from { opacity: 1; } to { opacity: .25; } }
 .botones button.abierto { background: rgba(255, 255, 255, .5); }
+.botones .ls { width: 4.6rem; height: 4.6rem; display: block; } .botones .prendido .ls { filter: drop-shadow(0 0 .7rem rgba(63, 207, 142, .7)); }
 .botones button.foco { background: #fff; color: #000; transform: scale(1.1); box-shadow: 0 1rem 2.4rem rgba(0, 0, 0, .28); }
 
 .barra { position: relative; cursor: pointer; touch-action: none; }
@@ -224,6 +226,8 @@ h1, h2, h3, p, em, i, b, u, strong, small { margin: 0; font-style: normal; font-
 
 /* ───── Lo que flota: aviso, volumen, datos, círculo ───── */
 .aviso { top: 4.8rem; left: 50%; max-width: 110rem; box-sizing: border-box; padding: 1.3rem 2.8rem; border-radius: 99rem; font-size: 2.2rem; font-weight: 600; text-align: center; background: rgba(66, 66, 72, .82); box-shadow: inset 0 0 0 .1rem rgba(255, 255, 255, .2), 0 .8rem 3rem rgba(0, 0, 0, .28); opacity: 0; transform: translate(-50%, -1.6rem); transition: opacity .25s, transform .4s var(--resorte-controles); pointer-events: none; } .aviso.visible { opacity: 1; transform: translate(-50%, 0); }
+/* con los ajustes abiertos, debajo de sus pestañas */
+.en-ajustes .aviso { top: 15rem; }
 .volumen { right: 6rem; top: 3.7rem; display: flex; align-items: center; gap: 1.2rem; width: 26rem; box-sizing: border-box; padding: .9rem 1.6rem; border-radius: 99rem; background: rgba(66, 66, 72, .82); box-shadow: inset 0 0 0 .1rem rgba(255, 255, 255, .2), 0 .8rem 3rem rgba(0, 0, 0, .28); opacity: 0; transform: translateY(-1.2rem); transition: opacity .22s, transform .4s var(--resorte-controles); pointer-events: none; font-size: 2rem; z-index: 5; } .volumen.visible { opacity: 1; transform: none; } .con-volumen .hora { opacity: 0; } .volumen .riel { flex: 1; position: relative; height: .6rem; border-radius: 1rem; background: rgba(255, 255, 255, .24); overflow: hidden; } .volumen .riel i, .volumen .riel b { position: absolute; left: 0; top: 0; bottom: 0; background: #fff; border-radius: inherit; transition: width .1s; } .volumen .riel b { background: #FF9F0A; } .volumen .n { min-width: 3.4rem; text-align: right; font-size: 1.7rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .datos { left: 6rem; top: 12rem; width: 46rem; box-sizing: border-box; padding: 1.8rem 2.2rem; border-radius: 2rem; background: rgba(0, 0, 0, .62); display: none; font-size: 1.5rem; } .datos.visible:not(:empty) { display: block; } .datos h2 { font-size: 1.5rem; font-weight: 800; letter-spacing: .06em; margin: .8rem 0 .4rem; } .datos h2:first-child { margin-top: 0; } .datos p { display: flex; justify-content: space-between; gap: 1rem; line-height: 1.45; } .datos span { opacity: .66; } .datos b { font-weight: 600; text-align: right; }
 .en-ajustes .datos, .con-inferior .datos { display: none; }

@@ -29,6 +29,11 @@ import com.aio.juegos.motor.SourceFetcher
 import com.aio.juegos.motor.SourceIndex
 import com.aio.juegos.motor.SourceTrust
 import com.aio.juegos.motor.tiendas.SteamLibrary
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.async
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -156,7 +161,7 @@ internal class MotorDescubrir(
         private set
     /** Datos de Steam por clave de juego. */
     var datos by mutableStateOf<Map<String, InfoSteam>>(emptyMap())
-        private set
+        internal set
     /** Precios de otras tiendas por app de Steam. */
     var precios by mutableStateOf<Map<String, PreciosJuego>>(emptyMap())
         private set
@@ -437,38 +442,103 @@ internal class MotorDescubrir(
     /** Los juegos de cada etiqueta ya pedida: clave del catálogo → su app de Steam y lo que se sabe. */
     private val porEtiqueta = java.util.concurrent.ConcurrentHashMap<String, Map<String, Pair<String, JuegoEtiqueta>>>()
 
+    /** Las bases ya completas (de la página de un juego que se abrió hace poco): al volver al panel salen al momento. */
+    private val basesHechas = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, BaseSimilares>>()
+
+    private fun archivoEtiqueta(e: String): Path = carpetas.manifests.resolve("etiquetas").resolve(e.lowercase().replace(Regex("[^a-z0-9]+"), "-").take(60) + "-" + Integer.toHexString(e.hashCode()) + ".json")
+
+    private fun porClave(l: Map<String, JuegoEtiqueta>) = l.entries.associate { (app, j) -> NombresCatalogo.clave(j.nombre) to (app to j) }
+
+    /** Los juegos de la etiqueta [e] guardados en el disco, y si ya hay que pedirlos otra vez (cambian poco: 14 días). */
+    private fun etiquetaGuardada(e: String): Pair<Map<String, Pair<String, JuegoEtiqueta>>, Boolean>? = runCatching {
+        val o = JSONObject(Files.readString(archivoEtiqueta(e)))
+        val l = o.getJSONObject("juegos").let { x -> x.keySet().associateWith { k -> x.getJSONArray(k).let { JuegoEtiqueta(it.getString(0), it.optInt(1)) } } }
+        porClave(l).takeIf { it.isNotEmpty() }?.let { it to (System.currentTimeMillis() - o.getLong("ms") > 14 * 86_400_000L) }
+    }.getOrNull()
+
+    private fun guardarEtiqueta(e: String, l: Map<String, JuegoEtiqueta>) {
+        runCatching {
+            val f = archivoEtiqueta(e)
+            Files.createDirectories(f.parent)
+            val x = JSONObject(); l.forEach { (app, j) -> x.put(app, org.json.JSONArray(listOf(j.nombre, j.positivas))) }
+            val temp = f.resolveSibling(f.fileName.toString() + ".tmp")
+            Files.writeString(temp, JSONObject().put("ms", System.currentTimeMillis()).put("juegos", x).toString())
+            Files.move(temp, f, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        }
+    }
+
     /**
      * Lo que hace falta para hallar parecidos a [nombre] en el catálogo: sus propios datos de Steam (de lo guardado o
-     * pedidos ahora) y qué juegos comparten sus etiquetas más propias. Bloquea: en IO. [enLinea] false: solo lo guardado.
+     * pedidos ahora) y qué juegos comparten sus etiquetas más propias. Cada parte se avisa con [alAvanzar] en cuanto llega, así
+     * la lista sale enseguida y va mejorando; las etiquetas se piden a la vez (cada servicio con su ritmo) y quedan guardadas en
+     * el disco. En IO. [enLinea] false: solo lo guardado.
      */
-    suspend fun parecidosA(nombre: String, appId: String?, enLinea: Boolean = true): BaseSimilares {
+    suspend fun parecidosA(nombre: String, appId: String?, enLinea: Boolean = true, alAvanzar: suspend (BaseSimilares) -> Unit = {}): BaseSimilares {
         val clave = NombresCatalogo.clave(nombre)
+        basesHechas[clave]?.takeIf { System.currentTimeMillis() - it.first < 6 * 3_600_000L }?.let { return it.second }
         var info = datos[clave]?.takeIf { !it.sinSteam && it.completo }
             ?: datos.values.firstOrNull { appId != null && it.appId == appId && it.completo && !it.sinSteam }
-        if (!enLinea) return BaseSimilares(info)
-        var sinRed = false
-        fun <T> intentar(bloque: () -> T?): T? = try { bloque() } catch (e: java.io.IOException) { sinRed = true; null } catch (e: Exception) { null }
-        if (info == null) {
+        val sinRed = java.util.concurrent.atomic.AtomicBoolean(false)
+        fun <T> intentar(bloque: () -> T?): T? = try { bloque() } catch (e: java.io.IOException) { sinRed.set(true); null } catch (e: Exception) { null }
+        val comunes = HashMap<String, CoincidenciaEtiquetas>()
+        val raras = HashSet<String>()
+        val yaSumadas = HashSet<String>()
+        // lo que se tenga de sus etiquetas, siempre en el orden del juego: el resultado no depende de cuál contestó primero
+        fun sumar(e: String, l: Map<String, Pair<String, JuegoEtiqueta>>) {
+            if (!yaSumadas.add(e)) return
+            if (l.size < 100) raras += e
+            for ((k, x) in l) comunes[k] = comunes[k]?.let { it.copy(etiquetas = it.etiquetas + e, positivas = maxOf(it.positivas, x.second.positivas)) } ?: CoincidenciaEtiquetas(x.first, setOf(e), x.second.positivas)
+        }
+        fun base() = BaseSimilares(info, HashMap(comunes), sinRed.get(), HashSet(raras))
+        // sin esperar a nadie: por saga y géneros (y por las etiquetas ya conocidas)
+        if (info == null || !enLinea) alAvanzar(base())
+        if (info == null && enLinea) {
             val app = appId?.takeIf { it.isNotBlank() } ?: intentar { proveedor.buscar(nombre)?.id }
-            val d = app?.let { a -> intentar { proveedor.detalles(a) } }
-            if (d != null) {
-                val (etiquetas, pos, neg) = intentar { proveedor.etiquetas(d.appId) } ?: Triple(emptyList(), null, null)
-                val nueva = d.copy(etiquetas = etiquetas, positivas = pos, negativas = neg, completo = true)
-                info = nueva
-                if (etiquetas.isNotEmpty()) withContext(Dispatchers.Main) { datos = datos + (clave to nueva) }
+            if (app != null) coroutineScope {
+                // la ficha y las etiquetas son de dos servicios: a la vez
+                val ficha = async(Dispatchers.IO) { intentar { proveedor.detalles(app) } }
+                val spy = async(Dispatchers.IO) { intentar { proveedor.etiquetas(app) } }
+                ficha.await()?.let { d ->
+                    val (etiquetas, pos, neg) = spy.await() ?: Triple(emptyList(), null, null)
+                    val nueva = d.copy(etiquetas = etiquetas, positivas = pos, negativas = neg, completo = true)
+                    info = nueva
+                    if (etiquetas.isNotEmpty()) withContext(Dispatchers.Main) { datos = datos + (clave to nueva) }
+                }
             }
         }
         val propias = Similares.propias(info?.etiquetas.orEmpty())
-        val comunes = HashMap<String, CoincidenciaEtiquetas>()
-        val raras = HashSet<String>()
+        val faltan = ArrayList<String>()
         for (e in propias) {
-            val juegosDeEtiqueta = porEtiqueta[e] ?: intentar { proveedor.conEtiqueta(e) }
-                ?.entries?.associate { (app, j) -> NombresCatalogo.clave(j.nombre) to (app to j) }?.also { if (it.isNotEmpty()) porEtiqueta[e] = it } ?: continue
-            if (juegosDeEtiqueta.size < 100) raras += e
-            for ((k, x) in juegosDeEtiqueta) comunes[k] = comunes[k]?.let { it.copy(etiquetas = it.etiquetas + e) } ?: CoincidenciaEtiquetas(x.first, setOf(e), x.second.positivas)
+            val memoria = porEtiqueta[e]
+            if (memoria != null) { sumar(e, memoria); continue }
+            val (l, vieja) = etiquetaGuardada(e) ?: run { faltan += e; null to false }
+            if (l == null) continue
+            sumar(e, l)
+            // vieja sirve para mostrar ya; se renueva para la próxima
+            if (vieja && enLinea) alcance.launch { runCatching { proveedor.conEtiqueta(e) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { n -> guardarEtiqueta(e, n); porEtiqueta[e] = porClave(n) } } else porEtiqueta[e] = l
         }
-        return BaseSimilares(info, comunes, sinRed, raras)
+        if (enLinea && faltan.isNotEmpty()) {
+            alAvanzar(base())
+            val candadoSuma = kotlinx.coroutines.sync.Mutex()
+            coroutineScope {
+                faltan.map { e ->
+                    async(Dispatchers.IO) {
+                        val l = intentar { proveedor.conEtiqueta(e) }?.takeIf { it.isNotEmpty() } ?: return@async
+                        guardarEtiqueta(e, l)
+                        val m = porClave(l)
+                        porEtiqueta[e] = m
+                        val ahora = candadoSuma.withLock { sumar(e, m); base() }
+                        alAvanzar(ahora)
+                    }
+                }.awaitAll()
+            }
+        }
+        return base().also { if (enLinea && !it.sinRed && it.info != null) basesHechas[clave] = System.currentTimeMillis() to it }
     }
+
+    /** [parecidosA] por partes: cada vez que se sabe algo más, y al final completo. */
+    fun parecidosPorPartes(nombre: String, appId: String?, enLinea: Boolean = true): kotlinx.coroutines.flow.Flow<BaseSimilares> =
+        channelFlow { send(parecidosA(nombre, appId, enLinea) { send(it) }) }.flowOn(Dispatchers.IO)
 
     /** El tráiler de un juego del catálogo (null: no tiene o no está en Steam). Bloquea: en IO; sin red, lanza IOException. */
     fun trailer(clave: String, appId: String? = null): TrailerJuego? {

@@ -13,7 +13,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ImageBitmap
 import com.aio.configuracion.AlmacenClaves
 import com.aio.configuracion.PaginaAjustes
 import com.aio.configuracion.ServicioClave
@@ -33,6 +32,7 @@ import com.aio.juegos.EstadoJuegos
 import com.aio.juegos.FaseTrailer
 import com.aio.juegos.FichaJuego
 import com.aio.juegos.NombresCatalogo
+import com.aio.juegos.OpcionPista
 import com.aio.juegos.OrigenFicha
 import com.aio.juegos.PanelFicha
 import com.aio.juegos.PestanaJuegos
@@ -53,10 +53,9 @@ import com.aio.musica.MotorMusica
 import com.aio.musica.TipoColeccion
 import com.aio.shell.Seccion
 import com.aio.ui.SonidosNavegacion
-import com.aio.video.EstadoVideo
-import com.aio.video.VideoMpv
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -66,7 +65,7 @@ import kotlinx.coroutines.withContext
  * del lado hacia donde se va, y el enfoque se queda en el mismo botón.
  */
 @Composable
-internal fun PantallaFicha(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuegos, g: Game, musica: MotorMusica?, rutaLibmpv: () -> String?) {
+internal fun PantallaFicha(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuegos, g: Game, musica: MotorMusica?, estadoMusica: com.aio.musica.EstadoMusica? = null) {
     val motor = m.biblioteca
     val p = m.preferencias
     val mapaPagina = remember { MapaEnfoque() }
@@ -98,6 +97,7 @@ internal fun PantallaFicha(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuego
                 animarEntrada = p.transiciones != Transiciones.Ninguna && !reducir
                 chispas = p.transiciones == Transiciones.Completas && !reducir
                 portadaAnimada = p.portadasAnimadas && !reducir
+                transicionesBanda = p.transiciones
                 transiciones = if (reducir) Transiciones.Ninguna else p.transiciones
             }
         }
@@ -122,9 +122,8 @@ internal fun PantallaFicha(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuego
             fichaDe(g, md.fichas[md.claveMia(g.title, appSteam)], busqueda, m.logros[g.id], motor.amigos.enPortada(g).map { it.nombre }, regresaA)
         }
         val similares = rememberSimilares(m, g, ficha)
-        val trailer = rememberTrailer(m, musica, rutaLibmpv)
-        // cerrar el panel (o lo que lo tape) detiene el tráiler
-        LaunchedEffect(ficha.panel) { if (ficha.panel != PanelFicha.Similares) trailer.detener() }
+        val trailer = rememberTrailerSimilar(m, ficha, similares.lista, alFrente = !app.menuPrincipal && app.encima == Encima.Nada)
+        val trailersJuegos = LocalTrailersJuegos.current
         val banda = rememberBanda(m, g, ficha, musica)
         val alcance = rememberCoroutineScope()
         val arte = remember(g.id) {
@@ -139,7 +138,7 @@ internal fun PantallaFicha(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuego
         LaunchedEffect(ficha.panel, ficha.tipoArte) { if (ficha.panel == PanelFicha.Portadas) arte.abrir(ficha.tipoArte) }
         val datos = base.copy(
             similares = similares.lista, avisoSimilares = similares.aviso, sinFuentes = similares.sinFuentes, temaSimilares = similares.tema,
-            trailer = trailer.ficha, bandaSonora = banda.vista, arte = TipoImagen.entries.associateWith { arte.vista(it) },
+            trailer = trailer, bandaSonora = banda.vista, arte = TipoImagen.entries.associateWith { arte.vista(it) },
         )
         FichaJuego(
             datos, ficha, Modifier.fillMaxSize(),
@@ -152,12 +151,22 @@ internal fun PantallaFicha(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuego
                 alGuardarDatos = { motor.editar(g.id, it) },
                 alAnterior = if (anterior != null) ({ pasarA(anterior, -1) }) else null,
                 alSiguiente = if (siguiente != null) ({ pasarA(siguiente, 1) }) else null,
-                alTrailer = { s -> trailer.alternar(s) },
-                alDetenerTrailer = { trailer.detener() },
+                alSonidoTrailer = { trailersJuegos?.let { it.silenciado = !it.silenciado } },
                 alAbrirEnDescubrir = { s -> abrirEnDescubrir(app, estado, s, similares.lista) },
                 alAgregarFuentes = { app.abrirConfiguracion(PaginaAjustes.Fuentes) },
                 alReproducirPista = { i -> banda.tocar(i) },
                 alBuscarBanda = { banda.buscarOtraVez() },
+                opcionesDePista = { i -> opcionesDePista(m.bandas[g.id], i, musica) },
+                alOpcionPista = { i, o ->
+                    val b = m.bandas[g.id]
+                    if (b != null && musica != null && estadoMusica != null) hacerConPista(o, b, i, musica, estadoMusica, aviso = { estado.aviso = it }) {
+                        // se va a Música: la página se cierra (lo que suena sigue)
+                        ficha.musica = false
+                        estado.ficha = null
+                        app.encima = Encima.Nada
+                        app.seccion = Seccion.Musica
+                    }
+                },
                 alOtrasImagenes = { t -> arte.otras(t) },
                 alElegirImagen = { t, id -> arte.elegir(t, id) },
                 alBuscarImagen = { t, texto -> arte.buscar(texto, t) },
@@ -171,7 +180,7 @@ internal fun PantallaFicha(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuego
             ),
             mapaPagina = mapaPagina,
             direccion = direccion,
-            cuadroTrailer = trailer.cuadro,
+            trailers = trailersJuegos,
         )
         explorador?.let { x ->
             com.aio.juegos.ExploradorArchivos(x, alCerrar = { explorador = null }, alVentana = { elegirArchivo(x.que.titulo, x.que.extensiones)?.let { x.alElegir(it.toFile()) } })
@@ -192,15 +201,27 @@ internal fun abrirEnDescubrir(app: EstadoAio, estado: EstadoJuegos, s: SimilarFi
 
 internal class SimilaresVivos(val lista: List<SimilarFicha>, val aviso: String?, val sinFuentes: Boolean, val tema: String)
 
-/** Los 10 parecidos de Descubrir. Solo se buscan al abrir el panel; mientras está abierto se completan sus datos. */
+/** Desde que se abre la página hasta que se empiezan a buscar sus parecidos: primero va lo que se ve. */
+private const val EsperaSimilaresMs = 1_200L
+
+/**
+ * Los 10 parecidos de Descubrir. Se empiezan a buscar poco después de abrir la página (así ya están al abrir el panel) y la lista
+ * sale con lo que se tenga y mejora sola; con el panel abierto se completan sus datos.
+ */
 @Composable
 private fun rememberSimilares(m: MotoresJuegos, g: Game, ficha: EstadoFicha): SimilaresVivos {
     val md = m.descubrir
     val abierto = ficha.panel == PanelFicha.Similares
     var base by remember { mutableStateOf<BaseSimilares?>(null) }
     var lista by remember { mutableStateOf<List<SimilarFicha>>(emptyList()) }
-    LaunchedEffect(abierto) {
-        if (abierto && (base == null || base?.sinRed == true)) base = withContext(Dispatchers.IO) { md.parecidosA(g.title, g.steamAppId, m.fichaEnLinea) }
+    var intento by remember { mutableIntStateOf(0) }
+    LaunchedEffect(abierto) { if (abierto && base?.sinRed == true) intento++ }
+    LaunchedEffect(g.id, intento, md.cargado) {
+        if (!md.cargado || md.juegos.isEmpty()) return@LaunchedEffect
+        // con el panel ya abierto no se espera
+        if (!ficha.similaresPedidos) kotlinx.coroutines.withTimeoutOrNull(EsperaSimilaresMs) { androidx.compose.runtime.snapshotFlow { ficha.panel }.first { it == PanelFicha.Similares } }
+        ficha.similaresPedidos = true
+        md.parecidosPorPartes(g.title, g.steamAppId, m.fichaEnLinea).collect { base = it }
     }
     val mios = remember(m.biblioteca.juegos) { m.biblioteca.juegos.filter { !it.hidden }.map { NombresCatalogo.clave(it.title) }.toSet() }
     LaunchedEffect(abierto, base, md.juegos, md.datos, md.precios) {
@@ -229,71 +250,74 @@ private fun rememberSimilares(m: MotoresJuegos, g: Game, ficha: EstadoFicha): Si
 
 // ───────────── El mini tráiler
 
-/** Cuánto dura un mini tráiler. */
-internal const val MiniTrailerMs = 30_000L
+/** Lo que hay que quedarse en un juego parecido para que empiece su tráiler, y desde cuándo se busca. */
+internal const val EsperaTrailerSimilarMs = 1_500L
+private const val BuscarTrailerSimilarMs = 400L
 
-/** El mini tráiler: los primeros 30 s, en chico, con la música en pausa mientras tanto. */
-internal class TrailerVivo(val alternar: (SimilarFicha) -> Unit, val detener: () -> Unit, val cuadro: () -> ImageBitmap?, private val vista: () -> TrailerFicha?) {
-    val ficha: TrailerFicha? get() = vista()
-}
-
+/**
+ * El mini tráiler del juego parecido que tiene el enfoque: empieza solo, con las reglas de Descubrir (el mismo reproductor, su
+ * ajuste de sonido, y la música y la película en la ventanita en pausa mientras se oye). null: todavía no.
+ */
 @Composable
-private fun rememberTrailer(m: MotoresJuegos, musica: MotorMusica?, rutaLibmpv: () -> String?): TrailerVivo {
-    // con el número de pedido: volver a pedir el que falló lo intenta otra vez
-    var pedido by remember { mutableStateOf<Pair<Int, SimilarFicha>?>(null) }
+private fun rememberTrailerSimilar(m: MotoresJuegos, ficha: EstadoFicha, lista: List<SimilarFicha>, alFrente: Boolean): TrailerFicha? {
+    val trailers = LocalTrailersJuegos.current ?: return null
+    val id = ficha.similarActual?.takeIf { x -> alFrente && ficha.panel == PanelFicha.Similares && lista.any { it.id == x } }
     var vista by remember { mutableStateOf<TrailerFicha?>(null) }
-    var video by remember { mutableStateOf<VideoMpv?>(null) }
-    LaunchedEffect(pedido) {
-        val s = pedido?.second ?: run { vista = null; return@LaunchedEffect }
-        vista = TrailerFicha(s.id, FaseTrailer.Buscando)
-        fun fallo(fase: FaseTrailer, t: String) { vista = TrailerFicha(s.id, fase, t) }
-        if (!m.fichaEnLinea) { fallo(FaseTrailer.Fallo, "Sin conexión: no se pudo buscar el tráiler."); return@LaunchedEffect }
-        val t = try { withContext(Dispatchers.IO) { m.descubrir.trailer(s.id) } } catch (e: java.io.IOException) {
-            fallo(FaseTrailer.Fallo, "Sin conexión: no se pudo buscar el tráiler."); return@LaunchedEffect
-        }
-        if (t == null) { fallo(FaseTrailer.NoHay, "${s.nombre} no tiene tráiler en Steam."); return@LaunchedEffect }
-        vista = TrailerFicha(s.id, FaseTrailer.Buscando, miniatura = t.miniatura)
-        // en chico: una calidad ligera y cuadros de 640 (la Legion Go lo dibuja sin esfuerzo)
-        val v = VideoMpv(rutaLibmpv, mapOf("hls-bitrate" to "1500000", "network-timeout" to "15"))
-        var pausada = false
-        try {
-            v.tamano(640, 360)
-            if (!withContext(Dispatchers.IO) { v.disponible } || !v.abrir(t.url, musica?.ahora?.volumen ?: 60)) { fallo(FaseTrailer.Fallo, "No se encontró el reproductor de video."); return@LaunchedEffect }
-            if (musica?.ahora?.sonando == true) { musica.pausar(); pausada = true }
-            video = v
-            var esperado = 0L
-            while (true) {
-                delay(100)
-                when (v.estado) {
-                    EstadoVideo.Fallo -> { fallo(FaseTrailer.Fallo, "No se pudo abrir el tráiler."); break }
-                    EstadoVideo.Terminado -> { pedido = null; break }
-                    else -> if (v.hayImagen && vista?.fase != FaseTrailer.Sonando) vista = TrailerFicha(s.id, FaseTrailer.Sonando, miniatura = t.miniatura)
-                }
-                if (!v.hayImagen) { esperado += 100; if (esperado > 20_000) { fallo(FaseTrailer.Fallo, "El tráiler tardó demasiado en abrir."); break } }
-                if (v.posicionMs >= MiniTrailerMs) { pedido = null; break }
-            }
-        } finally {
-            video = null
-            // cerrar espera a los hilos de mpv: fuera del hilo de la interfaz
-            kotlin.concurrent.thread(isDaemon = true, name = "cerrar-trailer") { v.cerrar() }
-            if (pausada && musica?.ahora?.sonando == false) musica.reanudar()
-        }
+    LaunchedEffect(trailers, id) {
+        vista = null
+        if (id == null || !m.fichaEnLinea) return@LaunchedEffect
+        launch { delay(BuscarTrailerSimilarMs); trailers.preparar(id) }
+        delay(EsperaTrailerSimilarMs)
+        vista = TrailerFicha(id, FaseTrailer.Buscando)
+        vista = if (trailers.ver(id, 640, 360, com.aio.juegos.MiniTrailerPaginaMs)) null else TrailerFicha(id, FaseTrailer.NoHay, "Este juego no tiene un tráiler que se pueda ver.")
     }
-    return remember {
-        TrailerVivo(
-            alternar = { s ->
-                val yaEsta = pedido?.second?.id == s.id && vista?.fase in setOf(FaseTrailer.Buscando, FaseTrailer.Sonando)
-                pedido = if (yaEsta) null else ((pedido?.first ?: 0) + 1) to s
-            },
-            detener = { pedido = null; vista = null },
-            cuadro = { video?.fotograma }, vista = { vista },
-        )
-    }
+    DisposableEffect(ficha.panel) { onDispose { trailers.soltarSonido() } }
+    return if (trailers.clave != null && trailers.clave == id) TrailerFicha(id!!, FaseTrailer.Sonando) else vista
 }
 
 // ───────────── La banda sonora
 
 internal class BandaViva(val vista: BandaSonora, val tocar: (Int) -> Unit, val buscarOtraVez: () -> Unit)
+
+/** Lo que se puede hacer con la canción [i] de la banda [b]. */
+internal fun opcionesDePista(b: com.aio.juegos.BandaHallada?, i: Int, musica: MotorMusica?): List<OpcionPista> {
+    val c = b?.canciones?.getOrNull(i) ?: return emptyList()
+    musica ?: return emptyList()
+    return listOfNotNull(
+        OpcionPista.Siguiente, OpcionPista.Cola,
+        if (musica.esMeGusta(c.id)) OpcionPista.QuitarBiblioteca else OpcionPista.Biblioteca,
+        when { c.origen != com.aio.musica.OrigenCancion.YouTube -> null; c.descargada -> OpcionPista.QuitarDescarga; else -> OpcionPista.Descargar },
+        OpcionPista.VerEnMusica, OpcionPista.Artista.takeIf { c.artistas.isNotEmpty() || b.autor.isNotBlank() }, OpcionPista.Album,
+        OpcionPista.Enlace.takeIf { musica.enlace(c) != null },
+    )
+}
+
+/** Hace [o] con la canción [i] de [b], con la cola, la biblioteca y las descargas de Música. [irAMusica]: abre la pestaña Música. */
+internal fun hacerConPista(o: OpcionPista, b: com.aio.juegos.BandaHallada, i: Int, musica: MotorMusica, estado: com.aio.musica.EstadoMusica, aviso: (String) -> Unit, irAMusica: () -> Unit) {
+    val c = b.canciones.getOrNull(i) ?: return
+    fun buscarEnMusica(texto: String) { estado.irA(com.aio.musica.DestinoMusica.Buscar); estado.busqueda = texto; irAMusica() }
+    when (o) {
+        OpcionPista.Siguiente -> { musica.agregarACola(listOf(c), siguiente = true); aviso("«${c.titulo}» sigue después de esta canción.") }
+        OpcionPista.Cola -> { musica.agregarACola(listOf(c)); aviso("«${c.titulo}» se agregó a la cola.") }
+        OpcionPista.Biblioteca -> { musica.alternarMeGusta(c); aviso("«${c.titulo}» está en tu biblioteca de Música, en Me gusta.") }
+        OpcionPista.QuitarBiblioteca -> { musica.alternarMeGusta(c); aviso("«${c.titulo}» ya no está en tu biblioteca.") }
+        OpcionPista.Descargar -> { musica.descargar(listOf(c)); aviso("Se descarga «${c.titulo}».") }
+        OpcionPista.QuitarDescarga -> { musica.quitarDescarga(c); aviso("Se borró la descarga de «${c.titulo}».") }
+        OpcionPista.VerEnMusica -> b.ref?.let { estado.abrirColeccion(it); irAMusica() } ?: buscarEnMusica(listOf(c.titulo, c.artista).filter { it.isNotBlank() }.joinToString(" "))
+        OpcionPista.Artista -> {
+            val a = c.artistas.firstOrNull()
+            if (a?.id != null) { estado.abrirArtista(a.id, a.nombre); irAMusica() } else buscarEnMusica(a?.nombre ?: b.autor)
+        }
+        OpcionPista.Album -> {
+            val album = c.albumId?.let { com.aio.musica.RefColeccion(TipoColeccion.Album, it, c.album ?: b.titulo) } ?: b.ref?.takeIf { it.tipo == TipoColeccion.Album }
+            if (album != null) { estado.abrirColeccion(album); irAMusica() } else buscarEnMusica(c.album ?: b.titulo)
+        }
+        OpcionPista.Enlace -> musica.enlace(c)?.let { l ->
+            val bien = runCatching { java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(java.awt.datatransfer.StringSelection(l), null) }.isSuccess
+            aviso(if (bien) "Enlace copiado." else l)
+        }
+    }
+}
 
 /** La banda sonora: se busca la primera vez que se abre y se recuerda mientras AIO esté abierto. */
 @Composable

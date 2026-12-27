@@ -44,7 +44,7 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import kotlin.math.abs
 
-private const val BASE_URL = "https://api.trakt.tv"
+private val BASE_URL: String get() = TraktCredentials.apiBaseUrl
 private const val TRAKT_COMPLETION_PERCENT_THRESHOLD = 90f
 private const val HISTORY_PAGE_LIMIT = 1000
 private const val HISTORY_MAX_PAGES = 5

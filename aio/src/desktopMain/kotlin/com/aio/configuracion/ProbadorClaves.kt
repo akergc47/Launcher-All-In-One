@@ -96,6 +96,8 @@ suspend fun probarClave(s: ServicioClave, clave: String): Boolean = withContext(
             // la clave de la API (v3) va en la dirección; el token de lectura (v4, largo) va en la cabecera
             ServicioClave.Tmdb -> (if (clave.length > 60) get("https://api.themoviedb.org/3/configuration", "Authorization" to "Bearer $clave")
             else get("https://api.themoviedb.org/3/configuration?api_key=${cod(clave)}")).statusCode() == 200
+            // el Client Secret solo se comprueba al conectar la cuenta
+            ServicioClave.Trakt -> clave.substringAfter(':', "").isNotEmpty() && get("https://api.trakt.tv/movies/trending?limit=1", "trakt-api-version" to "2", "trakt-api-key" to clave.substringBefore(':')).statusCode() == 200
             ServicioClave.TorBox -> get("https://api.torbox.app/v1/api/user/me", "Authorization" to "Bearer $clave")
                 .let { it.statusCode() == 200 && it.body().contains("\"success\":true") }
             ServicioClave.RealDebrid -> get("https://api.real-debrid.com/rest/1.0/user", "Authorization" to "Bearer $clave").statusCode() == 200

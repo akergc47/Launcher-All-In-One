@@ -12,7 +12,7 @@ const Ventanita = (() => {
   const repintar = () => {
     caja.classList.toggle("abierta", abierta); caja.classList.toggle("moviendo", moviendo);
     caja.querySelectorAll("[data-v]").forEach((b, j) => { b.classList.toggle("foco", abierta && j === i); if (b.dataset.v === "pausa") { const ic = estado.isPlaying ? "pausa" : "reproducir"; if (b.dataset.ic !== ic) { b.dataset.ic = ic; b.innerHTML = icono(ic); } } });
-    caja.querySelector(".opciones b").textContent = moviendo ? "Muévela con la cruceta" : Lista[i][0] === "pausa" && !estado.isPlaying ? "Seguir" : Lista[i][1];
+    caja.querySelector(".opciones b").textContent = moviendo ? "Cruceta: lugar · LB RB: tamaño" : Lista[i][0] === "pausa" && !estado.isPlaying ? "Seguir" : Lista[i][1];
   };
   const agendar = () => { window.clearTimeout(reloj); if (abierta) reloj = window.setTimeout(cerrar, moviendo ? 12000 : 6000); };
   const abrir = () => { if (abierta || !estado.isInPip) return; abierta = true; i = 0; moviendo = false; enviar("aioOpcionesVentanita", 1); sonido.elegir(); repintar(); agendar(); };
@@ -34,15 +34,22 @@ const Ventanita = (() => {
   let baja = null;
   raiz.addEventListener("pointermove", e => {
     if (!estado.isInPip) return;
-    raiz.style.cursor = Cursores[orilla(e)] || "";
+    raiz.style.cursor = AIO.aio.pipDentro ? "" : Cursores[orilla(e)] || "";
     caja.classList.add("con-mouse");
     const b = e.target.closest("[data-v]");
     if (b) { i = Lista.findIndex(x => x[0] === b.dataset.v); caja.querySelector(".opciones b").textContent = Lista[i][0] === "pausa" && !estado.isPlaying ? "Seguir" : Lista[i][1]; }
-    if (baja && Math.hypot(e.clientX - baja.x, e.clientY - baja.y) > 4) { baja = null; enviar("dragWindow"); }
+    // dentro de AIO la mueve AIO; la ventana aparte, Windows
+    if (baja && AIO.aio.pipDentro) {
+      const dx = Math.round(e.screenX - baja.sx), dy = Math.round(e.screenY - baja.sy);
+      if (baja.va || Math.hypot(e.screenX - baja.sx, e.screenY - baja.sy) > 4) { if (dx || dy) { baja.va = true; baja.sx += dx; baja.sy += dy; AIO.enviarTexto("aioVentanitaArrastrar", `${dx},${dy}`); } }
+    } else if (baja && Math.hypot(e.clientX - baja.x, e.clientY - baja.y) > 4) { baja = null; enviar("dragWindow"); }
   });
   raiz.addEventListener("pointerleave", () => caja.classList.remove("con-mouse"));
-  raiz.addEventListener("pointerdown", e => { if (!estado.isInPip || e.button !== 0) return; const o = orilla(e); if (o) { e.preventDefault(); enviar("resizeWindow", o); return; } if (!e.target.closest("button")) baja = { x: e.clientX, y: e.clientY }; });
-  raiz.addEventListener("pointerup", () => { baja = null; });
+  raiz.addEventListener("pointerdown", e => { if (!estado.isInPip || e.button !== 0) return; const o = AIO.aio.pipDentro ? 0 : orilla(e); if (o) { e.preventDefault(); enviar("resizeWindow", o); return; } if (!e.target.closest("button")) { baja = { x: e.clientX, y: e.clientY, sx: e.screenX, sy: e.screenY }; if (AIO.aio.pipDentro) raiz.setPointerCapture(e.pointerId); } });
+  // el teclado regresa a AIO después de tocarla
+  const soltar = () => { baja = null; if (estado.isInPip && AIO.aio.pipDentro) enviar("aioVentanitaSoltar"); };
+  raiz.addEventListener("pointerup", soltar); raiz.addEventListener("pointercancel", soltar);
+  raiz.addEventListener("wheel", e => { if (estado.isInPip && AIO.aio.pipDentro) enviar("aioVentanitaTamano", e.deltaY < 0 ? 1 : -1); }, { passive: true });
   raiz.addEventListener("dblclick", e => { if (estado.isInPip && !e.target.closest("button")) enviar("aioVentanitaVolver"); });
   caja.addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (b) { if (b.dataset.v === "mover") { esquina = [1, 3, 0, 2][esquina]; enviar("aioVentanitaEsquina", esquina); } else elegir(b.dataset.v); } });
 
@@ -54,6 +61,7 @@ const Ventanita = (() => {
       if (moviendo) {
         const e = b === "Izquierda" ? esquina & 2 : b === "Derecha" ? esquina | 1 : b === "Arriba" ? esquina & 1 : b === "Abajo" ? esquina | 2 : esquina;
         if (e !== esquina) { esquina = e; sonido.mover(); enviar("aioVentanitaEsquina", e); }
+        if (b === "LB" || b === "RB") { sonido.mover(); enviar("aioVentanitaTamano", b === "RB" ? 1 : -1); }
         if (b === "A") { moviendo = false; sonido.elegir(); repintar(); }
         return;
       }

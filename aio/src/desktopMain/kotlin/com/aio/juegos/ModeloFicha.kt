@@ -25,6 +25,15 @@ data class PartidaGuardada(val titulo: String, val detalle: String)
 /** Una pista de la banda sonora. */
 data class PistaBanda(val titulo: String, val duracion: String, val id: String = titulo)
 
+/** Lo que se puede hacer con una canción de la banda sonora («Opciones»). */
+enum class OpcionPista(val clave: String, val titulo: String) {
+    Siguiente("siguiente", "Reproducir siguiente"), Cola("cola", "Agregar a la cola"),
+    Biblioteca("biblioteca", "Agregar a tu biblioteca"), QuitarBiblioteca("quitarBiblioteca", "Quitar de tu biblioteca"),
+    Descargar("descargar", "Descargar"), QuitarDescarga("quitarDescarga", "Quitar la descarga"),
+    VerEnMusica("verEnMusica", "Ver en la pestaña Música"), Artista("artista", "Buscar más del artista"), Album("album", "Abrir el álbum en Música"),
+    Enlace("enlace", "Copiar enlace"),
+}
+
 /** En qué va la búsqueda de la banda sonora. */
 enum class EstadoBanda { Buscando, Lista, NoEncontrada, SinRed, SinMusica }
 
@@ -179,6 +188,10 @@ class EstadoFicha(calificacion: Int = 0, favorito: Boolean = false) {
     var iniciando by mutableStateOf(false)
     /** Banda sonora: baja desde arriba; al volver al juego sube. */
     var musica by mutableStateOf(false)
+    /** Las transiciones de la banda sonora: las elegidas en Configuración, también sin cargador (baja una vez y ya; no gasta). */
+    var transicionesBanda by mutableStateOf(Transiciones.Completas)
+    /** La canción de la que se están viendo las opciones (X); −1: ninguna. */
+    var opcionesPista by mutableIntStateOf(-1)
     var musicaSaliendo by mutableStateOf(false)
     /** Aviso «Abriendo la carpeta del juego» (2.8 s). */
     var avisoCarpeta by mutableStateOf<AvisoDeCarpeta?>(null)
@@ -190,6 +203,8 @@ class EstadoFicha(calificacion: Int = 0, favorito: Boolean = false) {
     var avisoArte by mutableStateOf<String?>(null)
     /** El juego parecido con el enfoque (su clave): se queda en su lugar aunque la lista se complete. */
     var similarActual by mutableStateOf<String?>(null)
+    /** Ya se empezaron a buscar los parecidos. */
+    var similaresPedidos = false
 
     fun calificar(r: Int) {
         calificacion = r

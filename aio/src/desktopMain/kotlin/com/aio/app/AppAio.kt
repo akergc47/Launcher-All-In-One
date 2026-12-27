@@ -37,6 +37,7 @@ import com.aio.entrada.LocalMapaEnfoque
 import com.aio.entrada.ManejarEntrada
 import com.aio.entrada.ManejarMapa
 import com.aio.entrada.TipoEvento
+import com.aio.entrada.esconderPunteroQuieto
 import com.aio.entrada.rememberMapaEnfoque
 import com.aio.juegos.EstadoJuegos
 import com.aio.juegos.aBiblioteca
@@ -313,6 +314,7 @@ fun AppAio(
     BoxWithConstraints(
         Modifier.fillMaxSize().background(AioColores.Fondo)
             .avisarSiUsaTecladoORaton(despachador, teclado)
+            .esconderPunteroQuieto()
             .tecladoDeAio(despachador, foco, teclado, cedido = viendo),
     ) {
         // AIO se dibuja a 1440 × 810 dp y se escala a los píxeles reales de la ventana (sea cual sea el escalado de Windows)
@@ -380,7 +382,7 @@ fun AppAio(
                     when (estado.encima) {
                         Encima.Nada -> CajaCss(Modifier.fillMaxSize()) {
                             SeccionActual(estado, motores, juegos, cine, estadoCine, calendario, sistema.hora, densidadOriginal, abrirEnlace, musica, estadoMusica)
-                            CapasDeJuegos(estado, motores, juegos, abrirEnlace, musica, rutaLibmpv)
+                            CapasDeJuegos(estado, motores, juegos, abrirEnlace, musica, estadoMusica)
                         }
                         Encima.Configuracion -> PantallaConfiguracion(
                             estado, abrirEnlace, motores, cine, estadoCine, musica, rutaLibmpv, ::reproducirVideo,

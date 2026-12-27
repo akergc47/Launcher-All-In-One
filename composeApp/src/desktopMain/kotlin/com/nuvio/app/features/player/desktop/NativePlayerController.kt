@@ -615,6 +615,8 @@ internal class NativePlayerController(
         SwingUtilities.invokeLater {
             val current = handle.takeIf { it != 0L } ?: return@invokeLater
             if (DesktopPlayerPictureInPicture.isEnabled) {
+                // AIO: dentro de su ventana, el teclado sigue siendo de AIO
+                if (DesktopPlayerPictureInPicture.estaDentro) return@invokeLater
                 DesktopPlayerPictureInPicture.pipWindow?.videoHolderPanel?.requestFocusInWindow()
                 NativePlayerBridge.requestFocus(current)
                 return@invokeLater
@@ -666,7 +668,17 @@ internal class NativePlayerController(
         applyResizeMode()
     }
 
+    /** AIO: la relación de aspecto cambió. */
+    @Synchronized
+    internal fun aplicarAspecto() = applyResizeMode()
+
     private fun applyResizeMode() {
+        // AIO: el reproductor de Cine tiene más opciones que Nuvio (16:9, 4:3, 21:9…), y Nuvio en escritorio convierte
+        // «Recortar» en «Zoom»: aquí manda la de AIO, directo a mpv
+        com.aio.cine.nuvio.ReproductorAio.aspecto()?.let { a ->
+            a.propiedades(pictureInPictureActive).forEach { (nombre, valor) -> ponerAio(nombre, valor) }
+            return
+        }
         val mode = desktopEffectiveResizeMode(rememberedResizeMode, pictureInPictureActive)
         handle.takeIf { it != 0L }?.let { current ->
             NativePlayerBridge.setResizeMode(

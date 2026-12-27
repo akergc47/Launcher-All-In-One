@@ -44,18 +44,29 @@ internal class MotoresJuegos(raiz: Path, val enLinea: Boolean, proveedor: com.ai
         biblioteca.arteEnLinea = enLinea
         // una descarga sin instalador (portable o preinstalada) se agrega sola a la biblioteca con su .exe
         descargas.alTerminar = { j ->
-            if (j.installer == null && descargas.ajustes.addToLibrary) {
-                val exe = EjecutableJuego.buscar(java.nio.file.Paths.get(j.folder))
-                if (exe != null) {
-                    val g = biblioteca.agregar(descargas.nombreJuego(j.title), exe, esJuego = true)
-                    // lo que ocupa la carpeta (para «Espacio usado» en Estadísticas)
-                    tamanoCarpeta(java.nio.file.Paths.get(j.folder))?.let { t -> biblioteca.juego(g.id)?.let { biblioteca.actualizar(it.copy(sizeBytes = t)) } }
-                    descargas.anotar(j.id, "Listo · instalado en ${carpetaCorta(j.folder)}")
-                }
-            } else if (j.installer != null) {
+            if (j.installer == null && descargas.ajustes.addToLibrary) agregarDescarga(j.id) else if (j.installer != null) {
                 descargas.anotar(j.id, "Listo · abre el instalador para terminar")
             }
         }
+    }
+
+    /** El .exe del juego de una descarga y lo que ocupa su carpeta. Lee el disco. */
+    fun hallarJuego(id: String): Pair<java.nio.file.Path, Long?>? {
+        val carpeta = java.nio.file.Paths.get(descargas.trabajos.firstOrNull { it.id == id }?.folder ?: return null)
+        val exe = EjecutableJuego.buscar(carpeta) ?: EjecutableJuego.buscar(carpeta, 7) ?: return null
+        return exe to tamanoCarpeta(carpeta)
+    }
+
+    /** Pone en la biblioteca el juego de una descarga que no necesita instalarse; devuelve su nombre (null: no se reconoció su .exe). */
+    fun agregarDescarga(id: String, hallado: Pair<java.nio.file.Path, Long?>? = hallarJuego(id)): String? {
+        val j = descargas.trabajos.firstOrNull { it.id == id } ?: return null
+        val (exe, tamano) = hallado ?: return null
+        val nombre = descargas.nombreJuego(j.title)
+        val g = biblioteca.agregar(nombre, exe, esJuego = true)
+        // lo que ocupa la carpeta (para «Espacio usado» en Estadísticas)
+        tamano?.let { t -> biblioteca.juego(g.id)?.let { biblioteca.actualizar(it.copy(sizeBytes = t)) } }
+        descargas.anotar(j.id, "Listo · instalado en ${carpetaCorta(j.folder)}")
+        return nombre
     }
 
     fun iniciar() {

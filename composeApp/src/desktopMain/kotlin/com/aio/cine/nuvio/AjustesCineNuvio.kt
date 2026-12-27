@@ -9,9 +9,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import com.aio.cine.reproductor.idiomasOfrecidos
 import com.aio.cine.reproductor.nombreIdioma
-import com.aio.cine.reproductor.AspectoVideo
 import com.aio.cine.reproductor.BotonReproductor
 import com.aio.cine.reproductor.DatosReproductor
+import com.aio.cine.reproductor.LugarImagenEnImagen
 import com.aio.sistema.FrecuenciaPantalla
 import com.aio.cine.ClavesCine
 import com.aio.cine.FilaBoton
@@ -93,12 +93,15 @@ import com.nuvio.app.features.trakt.TraktAuthRepository
 import com.nuvio.app.features.trakt.TraktCommentsSettings
 import com.nuvio.app.features.trakt.TraktConnectionMode
 import com.nuvio.app.features.trakt.TraktContinueWatchingDaysOptions
+import com.nuvio.app.features.trakt.TraktFailure
 import com.nuvio.app.features.watchprogress.ContinueWatchingClickAction
 import com.nuvio.app.features.watchprogress.ContinueWatchingEnrichmentCache
 import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepository
 import com.nuvio.app.features.watchprogress.ContinueWatchingSortMode
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.watchprogress.WatchProgressSourceCoordinator
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -146,8 +149,23 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
                 DebridSettingsRepository.setProviderApiKey(id, it)
             }
         }
+        // la app de Trakt del usuario («id:secreto»); a medias no cuenta
+        if (c.trakt != puestas.trakt || c.trakt.isNotBlank()) TraktAuthRepository.setOwnCredentials(c.trakt.substringBefore(':'), c.trakt.substringAfter(':', ""))
         puestas = c
     }
+
+    /** Pide el código de Trakt y abre su página en cuanto llega. */
+    private fun conectarTrakt() {
+        val ya = TraktAuthRepository.onConnectRequested()
+        if (ya != null) { servicios().abrirEnlace(ya); return }
+        traktTrabajo?.cancel()
+        traktTrabajo = alcance.launch {
+            val listo = withTimeoutOrNull(30_000) { TraktAuthRepository.uiState.first { it.pendingDeviceUserCode != null || (!it.isLoading && it.failure != null) } } ?: return@launch
+            if (listo.pendingDeviceUserCode != null) servicios().abrirEnlace(paginaTrakt(listo.pendingDeviceVerificationUrl, listo.pendingDeviceUserCode))
+        }
+    }
+
+    private var traktTrabajo: Job? = null
 
     @Composable
     fun pagina(p: PaginaCine): List<GrupoCineAjustes> = when (p) {
@@ -450,7 +468,7 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
             "p2p", "Reproducir torrents (P2P)", "Apagado", "Activar",
             confirmar = "Con P2P tu dirección IP la ven los demás pares y también compartes lo que descargas. Actívalo solo si lo que ves es legal donde estás.",
         ) { P2pSettingsRepository.setP2pEnabled(true) }
-        else si("p2p", "Reproducir torrents (P2P)", "Encendido", true) { P2pSettingsRepository.setP2pEnabled(it) }
+        else si("p2p", "Reproducir torrents (P2P)", "Viene encendido. Al ver algo por P2P, los demás pares ven tu dirección IP y también compartes lo que descargas; con Debrid no pasa", true) { P2pSettingsRepository.setP2pEnabled(it) }
         return listOf(
             grupo(
                 "P2P",
@@ -499,9 +517,9 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
             grupo(
                 "Servicios conectados",
                 panel("s:debrid", "Debrid y TorBox", "Abren las fuentes al instante, sin esperar.", conectados.joinToString(", ") { it.displayName }.ifEmpty { "Sin conectar" }, debrid()),
-                panel("s:tmdb", "TMDB", "Fichas, imágenes, reparto y tráileres.", puesto(t.enabled), tmdb()),
-                panel("s:mdb", "MDBList", "Calificaciones de Rotten Tomatoes, Metacritic, Letterboxd y más.", puesto(m.enabled), mdblist()),
-                panel("s:trakt", "Seguimiento (Trakt)", "Tu avance y tu biblioteca, también en otros equipos.", if (k.mode == TraktConnectionMode.CONNECTED) "Conectado" else "Sin conectar", seguimiento()),
+                panel("s:tmdb", "TMDB", "Fichas, imágenes, reparto y tráileres.", if (t.enabled && t.apiKey.isBlank() && TmdbConfig.API_KEY.isBlank()) "Encendido · falta tu clave" else puesto(t.enabled), tmdb()),
+                panel("s:mdb", "MDBList", "Calificaciones de Rotten Tomatoes, Metacritic, Letterboxd y más.", if (m.enabled && !m.hasCredentials) "Encendido · falta tu clave" else puesto(m.enabled), mdblist()),
+                panel("s:trakt", "Seguimiento (Trakt)", "Tu avance y tu biblioteca, también en otros equipos.", if (k.mode == TraktConnectionMode.CONNECTED) (if (k.failure == null) "Conectado" else "Revisar") else if (!TraktAuthRepository.hasRequiredCredentials()) "Falta tu clave" else "Sin conectar", seguimiento()),
                 if (p2p.isEmpty()) null else panel("s:p2p", "Torrents (P2P)", "Reproduce sin un servicio Debrid.", puesto(x.p2pEnabled), p2p),
                 nota = "Las claves se ponen en Cuentas.",
             ),
@@ -730,29 +748,37 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
         val mdb by remember { MdbListSettingsRepository.ensureLoaded(); MdbListTracker.auth.state }.collectAsState()
         val conTrakt = t.mode == TraktConnectionMode.CONNECTED
         val cuenta = when {
-            !TraktAuthRepository.hasRequiredCredentials() -> grupo(
-                "Trakt", FilaDato("trakt", "Trakt no está configurado", "Esta compilación de AIO no trae las credenciales de Trakt.", "No disponible"),
+            !t.credentialsConfigured && !TraktAuthRepository.hasRequiredCredentials() -> grupo(
+                "Trakt",
+                FilaDato("trakt", "Falta tu app de Trakt", "Trakt pide que cada programa se identifique y AIO no trae esa clave. Créala gratis en trakt.tv y pégala en Configuración › Cuentas › Clave de Trakt; ahí están los pasos.", "Sin configurar"),
+                FilaBoton("trakt:pagina", "Crear mi app de Trakt", "Se abre trakt.tv en el navegador", "Abrir página") { servicios().abrirEnlace("https://trakt.tv/oauth/applications") },
             )
             conTrakt -> grupo(
                 "Trakt",
-                FilaBoton("trakt", "Conectado" + (t.username?.let { " como $it" } ?: ""), "", "Desconectar", confirmar = "Se cierra la sesión de Trakt en este equipo.") {
+                FilaBoton("trakt", "Conectado" + (t.username?.let { " como $it" } ?: ""), falloTrakt(t.failure) ?: "Lo que veas se manda a Trakt. Abajo eliges si tu biblioteca y tu avance salen de ahí.", "Desconectar", confirmar = "Se cierra la sesión de Trakt en este equipo.") {
                     TraktAuthRepository.onDisconnectRequested()
+                },
+                FilaBoton("trakt:probar", "Comprobar la conexión", if (t.isLoading) "Preguntando a Trakt…" else "Pregunta a Trakt si tu sesión sigue funcionando y la renueva", if (t.isLoading) "Un momento…" else "Comprobar", activa = !t.isLoading) {
+                    alcance.launch { servicios().aviso(falloTrakt(TraktAuthRepository.checkConnection()) ?: "Trakt funciona.") }
+                },
+                FilaBoton("trakt:reconectar", "Reconectar", "Si algo no se sincroniza: cierra la sesión y pide un código nuevo", "Reconectar", activa = !t.isLoading) {
+                    alcance.launch {
+                        TraktAuthRepository.onDisconnectRequested()
+                        withTimeoutOrNull(15_000) { TraktAuthRepository.uiState.first { it.mode == TraktConnectionMode.DISCONNECTED && !it.isLoading } }
+                        conectarTrakt()
+                    }
                 },
             )
             t.pendingDeviceUserCode != null -> grupo(
                 "Trakt",
-                FilaBoton("trakt", "Código: ${t.pendingDeviceUserCode}", "Escríbelo en ${t.pendingDeviceVerificationUrl}; se conecta solo", "Abrir página") {
-                    (TraktAuthRepository.pendingAuthorizationUrl() ?: t.pendingDeviceVerificationUrl)?.let(servicios().abrirEnlace)
+                FilaBoton("trakt", "Código: ${t.pendingDeviceUserCode}", falloTrakt(t.failure) ?: "Escríbelo en ${t.pendingDeviceVerificationUrl}; se conecta solo", "Abrir página") {
+                    servicios().abrirEnlace(paginaTrakt(t.pendingDeviceVerificationUrl, t.pendingDeviceUserCode))
                 },
                 FilaBoton("trakt:no", "Cancelar", "", "Cancelar") { TraktAuthRepository.onCancelAuthorization() },
-                nota = t.errorMessage,
             )
             else -> grupo(
                 "Trakt",
-                FilaBoton("trakt", "Conectar Trakt", "Con un código, desde el navegador", if (t.isLoading) "Un momento…" else "Conectar", activa = !t.isLoading) {
-                    TraktAuthRepository.onConnectRequested()?.let(servicios().abrirEnlace)
-                },
-                nota = t.errorMessage,
+                FilaBoton("trakt", if (t.failure == null) "Conectar Trakt" else "Volver a conectar Trakt", falloTrakt(t.failure) ?: "Con un código, desde el navegador", if (t.isLoading) "Un momento…" else "Conectar", activa = !t.isLoading, hacer = ::conectarTrakt),
             )
         }
         val conMdb = mdb.isAuthenticated
@@ -888,6 +914,11 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
         val fuentes by remember { StreamBadgeSettingsRepository.ensureLoaded(); StreamBadgeSettingsRepository.uiState }.collectAsState()
         return listOf(
             grupo(
+                "Imagen en imagen",
+                uno("pip:lugar", "Dónde va la película pequeña", "Automático: dentro de AIO en el modo Xbox de Windows (Legion Go y otras portátiles) y en una ventana aparte en el escritorio. Con R3 › Mover, la cruceta la cambia de esquina y LB/RB de tamaño",
+                    LugarImagenEnImagen.entries, d.lugarPip, { it.nombre }) { l -> p.cambiar { it.copy(lugarPip = l) } },
+            ),
+            grupo(
                 "Imagen",
                 si("frecuencia", "Igualar la frecuencia del monitor", "Mientras ves la película, el monitor cambia a una frecuencia múltiplo de sus cuadros (24 fps → 48, 72, 120 o 144 Hz) y después regresa. La pantalla parpadea al cambiar", d.igualarFrecuencia) { on -> p.cambiar { it.copy(igualarFrecuencia = on) } }
                     .takeIf { FrecuenciaPantalla.disponible },
@@ -925,4 +956,24 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
             ),
         )
     }
+}
+
+/** La página donde se escribe el código, ya con el código puesto. */
+internal fun paginaTrakt(pagina: String?, codigo: String?): String {
+    val p = pagina?.takeIf { it.startsWith("https://") }?.trimEnd('/') ?: "https://trakt.tv/activate"
+    return if (codigo != null && p.endsWith("trakt.tv/activate")) "$p/$codigo" else p
+}
+
+/** Por qué no funciona Trakt y qué hacer. null: nada falló. */
+internal fun falloTrakt(f: TraktFailure?): String? = when (f) {
+    null -> null
+    TraktFailure.OFFLINE -> "No se pudo hablar con Trakt. Revisa tu internet."
+    TraktFailure.BAD_CREDENTIALS -> "Trakt no reconoce tu Client ID o tu Client Secret. Cópialos otra vez en Configuración › Cuentas › Clave de Trakt."
+    TraktFailure.RATE_LIMITED -> "Trakt pidió esperar porque hubo muchos intentos. Prueba de nuevo en unos minutos."
+    TraktFailure.SERVICE_DOWN -> "Trakt no está respondiendo (es de su lado). Prueba más tarde."
+    TraktFailure.CODE_EXPIRED -> "El código venció antes de usarse. Pide otro."
+    TraktFailure.CODE_REJECTED -> "Trakt ya no acepta ese código. Pide otro."
+    TraktFailure.DENIED -> "En la página de Trakt se eligió no dar permiso. Conecta otra vez y presiona Sí."
+    TraktFailure.SESSION_EXPIRED -> "Tu sesión de Trakt venció. Conecta otra vez."
+    TraktFailure.UNEXPECTED -> "Trakt contestó algo que no se entiende. Prueba otra vez en un momento."
 }

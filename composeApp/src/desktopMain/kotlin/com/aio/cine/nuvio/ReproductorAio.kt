@@ -32,6 +32,9 @@ internal object ReproductorAio {
     /** Nuvio cambió el subtítulo principal y con eso quitó todos los externos (también el secundario de AIO). */
     var alQuitarSubtitulos: () -> Unit = {}
 
+    /** La relación de aspecto elegida (la pone el reproductor de Cine abierto); null: la de Nuvio. */
+    var aspecto: () -> com.aio.cine.reproductor.AspectoVideo? = { null }
+
     /** Lo que lleva el reproductor abierto en `aio` además de lo de aquí. */
     var extra: JsonObjectBuilder.() -> Unit = {}
 
@@ -114,6 +117,7 @@ internal object ReproductorAio {
     /** Lo de AIO para la página (objeto JSON). */
     fun json(): String = buildJsonObject {
         put("pip", imagenEnImagenPosible)
+        put("pipDentro", com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture.estaDentro)
         // también aquí: si la página cargó después del último mensaje, no se queda sin ella
         put("descarga", mensajeDescarga(descarga))
         extra()
@@ -132,6 +136,12 @@ internal object ReproductorAio {
         val nombre = tipo.substringBefore('|')
         if (nombre == "aioOpcionesVentanita") opcionesVentanita = valor != 0.0
         if (nombre == "aioDescarga") { alOcultarDescarga(); return true }
+        if (nombre == "aioVentanitaArrastrar") {
+            val (x, y) = tipo.substringAfter('|', "").split(',').mapNotNull { it.toIntOrNull() }.takeIf { it.size == 2 } ?: return true
+            com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture.arrastrarDentro(x, y)
+            return true
+        }
+        if (nombre == "aioVentanitaSoltar") { if (com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture.estaDentro) com.aio.app.enfocarLienzo(); return true }
         alEvento(nombre, tipo.substringAfter('|', ""), valor)
         return true
     }

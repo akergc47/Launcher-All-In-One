@@ -88,6 +88,7 @@ internal class MotorDescargas(private val raiz: Path, almacen: KeyValueStore) {
         // lo que iba a medias al cerrar vuelve a la cola (se reanuda con sus archivos .part)
         trabajos = t.map { if (it.state.active) it.copy(state = DownloadState.QUEUED, speedBps = 0, message = null) else it }
         despues = d
+        buscarInstaladoresQueFaltan(trabajos)
         planificar()
     }
 
@@ -164,11 +165,47 @@ internal class MotorDescargas(private val raiz: Path, almacen: KeyValueStore) {
         trabajos.firstOrNull { it.id == id }?.let { alCambiar(it.copy(message = mensaje)) }
     }
 
-    /** Abre el instalador que trajo la descarga (setup.exe); lo pides tú, AIO no lo abre solo. */
-    fun instalar(id: String): Boolean {
-        val j = trabajos.firstOrNull { it.id == id } ?: return false
-        val exe = j.installer?.let { Paths.get(it) }?.takeIf { Files.isRegularFile(it) } ?: return false
-        return com.aio.juegos.motor.ProcessRunner.spawn(listOf(exe.toString()), exe.parent.toFile()) != null
+    /** Con qué se abre un instalador (las pruebas ponen el suyo: nunca abren nada). */
+    internal var abridor: (Path) -> ResultadoAbrir = AbrirInstalador::abrir
+
+    /**
+     * Instala lo que trajo la descarga; lo pides tú, AIO no lo abre solo. Lo busca de nuevo en toda la carpeta (pudiste extraerlo a
+     * mano). Con [cual], ese. Lee el disco: fuera del hilo de la interfaz.
+     */
+    fun instalar(id: String, cual: Path? = null): ResultadoInstalar {
+        val j = trabajos.firstOrNull { it.id == id } ?: return ResultadoInstalar.Fallo("Esa descarga ya no está en la lista")
+        val carpeta = Paths.get(j.folder)
+        if (!Files.isDirectory(carpeta)) return ResultadoInstalar.Fallo("La carpeta del juego ya no está: ${j.folder}")
+        val opciones = if (cual != null) emptyList() else Instaladores.paraElegir(Instaladores.buscar(carpeta))
+        val exe = cual ?: when (opciones.size) {
+            0 -> {
+                val juego = EjecutableJuego.buscar(carpeta, 6)
+                if (juego == null) ArchiveTools.pending(carpeta).firstOrNull()?.let { return ResultadoInstalar.SinExtraer(it.fileName.toString()) }
+                return ResultadoInstalar.SinInstalador(juego)
+            }
+            1 -> opciones.single().ruta
+            else -> return ResultadoInstalar.Elegir(opciones)
+        }
+        return when (val r = abridor(exe)) {
+            ResultadoAbrir.Abierto -> ResultadoInstalar.Abierto(exe.fileName.toString())
+            ResultadoAbrir.Cancelado -> ResultadoInstalar.Cancelado
+            is ResultadoAbrir.Fallo -> ResultadoInstalar.Fallo(r.motivo)
+        }
+    }
+
+    /** Extrae lo que quedó comprimido en una descarga terminada. */
+    fun extraer(id: String) { trabajos.firstOrNull { it.id == id && it.state == DownloadState.DONE }?.let { motor.extractAgain(it) } }
+
+    /** Las terminadas antes de que se buscara en las subcarpetas: se les vuelve a buscar su instalador. */
+    private fun buscarInstaladoresQueFaltan(l: List<DownloadJob>) {
+        val faltan = l.filter { it.state == DownloadState.DONE && it.installer == null }
+        if (faltan.isEmpty()) return
+        alcance.launch {
+            for (j in faltan) {
+                val i = Instaladores.buscar(Paths.get(j.folder)).firstOrNull() ?: continue
+                launch(Dispatchers.Main) { trabajos = trabajos.map { if (it.id == j.id) it.copy(installer = i.ruta.toString()) else it }; guardar(forzar = true) }
+            }
+        }
     }
 
     fun abrirCarpeta(id: String) {

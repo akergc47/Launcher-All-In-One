@@ -182,7 +182,12 @@ class ConfiguracionTest {
         assertTrue(nav.paneles.isEmpty()); assertEquals(Encima.Configuracion, estado.encima)
     }
 
-    @Test fun conElMouse() = enConfiguracion {
+    private val registro = RegistroMedidas()
+    private var ultimo = registro
+    /** Dónde está (a media altura) la fila [n] de las que se ven. */
+    private fun filaEn(n: Int, r: RegistroMedidas = registro) = r.todas().filter { it.tipo == "caja" && it.valor == "fila" }.sortedBy { it.y }[n].let { it.y + it.alto / 2 }
+
+    @Test fun conElMouse() = probar(registro = registro, preparar = { abrirConfiguracion(PaginaAjustes.Aspecto) }) {
         fun clic(x: Float, y: Float) {
             e.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Move, androidx.compose.ui.geometry.Offset(x, y)); pintar()
             e.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Press, androidx.compose.ui.geometry.Offset(x, y), button = androidx.compose.ui.input.pointer.PointerButton.Primary)
@@ -190,7 +195,7 @@ class ConfiguracionTest {
             pintar()
         }
         // «Texto grande» es la cuarta fila: su interruptor se cambia con un clic en cualquier parte de la fila
-        val y = 84f + 34f + 58.5f * 3 + 29f
+        val y = filaEn(3)
         clic(400f, y)
         assertTrue(estado.generales.textoGrande)
         assertEquals("textoGrande", nav.claveEnfocada.clave)
@@ -198,8 +203,10 @@ class ConfiguracionTest {
         // la rueda desplaza la lista sin mover el enfoque
         e.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Scroll, androidx.compose.ui.geometry.Offset(500f, 400f), scrollDelta = androidx.compose.ui.geometry.Offset(0f, 5f)); pintar()
         assertEquals("textoGrande", nav.claveEnfocada.clave)
-        // el índice salta de sección (Cine es la quinta)
-        clic(100f, 84f + 18f + 22f + 15f + 30f * 4 + 8f)
+        // el índice salta de sección y, dentro de ella, de apartado
+        fun enIndice(t: String) = registro.todas().last { it.tipo == "txt" && it.valor == t && it.x < 240f }.let { clic(it.x + 8f, it.y + it.alto / 2) }
+        enIndice("Video de inicio"); assertEquals(PaginaAjustes.VideoInicio, nav.pagina)
+        enIndice("Cine")
         assertEquals(GrupoAjustes.Cine, nav.grupo)
     }
 
@@ -268,9 +275,42 @@ class ConfiguracionTest {
     /** Lo que se pidió: menos cosas. Si un apartado vuelve a crecer sin querer, esta prueba lo dice. */
     @Test fun laListaEsCorta() = enConfiguracion {
         val propias = nav.filas.filter { it.pagina is PaginaAjustes }
-        assertTrue(propias.size <= 91, "${propias.size} ajustes fuera de Cine: ${propias.groupBy { it.pagina }.mapValues { it.value.size }}")
+        assertTrue(propias.size <= 92, "${propias.size} ajustes fuera de Cine: ${propias.groupBy { it.pagina }.mapValues { it.value.size }}")
         assertTrue(PaginaAjustes.entries.size + PaginaCine.entries.size <= 27)
         for ((pagina, filas) in nav.filas.groupBy { it.pagina }) if (pagina != PaginaAjustes.Claves && pagina != PaginaCine.Catalogos && pagina != PaginaCine.Complementos) assertTrue(filas.size <= 14, "$pagina: ${filas.size}")
+    }
+
+    @Test fun siempreSeSabeDondeEstasYElIndiceSaltaACualquierApartado() = enConfiguracion {
+        nav.abrir(PaginaAjustes.Fuentes); pintar()
+        assertEquals(PaginaAjustes.Fuentes, nav.apartado)
+        assertEquals(1, nav.lugarEnApartado.first)
+        // el índice completo se abre donde estás
+        boton(Boton.Vista)
+        assertTrue(nav.indiceAbierto); assertEquals(GrupoAjustes.Juegos, nav.indiceSeccion)
+        assertEquals(PaginaAjustes.Fuentes, nav.lugaresDe(nav.indiceSeccion)[nav.indiceLugar].clave.pagina)
+        // LB/RB cambian de sección ahí mismo, ← regresa a las secciones y → entra; B lo cierra sin mover nada
+        boton(Boton.RB); assertEquals(GrupoAjustes.Musica, nav.indiceSeccion)
+        boton(Boton.Izquierda); assertEquals(-1, nav.indiceLugar); boton(Boton.Abajo); assertEquals(GrupoAjustes.Cine, nav.indiceSeccion)
+        boton(Boton.B); assertFalse(nav.indiceAbierto); assertEquals(PaginaAjustes.Fuentes, nav.apartado); assertTrue(estado.encima == Encima.Configuracion)
+        // cada lugar del índice lleva a donde dice
+        for (g in nav.grupos) for (l in nav.lugaresDe(g)) {
+            nav.abrirIndice(); nav.irALugar(l); pintar()
+            assertEquals(l.clave.pagina, nav.apartado, l.nombre); assertTrue(l.ajustes > 0, l.nombre)
+            if (l.esGrupo) assertEquals(l.nombre, nav.grupoDelApartado)
+        }
+        // con el control: dos secciones abajo y el segundo apartado
+        nav.abrir(PaginaAjustes.Aspecto); pintar(); boton(Boton.Vista); boton(Boton.RB); boton(Boton.RB)
+        val destino = nav.lugaresDe(GrupoAjustes.Juegos)[1]; boton(Boton.Abajo); boton(Boton.A)
+        assertEquals(destino.clave.pagina, nav.claveEnfocada.pagina); assertFalse(nav.indiceAbierto)
+        tecla(Key.V); assertTrue(nav.indiceAbierto); tecla(Key.Escape); assertFalse(nav.indiceAbierto)
+    }
+
+    @Test fun capturasDelIndice() {
+        for ((w, h, s) in listOf(Triple(1920, 1080, ""), Triple(1920, 1200, "-1610"))) probar(w, h, preparar = { abrirConfiguracion(PaginaAjustes.Fuentes) }) {
+            fun foto(n: String) { pintar(); File(salida, "$n$s.png").writeBytes(e.render(0).encodeToData(EncodedImageFormat.PNG)!!.bytes) }
+            repeat(3) { boton(Boton.Abajo) }; foto("Configuracion_DondeEstas")
+            boton(Boton.Vista); foto("Configuracion_Indice")
+        }
     }
 
     @Test fun lasTiendasSePrendenEnUnaSolaLista() = enConfiguracion {
@@ -402,6 +442,7 @@ class ConfiguracionTest {
 
     private fun capturar(nombre: String, alto: Int = 1080, ancho: Int = 1920, preparar: EstadoAio.() -> Unit, despues: Prueba.() -> Unit = {}) {
         val registro = RegistroMedidas()
+        ultimo = registro
         probar(ancho, alto, registro, preparar) { despues(); guardar(nombre, registro) }
     }
 
@@ -420,8 +461,9 @@ class ConfiguracionTest {
         }
         capturar("N_Complementos_Arrastrando", preparar = { abrirConfiguracionCine(PaginaCine.Complementos) }) {
             nav.abrirCine(PaginaCine.Complementos); pintar()
-            raton(androidx.compose.ui.input.pointer.PointerEventType.Press, 226f, true)
-            for (k in 1..13) raton(androidx.compose.ui.input.pointer.PointerEventType.Move, 226f + k * 13f, true)
+            val y = filaEn(0, ultimo)
+            raton(androidx.compose.ui.input.pointer.PointerEventType.Press, y, true)
+            for (k in 1..13) raton(androidx.compose.ui.input.pointer.PointerEventType.Move, y + k * 13f, true)
             assertTrue(nav.llevando?.mouse == true)
             for (ms in 1..20) e.render(ms * 16_000_000L)
         }
