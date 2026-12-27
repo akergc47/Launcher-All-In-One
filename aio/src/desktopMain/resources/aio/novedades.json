@@ -1,6 +1,15 @@
 {
   "versiones": [
     {
+      "version": "1.8",
+      "fecha": "2026-12-27",
+      "entradas": [
+        { "tipo": "MEJORADO", "texto": "Nuevo mini reproductor de Música: una píldora de una sola fila, más delgada. Se abre igual, con L3 o M mantenidos." },
+        { "tipo": "NUEVO", "texto": "Al moverte por la píldora se ensancha y salen −10 s, +10 s, volumen − y +, me gusta y abrir Música. La cola se abre debajo." },
+        { "tipo": "NUEVO", "texto": "La etiqueta del mini reproductor guardado lleva una línea que avanza con la canción. En pausa se ve apagada." }
+      ]
+    },
+    {
       "version": "1.7",
       "fecha": "2026-12-27",
       "entradas": [

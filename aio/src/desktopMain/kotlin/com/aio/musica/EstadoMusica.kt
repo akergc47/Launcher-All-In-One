@@ -3,6 +3,7 @@ package com.aio.musica
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
@@ -195,6 +196,14 @@ class EstadoMusica {
         private set
     var miniCola by mutableStateOf(false)
 
+    /** La píldora se ensanchó y enseña todos sus botones (al primer paso de la cruceta, con el mouse encima o al tocarla). */
+    var miniEnsanchado by mutableStateOf(false)
+        private set
+    /** Cuántas veces se ha abierto (cada una empieza de cero). */
+    var vecesMini by mutableIntStateOf(0)
+        private set
+    fun ensancharMini() { if (miniAbierto) miniEnsanchado = true }
+
     /** Se quitó la etiqueta con ✕: no se asoma hasta volver a abrir el mini (L3 o M). */
     var miniQuitado by mutableStateOf(false)
         private set
@@ -208,6 +217,7 @@ class EstadoMusica {
     /** Abre el mini reproductor (L3 o M mantenidos). false (sin hacer nada) si Música no tiene nada cargado. */
     fun abrirMini(hayCancion: Boolean): Boolean {
         if (!hayCancion) return false
+        if (!miniAbierto) { vecesMini++; miniEnsanchado = false }
         miniAbierto = true
         miniCola = false
         miniQuitado = false

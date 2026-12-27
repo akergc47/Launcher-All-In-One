@@ -253,7 +253,8 @@ internal object MedidasDescarga {
     const val Borde = 24f
     /** Debajo de ella, abajo a la izquierda: queda dentro de la franja de las indicaciones (56). */
     const val Abajo = 6f
-    const val Arriba = 28f
+    /** Debajo de la etiqueta del mini reproductor (28). */
+    const val Arriba = 34f
 }
 
 /** Dónde quedó: en qué esquina y a cuánto de sus orillas. */

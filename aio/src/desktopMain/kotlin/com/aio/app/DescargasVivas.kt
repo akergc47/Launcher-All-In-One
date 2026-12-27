@@ -32,7 +32,7 @@ import com.aio.juegos.EstadoJuegos
 import com.aio.juegos.MotorDescubrir
 import com.aio.juegos.PestanaJuegos
 import com.aio.juegos.miniatura
-import com.aio.musica.AnchoMiniReproductor
+import com.aio.musica.anchoMini
 import com.aio.musica.EstadoMusica
 import com.aio.shell.ExtraLeyendas
 import com.aio.shell.Pista
@@ -83,7 +83,7 @@ internal class DescargasEnPantalla(
     /** Cuánto se corre a la izquierda el círculo de «mantener» para no caer encima. */
     val corrido: Float get() = if (sitio?.lugar == LugarDescarga.AbajoDerecha) (if (oculta) MedidasDescarga.Alto else MedidasDescarga.Ancho) + 12f else 0f
     /** Desde dónde sale la barra del volumen (arriba a la derecha). */
-    val bajoVolumen: Float get() = if (sitio?.lugar == LugarDescarga.ArribaDerecha) MedidasDescarga.Arriba + MedidasDescarga.Alto + 8f else 26f
+    val bajoVolumen: Float get() = if (sitio?.lugar == LugarDescarga.ArribaDerecha) MedidasDescarga.Arriba + MedidasDescarga.Alto + 8f else 34f
 }
 
 /** Dónde va la notificación ahora. [escala]: los píxeles de cada punto del diseño. [bloqueado]: el asistente o el video de inicio. */
@@ -104,7 +104,7 @@ internal fun rememberDescargasEnPantalla(
         EstorbosDescarga(
             enMusica = estado.encima == Encima.Nada && estado.seccion == Seccion.Musica, menuLateral = estado.menuPrincipal,
             tecladoArriba = if (teclado.abierto) teclado.arriba(altoPx) else null,
-            anchoMini = if (estadoMusica.miniAbierto) AnchoMiniReproductor.value else 0f, ventanita = ventanita,
+            anchoMini = estadoMusica.anchoMini.value, ventanita = ventanita,
         ),
         ancho, alto,
     )

@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.sp
 import com.aio.cine.EstadoCine
 import com.aio.cine.MotorCine
 import com.aio.entrada.Despachador
-import com.aio.musica.AnchoMiniReproductor
+import com.aio.musica.anchoMini
 import com.aio.musica.EstadoMusica
 import com.aio.musica.MotorMusica
 import com.aio.ui.AioIcono
@@ -94,13 +94,13 @@ internal fun VolumenConMando(
  * desplegado queda a su izquierda. No recibe clics ni enfoque.
  */
 @Composable
-internal fun BarraVolumen(v: EstadoVolumen, estadoMusica: EstadoMusica, modifier: Modifier = Modifier, arriba: androidx.compose.ui.unit.Dp = 26.dp) {
+internal fun BarraVolumen(v: EstadoVolumen, estadoMusica: EstadoMusica, modifier: Modifier = Modifier, arriba: androidx.compose.ui.unit.Dp = 34.dp) {
     LaunchedEffect(v.marca) {
         if (v.marca == 0) return@LaunchedEffect
         kotlinx.coroutines.delay(EstadoVolumen.VisibleMs)
         v.visible = false
     }
-    AnimatedVisibility(v.visible, modifier.padding(top = arriba, end = 24.dp + if (estadoMusica.miniAbierto) AnchoMiniReproductor + 12.dp else 0.dp), enter = fadeIn(), exit = fadeOut()) {
+    AnimatedVisibility(v.visible, modifier.padding(top = arriba, end = 24.dp + if (estadoMusica.miniAbierto) estadoMusica.anchoMini + 12.dp else 0.dp), enter = fadeIn(), exit = fadeOut()) {
         val acento = LocalAioTema.current.acento
         Row(
             Modifier.width(196.dp).height(30.dp).clip(RoundedCornerShape(999.dp)).background(Color(0xFF16181E).copy(alpha = 0.92f)).padding(horizontal = 12.dp),
