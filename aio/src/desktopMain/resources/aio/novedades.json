@@ -1,6 +1,19 @@
 {
   "versiones": [
     {
+      "version": "2.2",
+      "fecha": "2026-12-28",
+      "entradas": [
+        { "tipo": "CORREGIDO", "texto": "Al cambiar la portada de un juego ya puedes ir a Cine, Música o Juegos: antes la página del juego se quedaba encima." },
+        { "tipo": "CORREGIDO", "texto": "El menú (≡ o Inicio) se abre siempre, también con una ventana encima, y B siempre regresa un paso." },
+        { "tipo": "CORREGIDO", "texto": "Elegir un archivo con la ventana de Windows ya no detiene AIO ni la deja detrás. B la cierra." },
+        { "tipo": "MEJORADO", "texto": "Pestañas más sencillas, con una línea debajo de la que ves. En Juegos se cambian con LB y RB; LT y RT también sirven." },
+        { "tipo": "MEJORADO", "texto": "La barra de abajo es la misma en Inicio, Juegos, Música y Configuración, y siempre dice «Menú» y «Atrás». Cine no cambió." },
+        { "tipo": "NUEVO", "texto": "Las leyendas llevan los iconos de lo que estás usando: Xbox, PlayStation, Nintendo o teclado, y cambian al momento." },
+        { "tipo": "NUEVO", "texto": "Configuración › Control › Iconos de botones: déjalo en Automático o elige unos fijos." }
+      ]
+    },
+    {
       "version": "2.1",
       "fecha": "2026-12-28",
       "entradas": [

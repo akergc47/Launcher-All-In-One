@@ -153,7 +153,7 @@ class NovedadesTest {
         assertTrue(texto("Esto es lo nuevo") != null)
         guardar("Novedades_Ventana")
         val antes = estado.enfocadoInicio
-        boton(Boton.Derecha, Boton.Abajo, Boton.Guia)
+        boton(Boton.Derecha, Boton.Abajo, Boton.RT)
         assertEquals(antes, estado.enfocadoInicio); assertFalse(estado.menuPrincipal)
         boton(Boton.B)
         assertFalse(estado.novedades.ventana); assertFalse(estado.menuPrincipal, "B solo cierra la ventana"); assertEquals(Encima.Nada, estado.encima)

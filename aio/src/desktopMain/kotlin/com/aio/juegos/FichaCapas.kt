@@ -123,7 +123,7 @@ private fun PanelLiso(nombre: String, debajo: String, ancho: Dp, cerrar: () -> U
     val entrada = remember { Animatable(0f) }
     LaunchedEffect(Unit) { entrada.animateTo(1f, tween(180)) }
     Box(
-        Modifier.fillMaxSize().graphicsLayer { alpha = entrada.value }.background(AioColores.Fondo.copy(alpha = 0.82f)).clicFicha { runCatching { soltar?.requestFocus() }; cerrar() }.padding(top = 24.dp, bottom = AltoBarraPagina),
+        Modifier.fillMaxSize().graphicsLayer { alpha = entrada.value }.background(AioColores.Fondo.copy(alpha = 0.82f)).clicFicha { runCatching { soltar?.requestFocus() }; cerrar() }.padding(top = 24.dp, bottom = com.aio.shell.AltoBarraBotones),
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -185,7 +185,9 @@ private fun MensajePanel(icono: ImageVector, nombre: String, detalle: String, mo
 
 @Composable
 private fun PanelEditar(d: FichaDatos, acciones: AccionesFicha, cerrar: () -> Unit) {
-    var x by remember(d.editables) { mutableStateOf(d.editables) }
+    // lo escrito sin guardar sigue aquí si se sale de la página sin cancelar (por el menú, a otra sección)
+    var x by remember(d.editables) { mutableStateOf(BorradoresFicha.de(d.editables)) }
+    androidx.compose.runtime.SideEffect { BorradoresFicha.anotar(d.editables, x) }
     val raiz = LocalFocoRaiz.current
     fun soltar() { runCatching { raiz?.requestFocus() } }
     EnfocarAlAbrir(Unit)
@@ -203,6 +205,14 @@ private fun PanelEditar(d: FichaDatos, acciones: AccionesFicha, cerrar: () -> Un
         BotonPanel("cancelarDatos", "Cancelar") { soltar(); cerrar() }
         BotonPanel("guardarDatos", "Guardar", AioIconos.Palomita, principal = true) { soltar(); acciones.alGuardarDatos(x); cerrar() }
     }
+}
+
+/** Lo que se escribió en «Editar datos» y no se ha guardado ni cancelado, por los datos que tenía el juego. */
+internal object BorradoresFicha {
+    private val lista = HashMap<DatosEditables, DatosEditables>()
+    fun de(original: DatosEditables): DatosEditables = lista[original] ?: original
+    fun anotar(original: DatosEditables, escrito: DatosEditables) { if (escrito == original) lista.remove(original) else lista[original] = escrito }
+    fun olvidar(original: DatosEditables) { lista.remove(original) }
 }
 
 /** Un dato que se edita: se llega con la cruceta y A empieza a escribir. */
@@ -249,20 +259,14 @@ internal fun CambiarImagen(d: FichaDatos, estado: EstadoFicha, acciones: Accione
     LaunchedEffect(escrito) { if (escrito != d.nombre || buscadoAntes) { buscadoAntes = true; kotlinx.coroutines.delay(EdicionAgregar.EsperaNombreMs); acciones.alBuscarImagen(t, escrito) } }
     Box(Modifier.fillMaxSize().background(Color(0xFF08090E).copy(alpha = 0.86f)).tapaElRaton()) {
         val siTexto = enfocada("textoArte")
-        val formaTexto = RoundedCornerShape(14.tv)
-        Row(
-            Modifier.align(Alignment.TopEnd).padding(end = 84.tv, top = 56.tv).width(560.tv).height(60.tv).accion("textoArte", 14.tv, 4.tv) { runCatching { pedir.requestFocus() } }.clip(formaTexto)
-                .background(if (siTexto) FocoLila else Color.White.copy(alpha = 0.10f)).padding(horizontal = 20.tv),
-            horizontalArrangement = Arrangement.spacedBy(12.tv), verticalAlignment = Alignment.CenterVertically,
+        com.aio.shell.CajaBuscarPlana(
+            Modifier.align(Alignment.TopEnd).padding(end = 84.tv, top = 58.tv).width(440.tv).accion("textoArte", 8.dp, 4.tv) { runCatching { pedir.requestFocus() } }, enfocada = siTexto, alto = 40.dp,
         ) {
-            AioIcono(AioIconos.Buscar, TextoTenue, 24.tv)
-            CampoTexto(escrito, escrito.ifEmpty { "Buscar con otro nombre" }, texto(20.tvsp, color = if (escrito.isEmpty()) TextoTenue else Color.White), { escrito = it }, Modifier.weight(1f), pedir = pedir, alEnter = ::buscar, etiquetaListo = "Buscar")
+            CampoTexto(escrito, escrito.ifEmpty { "Buscar con otro nombre" }, texto(19.tvsp, color = if (escrito.isEmpty()) TextoTenue else Color.White), { escrito = it }, Modifier.weight(1f), pedir = pedir, alEnter = ::buscar, etiquetaListo = "Buscar")
         }
         Row(Modifier.padding(start = 84.tv, top = 56.tv), horizontalArrangement = Arrangement.spacedBy(24.tv), verticalAlignment = Alignment.CenterVertically) {
             Texto("Cambiar imagen", titulo(44.tvsp), sinCorte = true)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.tv)) {
-                TipoImagen.entries.forEach { x -> PastillaCategoria(x.titulo, elegida = x == t, enfocada = false, Modifier.medida("caja", "tipo").clicFicha { cambiarTipo(x) }) }
-            }
+            com.aio.shell.PestanasSeccion(TipoImagen.entries.map { com.aio.shell.PestanaNav(it.titulo) }, t.ordinal, { cambiarTipo(TipoImagen.entries[it]) })
         }
         val (ancho, alto) = tamanoOpcion(t)
         val arriba = if (t == TipoImagen.Portada) 146.tv else 200.tv
@@ -284,9 +288,9 @@ internal fun CambiarImagen(d: FichaDatos, estado: EstadoFicha, acciones: Accione
             Modifier.padding(start = 84.tv, top = arriba + (alto + PieOpcion) * 2 + 16.tv + 18.tv).height(60.tv),
             horizontalArrangement = Arrangement.spacedBy(16.tv), verticalAlignment = Alignment.CenterVertically,
         ) {
-            BotonGrande("Buscar otras ${SelectorArte.Cuantas}", TonoBoton.Vidrio, false, Modifier.accion("otras", 30.tv, 4.tv) { acciones.alOtrasImagenes(t) }, glifo = "X", relleno = 30, puntos = 20, apagado = v.buscando)
-            BotonGrande("Usar una imagen mía", TonoBoton.Vidrio, false, Modifier.accion("subirArte", 30.tv, 4.tv) { acciones.alSubirImagen(t) }, relleno = 30, puntos = 20)
-            if (v.faltaClave) BotonGrande("Poner mi clave de SteamGridDB", TonoBoton.Vidrio, false, Modifier.accion("ponerClave", 30.tv, 4.tv, alElegir = acciones.alPonerClave), relleno = 30, puntos = 20)
+            com.aio.shell.BotonPlano("Buscar otras ${SelectorArte.Cuantas}", Modifier.accion("otras", 8.dp, 4.tv) { acciones.alOtrasImagenes(t) }.graphicsLayer { alpha = if (v.buscando) 0.5f else 1f }, glifo = "X", alto = 42.dp)
+            com.aio.shell.BotonPlano("Usar una imagen mía", Modifier.accion("subirArte", 8.dp, 4.tv) { acciones.alSubirImagen(t) }, alto = 42.dp)
+            if (v.faltaClave) com.aio.shell.BotonPlano("Poner mi clave de SteamGridDB", Modifier.accion("ponerClave", 8.dp, 4.tv, alElegir = acciones.alPonerClave), alto = 42.dp)
             val aviso = estado.avisoArte ?: if (v.buscando) "Buscando ${pluralDe(t)}…" else v.mensaje
             if (aviso != null && (estado.avisoArte != null || v.opciones.isNotEmpty() || v.buscando)) Texto(aviso, texto(18.tvsp, color = TextoTenue), Modifier.padding(start = 12.tv).widthIn(max = if (v.faltaClave) 420.tv else 700.tv), lineas = 2)
         }
@@ -628,7 +632,7 @@ internal fun AvisoCarpeta(a: AvisoDeCarpeta, estado: EstadoFicha) {
         delay(2800)
         estado.avisoCarpeta = null
     }
-    Box(Modifier.fillMaxSize().padding(bottom = AltoBarraPagina), contentAlignment = Alignment.BottomCenter) {
+    Box(Modifier.fillMaxSize().padding(bottom = com.aio.shell.AltoBarraBotones), contentAlignment = Alignment.BottomCenter) {
         val forma = RoundedCornerShape(16.dp)
         Row(
             Modifier.graphicsLayer { alpha = t.value; translationY = (1f - t.value) * 20f * density }.clip(forma).background(ColoresAjustes.Panel).border(1.dp, Color(0xFF2E3650), forma)

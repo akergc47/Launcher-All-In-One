@@ -108,7 +108,7 @@ class AppAioTest {
             guardar(e, "App_JuegosEstadisticas")
             tecla(e, Key.PageDown)
             assertEquals(PestanaJuegos.Recientes, juegos.pestana, "RT en la última pestaña vuelve a la primera")
-            // con una edición abierta aparece «Agregar juegos» al final; LB y RB cambian el tipo de imagen; B regresa sin cerrarla
+            // con una edición abierta aparece «Agregar juegos» al final; LT y RT cambian el tipo de imagen; B regresa sin cerrarla
             juegos.agregar = com.aio.juegos.EdicionAgregar({ "" }, enLinea = false)
             juegos.pestana = PestanaJuegos.Estadisticas
             e.render(0)
@@ -116,8 +116,12 @@ class AppAioTest {
             assertEquals(PestanaJuegos.Agregar, juegos.pestana, "RT: Agregar después de Estadísticas")
             e.render(500_000_000L)
             guardar(e, "App_JuegosAgregar")
+            tecla(e, Key.PageDown)
+            assertEquals(com.aio.juegos.TipoImagen.Fondo, juegos.agregar?.ui?.tipo, "RT: el fondo")
             tecla(e, Key.E)
-            assertEquals(com.aio.juegos.TipoImagen.Fondo, juegos.agregar?.ui?.tipo, "RB: el fondo")
+            assertEquals(PestanaJuegos.Recientes, juegos.pestana, "RB: la pestaña siguiente (da la vuelta)")
+            tecla(e, Key.Q)
+            assertEquals(PestanaJuegos.Agregar, juegos.pestana, "LB: la anterior")
             tecla(e, Key.Escape)
             assertEquals(PestanaJuegos.Recientes, juegos.pestana, "B regresa a los recientes")
             assertNotNull(juegos.agregar, "la edición sigue abierta")

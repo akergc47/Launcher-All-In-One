@@ -40,7 +40,8 @@ class EstadoPaginaFuentes {
 /** Lo que hacen los botones de las fuentes. */
 class AccionesFuentes(
     val alAgregar: (String) -> Unit = {},
-    val alElegirArchivo: () -> String? = { null },
+    /** Recibe qué hacer con la ruta elegida. */
+    val alElegirArchivo: ((String) -> Unit) -> Unit = {},
     val alActualizarTodas: () -> Unit = {},
     val alActivar: (FuenteAjuste, Boolean) -> Unit = { _, _ -> },
     val alActualizar: (FuenteAjuste) -> Unit = {},
@@ -76,7 +77,7 @@ fun apartadoFuentes(
                         grupo(
                             "",
                             FilaCampo("direccionFuente", "Enlace o ruta", estado.direccion, "https://… o la ruta de un archivo .json") { estado.direccion = it },
-                            boton("elegirArchivoFuente", "Elegir un archivo de mi PC", "", "Elegir…") { a.alElegirArchivo()?.let { estado.direccion = it } },
+                            boton("elegirArchivoFuente", "Elegir un archivo de mi PC", "", "Elegir…") { a.alElegirArchivo { estado.direccion = it } },
                             boton("pegarFuente", "Pegar del portapapeles", "", "Pegar") { textoDelPortapapeles()?.let { estado.direccion = it } },
                             boton("confirmarFuente", "Agregar esta fuente", "", "Agregar", estado.direccion.isNotBlank(), hacer = ::agregar),
                         ),

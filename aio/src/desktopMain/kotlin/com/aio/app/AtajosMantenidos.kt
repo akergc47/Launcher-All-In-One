@@ -114,7 +114,7 @@ internal fun AtajosMantenidos(
 
     // con las opciones de la ventanita abiertas, los botones son de ella (B las cierra); lo demás no se mueve
     androidx.compose.runtime.CompositionLocalProvider(com.aio.entrada.LocalDespachador provides despachador) {
-        com.aio.entrada.ManejarEntrada(activo = estadoCine.enImagenEnImagen && cine?.opcionesVentanita == true, encima = true) { e ->
+        com.aio.entrada.ManejarEntrada(activo = estadoCine.enImagenEnImagen && cine?.opcionesVentanita == true && !estado.menuPrincipal, encima = true) { e ->
             if (e.boton == Boton.B) { if (e.tipo == com.aio.entrada.TipoEvento.Pulsar) cine?.ordenReproductor(com.aio.cine.OrdenReproductor.CerrarPanel) } else cine?.botonReproductor(e)
             true
         }

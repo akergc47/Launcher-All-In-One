@@ -5,12 +5,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.util.Properties
 
-/** Qué íconos llevan los botones de las pistas y de Configuración: los del control activo o los que elijas. */
+/** «Iconos de botones»: en Automático, los de lo último que usaste (ver [IconosBotones]); los demás, siempre esos. */
 enum class EstiloBotones(val titulo: String, val familia: FamiliaControl?) {
     Automatico("Automático", null),
     Xbox("Xbox", FamiliaControl.Xbox),
     PlayStation("PlayStation", FamiliaControl.PlayStation),
     Nintendo("Nintendo", FamiliaControl.Nintendo),
+    Teclado("Teclado", null),
 }
 
 /** Cuánto vibra el control al moverte por AIO (Xbox y DualSense; los Joy-Con no vibran con AIO). */

@@ -67,9 +67,8 @@ internal fun MenuPrincipalVivo(
 ) {
     fun cerrar() { estado.menuPrincipal = false }
     fun ir(s: Seccion, pestana: PestanaJuegos? = null) {
-        estado.seccion = s
-        estado.encima = Encima.Nada
-        if (pestana != null) { juegos.ficha = null; juegos.pestana = pestana }
+        estado.irASeccion(s, juegos)
+        if (pestana != null) juegos.pestana = pestana
         cerrar()
     }
     val actual = remember { entradaActual(estado, juegos) }

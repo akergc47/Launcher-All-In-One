@@ -21,6 +21,9 @@ class EstadoJuegos {
     var lossless by mutableStateOf(false)
     /** La página del juego abierta (id), encima de lo demás. */
     var ficha by mutableStateOf<String?>(null)
+    /** Cierra lo que Juegos pone encima de todo: la página de un juego (con sus paneles), Lossless Scaling y la animación al abrir uno. */
+    fun cerrarPaginas() { ficha = null; lossless = false; iniciandoConStart = null }
+
     /** Se regresa a la página de este juego con su banda sonora abierta (B en el álbum que se vio desde ahí). */
     var volverABanda: String? = null
     /**
@@ -54,7 +57,7 @@ class EstadoJuegos {
         pestana = p
     }
 
-    /** LT / RT: pestaña anterior o siguiente. */
+    /** LB / RB: pestaña anterior o siguiente. */
     fun moverPestana(d: Int) {
         val t = PestanaJuegos.visibles(agregar != null)
         val i = t.indexOf(pestana).coerceAtLeast(0)

@@ -120,9 +120,9 @@ internal val TeclaDe = mapOf(
     "Vista" to "V", "Menú" to "Inicio", "Guía" to "Inicio", "L3" to "M", "R3" to "P",
 )
 
-/** ¿Se muestran las teclas? (lo último que se usó fue el teclado o el mouse). */
+/** ¿Se muestran las teclas? Lo último que se usó fue el teclado o el mouse, no hay control o así se eligió en «Iconos de botones». */
 @Composable
-fun conTeclas(): Boolean = LocalDespachador.current?.aparato == Aparato.Teclado
+fun conTeclas(): Boolean = GlifosBotones.LocalTeclas.current?.invoke() ?: (LocalDespachador.current?.aparato == Aparato.Teclado)
 
 /** El color del botón de cara [nombre] (el de Xbox) en la marca [f]; null si no es de cara. */
 internal fun colorDeCara(nombre: String, f: FamiliaControl): Color? = when (f) {
@@ -152,17 +152,14 @@ fun GlifoBoton(
     }
     val color = colorDeCara(nombre, familia)
     if (color == null) {
-        val etiqueta = when {
-            nombre == "Menú" && familia != FamiliaControl.Nintendo -> "≡"
-            else -> GlifosBotones.etiqueta(nombre, familia)
-        }
-        Pildora(etiqueta, modifier, tecla = false, escala)
+        Pildora(GlifosBotones.etiqueta(nombre, familia), modifier, tecla = false, escala, dibujoDe(nombre, familia))
         return
     }
     val tinta = Color(0xFF0D1118)
     Box(modifier.medida("caja", "glifo").size(lado).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
-        if (familia == FamiliaControl.PlayStation) Canvas(Modifier.size(lado)) { simboloPlayStation(nombre, tinta) }
-        else Texto(GlifosBotones.etiqueta(nombre, familia), texto((11.25f * escala).sp, FontWeight.Bold, tinta), sinCorte = true)
+        Canvas(Modifier.size(lado)) {
+            if (familia == FamiliaControl.PlayStation) simboloPlayStation(nombre, tinta) else letras(GlifosBotones.etiqueta(nombre, familia), tinta, size.minDimension * 0.36f)
+        }
     }
 }
 
@@ -188,13 +185,27 @@ private fun DrawScope.simboloPlayStation(nombre: String, tinta: Color) {
 
 /** LB, L3, Vista…: píldora de 30 (radio 9) en gris azulado. Una [tecla] lleva además su borde, como la de un teclado. */
 @Composable
-private fun Pildora(etiqueta: String, modifier: Modifier, tecla: Boolean, escala: Float = 1f) {
+private fun Pildora(etiqueta: String, modifier: Modifier, tecla: Boolean, escala: Float = 1f, dibujo: Dibujo? = null) {
     val forma = RoundedCornerShape((if (tecla) 5.dp else 6.75.dp) * escala)
     Box(
         modifier.medida("caja", "glifo").height(22.5.dp * escala).widthIn(min = 22.5.dp * escala).clip(forma).background(FondoPildora)
             .let { if (tecla) it.border(1.dp, Color(0xFF59627A), forma) else it }.padding(horizontal = 7.5.dp * escala),
         contentAlignment = Alignment.Center,
-    ) { Texto(etiqueta, texto((10.5f * escala).sp, FontWeight.Bold, AioColores.Texto), sinCorte = true) }
+    ) {
+        val alto = 8.dp * escala
+        when {
+            dibujo != null -> Canvas(Modifier.size(22.5.dp * escala)) { dibujo(dibujo, AioColores.Texto) }
+            !tecla && seDibuja(etiqueta) -> Canvas(Modifier.size(alto * anchoDe(etiqueta), alto)) { letras(etiqueta, AioColores.Texto, size.height) }
+            else -> Texto(etiqueta, texto((10.5f * escala).sp, FontWeight.Bold, AioColores.Texto), sinCorte = true)
+        }
+    }
+}
+
+/** El dibujo de los botones que no llevan letra en la marca [f]. */
+private fun dibujoDe(nombre: String, f: FamiliaControl): Dibujo? = when (nombre) {
+    "Menú" -> if (f == FamiliaControl.Nintendo) Dibujo.Mas else Dibujo.Menu
+    "Vista" -> when (f) { FamiliaControl.Xbox -> Dibujo.Vista; FamiliaControl.PlayStation -> Dibujo.Crear; FamiliaControl.Nintendo -> Dibujo.Menos }
+    else -> null
 }
 
 /** Una tecla o combinación escrita tal cual («Ctrl+Alt+S», «Presiona…»). */
@@ -262,9 +273,9 @@ fun BarraBotones(
     color: Color = ColorTextoBarra,
     alto: Dp = AltoBarraBotones,
     /** La línea de 1 px de arriba (la de la propuesta). */
-    linea: Boolean = false,
+    linea: Boolean = true,
     /** Un clic en una indicación de un solo botón («B Regresar») hace lo mismo que ese botón. */
-    conRaton: Boolean = false,
+    conRaton: Boolean = true,
     /** false: aquí el menú de inicio no abre (el asistente, el teclado en pantalla). */
     conMenu: Boolean = true,
     /** Para lo que no llega a los bordes de la pantalla (el teclado en pantalla): cuánto deja a la derecha. */
@@ -272,7 +283,7 @@ fun BarraBotones(
 ) {
     val despachador = LocalDespachador.current.takeIf { conRaton }
     val menu = LocalMenuInicio.current.takeIf { conMenu }
-    val todas = remember(pistas, menu != null) { if (menu != null) conMenuInicio(pistas) else pistas.sortedBy { it.boton == "B" } }
+    val todas = remember(pistas, menu != null) { if (menu != null) conMenuYAtras(pistas) else pistas.map(::conAtras).sortedBy { it.boton == "B" } }
     // la notificación de descarga: su lugar a la izquierda y, si sobra espacio, su atajo
     val extra = LocalExtraLeyendas.current.takeIf { conMenu && margen == MargenLeyendas } ?: ExtraLeyendas()
     Box(

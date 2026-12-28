@@ -3,6 +3,7 @@ package com.aio.juegos
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -77,11 +78,8 @@ internal fun JuegosRecientes(
     ) {
         AvisoRehaciendo()
         FilaCss(separacion = 10.dp) {
-            CampoBusqueda(busqueda, "Buscar en tus juegos", alBuscar, Modifier.flexCss(crecer = 1f, base = 260.dp, minimo = 200.dp))
-            Boton(Modifier.accion("agregarApp", 12.dp, alElegir = alAgregar)) {
-                AioIcono(AioIconos.Mas, AioColores.Texto, 17.dp)
-                Texto("Agregar juegos", texto(14.sp), sinCorte = true)
-            }
+            CampoBusqueda(busqueda, "Buscar en tus juegos", alBuscar, Modifier.width(340.dp))
+            com.aio.shell.BotonPlano("Agregar juegos", Modifier.accion("agregarApp", 8.dp, alElegir = alAgregar), icono = AioIconos.Mas, alto = 36.dp)
         }
         if (aviso == null) FilaCss(separacion = 10.dp) {
             Texto(if (busqueda.isBlank()) "Jugados recientemente" else "Resultados", titulo(20.sp), sinCorte = true)

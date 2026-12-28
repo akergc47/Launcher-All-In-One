@@ -47,8 +47,20 @@ internal val Pista.esMenu: Boolean get() = boton.startsWith("≡")
 
 private const val TextoMenuInicio = "Menú inicio"
 
+/** Lo que dice B donde solo regresa o cierra: en toda AIO, lo mismo. */
+private val Regresos = listOf("Regresar", "Volver", "Salir", "Cerrar", "Atrás", "Inicio", "Juegos", "Menú")
+
+/** «B Regresar», «B Cerrar (sube)»… → «B Atrás». Lo que hace otra cosa («Cancelar», «Subir», «Omitir guía») sigue diciéndolo. */
+internal fun conAtras(p: Pista): Pista = if (p.boton == "B" && Regresos.any { p.accion == it || p.accion.startsWith("$it ") } && !p.accion.startsWith("Regresarlo")) p.copy(accion = "Atrás") else p
+
+/** Las de toda AIO menos Cine: lo propio de la pantalla y, siempre al final, «Menú» y «Atrás». */
+internal fun conMenuYAtras(pistas: List<Pista>): List<Pista> {
+    val menu = pistas.firstOrNull { it.esMenu && it.accion == "Cerrar menú" } ?: Pista("≡", "Menú")
+    return pistas.filter { it.boton != "B" && !it.esMenu } + menu + conAtras(pistas.lastOrNull { it.boton == "B" } ?: Pista("B", "Atrás"))
+}
+
 /**
- * [pistas] con el menú de inicio, siempre en el mismo orden: lo propio de la pantalla, el menú y, al final, B. Donde B
+ * Las de Cine: [pistas] con el menú de inicio, siempre en el mismo orden: lo propio de la pantalla, el menú y, al final, B. Donde B
  * también abre el menú (la raíz de una sección: sin pista de B, o «B Menú»), los dos botones van juntos.
  */
 internal fun conMenuInicio(pistas: List<Pista>): List<Pista> {
@@ -75,8 +87,8 @@ val PistasInicioAcciones = listOf(
 val PistasInicioAccionesConAviso = listOf(
     Pista("A", "Elegir"), Pista("←", "Próximos estrenos"), Pista("↑", "Volver a los juegos"), Pista("↓", "Recientes"), Pista("Y", "Filtros"),
 )
-val PistasRecientes = listOf(Pista("A", "Ver juego"), Pista("X", "Jugar"), Pista("Y", "Buscar"), Pista("LT · RT", "Pestañas"))
-val PistasEstadisticas = listOf(Pista("A", "Elegir"), Pista("LT · RT", "Pestañas"))
+val PistasRecientes = listOf(Pista("A", "Abrir"), Pista("X", "Jugar"), Pista("Y", "Buscar"))
+val PistasEstadisticas = listOf(Pista("A", "Elegir"))
 
 /**
  * Las pistas de Cine (su diseño no cambia); lo demás usa [BarraBotones]. 12 px, #C9D0DD, 18 entre pistas y 6 entre botón y texto, en

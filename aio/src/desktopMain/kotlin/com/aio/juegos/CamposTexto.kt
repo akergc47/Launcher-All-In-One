@@ -42,17 +42,14 @@ fun CampoBusqueda(
     indicacion: String,
     alCambiar: (String) -> Unit,
     modifier: Modifier = Modifier,
-    alto: Dp = 42.dp,
+    alto: Dp = 36.dp,
+    /** Su botón en el control (dentro de la caja). */
+    glifo: String? = "Y",
 ) {
     val pedir = remember { FocusRequester() }
-    FilaCss(
-        modifier.accion("buscar", 12.dp) { runCatching { pedir.requestFocus() } }
-            .height(alto).clip(RoundedCornerShape(12.dp)).background(AioColores.Tarjeta).padding(horizontal = 14.dp),
-        separacion = 8.dp,
-    ) {
-        AioIcono(AioIconos.Buscar, AioColores.Apagado, 18.dp)
+    com.aio.shell.CajaBuscarPlana(modifier.accion("buscar", 8.dp) { runCatching { pedir.requestFocus() } }, glifo = glifo, alto = alto) {
         val estilo = texto(14.sp, color = if (valor.isEmpty()) AioColores.Apagado else AioColores.Texto)
-        CampoTexto(valor, valor.ifEmpty { indicacion }, estilo, alCambiar, Modifier.pesoCss(1f), pedir, etiquetaListo = "Buscar")
+        CampoTexto(valor, valor.ifEmpty { indicacion }, estilo, alCambiar, Modifier.weight(1f), pedir, etiquetaListo = "Buscar")
     }
 }
 

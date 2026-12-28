@@ -92,7 +92,7 @@ class AgregarJuegosVivoTest {
         companion object {
             val Teclas = mapOf(
                 Boton.Arriba to Key.DirectionUp, Boton.Abajo to Key.DirectionDown, Boton.Izquierda to Key.DirectionLeft, Boton.Derecha to Key.DirectionRight, Boton.A to Key.Enter, Boton.B to Key.Escape,
-                Boton.X to Key.X, Boton.Y to Key.F, Boton.LB to Key.Q, Boton.RB to Key.E,
+                Boton.X to Key.X, Boton.Y to Key.F, Boton.LB to Key.Q, Boton.RB to Key.E, Boton.RT to Key.PageDown,
             )
         }
     }
@@ -137,8 +137,8 @@ class AgregarJuegosVivoTest {
         assertTrue(ag.arte().opciones.single { it.enUso }.id == portada)
         // X: otras 10; RB: el fondo y el logo
         boton(Boton.X); hasta("otras") { !ag.arte().buscando }; assertTrue(ag.arte().opciones.any { it.id == "Portada12" })
-        boton(Boton.RB); hasta("los fondos") { !ag.arte().buscando && ag.arte().opciones.size == 10 }; captura("App_AgregarFondo")
-        boton(Boton.RB); hasta("los logos") { !ag.arte().buscando && ag.arte().opciones.size == 10 }; captura("App_AgregarLogo")
+        boton(Boton.RT); hasta("los fondos") { !ag.arte().buscando && ag.arte().opciones.size == 10 }; captura("App_AgregarFondo")
+        boton(Boton.RT); hasta("los logos") { !ag.arte().buscando && ag.arte().opciones.size == 10 }; captura("App_AgregarLogo")
         // el enfoque quedó en la primera; hasta la última de la fila, y arriba «Agregar a la Biblioteca»
         repeat(4) { boton(Boton.Derecha) }; boton(Boton.A); assertEquals("Logo4", ag.arte().opciones.single { it.enUso }.id)
         boton(Boton.Arriba); boton(Boton.Arriba); boton(Boton.A)

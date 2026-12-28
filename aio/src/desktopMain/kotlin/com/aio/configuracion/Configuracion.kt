@@ -110,8 +110,8 @@ import com.aio.ui.titulo
 import kotlin.math.roundToInt
 
 /*
- * Configuración con el diseño «N · Todo en una lista»: arriba el título y el buscador (Y); a la izquierda el índice de
- * secciones (LB/RB saltan de una a otra); en medio, una sola lista larga con todos los ajustes; a la derecha, la ayuda del
+ * Configuración con el diseño «N · Todo en una lista»: arriba el título, el buscador (Y) y las secciones (LB/RB); a la izquierda el índice de
+ * apartados; en medio, una sola lista larga con todos los ajustes; a la derecha, la ayuda del
  * ajuste enfocado con su vista previa; abajo, la barra de botones, que cambia según lo enfocado. Lo que lleva más pasos se
  * abre encima en un panel con las mismas filas. El enfoque y los botones los lleva [NavegacionAjustes].
  *
@@ -157,6 +157,7 @@ fun PantallaAjustes(nav: NavegacionAjustes, modifier: Modifier = Modifier, solta
         Box(Modifier.weight(1f).fillMaxWidth()) {
             Column(Modifier.fillMaxSize()) {
                 Cabecera(nav, soltarFoco)
+                Secciones(nav)
                 Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 64.n), horizontalArrangement = Arrangement.spacedBy(40.n)) {
                     Indice(nav, Modifier.width(250.n).fillMaxHeight())
                     Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -226,7 +227,7 @@ internal fun pistasDe(nav: NavegacionAjustes, teclado: Boolean = false): List<Pi
 @Composable
 private fun Cabecera(nav: NavegacionAjustes, soltarFoco: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(112.n).padding(horizontal = 64.n),
+        Modifier.fillMaxWidth().height(124.n).padding(horizontal = 64.n),
         horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
     ) {
         Texto("Configuración", titulo(46.ns), sinCorte = true)
@@ -234,22 +235,24 @@ private fun Cabecera(nav: NavegacionAjustes, soltarFoco: () -> Unit) {
     }
 }
 
+/** Las secciones, con la línea debajo de la que se ve: LB y RB saltan de una a otra y un clic va a cualquiera. */
+@Composable
+private fun Secciones(nav: NavegacionAjustes) {
+    val grupos = nav.grupos
+    com.aio.shell.PestanasSeccion(
+        grupos.map { com.aio.shell.PestanaNav(it.nombre) }, grupos.indexOf(nav.apartado.seccionDeAjustes),
+        { if (nav.buscando) nav.cerrarBusqueda(); nav.irASeccion(grupos[it]) }, Modifier.padding(start = 64.n),
+    )
+}
+
 /** La caja del buscador: un clic o Y empiezan a escribir en ella (con el control, con el teclado en pantalla). */
 @Composable
 private fun CajaBuscar(nav: NavegacionAjustes, soltarFoco: () -> Unit) {
-    val forma = RoundedCornerShape(28.n)
-    val enCaja = nav.buscando && nav.resultado < 0
-    Row(
-        Modifier.medida("caja", "buscar").width(460.n).height(56.n).clip(forma).background(if (enCaja) ColoresAjustes.foco else ColoresAjustes.Caja)
-            .let { if (enCaja) it.border(1.5.dp, ColoresAjustes.acento, forma) else it }
-            .clic { nav.abrirBusquedaOEscribir() }.padding(horizontal = 22.n),
-        horizontalArrangement = Arrangement.spacedBy(12.n), verticalAlignment = Alignment.CenterVertically,
+    com.aio.shell.CajaBuscarPlana(
+        Modifier.medida("caja", "buscar").width(if (nav.buscando) 460.n else 300.n).clic { nav.abrirBusquedaOEscribir() }, enfocada = nav.buscando && nav.resultado < 0,
     ) {
-        AioIcono(AioIconos.Buscar, ColoresAjustes.Detalle, 22.n)
-        if (!nav.buscando) {
-            Texto("Buscar", texto(19.ns, color = ColoresAjustes.Detalle), sinCorte = true)
-            GlifoBoton("Y")
-        } else CampoBuscar(nav, soltarFoco, Modifier.weight(1f))
+        if (!nav.buscando) Texto("Buscar", texto(18.ns, color = ColoresAjustes.Detalle), Modifier.weight(1f), lineas = 1)
+        else CampoBuscar(nav, soltarFoco, Modifier.weight(1f))
     }
 }
 
@@ -292,37 +295,20 @@ private fun CampoBuscar(nav: NavegacionAjustes, soltarFoco: () -> Unit, modifier
 
 // ───────────── El índice ─────────────
 
-/** Las secciones y, debajo de la que estás viendo, sus apartados. Siempre a la vista: un clic salta a cualquiera. */
+/** Los apartados de la sección que estás viendo. Siempre a la vista: un clic salta a cualquiera. */
 @Composable
 private fun Indice(nav: NavegacionAjustes, modifier: Modifier) {
     val actual = nav.apartado.seccionDeAjustes
     fun ir(hacer: () -> Unit) { if (nav.buscando) nav.cerrarBusqueda(); hacer() }
-    Column(modifier.padding(top = 24.n), verticalArrangement = Arrangement.spacedBy(16.n)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.n), verticalAlignment = Alignment.CenterVertically) {
-            BotonesDe("LB · RB")
-            Texto("saltar de sección", texto(15.ns, color = ColoresAjustes.Detalle), sinCorte = true)
-        }
-        for (g in nav.grupos) {
-            val si = g == actual
-            Row(
-                Modifier.fillMaxWidth().clic { ir { nav.irASeccion(g) } },
-                horizontalArrangement = Arrangement.spacedBy(12.n), verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(if (si) 18.n else 8.n, 8.n).clip(RoundedCornerShape(4.n)).background(if (si) ColoresAjustes.acento else ColoresAjustes.Riel))
-                Texto(g.nombre, texto(18.ns, if (si) FontWeight.Bold else FontWeight.Normal, if (si) Color.White else ColoresAjustes.Tenue), sinCorte = true)
-            }
-            val apartados = if (si) nav.lugaresDe(g).filter { !it.esGrupo } else emptyList()
-            if (apartados.size > 1) Column(Modifier.padding(start = 9.n)) {
-                for (a in apartados) {
-                    val aqui = a.clave.pagina == nav.apartado
-                    val riel = if (aqui) ColoresAjustes.acento else ColoresAjustes.Riel
-                    Texto(
-                        a.nombre, texto(15.ns, if (aqui) FontWeight.SemiBold else FontWeight.Normal, if (aqui) Color.White else ColoresAjustes.Detalle), lineas = 1,
-                        modifier = Modifier.medida("caja", "apartado").fillMaxWidth().clic { ir { nav.irALugar(a) } }
-                            .drawBehind { drawRect(riel, size = Size((if (aqui) 3 else 1) * density, size.height)) }.padding(start = 20.n, top = 5.n, bottom = 5.n),
-                    )
-                }
-            }
+    Column(modifier.padding(top = 30.n)) {
+        for (a in nav.lugaresDe(actual).filter { !it.esGrupo }) {
+            val aqui = a.clave.pagina == nav.apartado
+            val riel = if (aqui) ColoresAjustes.acento else ColoresAjustes.Riel
+            Texto(
+                a.nombre, texto(17.ns, if (aqui) FontWeight.SemiBold else FontWeight.Normal, if (aqui) Color.White else ColoresAjustes.Detalle), lineas = 1,
+                modifier = Modifier.medida("caja", "apartado").fillMaxWidth().clic { ir { nav.irALugar(a) } }
+                    .drawBehind { drawRect(riel, size = Size((if (aqui) 3 else 1) * density, size.height)) }.padding(start = 20.n, top = 8.n, bottom = 8.n),
+            )
         }
     }
 }

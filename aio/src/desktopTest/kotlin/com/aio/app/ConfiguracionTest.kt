@@ -203,10 +203,11 @@ class ConfiguracionTest {
         // la rueda desplaza la lista sin mover el enfoque
         e.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Scroll, androidx.compose.ui.geometry.Offset(500f, 400f), scrollDelta = androidx.compose.ui.geometry.Offset(0f, 5f)); pintar()
         assertEquals("textoGrande", nav.claveEnfocada.clave)
-        // el índice salta de sección y, dentro de ella, de apartado
+        // el índice salta de apartado
         fun enIndice(t: String) = registro.todas().last { it.tipo == "txt" && it.valor == t && it.x < 240f }.let { clic(it.x + 8f, it.y + it.alto / 2) }
         enIndice("Video de inicio"); assertEquals(PaginaAjustes.VideoInicio, nav.pagina)
-        enIndice("Cine")
+        // y las pestañas de arriba, de sección
+        registro.todas().first { it.tipo == "txt" && it.valor == "Cine" && it.y < 160f }.let { clic(it.x + 8f, it.y + it.alto / 2) }
         assertEquals(GrupoAjustes.Cine, nav.grupo)
     }
 
@@ -528,6 +529,7 @@ class ConfiguracionTest {
         capturar("N_Configuracion_1610", 1200, preparar = { abrirConfiguracion(PaginaAjustes.Sonidos, ajuste = "sonidosVolumen") }) { nav.resaltado = null }
         capturar("N_Configuracion_PlayStation", preparar = { controles.estiloBotones = com.aio.entrada.EstiloBotones.PlayStation; abrirConfiguracion(PaginaAjustes.Control, ajuste = "estiloBotones") }) { nav.resaltado = null }
         capturar("N_Configuracion_Nintendo", preparar = { controles.estiloBotones = com.aio.entrada.EstiloBotones.Nintendo; abrirConfiguracion(PaginaAjustes.Control, ajuste = "estiloBotones") }) { nav.resaltado = null }
+        capturar("N_Configuracion_IconosTeclado", preparar = { controles.estiloBotones = com.aio.entrada.EstiloBotones.Teclado; abrirConfiguracion(PaginaAjustes.Control, ajuste = "estiloBotones") }) { nav.resaltado = null }
         capturar("N_Configuracion_Teclado", preparar = { abrirConfiguracion(PaginaAjustes.Aspecto, ajuste = "color") }) { tecla(Key.DirectionDown); tecla(Key.DirectionDown) }
     }
 }

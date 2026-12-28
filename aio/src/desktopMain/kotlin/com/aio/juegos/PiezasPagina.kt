@@ -62,10 +62,10 @@ data class DatoPagina(val titulo: String, val valor: String, val clave: String? 
 
 internal const val CapturasALaVista = 5
 
-/** Los botones abajo a la derecha, como en el diseño V. */
+/** Los botones de abajo (un clic en uno lo hace). */
 @Composable
 internal fun BarraPagina(pistas: List<Pista>, modifier: Modifier = Modifier) =
-    BarraBotones(pistas, modifier, alto = AltoBarraPagina, conRaton = true)
+    BarraBotones(pistas, modifier, conRaton = true)
 
 /** El arte del juego de lado a lado, oscurecido hacia la izquierda y hacia abajo. [medio] y [derecha]: cuánto queda al 66 % y al final. */
 @Composable

@@ -50,6 +50,8 @@ import com.aio.guias.PedirGuia
 import com.aio.guias.anclaGuia
 import com.aio.juegos.CampoTexto
 import com.aio.shell.GlifoBoton
+import com.aio.shell.PestanaNav
+import com.aio.shell.PestanasSeccion
 import com.aio.ui.AioColores
 import com.aio.ui.AioIcono
 import com.aio.ui.AioIconos
@@ -89,11 +91,11 @@ internal fun PanelConexiones(estado: EstadoConexiones, siempre: Boolean, alCerra
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 AioIcono(AioIconos.Deslizadores, AioColores.Texto, 24.dp)
                 Texto("Conexiones rápidas", titulo(26.sp), Modifier.weight(1f), sinCorte = true)
-                GlifoBoton("LB"); GlifoBoton("RB")
             }
-            Row(Modifier.padding(top = 14.dp).fillMaxWidth().anclaGuia(Guias.AnclaConexiones), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SeccionConexiones.entries.forEach { s -> Pestana(s, estado.resumen(s), estado.ls.interruptor.activo, s == estado.seccion, Modifier.weight(1f)) { SonidosNavegacion.mover(); estado.irA(s) } }
-            }
+            PestanasSeccion(
+                SeccionConexiones.entries.map { PestanaNav(it.nombre, detalle = estado.resumen(it)) }, estado.seccion.ordinal, { SonidosNavegacion.mover(); estado.irA(SeccionConexiones.entries[it]) },
+                Modifier.padding(top = 10.dp).fillMaxWidth().anclaGuia(Guias.AnclaConexiones), tamano = 14.sp, alto = 52.dp, separacion = 10.dp, repartidas = true,
+            )
             // cada sección y cada página empieza arriba
             val lista = remember(estado.seccion, pagina) { ScrollState(0) }
             Column(Modifier.padding(top = 10.dp).weight(1f).fillMaxWidth().verticalConDedo(lista).padding(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -148,22 +150,6 @@ private fun manejar(estado: EstadoConexiones, boton: Boton, tipo: TipoEvento, es
 
 @Composable
 private fun Modifier.toque(alTocar: () -> Unit): Modifier = clickable(remember { MutableInteractionSource() }, null, onClick = alTocar)
-
-/** La pestaña de una sección, con lo que hay en ella: juntas son el resumen del equipo. */
-@Composable
-private fun Pestana(s: SeccionConexiones, resumen: String, ls: Boolean, aqui: Boolean, modifier: Modifier, alElegir: () -> Unit) {
-    val acento = LocalAioTema.current.acento
-    val forma = RoundedCornerShape(14.dp)
-    Column(
-        modifier.height(80.dp).clip(forma).background(if (aqui) AioColores.Boton else Color.Transparent).border(if (aqui) 2.dp else 1.dp, if (aqui) acento else AioColores.BordeTarjeta, forma)
-            .toque(alElegir).padding(horizontal = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
-    ) {
-        if (s == SeccionConexiones.Lossless) MonogramaLs(ls, 22.dp) else AioIcono(s.icono(), if (aqui) AioColores.Texto else AioColores.TextoSecundario, 20.dp)
-        Texto(s.nombre, texto(13.sp, FontWeight.Bold), sinCorte = true)
-        Texto(resumen, texto(11.5.sp, color = if (resumen == "No disponible") AioColores.Apagado else AioColores.TextoSecundario), lineas = 1)
-    }
-}
 
 @Composable
 private fun Renglon(estado: EstadoConexiones, f: FilaConexion, enfocada: Boolean, alInicio: ScrollState?, campo: FocusRequester) {

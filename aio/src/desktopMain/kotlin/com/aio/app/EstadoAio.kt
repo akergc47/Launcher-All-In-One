@@ -99,7 +99,20 @@ class EstadoAio(val persistir: Boolean = true) {
         else abrirConfiguracion(PaginaAjustes.de(g).first())
     }
 
-    fun abrirMenuLateral() { menuPrincipal = true }
+    /** El menú lateral, desde cualquier parte: lo que lo taparía o le quitaría los botones se guarda. */
+    fun abrirMenuLateral() {
+        guias.actual?.let { guias.retirar(it.id) }
+        novedades.cerrarVentana()
+        com.aio.sistema.VentanasNativas.cancelar()
+        menuPrincipal = true
+    }
+
+    /** Va a la sección [s], sin nada encima: ni Configuración ni la página de un juego, que se dibuja sobre cualquier sección. */
+    fun irASeccion(s: Seccion, juegos: com.aio.juegos.EstadoJuegos) {
+        juegos.cerrarPaginas()
+        encima = Encima.Nada
+        seccion = s
+    }
 
     /** El explorador de archivos encima de Configuración (null: ninguno). */
     internal var explorador by mutableStateOf<com.aio.juegos.EstadoExplorador?>(null)

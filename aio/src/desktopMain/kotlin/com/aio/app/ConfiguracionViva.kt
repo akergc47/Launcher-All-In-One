@@ -76,9 +76,7 @@ internal fun PantallaConfiguracion(
         Apartados(nav, estado, abrirEnlace, motores, cine, estadoCine, musica, rutaLibmpv, probarVideo)
         com.aio.configuracion.PantallaAjustes(nav) { runCatching { focoRaiz?.requestFocus() } }
         estado.explorador?.let { x ->
-            com.aio.juegos.ExploradorArchivos(x, alCerrar = { estado.explorador = null }, alVentana = {
-                (if (x.que.extensiones.isEmpty()) elegirCarpeta(x.que.titulo, x.carpeta?.path) else elegirArchivo(x.que.titulo, x.que.extensiones))?.let { x.alElegir(it.toFile()) }
-            })
+            com.aio.juegos.ExploradorArchivos(x, alCerrar = { estado.explorador = null }, alVentana = { ventanaDeWindows(x) })
         }
         if (cine != null) estadoCine.aviso?.let { com.aio.cine.AvisoCine(it) { estadoCine.aviso = null } }
     }
@@ -182,7 +180,7 @@ private fun alJugarVivo(estado: EstadoAio, motores: MotoresJuegos): ContenidoPag
         p, textoAtajo(p.atajoLossless), capturando, g.prioridadBajaEnJuego,
         com.aio.configuracion.AccionesAlJugar(
             alCambiarAtajo = capturar,
-            alBuscarLossless = { elegirLossless(p.rutaLossless)?.let { p.rutaLossless = it } },
+            alBuscarLossless = { elegirLossless(p.rutaLossless) { p.rutaLossless = it } },
             alQuitarRutaLossless = { p.rutaLossless = "" },
             alCambiarPrioridad = { g.prioridadBajaEnJuego = it; estado.guardar() },
         ),
@@ -294,16 +292,10 @@ internal fun clavesDeCine(): com.aio.cine.ClavesCine {
 
 
 /** El explorador para elegir LosslessScaling.exe (se puede elegir cualquier .exe; también se acepta la carpeta puesta a mano). */
-private fun elegirLossless(actual: String): String? = runCatching {
-    if (java.awt.GraphicsEnvironment.isHeadless()) return null
-    val d = java.awt.FileDialog(null as java.awt.Frame?, "Elige LosslessScaling.exe", java.awt.FileDialog.LOAD)
-    runCatching { java.io.File(actual).let { f -> (if (f.isDirectory) f else f.parentFile)?.takeIf { it.isDirectory }?.let { d.directory = it.absolutePath } } }
-    d.setFilenameFilter { _, n -> n.endsWith(".exe", ignoreCase = true) }
-    d.file = "LosslessScaling.exe"
-    d.isVisible = true
-    val f = d.file ?: return null
-    java.io.File(d.directory, f).absolutePath
-}.getOrNull()
+private fun elegirLossless(actual: String, alElegir: (String) -> Unit) = com.aio.sistema.VentanasNativas.archivo(
+    "Elige LosslessScaling.exe", listOf("exe"), java.io.File(actual).let { f -> if (f.isDirectory) f else f.parentFile }, "LosslessScaling.exe",
+) { alElegir(it.absolutePath) }
+
 /** Sistema › Actualizaciones. */
 @Composable
 private fun actualizacionesVivas(estado: EstadoAio): ContenidoPagina {

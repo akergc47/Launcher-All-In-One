@@ -46,7 +46,7 @@ internal fun fuentesVivas(app: EstadoAio, m: MotoresJuegos): ContenidoPagina {
         estado,
         AccionesFuentes(
             alAgregar = { md.agregarFuente(it) },
-            alElegirArchivo = { elegirArchivoJson() },
+            alElegirArchivo = { poner -> com.aio.sistema.VentanasNativas.archivo("Elige la lista JSON de la fuente", listOf("json")) { poner(it.absolutePath) } },
             alActualizarTodas = { md.sincronizar() },
             alActivar = { f, b -> md.activarFuente(f.id, b) },
             alActualizar = { md.sincronizar(solo = it.id) },
@@ -54,7 +54,7 @@ internal fun fuentesVivas(app: EstadoAio, m: MotoresJuegos): ContenidoPagina {
             alConfianza = { f, n -> md.cambiarConfianza(f.id, SourceTrust.entries[n]) },
             alFavorita = { md.alternarFavorita(it.id) },
             alCambiarCarpeta = {
-                elegirCarpeta(dl.carpetaJuegos)?.let { dl.ajustes.folder = it; version++ }
+                com.aio.sistema.VentanasNativas.carpeta("Carpeta de juegos", dl.carpetaJuegos) { dl.ajustes.folder = it.absolutePath; version++ }
             },
             alCambiarALaVez = { dl.ajustes.maxConcurrent = it; version++ },
             alExtraer = { b -> dl.ajustes.autoExtract = b; dl.ajustes.deleteArchives = b; version++ },
@@ -64,22 +64,3 @@ internal fun fuentesVivas(app: EstadoAio, m: MotoresJuegos): ContenidoPagina {
         p = m.preferencias,
     )
 }
-
-/** Elegir un archivo .json de la PC (ventana de Windows). */
-private fun elegirArchivoJson(): String? = runCatching {
-    val d = java.awt.FileDialog(null as java.awt.Frame?, "Elige la lista JSON de la fuente", java.awt.FileDialog.LOAD)
-    d.setFilenameFilter { _, nombre -> nombre.endsWith(".json", ignoreCase = true) }
-    d.file = "*.json"
-    d.isVisible = true
-    val f = d.file ?: return null
-    java.io.File(d.directory, f).absolutePath
-}.getOrNull()
-
-/** Elegir una carpeta (para los juegos que bajas). */
-private fun elegirCarpeta(actual: String): String? = runCatching {
-    val c = javax.swing.JFileChooser(actual).apply {
-        fileSelectionMode = javax.swing.JFileChooser.DIRECTORIES_ONLY
-        dialogTitle = "Carpeta de juegos"
-    }
-    if (c.showOpenDialog(null) == javax.swing.JFileChooser.APPROVE_OPTION) c.selectedFile.absolutePath else null
-}.getOrNull()

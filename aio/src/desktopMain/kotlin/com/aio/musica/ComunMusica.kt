@@ -567,20 +567,8 @@ internal fun MotorMusica.agregarAPlaylistDesde(e: ElegirPlaylist, playlistId: St
     if (playlistId == null) crearPlaylist("Mi playlist ${misPlaylists().size + 1}", e.canciones) else agregarAPlaylist(playlistId, e.canciones)
 }
 
-/** Ventana del sistema para elegir un archivo (null si se cancela o no hay pantalla). */
-internal fun elegirArchivo(titulo: String): String? = runCatching {
-    if (java.awt.GraphicsEnvironment.isHeadless()) return null
-    val d = java.awt.FileDialog(null as java.awt.Frame?, titulo, java.awt.FileDialog.LOAD)
-    d.isVisible = true
-    d.file?.let { java.io.File(d.directory, it).absolutePath }
-}.getOrNull()
-
-/** Ventana del sistema para elegir una carpeta (null si se cancela o no hay pantalla). */
-internal fun elegirCarpeta(): String? = runCatching {
-    if (java.awt.GraphicsEnvironment.isHeadless()) return null
-    val c = javax.swing.JFileChooser().apply { fileSelectionMode = javax.swing.JFileChooser.DIRECTORIES_ONLY; dialogTitle = "Elige una carpeta" }
-    if (c.showOpenDialog(null) == javax.swing.JFileChooser.APPROVE_OPTION) c.selectedFile.absolutePath else null
-}.getOrNull()
+/** Ventana del sistema para elegir una carpeta. */
+internal fun elegirCarpeta(alElegir: (String) -> Unit) = com.aio.sistema.VentanasNativas.carpeta("Elige una carpeta") { alElegir(it.absolutePath) }
 
 // ───────────── Pistas ─────────────
 
@@ -604,6 +592,13 @@ internal fun PistasMusica(estado: EstadoMusica, enReproduccion: Boolean, modifie
     BarraBotones(pistasMusica(estado, enReproduccion), modifier)
 
 // ───────────── Piezas pequeñas ─────────────
+
+/** Qué se busca (Todo, Canciones, Artistas…), como las pestañas de toda AIO: se llega con la cruceta (LB y RB son de la canción). */
+@Composable
+internal fun TiposDeResultado(estado: EstadoMusica, modifier: Modifier = Modifier) = com.aio.shell.PestanasSeccion(
+    FiltroBuscarMusica.entries.map { com.aio.shell.PestanaNav(it.titulo, "filtroBus:${it.name}") }, estado.filtroBuscar.ordinal, { estado.filtroBuscar = FiltroBuscarMusica.entries[it] },
+    modifier, antes = null, despues = null, tamano = 15.sp, alto = 38.dp, acento = LocalPaleta.current.acento,
+)
 
 /** Un botón de ícono de Música (cuadrado o redondo), enfocable. */
 @Composable

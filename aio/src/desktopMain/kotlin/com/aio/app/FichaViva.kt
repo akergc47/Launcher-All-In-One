@@ -188,7 +188,7 @@ internal fun PantallaFicha(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuego
             trailers = trailersJuegos,
         )
         explorador?.let { x ->
-            com.aio.juegos.ExploradorArchivos(x, alCerrar = { explorador = null }, alVentana = { elegirArchivo(x.que.titulo, x.que.extensiones)?.let { x.alElegir(it.toFile()) } })
+            com.aio.juegos.ExploradorArchivos(x, alCerrar = { explorador = null }, alVentana = { ventanaDeWindows(x) })
         }
     }
 }

@@ -148,7 +148,7 @@ object HidWindows : BusHid {
         // se mira primero la ruta (USB: vid_054c&pid_0ce6; Bluetooth: vid&0002054c_pid&0ce6): solo se abre lo que AIO sabe leer
         val vidRuta = Regex("vid[_&]([0-9a-f]{4,8})", RegexOption.IGNORE_CASE).find(ruta)?.groupValues?.get(1)?.takeLast(4)?.toInt(16) ?: return null
         val pidRuta = Regex("pid[_&]([0-9a-f]{4})", RegexOption.IGNORE_CASE).find(ruta)?.groupValues?.get(1)?.toInt(16) ?: return null
-        if (!DualSense.esDualSense(vidRuta, pidRuta) && !ControlNintendo.esNintendo(vidRuta, pidRuta)) return null
+        if (!DualSense.esDualSense(vidRuta, pidRuta) && !esDualShock4(vidRuta, pidRuta) && !ControlNintendo.esNintendo(vidRuta, pidRuta)) return null
         val f = k.CreateFileW(WString(ruta), 0, FILE_SHARE_READ or FILE_SHARE_WRITE, null, OPEN_EXISTING, 0, null)
         if (!valido(f)) return null
         try {
@@ -157,7 +157,7 @@ object HidWindows : BusHid {
             if (!h.HidD_GetAttributes(f, atributos)) return null
             val vid = atributos.getShort(4).toInt() and 0xFFFF
             val pid = atributos.getShort(6).toInt() and 0xFFFF
-            if (!DualSense.esDualSense(vid, pid) && !ControlNintendo.esNintendo(vid, pid)) return null
+            if (!DualSense.esDualSense(vid, pid) && !esDualShock4(vid, pid) && !ControlNintendo.esNintendo(vid, pid)) return null
             val pre = PointerByReference()
             if (!h.HidD_GetPreparsedData(f, pre)) return null
             try {

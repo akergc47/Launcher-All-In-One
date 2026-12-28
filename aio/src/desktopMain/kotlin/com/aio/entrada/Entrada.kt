@@ -53,13 +53,15 @@ data class EventoEntrada(val boton: Boton, val tipo: TipoEvento, val aparato: Ap
 
 /** Recibe los botones y se los pasa a la pantalla activa, de la más nueva a la más vieja. */
 class Despachador(reloj: () -> Long = System::currentTimeMillis) {
-    private val pila = mutableListOf<(EventoEntrada) -> Boolean>()
+    /** Las pantallas y capas que reciben botones, por [NivelEntrada]: los de un nivel van antes que los de abajo, sin importar cuándo se registraron. */
+    private val pilas = List(NivelEntrada.entries.size) { mutableListOf<(EventoEntrada) -> Boolean>() }
 
     /**
-     * Las capas que van encima de todas las pantallas mientras estén (el mini reproductor de Música): reciben cada botón
-     * antes que [pila], sin importar cuándo se registró la pantalla de atrás.
+     * La salida de seguridad: el botón del menú abre (o cierra) el menú lateral aunque la capa que esté encima se haya comido el
+     * botón. [menuAbierto]: null donde no se puede abrir (el asistente, una película…).
      */
-    private val encima = mutableListOf<(EventoEntrada) -> Boolean>()
+    var menuAbierto: () -> Boolean? = { null }
+    var alternarMenu: () -> Unit = {}
 
     /**
      * Los botones que solo valen mantenidos (L3, R3, B en el reproductor…): ven cada botón antes que las pantallas.
@@ -90,8 +92,12 @@ class Despachador(reloj: () -> Long = System::currentTimeMillis) {
     var hayControl by mutableStateOf(false)
         internal set
 
-    fun agregar(arriba: Boolean = false, m: (EventoEntrada) -> Boolean) { if (arriba) encima.add(m) else pila.add(m) }
-    fun quitar(m: (EventoEntrada) -> Boolean) { pila.remove(m); encima.remove(m) }
+    /** Ya se buscó y no hay ningún control conectado (falso donde no se pueden leer: no se sabe). */
+    var sinControl by mutableStateOf(false)
+        internal set
+
+    fun agregar(nivel: NivelEntrada = NivelEntrada.Pantalla, m: (EventoEntrada) -> Boolean) { pilas[nivel.ordinal].add(m) }
+    fun quitar(m: (EventoEntrada) -> Boolean) { pilas.forEach { it.remove(m) } }
 
     /**
      * ¿Los botones son para AIO? (lo pone AppAio: una ventana de AIO está al frente). El control se lee aunque AIO esté
@@ -135,7 +141,8 @@ class Despachador(reloj: () -> Long = System::currentTimeMillis) {
             val c = captura
             if (c != null) {
                 if (e.tipo == TipoEvento.Pulsar && e.boton in AjustesControles.Reasignables) c(e.boton)
-                return true
+                // el menú se abre también mientras se espera (y la espera termina)
+                if (e.boton != Boton.Menu && e.boton != Boton.Guia) return true
             }
             remapeo()[e.boton]?.let { e = e.copy(boton = it) }
         }
@@ -162,11 +169,14 @@ class Despachador(reloj: () -> Long = System::currentTimeMillis) {
         if (e.aparato == Aparato.Control && interceptor?.invoke(e) == true) return true
         // desde aquí manda el control o el teclado: un puntero quieto ya no le quita el enfoque a nadie
         if (e.baja) RatonDeVerdad.alNavegar()
-        for (m in encima.asReversed().toList() + pila.asReversed()) if (m(e)) {
-            if (e.aparato == Aparato.Control && e.baja) alUsarControl?.invoke(e)
-            return true
-        }
-        return false
+        val esMenu = e.tipo == TipoEvento.Pulsar && (e.boton == Boton.Menu || e.boton == Boton.Guia)
+        val antes = if (esMenu) menuAbierto() else null
+        var usado = false
+        for (m in pilas.asReversed().flatMap { it.asReversed() }) if (m(e)) { usado = true; break }
+        // alguna capa se lo comió sin abrirlo ni cerrarlo: se hace aquí
+        if (antes != null && menuAbierto() == antes) { alternarMenu(); usado = true }
+        if (usado && e.aparato == Aparato.Control && e.baja) alUsarControl?.invoke(e)
+        return usado
     }
 
     /** Se usó una tecla cualquiera: los botones que se muestran pasan a ser los del teclado. */
@@ -293,6 +303,24 @@ fun Modifier.marcarCampoDeTexto(variasLineas: Boolean = false, escSigue: Boolean
 
 val LocalDespachador = staticCompositionLocalOf<Despachador?> { null }
 
+/** Quién recibe primero los botones, de abajo hacia arriba. */
+enum class NivelEntrada {
+    /** Las pantallas y lo que abren. */
+    Pantalla,
+
+    /** El menú lateral: una pantalla de atrás que cambie mientras está abierto no se lo quita. */
+    Menu,
+
+    /** Lo que va sobre toda la app: el mini reproductor, las guías, «Esto es lo nuevo». */
+    Encima,
+
+    /** El teclado en pantalla. */
+    Teclado,
+}
+
+/** El nivel de lo que está dentro (lo ponen el menú lateral y el teclado en pantalla). */
+val LocalNivelEntrada = staticCompositionLocalOf { NivelEntrada.Pantalla }
+
 /**
  * La pantalla que llama esto recibe los botones mientras esté [activo] (antes que las de atrás). [manejar] devuelve
  * true si usó el botón. [encima]: es una capa sobre toda la app (el mini reproductor): recibe los botones antes que
@@ -302,10 +330,11 @@ val LocalDespachador = staticCompositionLocalOf<Despachador?> { null }
 fun ManejarEntrada(activo: Boolean = true, encima: Boolean = false, manejar: (EventoEntrada) -> Boolean) {
     val d = LocalDespachador.current ?: return
     val actual by rememberUpdatedState(manejar)
-    DisposableEffect(d, activo, encima) {
+    val nivel = if (encima) NivelEntrada.Encima else LocalNivelEntrada.current
+    DisposableEffect(d, activo, nivel) {
         if (!activo) return@DisposableEffect onDispose { }
         val m: (EventoEntrada) -> Boolean = { actual(it) }
-        d.agregar(encima, m)
+        d.agregar(nivel, m)
         onDispose { d.quitar(m) }
     }
 }

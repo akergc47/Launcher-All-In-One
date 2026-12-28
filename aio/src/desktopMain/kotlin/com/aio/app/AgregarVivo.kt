@@ -93,7 +93,7 @@ internal fun ExploradorDeAgregar(e: EdicionAgregar) {
     val x = e.explorador ?: return
     ExploradorArchivos(
         x, alCerrar = { e.explorador = null },
-        alVentana = { (if (x.que == QueElegir.Carpeta) elegirCarpeta(x.que.titulo, x.carpeta?.path) else elegirArchivo(x.que.titulo, x.que.extensiones))?.let { x.alElegir(it.toFile()) } },
+        alVentana = { ventanaDeWindows(x) },
     )
 }
 
@@ -167,21 +167,7 @@ internal fun PantallaLossless(m: MotoresJuegos, estado: EstadoJuegos, e: Edicion
 internal fun textoAtajo(combo: String): String =
     combo.split('+').joinToString("+") { p -> p.trim().replaceFirstChar { it.titlecase(Locale.ROOT) }.let { if (it.length == 1) it.uppercase(Locale.ROOT) else it } }
 
-/** Elegir un archivo de los tipos [extensiones] (null si se cancela). */
-internal fun elegirArchivo(titulo: String, extensiones: List<String>): Path? = runCatching {
-    val d = java.awt.FileDialog(null as java.awt.Frame?, titulo, java.awt.FileDialog.LOAD)
-    d.setFilenameFilter { _, nombre -> extensiones.any { nombre.endsWith(".$it", ignoreCase = true) } }
-    d.file = extensiones.joinToString(";") { "*.$it" }
-    d.isVisible = true
-    val f = d.file ?: return null
-    Paths.get(d.directory, f)
-}.getOrNull()
-
-/** Elegir una carpeta (null si se cancela). */
-internal fun elegirCarpeta(titulo: String, actual: String?): Path? = runCatching {
-    val c = javax.swing.JFileChooser(actual).apply {
-        fileSelectionMode = javax.swing.JFileChooser.DIRECTORIES_ONLY
-        dialogTitle = titulo
-    }
-    if (c.showOpenDialog(null) == javax.swing.JFileChooser.APPROVE_OPTION) c.selectedFile.toPath() else null
-}.getOrNull()
+/** La ventana de Windows para lo que busca este explorador (quien usa el ratón). */
+internal fun ventanaDeWindows(x: EstadoExplorador) =
+    if (x.que.extensiones.isEmpty()) com.aio.sistema.VentanasNativas.carpeta(x.que.titulo, x.carpeta?.path, x.alElegir)
+    else com.aio.sistema.VentanasNativas.archivo(x.que.titulo, x.que.extensiones, x.carpeta, alElegir = x.alElegir)

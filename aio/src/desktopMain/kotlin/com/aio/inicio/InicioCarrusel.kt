@@ -17,6 +17,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -505,7 +506,7 @@ private fun PanelFiltros(grupos: List<GrupoFiltro>, abierto: Boolean, acciones: 
                     Texto(g.titulo.uppercase(), texto(11.sp, FontWeight.Bold, AioColores.Apagado, espaciado = 0.6.sp), sinCorte = true)
                     FilaCss(separacion = 6.dp, envolver = true) {
                         g.opciones.forEach { o ->
-                            Chip(o, o in g.elegidos, g.estilo, Modifier.accion("filtro:${g.titulo}:$o", 999.dp) { acciones.alAlternar(g.titulo, o) })
+                            Chip(o, o in g.elegidos, g.estilo, Modifier.accion("filtro:${g.titulo}:$o", 8.dp) { acciones.alAlternar(g.titulo, o) })
                         }
                     }
                 }
@@ -523,21 +524,18 @@ private fun PanelFiltros(grupos: List<GrupoFiltro>, abierto: Boolean, acciones: 
     }
 }
 
-/** «.chip»: 13 px, relleno 7×13, redondo, fondo #1C2130 y letra #C9D0DD; elegido según el estilo del grupo. */
+/** Un filtro: plano, de borde fino; el elegido lleva el borde y un tinte del color principal (y ✓ según el estilo del grupo). */
 @Composable
 fun Chip(texto: String, elegido: Boolean, estilo: EstiloFiltro = EstiloFiltro.Palomita, modifier: Modifier = Modifier) {
     val acento = LocalAioTema.current.acento
-    val fondo = when {
-        !elegido -> AioColores.Boton
-        estilo == EstiloFiltro.Acento -> acento
-        else -> Color.White.copy(alpha = 0.18f)
-    }
+    val fondo = if (elegido) acento.copy(alpha = 0.16f) else Color.Transparent
+    val forma = RoundedCornerShape(8.dp)
     val etiqueta = if (elegido && estilo == EstiloFiltro.Palomita) "✓ $texto" else texto
     Boton(
-        modifier,
+        modifier.border(1.dp, if (elegido) acento else com.aio.shell.BordePlano, forma),
         clase = "chip",
         fondo = fondo,
-        forma = RoundedCornerShape(999.dp),
+        forma = forma,
         relleno = PaddingValues(vertical = 7.dp, horizontal = 13.dp),
         separacion = 6.dp,
     ) {

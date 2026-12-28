@@ -2,6 +2,7 @@ package com.aio.juegos
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -121,11 +122,11 @@ fun EstadisticasJuegos(d: DatosEstadisticas, estado: EstadoEstadisticas, modifie
     ) {
         FilaCss(separacion = 8.dp, envolver = true) {
             PeriodoStats.entries.forEach { p ->
-                ChipJuegos(p.titulo, estado.periodo == p, Modifier.accion("periodo:${p.name}", 999.dp) { estado.periodo = p })
+                ChipJuegos(p.titulo, estado.periodo == p, Modifier.accion("periodo:${p.name}", 8.dp) { estado.periodo = p })
             }
             Box(Modifier.width(12.dp))
-            ChipTienda(estado.tienda ?: "Todas las tiendas", Modifier.accion("tiendaStats", 999.dp) { estado.moverTienda(tiendas) })
-            ChipJuegos("Ordenar: ${estado.orden.titulo}", false, Modifier.accion("ordenStats", 999.dp) { estado.moverOrden() })
+            ChipTienda(estado.tienda ?: "Todas las tiendas", Modifier.accion("tiendaStats", 8.dp) { estado.moverTienda(tiendas) })
+            ChipJuegos("Ordenar: ${estado.orden.titulo}", false, Modifier.accion("ordenStats", 8.dp) { estado.moverOrden() })
         }
         FilaCss(Modifier.fillMaxWidth(), separacion = 12.dp, envolver = true) {
             d.cifras.forEach { c ->
@@ -179,7 +180,7 @@ fun EstadisticasJuegos(d: DatosEstadisticas, estado: EstadoEstadisticas, modifie
 /** El chip de la tienda: ícono de 14 en línea con el texto (un svg seguido de un espacio). */
 @Composable
 private fun ChipTienda(t: String, modifier: Modifier) {
-    Boton(modifier, clase = "chip", forma = RoundedCornerShape(999.dp), relleno = PaddingValues(vertical = 7.dp, horizontal = 13.dp), separacion = 0.dp) {
+    Boton(modifier.border(1.dp, com.aio.shell.BordePlano, RoundedCornerShape(8.dp)), clase = "chip", fondo = Color.Transparent, forma = RoundedCornerShape(8.dp), relleno = PaddingValues(vertical = 7.dp, horizontal = 13.dp), separacion = 0.dp) {
         // el ícono se apoya en la línea base: su parte de arriba es el tope de la línea y el texto baja 1.4
         AioIcono(AioIconos.i059, AioColores.TextoSecundario, 14.dp, Modifier.padding(bottom = 3.15.dp))
         // el espacio entre el ícono y el texto es parte del texto (como en la ilustración: «<svg> Todas las tiendas»)
@@ -204,7 +205,7 @@ private fun Tarjeta(
             FilaCss(separacion = 4.dp, envolver = true) {
                 opciones.forEachIndexed { i, o ->
                     ChipJuegos(
-                        o, i == elegida, Modifier.accion("$clave:$i", 999.dp) { alElegir(i) },
+                        o, i == elegida, Modifier.accion("$clave:$i", 8.dp) { alElegir(i) },
                         relleno = PaddingValues(vertical = 4.dp, horizontal = 10.dp), tamano = 12.sp,
                     )
                 }

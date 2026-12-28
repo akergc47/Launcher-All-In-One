@@ -228,9 +228,10 @@ internal class SelectorArte(
         x.vista = VistaArte(buscando = true)
         x.actuales = emptyList()
         x.busqueda = alcance.launch {
-            val sinClave = clave().isBlank()
+            val sinClave = runCatching { clave().isBlank() }.getOrDefault(true)
             var error: Exception? = null
-            val nuevas = try { siguientes(t, x) { x.actuales = it } } catch (e: java.io.IOException) { error = e; emptyList() }
+            // lo que sea que falle se dice aquí: una excepción suelta detendría la interfaz entera
+            val nuevas = try { siguientes(t, x) { x.actuales = it } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { error = e; emptyList() }
             // puso una mientras las demás seguían llegando: se sigue guardando
             val guardando = x.vista.guardando
             when {
@@ -300,7 +301,7 @@ internal class SelectorArte(
         if (x.vista.guardando != null) return
         x.vista = x.vista.copy(guardando = id, mensaje = null)
         alcance.launch {
-            val error = guardar(c)
+            val error = try { guardar(c) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { "No se pudo guardar esa imagen. Intenta con otra." }
             // el juego cambió de nombre mientras se guardaba: ya es otra búsqueda
             if (x.vista.guardando != id) return@launch
             if (error == null) x.elegida = id

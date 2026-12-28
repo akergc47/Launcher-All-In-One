@@ -156,7 +156,7 @@ fun AgregarJuegos(
         BarraBotones(
             listOfNotNull(
                 Pista("↑ ↓ ← →", "Moverse"), Pista("A", "Elegir"), Pista("X", "Otras ${SelectorArte.Cuantas} imágenes").takeIf { d.programas.isNotEmpty() }, Pista("Y", "Escribir el nombre").takeIf { d.programas.isNotEmpty() },
-                Pista("LB · RB", "Portada / Fondo / Logo").takeIf { d.programas.isNotEmpty() }, Pista("LT · RT", "Pestañas"), Pista("B", "Atrás"),
+                Pista("LT · RT", "Portada / Fondo / Logo").takeIf { d.programas.isNotEmpty() }, Pista("B", "Atrás"),
             ),
         )
     }
@@ -279,11 +279,10 @@ private fun ColumnaImagenes(d: DatosAgregar, estado: EstadoAgregar, acciones: Ac
         }
         FilaCss(Modifier.fillMaxWidth(), justificar = Justificar.Entre) {
             Texto(p.nombre.ifBlank { "Sin nombre" }, titulo(20.sp), Modifier.flexCss(encoger = 1f, minimo = 0.dp), lineas = 1)
-            FilaCss(separacion = 6.dp) {
-                GlifoBoton("LB")
-                TipoImagen.entries.forEach { x -> ChipJuegos(x.titulo, t == x, Modifier.accion("tipo:${x.name}", 999.dp) { estado.tipo = x }) }
-                GlifoBoton("RB")
-            }
+            com.aio.shell.PestanasSeccion(
+                TipoImagen.entries.map { com.aio.shell.PestanaNav(it.titulo, "tipo:${it.name}") }, t.ordinal, { estado.tipo = TipoImagen.entries[it] },
+                antes = "LT", despues = "RT", tamano = 14.sp, alto = 30.dp, separacion = 18.dp,
+            )
         }
         // al pedir otras (o cambiar de tipo) la enfocada se va: el enfoque se queda en las imágenes, no salta a otra parte
         val mapa = com.aio.entrada.LocalMapaEnfoque.current

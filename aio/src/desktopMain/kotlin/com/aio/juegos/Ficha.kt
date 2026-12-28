@@ -172,7 +172,7 @@ internal fun FichaJuego(
     // lo que no usa la página no pasa a la pantalla de atrás (salvo los menús)
     fun propio(e: EventoEntrada) = e.boton !in BotonesGlobales
     fun calificar(r: Int) { estado.calificar(r); acciones.alCalificar(r) }
-    fun cerrarPanel() { estado.panel = PanelFicha.Ninguno }
+    fun cerrarPanel() { if (estado.panel == PanelFicha.Editar) BorradoresFicha.olvidar(d.editables); estado.panel = PanelFicha.Ninguno }
     fun abrirOpciones() { mapaOpciones.enfocado = OpcionFicha.Favorito.clave; estado.opciones = true }
     fun cambiarArte(t: TipoImagen) { if (t != estado.tipoArte) { estado.tipoArte = t; mapaArte.enfocado = null; SonidosNavegacion.mover() } }
 

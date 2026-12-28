@@ -111,7 +111,7 @@ class GuiasTest {
         abrir()
         assertEquals("Reproducción rápida", g.pasoActual?.titulo)
         val antes = motor.pedidos.size
-        boton(Boton.Abajo, Boton.X, Boton.Derecha, Boton.Guia)
+        boton(Boton.Abajo, Boton.X, Boton.Derecha, Boton.RT)
         assertEquals("Reproducción rápida", g.pasoActual?.titulo, "mientras tanto nada más se mueve"); assertFalse(estado.menuPrincipal)
         boton(Boton.A); assertEquals("Reproducir", g.pasoActual?.titulo)
         boton(Boton.A); assertEquals("¡Listo!", g.pasoActual?.titulo)

@@ -2,6 +2,7 @@ package com.aio.juegos
 
 import com.aio.shell.GlifoBoton
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,8 +38,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * «.chip» de Juegos: 13 px, relleno 7×13, redondo, fondo #1C2130 y letra #C9D0DD; el elegido va blanco con letra
- * oscura en negritas (pestañas, filtros, S/M/L).
+ * Un filtro u opción de Juegos: plano, de borde fino; el elegido lleva el borde y un tinte del color principal.
  */
 @Composable
 fun ChipJuegos(
@@ -53,18 +53,20 @@ fun ChipJuegos(
     color: Color? = null,
     peso: FontWeight? = null,
 ) {
+    val acento = com.aio.ui.LocalAioTema.current.acento
+    val forma = RoundedCornerShape(8.dp)
     Boton(
-        modifier,
+        modifier.border(1.dp, if (elegido) acento else com.aio.shell.BordePlano, forma),
         clase = "chip",
-        fondo = fondo ?: if (elegido) AioColores.Texto else AioColores.Boton,
-        forma = RoundedCornerShape(999.dp),
+        fondo = fondo ?: if (elegido) acento.copy(alpha = 0.16f) else Color.Transparent,
+        forma = forma,
         relleno = relleno,
     ) {
         Texto(
             texto,
             texto(
                 tamano, peso ?: if (elegido) FontWeight.Bold else FontWeight.Normal,
-                color ?: if (elegido) AioColores.Fondo else AioColores.TextoSecundario,
+                color ?: if (elegido) AioColores.Texto else AioColores.TextoSecundario,
             ),
             sinCorte = true,
         )
@@ -82,19 +84,17 @@ fun BarraPestanasJuegos(
     alElegir: (PestanaJuegos) -> Unit = {},
     conAgregar: Boolean = false,
     conGlifos: Boolean = true,
-    /** La enfocada, en las pantallas que llevan su propio enfoque (Descubrir); −1: ninguna, o la lleva el mapa de la pantalla. */
-    enfocada: Int = -1,
     final: (@Composable () -> Unit)? = null,
 ) {
     ColumnaCss(modifier.fillMaxWidth().background(AioColores.Fondo)) {
         Spacer(Modifier.height(com.aio.shell.MargenSuperior))
-        PestanasJuegos(activa, alElegir = alElegir, conAgregar = conAgregar, conGlifos = conGlifos, enfocada = enfocada, final = final)
+        PestanasJuegos(activa, alElegir = alElegir, conAgregar = conAgregar, conGlifos = conGlifos, final = final)
     }
 }
 
 /**
- * Fila de pestañas de Juegos (relleno 0 32 10, separación 8). Con [conGlifos] lleva los botones que las cambian
- * (LT a la izquierda, RT a la derecha); [final] va empujado al extremo derecho (en la página de un juego: pasar al
+ * Fila de pestañas de Juegos (relleno 0 32 4). Con [conGlifos] lleva los botones que las cambian
+ * (LB a la izquierda, RB a la derecha); [final] va empujado al extremo derecho (en la página de un juego: pasar al
  * juego anterior y al siguiente).
  */
 @Composable
@@ -105,15 +105,14 @@ fun PestanasJuegos(
     /** «Agregar juegos» aparece al final mientras hay una edición abierta (se queda hasta Guardar o Cancelar). */
     conAgregar: Boolean = false,
     conGlifos: Boolean = true,
-    enfocada: Int = -1,
     final: (@Composable () -> Unit)? = null,
 ) {
-    FilaCss(modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, bottom = 10.dp), separacion = 8.dp, envolver = true) {
-        if (conGlifos) GlifoBoton("LT")
-        PestanaJuegos.visibles(conAgregar).forEachIndexed { i, p ->
-            ChipJuegos(p.titulo, p == activa, Modifier.anilloFoco(i == enfocada, 15.dp, 2.dp, 3.dp).accion("pestana:${p.name}", 999.dp) { alElegir(p) })
-        }
-        if (conGlifos) GlifoBoton("RT")
+    FilaCss(modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, bottom = 4.dp), separacion = 8.dp, envolver = true) {
+        val visibles = PestanaJuegos.visibles(conAgregar)
+        com.aio.shell.PestanasSeccion(
+            visibles.map { com.aio.shell.PestanaNav(it.titulo, "pestana:${it.name}") }, visibles.indexOf(activa), { alElegir(visibles[it]) },
+            antes = "LB".takeIf { conGlifos }, despues = "RB".takeIf { conGlifos },
+        )
         if (final != null) {
             Spacer(Modifier.pesoCss())
             final()

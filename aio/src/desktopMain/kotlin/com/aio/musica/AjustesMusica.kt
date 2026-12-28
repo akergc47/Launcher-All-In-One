@@ -108,7 +108,7 @@ fun apartadosMusica(motor: MotorMusica): Map<PaginaAjustes, ContenidoPagina> {
                     a.carpetasPc.map { c ->
                         boton("pc:$c", c, "Tus archivos no se tocan: solo deja de salir en «En mi PC».", "Quitar", confirmar = "Se quita $c de la lista. Tus archivos no se tocan.") { motor.quitarCarpetaPc(c) }
                     } + listOf(
-                        boton("pc:agregar", "Agregar carpeta de música", "La música de ahí sale en «En mi PC».", "Elegir…") { elegirCarpeta()?.let(motor::agregarCarpetaPc) },
+                        boton("pc:agregar", "Agregar carpeta de música", "La música de ahí sale en «En mi PC».", "Elegir…") { elegirCarpeta(motor::agregarCarpetaPc) },
                         boton("pc:buscar", "Buscar música ahora", if (v.buscandoPc) "Buscando…" else "${v.archivosPc} archivos encontrados.", if (v.buscandoPc) "Buscando…" else "Buscar") { motor.buscarEnPc() },
                         si("pc:alIniciar", "Buscar música al abrir AIO", "Solo vuelve a leer lo que cambió.", a.buscarPcAlIniciar) { s -> cambiar { it.copy(buscarPcAlIniciar = s) } },
                     ),
@@ -166,7 +166,7 @@ private fun descargasYEspacio(motor: MotorMusica, v: VistaAjustesMusica, aviso: 
         listOf(
             grupo(
                 "Descargas de música",
-                boton("carpeta", "Carpeta de música", aviso ?: ((a.carpeta.ifBlank { "Música\\AIO de tu usuario" }) + "\\<artista>\\<álbum>"), "Mover…") { elegirCarpeta()?.let(alMover) },
+                boton("carpeta", "Carpeta de música", aviso ?: ((a.carpeta.ifBlank { "Música\\AIO de tu usuario" }) + "\\<artista>\\<álbum>"), "Mover…") { elegirCarpeta(alMover) },
                 uno("calidad", "Calidad de descarga", "Medidas para una canción de 3:30. Portadas en WebP de 600 px (~60 KB).", CalidadMusica.entries, a.calidad, { it.titulo }, detalle = { it.detalle }) { c -> motor.cambiarAjustes { it.copy(calidad = c) } },
                 si("mantenerMeGusta", "Mantener descargadas las que te gustan", "Las canciones con Me gusta siempre están en tu PC.", a.mantenerMeGusta) { s -> motor.cambiarAjustes { it.copy(mantenerMeGusta = s) } },
                 si("borrar60", "Borrar lo que no escuches en 60 días", "Nunca borra lo que está en Me gusta.", a.borrarSinEscuchar60) { s -> motor.cambiarAjustes { it.copy(borrarSinEscuchar60 = s) } },

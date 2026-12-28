@@ -104,8 +104,8 @@ fun apartadoControl(d: DatosControles, a: AccionesControles = AccionesControles(
                     detalle = { it?.detalle.orEmpty() },
                 ) { a.alElegirControl(it?.id) },
                 uno(
-                    "estiloBotones", "Estilo de los botones",
-                    if (d.estilo == EstiloBotones.Automatico) "Los íconos de toda AIO cambian solos según el control activo (ahora: ${f.titulo})." else "Los íconos de toda AIO son siempre los de ${d.estilo.titulo}.",
+                    "estiloBotones", "Iconos de botones",
+                    if (d.estilo == EstiloBotones.Automatico) "Cambian solos con lo último que uses: el control (ahora, ${f.titulo}) o el teclado y el ratón." else if (d.estilo == EstiloBotones.Teclado) "Las leyendas de toda AIO llevan siempre las teclas." else "Las leyendas de toda AIO llevan siempre los de ${d.estilo.titulo}.",
                     EstiloBotones.entries, d.estilo, { it.titulo }, elegir = a.alCambiarEstilo,
                 ),
                 uno("vibracion", "Vibración al navegar", "Un golpecito al moverte y elegir con Xbox y DualSense; al cambiarla se siente. Los Joy-Con no vibran con AIO.", NivelVibracion.entries, d.vibracion, { it.titulo }, elegir = a.alCambiarVibracion),
@@ -127,17 +127,17 @@ fun apartadoControl(d: DatosControles, a: AccionesControles = AccionesControles(
                 otros,
             ),
         ),
-        vistas = mapOf("estiloBotones" to { i -> VistaGlifos(i?.let { EstiloBotones.entries[it].familia } ?: f) }),
+        vistas = mapOf("estiloBotones" to { i -> VistaGlifos(i?.let { EstiloBotones.entries[it].familia } ?: f, teclas = (i?.let { EstiloBotones.entries[it] } ?: d.estilo) == EstiloBotones.Teclado) }),
         vista = conVista,
     )
 }
 
 /** Los botones de cara y LB/RB con los íconos de una marca. */
 @Composable
-private fun VistaGlifos(f: FamiliaControl) {
+private fun VistaGlifos(f: FamiliaControl, teclas: Boolean = false) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.n), verticalAlignment = Alignment.CenterVertically) {
-            for (b in listOf("A", "B", "X", "Y", "LB", "RB")) GlifoBoton(b, familia = f, comoTecla = false, lado = 48.n)
+            for (b in listOf("A", "B", "X", "Y", "LB", "RB")) GlifoBoton(b, familia = f, comoTecla = teclas, lado = 48.n)
         }
     }
 }

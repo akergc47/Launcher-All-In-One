@@ -74,10 +74,15 @@ internal fun CapasDeJuegos(
     musica: com.aio.musica.MotorMusica? = null,
     estadoMusica: com.aio.musica.EstadoMusica? = null,
 ) {
-    m.biblioteca.juego(estado.ficha)?.let { g -> PantallaFicha(app, m, estado, g, musica, estadoMusica, abrirEnlace) }
-    estado.agregar?.takeIf { estado.lossless }?.let { e -> PantallaLossless(m, estado, e) }
+    // la página de un juego es del Inicio y de Juegos. Al ir a Música o a Cine por donde sea (el menú, el mini, la imagen en imagen) se
+    // cierra: si no, las taparía y sus botones seguirían siendo de ella. También si el juego ya no está en la biblioteca
+    val afuera = app.seccion == Seccion.Musica || app.seccion == Seccion.Cine
+    val perdida = m.biblioteca.cargado && ((estado.ficha != null && m.biblioteca.juego(estado.ficha) == null) || (estado.iniciandoConStart != null && m.biblioteca.juego(estado.iniciandoConStart) == null))
+    if (afuera || perdida) androidx.compose.runtime.SideEffect { estado.cerrarPaginas() }
+    if (!afuera) m.biblioteca.juego(estado.ficha)?.let { g -> PantallaFicha(app, m, estado, g, musica, estadoMusica, abrirEnlace) }
+    estado.agregar?.takeIf { estado.lossless && !afuera }?.let { e -> PantallaLossless(m, estado, e) }
     if (app.seccion == Seccion.Juegos && estado.pestana == PestanaJuegos.Agregar) estado.agregar?.let { ExploradorDeAgregar(it) }
-    m.biblioteca.juego(estado.iniciandoConStart)?.let { g ->
+    if (!afuera) m.biblioteca.juego(estado.iniciandoConStart)?.let { g ->
         // «Reducir animaciones sin cargador»: sin cargador, se abre sin animación
         val reducir = remember(g.id) { m.reducirAnimaciones() }
         if (reducir) androidx.compose.runtime.SideEffect { estado.iniciandoConStart = null }
@@ -102,7 +107,7 @@ private fun Aviso(texto: String, color: androidx.compose.ui.graphics.Color, alCe
 }
 
 /**
- * Las pestañas de Juegos con su mapa de enfoque: LT/RT cambian de pestaña; X sobre una portada la abre con la animación de inicio; ↑ en lo
+ * Las pestañas de Juegos con su mapa de enfoque: LB/RB cambian de pestaña (LT/RT también, menos en Agregar juegos); X sobre una portada la abre con la animación de inicio; ↑ en lo
  * más alto regresa al Inicio; B sale de la caja de búsqueda o abre el menú lateral (de ahí se va a otra sección).
  */
 @Composable
@@ -140,10 +145,14 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
         when (e.boton) {
             // ↑ en lo más alto: el Inicio baja otra vez (con un toque nuevo: mantener ↑ se detiene aquí)
             Boton.Arriba -> if (enRecientes && mapa.enfocado != null) { com.aio.ui.SonidosNavegacion.mover(); app.subirAInicio(); true } else false
-            Boton.LT -> { estado.moverPestana(-1); true }
-            Boton.RT -> { estado.moverPestana(1); true }
-            // Agregar juegos: portada, fondo o logo
-            Boton.LB, Boton.RB -> if (enAgregar) { estado.agregar?.ui?.moverTipo(if (e.boton == Boton.LB) -1 else 1); com.aio.ui.SonidosNavegacion.mover(); true } else false
+            Boton.LB, Boton.RB -> { com.aio.ui.SonidosNavegacion.mover(); estado.moverPestana(if (e.boton == Boton.LB) -1 else 1); true }
+            Boton.LT, Boton.RT -> {
+                val d = if (e.boton == Boton.LT) -1 else 1
+                com.aio.ui.SonidosNavegacion.mover()
+                // Agregar juegos: portada, fondo o logo
+                if (enAgregar) estado.agregar?.ui?.moverTipo(d) else estado.moverPestana(d)
+                true
+            }
             Boton.Y -> {
                 when {
                     enRecientes -> mapa.enfocado = "buscar"

@@ -12,6 +12,9 @@ object GlifosBotones {
     /** El control que se está usando (AppAio lo pone según Configuración › Control › Control y botones). */
     val Local = staticCompositionLocalOf { FamiliaControl.Xbox }
 
+    /** ¿Van las teclas en lugar de los botones? (null: según lo último que se usó). Es una función para que un cambio solo toque a las leyendas. */
+    val LocalTeclas = staticCompositionLocalOf<(() -> Boolean)?> { null }
+
     /** El mismo, para lo que no es Compose (la página del reproductor de Cine). Lo pone AppAio. */
     @Volatile var actual: FamiliaControl = FamiliaControl.Xbox
 

@@ -37,12 +37,7 @@ internal fun aspectoVivo(estado: EstadoAio): ContenidoPagina {
         com.aio.configuracion.AccionesAspecto(
             alElegirColor = { estado.acento = it; estado.guardar() },
             alElegirColorPropio = {
-                val a = estado.acento
-                val elegido = runCatching {
-                    if (java.awt.GraphicsEnvironment.isHeadless()) null
-                    else javax.swing.JColorChooser.showDialog(null, "Color principal", java.awt.Color(a.toArgb()))
-                }.getOrNull()
-                if (elegido != null) { estado.acento = Color(elegido.red, elegido.green, elegido.blue); estado.guardar() }
+                com.aio.sistema.VentanasNativas.color("Color principal", java.awt.Color(estado.acento.toArgb())) { estado.acento = Color(it.red, it.green, it.blue); estado.guardar() }
             },
             alElegirFondo = { g.negroPuro = it; estado.guardar() },
             alCambiarTextoGrande = { g.textoGrande = it; estado.guardar() },
@@ -89,8 +84,8 @@ internal fun videoInicioVivo(estado: EstadoAio, visto: Boolean, rutaLibmpv: () -
             alCambiarVolumen = { g.videoVolumen = it; estado.guardar() },
             alCambiarMensaje = { g.videoMensaje = it; estado.guardar() },
             alSubir = {
-                elegirArchivo("Elegir un video de inicio", VideosInicio.extensiones)?.let { VideosInicio.agregar(carpeta, it) }?.let {
-                    g.videoElegido = it.name; estado.guardar(); version++
+                com.aio.sistema.VentanasNativas.archivo("Elegir un video de inicio", VideosInicio.extensiones) { f ->
+                    VideosInicio.agregar(carpeta, f.toPath())?.let { g.videoElegido = it.name; estado.guardar(); version++ }
                 }
             },
             alProbar = { archivos.firstOrNull { it.name == elegido }?.let(probar) },
@@ -172,8 +167,7 @@ internal fun respaldoVivo(estado: EstadoAio): ContenidoPagina {
         DatosRespaldo(aviso, pendiente, config),
         AccionesRespaldo(
             alExportar = {
-                val destino = elegirDestinoRespaldo(g.carpetaPrincipal)
-                if (destino != null) {
+                elegirDestinoRespaldo(g.carpetaPrincipal) { destino ->
                     aviso = "Guardando el respaldo…"
                     alcance.launch {
                         aviso = withContext(Dispatchers.IO) {
@@ -185,8 +179,7 @@ internal fun respaldoVivo(estado: EstadoAio): ContenidoPagina {
                 }
             },
             alImportar = {
-                val f = elegirArchivo("Respaldo de AIO", listOf("zip"))?.toFile()
-                if (f != null) {
+                com.aio.sistema.VentanasNativas.archivo("Respaldo de AIO", listOf("zip")) { f ->
                     aviso = when {
                         !Respaldo.esRespaldo(f) -> "Ese archivo no es un respaldo de AIO."
                         !Respaldo.programarImportacion(datos, f) -> "No se pudo preparar el respaldo."
@@ -233,15 +226,10 @@ internal fun respaldoVivo(estado: EstadoAio): ContenidoPagina {
     )
 }
 
-/** Dónde guardar el respaldo (null si se cancela): por defecto en Respaldos de la carpeta principal o en Documentos. */
-private fun elegirDestinoRespaldo(principal: String?): File? = runCatching {
-    val d = java.awt.FileDialog(null as java.awt.Frame?, "Guardar respaldo de AIO", java.awt.FileDialog.SAVE)
-    d.directory = (principal?.let { File(it, "Respaldos") }?.takeIf { it.isDirectory } ?: com.aio.juegos.motor.WinEnv.documents.toFile()).path
-    d.file = Respaldo.nombreSugerido()
-    d.isVisible = true
-    val nombre = d.file ?: return null
-    File(d.directory, if (nombre.endsWith(".zip", ignoreCase = true)) nombre else "$nombre.zip")
-}.getOrNull()
+/** Dónde guardar el respaldo: por defecto en Respaldos de la carpeta principal o en Documentos. */
+private fun elegirDestinoRespaldo(principal: String?, alElegir: (File) -> Unit) = com.aio.sistema.VentanasNativas.guardar(
+    "Guardar respaldo de AIO", principal?.let { File(it, "Respaldos") }?.takeIf { it.isDirectory } ?: com.aio.juegos.motor.WinEnv.documents.toFile(), Respaldo.nombreSugerido(),
+) { f -> alElegir(if (f.name.endsWith(".zip", ignoreCase = true)) f else File(f.path + ".zip")) }
 
 private fun tamanoCorto(bytes: Long): String {
     val mb = bytes / 1_048_576.0

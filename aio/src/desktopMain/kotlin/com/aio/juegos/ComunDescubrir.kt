@@ -43,9 +43,6 @@ internal val VerdeDescargar = Color(0xFF8BD13F)
 internal val TintaVerde = Color(0xFF10200A)
 internal val Lila = Color(0xFF8F74FF)
 
-/** El alto de la barra de botones de Descubrir y «Ver más» (88 en el diseño) y de las páginas con los botones a la derecha. */
-internal val AltoBarraPagina: Dp = 108.tv
-
 /** La cruceta con lo que se puede mover y «Moverse», la primera de todas estas barras. */
 internal val PistaMoverse = Pista("↑ ↓ ← →", "Moverse")
 
@@ -63,15 +60,6 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.arteDeColor(c: Col
     val oscuro = androidx.compose.ui.graphics.lerp(c, Color(0xFF07080C), 0.72f)
     drawRect(oscuro)
     drawRect(Brush.radialGradient(0f to claro, 0.75f to oscuro, center = Offset(size.width * 0.85f, size.height * 0.1f), radius = maxOf(size.width, size.height) * 1.05f))
-}
-
-/** Pastilla de 48 de alto (categorías, géneros y pestañas): blanca la elegida. */
-@Composable
-internal fun PastillaCategoria(t: String, elegida: Boolean, enfocada: Boolean, modifier: Modifier = Modifier) {
-    Box(
-        modifier.anilloFoco(enfocada, 24.tv).height(48.tv).clip(CircleShape).background(if (elegida) Color.White else PastillaOscura).padding(horizontal = 24.tv),
-        contentAlignment = Alignment.Center,
-    ) { Texto(t, texto(19.tvsp, FontWeight.SemiBold, if (elegida) Color(0xFF0C0E14) else TextoPastilla), sinCorte = true) }
 }
 
 /** Cómo se ve un botón grande de estas pantallas. */

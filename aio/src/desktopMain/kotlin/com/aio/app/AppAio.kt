@@ -370,6 +370,7 @@ fun AppAio(
             com.aio.entrada.LocalControlesAio provides control,
             com.aio.teclado.LocalTeclado provides teclado,
             com.aio.ui.GlifosBotones.Local provides familia,
+            com.aio.ui.GlifosBotones.LocalTeclas provides remember(control) { { control.iconos().teclas } },
             com.aio.cine.calendario.LocalHora24 provides com.aio.sistema.Hora.en24(formatoHora),
             com.aio.cine.LocalVistaPreviaCine provides (estado.generales.cineVistaPrevia && !sinCargador),
             com.aio.cine.LocalSonidoTrailer provides sonidoTrailer,
@@ -388,12 +389,18 @@ fun AppAio(
                         Boton.LB, Boton.RB -> true
                         Boton.Guia, Boton.Menu -> { if (estado.menuPrincipal) estado.menuPrincipal = false else estado.abrirMenuLateral(); true }
                         // la raíz de una sección (nadie más usó B): el menú lateral, para ir a otra parte
-                        Boton.B -> if (estado.encima == Encima.Nada) { estado.abrirMenuLateral(); true } else false
+                        Boton.B -> { if (estado.encima == Encima.Nada) estado.abrirMenuLateral() else estado.encima = Encima.Nada; true }
                         else -> false
                     }
                 }
+                SalidaDeSeguridad(estado, despachador, estadoCine, trailerGrande, bloqueado = { reproduccion != null })
                 // al abrir el menú lateral se cierra el teclado en pantalla
-                LaunchedEffect(estado.menuPrincipal) { if (estado.menuPrincipal && teclado.objetivo != null) teclado.cerrar(true) }
+                LaunchedEffect(estado.menuPrincipal) {
+                    if (!estado.menuPrincipal) return@LaunchedEffect
+                    teclado.cerrar(true)
+                    // y la caja de texto de atrás deja de escribir: Enter y Esc son del menú
+                    runCatching { foco.requestFocus() }
+                }
                 val enVideo = reproduccion
                 when {
                     // el video de inicio va encima de todo; al terminar, AIO sigue donde estaba
@@ -428,13 +435,13 @@ fun AppAio(
                     if (musica != null) MiniDeToda(estado, musica, estadoMusica, estadoCine, juegos, despachador, control, reglas)
                     BarraVolumen(volumen, estadoMusica, Modifier.align(Alignment.TopEnd), arriba = descarga.bajoVolumen.dp)
                     // encima de todo: el menú lateral (con las notificaciones)
-                    if (estado.menuPrincipal) MenuPrincipalVivo(
+                    if (estado.menuPrincipal) CompositionLocalProvider(com.aio.entrada.LocalNivelEntrada provides com.aio.entrada.NivelEntrada.Menu) { MenuPrincipalVivo(
                         estado, motores, juegos, avisos, hayMusica = musica != null, hayCine = cine != null,
                         sistema = sistemaMenu, estadoSistema = sistema,
                         alBuscarMusica = if (musica != null) ({ estadoMusica.buscar() }) else null,
                         alBuscarCine = if (cine != null) ({ estadoCine.irA(com.aio.cine.PestanaCine.Buscar) }) else null,
                         alCerrarAio = alCerrarAio, conexiones = conexiones,
-                    )
+                    ) }
                     // la película en imagen en imagen mientras ves otra parte de AIO (un clic o R3 mantenido la regresan)
                     if (estadoCine.enImagenEnImagen && !viendoPelicula(estado, estadoCine) && !estado.menuPrincipal) {
                         PildoraImagenEnImagen(alVolver = { cine?.alternarImagenEnImagen() })
@@ -452,9 +459,33 @@ fun AppAio(
                     }
                 }
                 // el teclado en pantalla, encima de todo lo de AIO
-                com.aio.teclado.TecladoPantalla(teclado)
+                CompositionLocalProvider(com.aio.entrada.LocalNivelEntrada provides com.aio.entrada.NivelEntrada.Teclado) { com.aio.teclado.TecladoPantalla(teclado) }
             }
         }
+    }
+}
+
+/**
+ * Que nada pueda dejar a AIO sin salida: el botón del menú (≡, Guía, Inicio, F10) lo abre siempre, aunque la capa de encima se quede con
+ * el botón, y B cierra la ventana de Windows que esté abierta. Donde no hay menú a propósito (el asistente, el video de inicio, una
+ * película o su tráiler, la prueba de botones) no cambia nada: ahí se sale con B.
+ */
+@Composable
+private fun SalidaDeSeguridad(estado: EstadoAio, despachador: Despachador, estadoCine: com.aio.cine.EstadoCine, trailer: com.aio.cine.TrailerGrande, bloqueado: () -> Boolean) {
+    DisposableEffect(despachador) {
+        despachador.menuAbierto = {
+            if (estado.asistente || bloqueado() || despachador.mantenedor.suspendido || viendoPelicula(estado, estadoCine) || (trailer.abierto && trailer.comoCine)) null else estado.menuPrincipal
+        }
+        despachador.alternarMenu = {
+            if (estado.menuPrincipal) estado.menuPrincipal = false
+            else { if (trailer.abierto) trailer.cerrar(); estado.abrirMenuLateral() }
+        }
+        onDispose { despachador.menuAbierto = { null }; despachador.alternarMenu = {} }
+    }
+    // con una ventana de Windows abierta los botones no mueven lo de atrás: B la cierra, y el menú también (y se abre)
+    ManejarEntrada(activo = com.aio.sistema.VentanasNativas.abierta, encima = true) { e ->
+        if (e.tipo == TipoEvento.Pulsar && e.boton == Boton.B) com.aio.sistema.VentanasNativas.cancelar()
+        e.tipo != TipoEvento.Soltar
     }
 }
 
@@ -469,14 +500,14 @@ private fun androidx.compose.foundation.layout.BoxScope.MiniDeToda(
 ) {
     com.aio.musica.MiniDesplegable(
         musica, estadoMusica, reglas.cinePausadoPorMusica,
-        alAbrirMusica = { estado.seccion = Seccion.Musica; estado.encima = Encima.Nada; estadoMusica.abrirReproduciendo() },
+        alAbrirMusica = { estado.irASeccion(Seccion.Musica, juegos); estadoMusica.abrirReproduciendo() },
         enMusica = estado.encima == Encima.Nada && estado.seccion == Seccion.Musica,
         alIrAMusica = {
             val seccion = estado.seccion
             val encima = estado.encima
-            estado.seccion = Seccion.Musica
-            estado.encima = Encima.Nada
-            if (seccion == Seccion.Musica && encima == Encima.Nada) null else ({ estado.seccion = seccion; estado.encima = encima })
+            val ficha = juegos.ficha
+            estado.irASeccion(Seccion.Musica, juegos)
+            if (seccion == Seccion.Musica && encima == Encima.Nada) null else ({ estado.seccion = seccion; estado.encima = encima; juegos.ficha = ficha })
         },
     )
     if (!seAsomaElMini(estado, estadoMusica, estadoCine, juegos)) return

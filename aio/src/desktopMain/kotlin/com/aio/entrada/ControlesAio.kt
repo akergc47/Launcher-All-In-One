@@ -27,7 +27,7 @@ interface FuenteControl {
 }
 
 /** Los controles XInput (hasta 4). */
-private class FuenteXInput(private val indice: Int) : FuenteControl {
+private class FuenteXInput(private val indice: Int, private val familia: () -> FamiliaControl) : FuenteControl {
     override val id = "xinput:$indice"
     private val estado = Memory(24) // XINPUT_STATE (16) y lo que XInputGetStateEx agregue
     @Volatile private var ultima: LecturaPad? = null
@@ -48,8 +48,9 @@ private class FuenteXInput(private val indice: Int) : FuenteControl {
         if (ultima == null) return null
         val (tipo, nivel) = bateria ?: (255 to 0)
         val conCable = tipo == 1
+        val marca = familia()
         return InfoControl(
-            id, "Control Xbox o compatible", FamiliaControl.Xbox,
+            id, if (marca == FamiliaControl.PlayStation) "DualShock 4 (como Xbox)" else "Control Xbox o compatible", marca,
             if (conCable) "Por cable" else if (tipo in 2..3) "Inalámbrico" else "XInput",
             bateria = if (conCable || tipo !in 2..3) null else when (nivel) { 0 -> "vacía"; 1 -> "baja"; 2 -> "media"; else -> "llena" },
             vibra = true,
@@ -106,7 +107,7 @@ private class ControlHid(val info: InfoHid, private val aparato: AparatoHid, pri
 
     override fun info(): InfoControl? = if (!activo) null else InfoControl(
         id, if (esSony) "DualSense" else ControlNintendo.nombre(info.producto),
-        if (esSony) FamiliaControl.PlayStation else FamiliaControl.Nintendo,
+        familiaDe(info.vendor, info.nombre),
         if (info.bluetooth) "Bluetooth" else "USB", bateria, vibra = esSony && info.largoSalida > 0,
     )
 
@@ -139,8 +140,16 @@ class ServicioHid(private val bus: BusHid = HidWindows) {
         }, "buscar-hid").apply { isDaemon = true; start() }
     }
 
+    /** Cuántos DualShock 4 hay conectados (AIO no los lee, pero dicen de qué marca es el Xbox que imitan). */
+    @Volatile var dualShocks = 0
+        private set
+
     private fun buscar() {
-        for (info in bus.listar()) {
+        val lista = bus.listar()
+        // los juegos de interfaces de un mismo control cuentan por uno
+        dualShocks = lista.count { esDualShock4(it.vendor, it.producto) }.coerceAtMost(1)
+        for (info in lista) {
+            if (esDualShock4(info.vendor, info.producto)) continue
             if (abiertos.containsKey(info.ruta)) continue
             val aparato = bus.abrir(info) ?: continue
             val c = ControlHid(info, aparato) { abiertos.remove(it.info.ruta) }
@@ -171,7 +180,13 @@ class ControlesAio(
     /** El puntero con la palanca derecha (null: sin puntero). */
     private val puntero: PunteroStick? = null,
 ) {
-    private val xinput = List(4) { FuenteXInput(it) }
+    @Volatile private var cuantosXInput = 0
+    private val xinput = List(4) { FuenteXInput(it) { familiaDeXInput(cuantosXInput, hid.dualShocks) } }
+    private val ultimo = UltimoControl()
+
+    /** El control que se tocó al último (su id): decide los íconos en «Automático». */
+    var ultimoUsado by mutableStateOf<String?>(null)
+        private set
     private val mezclador = MezcladorControles { ajustes.zonaMuertaNav.entra }
 
     /** Los controles conectados ahora (se actualiza solo). */
@@ -231,10 +246,12 @@ class ControlesAio(
                 conectados[i] = xinput[i].leer(ahoraMs)
                 if (conectados[i]) fuentes += xinput[i]
             }
+            cuantosXInput = fuentes.size
             fuentes += hid.fuentes()
             fuentesAhora = fuentes
             val lecturas = fuentes.mapNotNull { f -> f.lectura()?.also { l -> if (l.botones.isNotEmpty()) ultimaActividad[f.id] = ahoraMs } }
             val eventos = mezclador.paso(lecturas, ahoraMs)
+            val tocado = ultimo.paso(fuentes.mapNotNull { f -> f.lectura()?.let { f.id to it } }.toMap())
             val conectado = fuentes.isNotEmpty()
             if (conectado) vueltasSinControl = 0 else vueltasSinControl++
             val hay = conectado || vueltasSinControl < 4
@@ -251,13 +268,16 @@ class ControlesAio(
                 withContext(Dispatchers.Main) { despachador.alMoverPalanca?.invoke() }
             }
             val cambioLista = nueva != vistas
-            if (eventos.isNotEmpty() || hay != despachador.hayControl || cambioLista || botones != presionados) {
+            if (eventos.isNotEmpty() || hay != despachador.hayControl || hay == despachador.sinControl || cambioLista || botones != presionados || (tocado != null && tocado != ultimoUsado && despachador.paraAio())) {
                 vistas = nueva
                 withContext(Dispatchers.Main) {
                     despachador.hayControl = hay
+                    despachador.sinControl = !hay
+                    if (tocado != null && despachador.paraAio()) ultimoUsado = tocado
                     if (cambioLista) lista = nueva
                     if (botones != presionados) presionados = botones
-                    eventos.forEach { despachador.enviar(it) }
+                    // si un botón falla, los demás siguen: sin esto la lectura del control se acababa hasta volver a abrir AIO
+                    eventos.forEach { e -> runCatching { despachador.enviar(e) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; it.printStackTrace() } }
                 }
             }
             // con un juego al frente los botones no son de AIO: basta mirar de vez en cuando, para no quitarle procesador
@@ -312,8 +332,14 @@ class ControlesAio(
         else -> presionados[id].orEmpty()
     }
 
-    /** La marca de los íconos de botones: la que se eligió o, en «Automático», la del control activo (si no hay, Xbox). */
-    fun familiaDeBotones(): FamiliaControl = ajustes.estiloBotones.familia ?: activo?.familia ?: FamiliaControl.Xbox
+    /** La marca del último control que se tocó (null: no hay ninguno). */
+    private fun familiaUsada(): FamiliaControl? = lista.find { it.id == ultimoUsado || (it.id == "nintendo:joycon" && ultimoUsado?.startsWith("nintendo:") == true) }?.familia ?: activo?.familia
+
+    /** Los íconos que van ahora en las leyendas. */
+    fun iconos(): IconosBotones = IconosBotones.elegir(ajustes.estiloBotones, despachador.aparato, despachador.sinControl, familiaUsada())
+
+    /** Su marca (aunque se vean teclas). */
+    fun familiaDeBotones(): FamiliaControl = ajustes.estiloBotones.familia ?: familiaUsada() ?: FamiliaControl.Xbox
 
     /** ¿El control activo vibra con AIO? */
     val activoVibra: Boolean get() = destinoVibracion().any { it.info()?.vibra == true }

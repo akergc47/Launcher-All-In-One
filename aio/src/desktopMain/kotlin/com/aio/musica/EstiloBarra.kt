@@ -366,9 +366,9 @@ private fun BuscarBarra(motor: MotorMusica, estado: EstadoMusica) {
         val mapa = LocalMapaEnfoque.current
         val activa = mapa?.enfocado == ClaveCampoMusica
         Row(
-            Modifier.padding(horizontal = MargenB).widthIn(max = 480.dp).fillMaxWidth().height(48.dp).accion(ClaveCampoMusica, 999.dp, anillo = false) { runCatching { pedir.requestFocus() } }.clip(RoundedCornerShape(999.dp))
-                .background(Color(0xFF242424)).let { if (activa) it.border(2.dp, Color.White, RoundedCornerShape(999.dp)) else it }
-                .padding(horizontal = 16.dp),
+            Modifier.padding(horizontal = MargenB).widthIn(max = 480.dp).fillMaxWidth().height(40.dp).accion(ClaveCampoMusica, 8.dp, anillo = false) { runCatching { pedir.requestFocus() } }.clip(RoundedCornerShape(8.dp))
+                .background(Color.White.copy(alpha = 0.05f)).border(if (activa) 2.dp else 1.dp, if (activa) Color.White else com.aio.shell.BordePlano, RoundedCornerShape(8.dp))
+                .padding(start = 14.dp, end = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             AioIcono(AioIconos.Buscar, p.secundario, 20.dp)
@@ -377,17 +377,9 @@ private fun BuscarBarra(motor: MotorMusica, estado: EstadoMusica) {
                 alCambiar = { estado.busqueda = it }, modifier = Modifier.weight(1f), pedir = pedir, etiquetaListo = "Buscar",
             )
             if (estado.busqueda.isNotEmpty()) IconoMusica(AioIconos.Cerrar, "buscar:borrar", p.secundario, tamano = 30.dp, tamanoIcono = 16.dp) { estado.busqueda = "" }
+            com.aio.shell.GlifoBoton("Y", lado = 20.dp)
         }
-        // los tipos de resultado: pastillas
-        Row(Modifier.padding(horizontal = MargenB).padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FiltroBuscarMusica.entries.forEach { f ->
-                val el = f == estado.filtroBuscar
-                Box(
-                    Modifier.accion("filtroBus:${f.name}", 999.dp) { estado.filtroBuscar = f }.clip(RoundedCornerShape(999.dp)).background(if (el) Color.White else Color.White.copy(alpha = 0.07f))
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                ) { Texto(f.titulo, tm(13, FontWeight.SemiBold, if (el) Color.Black else p.texto), sinCorte = true) }
-            }
-        }
+        TiposDeResultado(estado, Modifier.padding(horizontal = MargenB).padding(top = 8.dp))
         if (texto.isBlank()) {
             if (v.recientes.isNotEmpty()) Column(Modifier.padding(horizontal = MargenB).padding(top = 22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 TituloSeccion("Búsquedas recientes")

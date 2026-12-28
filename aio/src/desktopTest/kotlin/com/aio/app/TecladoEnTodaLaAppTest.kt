@@ -123,7 +123,7 @@ class TecladoEnTodaLaAppTest {
             }
             val textos = registro.todas().filter { it.tipo == "txt" && kotlin.math.abs(it.y + it.alto / 2 - (810 - CentroLeyendas.value) * Escala) < 8 && it.x > 1440 * Escala * 0.3f }.map { it.valor }
             // el teclado en pantalla tapa todo: ahí el menú no abre
-            assertTrue(d.escribiendo || textos.any { it.contains("Menú inicio") || it == "Cerrar menú" }, "$pantalla: falta el menú de inicio en $textos")
+            assertTrue(d.escribiendo || textos.any { it.contains("Menú inicio") || it == "Menú" || it == "Cerrar menú" }, "$pantalla: falta el menú de inicio en $textos")
             vistas += pantalla
         }
 
@@ -262,8 +262,8 @@ class TecladoEnTodaLaAppTest {
     }
 
     @Test fun enterEligeLoEnfocadoYNoLoQueSeTocoConElMouse() = probar {
-        // un clic en «≡ Menú inicio» le da el foco de Compose a ese texto; Enter no debe volver a tocarlo
-        val menu = registro.todas().first { it.tipo == "txt" && it.valor == "Menú inicio" }
+        // un clic en «≡ Menú» le da el foco de Compose a ese texto; Enter no debe volver a tocarlo
+        val menu = registro.todas().first { it.tipo == "txt" && it.valor == "Menú" }
         clic((menu.x + menu.ancho / 2) / Escala, (menu.y + menu.alto / 2) / Escala)
         assertTrue(estado.menuPrincipal)
         tecla(Key.Escape)

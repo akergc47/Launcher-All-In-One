@@ -398,8 +398,11 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
     /**
      * Pone en el juego la imagen que elegiste (portada, fondo o logo): la baja a la carpeta de Portadas (así se ve sin
      * conexión y en toda AIO) y la marca como tuya, para que una nueva búsqueda no la cambie. Devuelve el error o null.
+     * Aunque se salga de su página a la mitad, termina de guardarse.
      */
-    suspend fun ponerImagen(id: String, c: ImagenCandidata): String? {
+    suspend fun ponerImagen(id: String, c: ImagenCandidata): String? = withContext(kotlinx.coroutines.NonCancellable) { guardarImagen(id, c) }
+
+    private suspend fun guardarImagen(id: String, c: ImagenCandidata): String? {
         val almacen = com.aio.juegos.motor.ArtworkStore(carpetas.artwork)
         val ref = try {
             withContext(Dispatchers.IO) { GuardarImagen.guardar(c, id, CalidadImagen.Buena, almacen) }

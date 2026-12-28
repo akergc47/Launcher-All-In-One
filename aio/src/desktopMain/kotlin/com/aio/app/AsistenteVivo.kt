@@ -163,13 +163,13 @@ internal fun AsistenteVivo(
                 0 -> PrimerInicioBienvenida(
                     avisoRespaldo = avisoRespaldo,
                     alTraerAjustes = {
-                        elegirArchivo("Respaldo o configuración de AIO", listOf("zip", "json"))?.toFile()?.let { avisoRespaldo = traerAjustes(Rutas.datos, it) }
+                        com.aio.sistema.VentanasNativas.archivo("Respaldo o configuración de AIO", listOf("zip", "json")) { avisoRespaldo = traerAjustes(Rutas.datos, it) }
                     },
                     nav = NavegacionPaso(alAtras = null, alOmitir = { siguiente() }, alSiguiente = { siguiente() }),
                 )
                 1 -> PrimerInicioCarpetas(
                     DatosCarpetaPrincipal(carpeta.toString(), espacioLibre(carpeta), carpeta.fileName?.toString() ?: carpeta.toString()),
-                    alCambiar = { elegirCarpeta("Carpeta principal de AIO", carpeta.toString())?.let { carpeta = it } },
+                    alCambiar = { com.aio.sistema.VentanasNativas.carpeta("Carpeta principal de AIO", carpeta.toString()) { carpeta = it.toPath() } },
                     nav = nav(alSiguiente = {
                         val musicaNueva = aplicarCarpetaPrincipal(carpeta, motores, estado)
                         musica?.let { m -> alcance.launch { m.moverCarpeta(musicaNueva.toString()) } }
@@ -185,11 +185,7 @@ internal fun AsistenteVivo(
                     acciones = AccionesColor(
                         alElegirColor = { estado.acento = it; estado.guardar() },
                         alElegirColorPropio = {
-                            val a = estado.acento
-                            val elegido = runCatching {
-                                javax.swing.JColorChooser.showDialog(null, "Color principal", java.awt.Color(a.toArgb()))
-                            }.getOrNull()
-                            if (elegido != null) { estado.acento = Color(elegido.red, elegido.green, elegido.blue); estado.guardar() }
+                            com.aio.sistema.VentanasNativas.color("Color principal", java.awt.Color(estado.acento.toArgb())) { estado.acento = Color(it.red, it.green, it.blue); estado.guardar() }
                         },
                         alElegirFondo = { g.negroPuro = it; estado.guardar() },
                         alCambiarSonidos = { p.sonidosVolumen = if (it) 45 else 0 },
@@ -220,7 +216,7 @@ internal fun AsistenteVivo(
                     PrimerInicioMusica(
                         DatosMusica(a.calidad.titulo, a.calidad.detalle, a.carpetasPc.size),
                         acciones = AccionesMusica(
-                            alAgregarCarpeta = { elegirCarpeta("Agregar carpeta de música", null)?.let { musica.agregarCarpetaPc(it.toString()) } },
+                            alAgregarCarpeta = { com.aio.sistema.VentanasNativas.carpeta("Agregar carpeta de música") { musica.agregarCarpetaPc(it.toString()) } },
                             alCambiarCalidad = { musica.cambiarAjustes { x -> x.copy(calidad = CalidadMusica.entries[(x.calidad.ordinal + 1) % CalidadMusica.entries.size]) } },
                         ),
                         nav = nav(),

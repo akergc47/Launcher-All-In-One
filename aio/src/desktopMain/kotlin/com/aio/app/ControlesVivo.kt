@@ -54,6 +54,8 @@ internal fun controlVivo(estado: EstadoAio, conImagenEnImagen: Boolean = false):
         }
         onDispose { despachador?.captura = null }
     }
+    // con el menú lateral abierto los botones son de él
+    LaunchedEffect(estado.menuPrincipal) { if (estado.menuPrincipal) { esperando = null; probando = false } }
     LaunchedEffect(esperando) { if (esperando != null) { delay(8000); esperando = null } }
     ManejarEntrada(esperando != null) { e ->
         if (e.aparato == Aparato.Teclado && e.boton == Boton.B && e.tipo == TipoEvento.Pulsar) { esperando = null; true } else false

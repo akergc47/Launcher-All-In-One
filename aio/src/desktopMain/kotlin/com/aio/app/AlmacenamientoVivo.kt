@@ -128,7 +128,8 @@ internal fun carpetasVivas(estado: EstadoAio, motores: MotoresJuegos, musica: co
         principal = estado.generales.carpetaPrincipal,
         avisoPrincipal = avisoPrincipal,
         alCambiarPrincipal = {
-            elegirCarpeta("Elegir la carpeta principal", estado.generales.carpetaPrincipal)?.let { nueva ->
+            com.aio.sistema.VentanasNativas.carpeta("Elegir la carpeta principal", estado.generales.carpetaPrincipal) { f ->
+                val nueva = f.toPath()
                 val musicaNueva = aplicarCarpetaPrincipal(nueva, motores, estado)
                 avisoPrincipal = "Listo: $nueva. La música se está mudando a su carpeta Música."
                 version++

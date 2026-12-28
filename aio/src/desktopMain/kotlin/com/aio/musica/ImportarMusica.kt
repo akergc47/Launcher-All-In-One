@@ -94,7 +94,7 @@ internal fun ImportarMusica(motor: MotorMusica, estado: EstadoMusica, enlace: St
                     ServiciosImportar.forEach { s ->
                         if (s == ServiciosImportar.last()) {
                             ChipJuegos(s, false, Modifier.accion("imp:archivo", 999.dp) {
-                                elegirArchivo("Playlist (.m3u, .m3u8, .csv)")?.let { estado.importar = it; motor.importar(it) }
+                                com.aio.sistema.VentanasNativas.archivo("Playlist (.m3u, .m3u8, .csv)", listOf("m3u", "m3u8", "csv")) { estado.importar = it.absolutePath; motor.importar(it.absolutePath) }
                             }, tamano = 12.sp)
                         } else ChipJuegos(s, false, Modifier, tamano = 12.sp)
                     }
@@ -103,7 +103,7 @@ internal fun ImportarMusica(motor: MotorMusica, estado: EstadoMusica, enlace: St
                     Modifier.fillMaxWidth().accion("imp:importar", 12.dp) { empezar() }, fondo = acento, justificar = Justificar.Centro,
                 ) { Texto("Importar", texto(14.sp, FontWeight.Bold), sinCorte = true) }
                 Boton(
-                    Modifier.fillMaxWidth().accion("imp:carpeta", 12.dp) { elegirCarpeta()?.let { motor.agregarCarpetaPc(it); estado.aviso = "Se agregó la carpeta." } },
+                    Modifier.fillMaxWidth().accion("imp:carpeta", 12.dp) { elegirCarpeta { motor.agregarCarpetaPc(it); estado.aviso = "Se agregó la carpeta." } },
                     fondo = Color.White.copy(alpha = 0.08f),
                 ) {
                     AioIcono(AioIconos.Carpeta, AioColores.Texto, 16.dp)
