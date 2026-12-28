@@ -1,6 +1,11 @@
 package com.nuvio.app
 
-import com.nuvio.app.features.autosync.AutoSyncPreferencesDesktop
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import com.aio.sistema.RegistroDeArranque
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -9,12 +14,10 @@ import androidx.compose.ui.configureSwingGlobalsForCompose
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
@@ -23,13 +26,13 @@ import androidx.compose.ui.unit.dp
 import com.aio.app.AppAio
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import com.nuvio.app.core.deeplink.handleAppUrl
+import com.nuvio.app.core.diagnostics.SentryConfig
 import com.nuvio.app.core.diagnostics.SentryInitializer
 import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.core.ui.ProvideDesktopWindowInsets
 import com.nuvio.app.core.ui.platformTouchScroll
 import com.nuvio.app.features.discordrpc.DiscordPresenceManager
 import com.nuvio.app.features.p2p.P2pStreamingEngine
-import com.nuvio.app.features.plugins.configureDesktopQuickJsLibrary
 import com.nuvio.app.features.player.PlatformPlayerSurface
 import com.nuvio.app.features.player.desktop.DesktopAppFullscreenController
 import com.nuvio.app.features.player.desktop.DesktopHostOs
@@ -39,13 +42,9 @@ import com.nuvio.app.features.player.desktop.configureMacosWindowBeforePeer
 import com.nuvio.app.features.player.desktop.installDesktopAppFullscreenShortcuts
 import com.nuvio.app.features.player.desktop.macosTitleBarDoubleClick
 import com.nuvio.app.features.player.desktop.MacosAppMenuBar
-import com.nuvio.app.features.player.desktop.preloadNativePlayerBridgeAsync
 import com.nuvio.app.features.player.desktop.registerDesktopAppFullscreenToggle
 import com.nuvio.app.features.player.desktop.trackMaximizedBoundsForCurrentScreen
-import com.nuvio.app.features.profiles.ProfileRepository
-import com.nuvio.app.features.settings.AppIconRepository
 import com.nuvio.app.features.settings.applyDesktopRendererPreference
-import com.nuvio.app.features.settings.transparentPreviewResource
 import java.awt.Desktop
 import javax.imageio.ImageIO
 import java.awt.Color as AwtColor
@@ -56,6 +55,7 @@ private const val MacosDarkAquaAppearance = "NSAppearanceNameDarkAqua"
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main(args: Array<String>) {
+    RegistroDeArranque.marca("Java lista")
     // AIO: antes que nada lea ajustes, se espera a la AIO anterior (reinicio) y se pone lo que se pidió importar
     com.aio.sistema.Reinicio.esperar(args)
     runCatching { com.aio.datos.Rutas.datos }
@@ -65,22 +65,17 @@ fun main(args: Array<String>) {
         runCatching { NativePlayerBridge.initGtkEarly() }
     }
     applyDesktopRendererPreference()
-    SentryInitializer.start()
-    configureDesktopQuickJsLibrary()
+    // AIO: sin clave de Sentry (nunca la trae) no hay a quién avisar: ni se carga
+    if (SentryConfig.DESKTOP_DSN.isNotBlank()) SentryInitializer.start()
     configureDesktopChrome()
     configureLinuxSwingGlobalsBeforeAwt()
     installDesktopOpenUriHandler()
     handleDesktopLaunchArgs(args)
-    preloadNativePlayerBridgeAsync()
-    // Load cached profile data synchronously so the profile color is available
-    // on the very first Compose frame (matching Android's SharedPreferences behavior).
-    ProfileRepository.loadCachedProfiles()
-    AppIconRepository.ensureLoaded()
-    AutoSyncPreferencesDesktop.initialize()
-    DiscordPresenceManager.start()
+    // AIO: el puente nativo (libmpv), el motor web, el perfil de Nuvio y la presencia de Discord esperan a que se use Cine (ver
+    // ArranqueCine y MotorCineNuvio.preparar): abrir AIO no depende de ellos
+    RegistroDeArranque.marca("Ajustes leídos")
 
     application {
-        val appIconState by AppIconRepository.state.collectAsState()
         val smokePlayerUrl = (
             System.getProperty("nuvio.desktop.smokePlayerUrl")
                 ?: System.getenv("NUVIO_DESKTOP_SMOKE_PLAYER_URL")
@@ -103,16 +98,15 @@ fun main(args: Array<String>) {
             placement = initialPlacement,
         )
         val fullscreenController = remember { DesktopAppFullscreenController() }
-        val iconoNuvio = painterResource(appIconState.selected.transparentPreviewResource)
         val aioIcono = remember {
             runCatching {
                 Thread.currentThread().contextClassLoader.getResourceAsStream("icons/aio-app-icon.png")?.use { ImageIO.read(it) }
             }.getOrNull()?.let { androidx.compose.ui.graphics.painter.BitmapPainter(it.toComposeImageBitmap()) }
-        } ?: iconoNuvio
+        }
         val closeApplication = {
             P2pStreamingEngine.shutdown()
             DiscordPresenceManager.shutdown()
-            SentryInitializer.close()
+            if (SentryConfig.DESKTOP_DSN.isNotBlank()) SentryInitializer.close()
             exitApplication()
         }
 
@@ -208,6 +202,15 @@ fun main(args: Array<String>) {
                         isFullscreen = windowState.placement == WindowPlacement.Fullscreen,
                     ) {
                         MiddleClickAutoscroll {
+                            // el primer cuadro solo lleva el logo: se ve algo enseguida, y AIO se arma en el siguiente
+                            var conLogo by remember { mutableStateOf(true) }
+                            LaunchedEffect(Unit) {
+                                withFrameNanos { }
+                                RegistroDeArranque.marca("Ventana con el logo")
+                                withFrameNanos { }
+                                conLogo = false
+                            }
+                            if (conLogo) { LogoAlAbrir(aioIcono); return@MiddleClickAutoscroll }
                             // AIO es la ventana; Cine usa los repositorios y el reproductor de Nuvio con el diseño de AIO
                             val cine = remember { com.aio.cine.nuvio.MotorCineNuvio() }
                             // Música: YouTube Music, «En mi PC» y el audio con la misma libmpv que trae Cine (sin video)
@@ -289,6 +292,14 @@ private fun handleDesktopLaunchArgs(args: Array<String>) {
 private fun isDesktopAppUrl(value: String): Boolean =
     value.startsWith("nuvio://", ignoreCase = true) ||
         value.startsWith("stremio://", ignoreCase = true)
+
+/** AIO: lo primero que se ve, mientras se arma lo demás. Quieto: no gasta nada. */
+@androidx.compose.runtime.Composable
+private fun LogoAlAbrir(logo: androidx.compose.ui.graphics.painter.Painter?) {
+    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF0B0D12)), contentAlignment = androidx.compose.ui.Alignment.Center) {
+        if (logo != null) androidx.compose.foundation.Image(logo, null, Modifier.size(180.dp))
+    }
+}
 
 /**
  * AIO: abre una página (claves de servicios). Hasta que exista el Navegador de AIO (bloque 6), en el navegador del

@@ -1,36 +1,20 @@
 package com.aio.configuracion
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import com.aio.cine.FilaBoton
-import com.aio.cine.GrupoCineAjustes
 import com.aio.datos.Tienda
 import com.aio.juegos.HorasJugadas
 import com.aio.juegos.Mostrar
-import com.aio.juegos.OrdenBiblioteca
 import com.aio.juegos.PreferenciasJuegos
-import com.aio.juegos.TamanoPortadas
 
 /* Juegos: biblioteca, tiendas y mientras juegas (las fuentes, en ApartadoFuentes.kt). */
 
-/** Cómo abre la Biblioteca, qué llevan las portadas y de dónde salen las horas y las calificaciones. [animacionInicio]: el nombre de la elegida. */
+/** Qué juegos se ven, qué llevan las portadas y de dónde salen las horas y las calificaciones. [animacionInicio]: el nombre de la elegida. */
 fun apartadoBiblioteca(p: PreferenciasJuegos, animacionInicio: String = "", alAnimacionInicio: () -> Unit = {}) = ContenidoPagina(
     listOf(
         grupo(
-            "Al abrir la Biblioteca",
-            uno("tamano", "Tamaño de portadas", "Qué tan grandes se ven en la Biblioteca.", TamanoPortadas.entries, p.tamano, { it.titulo }) { p.tamano = it },
-            uno("filtroAbrir", "Filtro al abrir la Biblioteca", "Lo que ves primero en la Biblioteca.", Mostrar.entries, p.filtroAlAbrir, { it.titulo }) { p.filtroAlAbrir = it },
-            uno("ordenAbrir", "Orden al abrir la Biblioteca", "Cómo se acomodan tus juegos al entrar.", OrdenBiblioteca.entries, p.ordenAlAbrir, { it.titulo }) { p.ordenAlAbrir = it },
-            si("ocultos", "Mostrar juegos ocultos", "Los que escondiste vuelven a salir en la Biblioteca.", p.mostrarOcultos) { p.mostrarOcultos = it },
+            "Tus juegos",
+            si("ocultos", "Mostrar juegos ocultos", "Los que escondiste vuelven a salir en Juegos.", p.mostrarOcultos) { p.mostrarOcultos = it },
         ),
         grupo(
             "Portadas",
@@ -48,17 +32,7 @@ fun apartadoBiblioteca(p: PreferenciasJuegos, animacionInicio: String = "", alAn
             },
         ),
     ),
-    vistas = mapOf("tamano" to { i -> VistaTamanos(i ?: p.tamano.ordinal) }),
 )
-
-@Composable
-private fun VistaTamanos(elegido: Int) {
-    Row(horizontalArrangement = Arrangement.spacedBy(20.n), verticalAlignment = Alignment.Bottom) {
-        listOf(44 to 62, 60 to 84, 78 to 108, 94 to 130).forEachIndexed { i, (w, h) ->
-            Box(Modifier.size(w.n, h.n).clip(RoundedCornerShape(8.n)).background(if (i == elegido) ColoresAjustes.acento else Color(0xFF2E3446)))
-        }
-    }
-}
 
 /** Una tienda. [origen]: el nombre de su GameSource. [instalada]: se encontró en esta PC. */
 data class InfoTienda(val origen: String, val tienda: Tienda, val nombre: String, val explicacion: String, val juegos: Int, val instalada: Boolean)
@@ -69,7 +43,7 @@ fun apartadoTiendas(p: PreferenciasJuegos, tiendas: List<InfoTienda>, busqueda: 
         grupo(
             "Tiendas",
             com.aio.cine.FilaVarias(
-                "tiendas", "Tiendas que se buscan", "Una tienda apagada no se busca y sus juegos no salen en la Biblioteca ni en el Inicio; sus horas se guardan.",
+                "tiendas", "Tiendas que se buscan", "Una tienda apagada no se busca y sus juegos no salen en Juegos ni en el Inicio; sus horas se guardan.",
                 tiendas.map { t -> "${t.nombre} · " + if (t.instalada || t.juegos > 0) "${t.juegos} ${if (t.juegos == 1) "juego" else "juegos"}" else "No instalada" },
                 tiendas.indices.filter { tiendas[it].origen !in p.tiendasApagadas }.toSet(),
                 tiendas.count { it.origen !in p.tiendasApagadas }.let { n -> if (n == tiendas.size) "Todas" else "$n de ${tiendas.size}" },

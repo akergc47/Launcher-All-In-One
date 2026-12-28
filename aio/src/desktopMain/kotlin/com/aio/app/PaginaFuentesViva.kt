@@ -3,7 +3,6 @@ package com.aio.app
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.aio.configuracion.AccionesFuentes
@@ -30,6 +29,7 @@ internal fun detalleFuente(f: DownloadSource, ahora: Long = System.currentTimeMi
 @Composable
 internal fun fuentesVivas(app: EstadoAio, m: MotoresJuegos): ContenidoPagina {
     val md = m.descubrir
+    androidx.compose.runtime.LaunchedEffect(m) { m.abrirFuentes() }
     val dl = m.descargas
     val estado = remember { EstadoPaginaFuentes() }
     // los ajustes de descarga se leen del archivo: esto vuelve a dibujar la página al cambiarlos

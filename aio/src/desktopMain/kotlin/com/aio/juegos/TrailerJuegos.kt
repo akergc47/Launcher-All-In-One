@@ -34,16 +34,7 @@ import kotlin.math.roundToInt
 /** El tráiler de un juego listo para abrirse. [idioma]: «Español latino» si está hablado en el tuyo; null: el original. */
 data class TrailerHallado(val corto: TrailerCorto, val idioma: String? = null)
 
-/** Cuánto se ve de un tráiler en una portada y cuánto en la página del juego (que lo repite). */
-internal const val TrailerPortadaMs = 40_000L
 internal const val MiniTrailerPaginaMs = 30_000L
-/** Cuántas veces se ve el mini tráiler de la página; después se queda quieto en su último cuadro. */
-internal const val VecesMiniTrailer = 2
-/** Lo que hay que quedarse en una portada de Descubrir para que pase de vertical a horizontal con su tráiler (en Cine son 3 s). */
-internal const val EsperaPortadaMs = 5_000L
-/** Desde cuándo se busca su tráiler, para que empiece justo al abrirse. Al pasar rápido no se busca nada. */
-internal const val BuscarTrailerPortadaMs = 700L
-
 /**
  * Los tráileres de Descubrir y de la página de un juego: uno a la vez (contando los de Cine), con el sonido que diga [volumen]
  * y su fundido. Mientras se oye, [alEmpezar] pausa la música y la película en imagen en imagen; [alTerminar] las sigue poco

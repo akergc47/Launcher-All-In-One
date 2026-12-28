@@ -346,8 +346,8 @@ fun apartadoRespaldo(d: DatosRespaldo, a: AccionesRespaldo = AccionesRespaldo())
 )
 
 /** Ayuda: volver a ver las guías de primera vez y qué cambió en cada versión. [pedida]: ya se pidió y saldrá al entrar a la pantalla. */
-fun apartadoAyuda(pedida: Boolean, version: String, alVerGuia: () -> Unit, alVerNovedades: () -> Unit): ContenidoPagina = ContenidoPagina(
-    listOf(
+fun apartadoAyuda(pedida: Boolean, version: String, alVerGuia: () -> Unit, alVerNovedades: () -> Unit, /** El grupo «Diagnóstico». */ diagnostico: GrupoCineAjustes? = null): ContenidoPagina = ContenidoPagina(
+    listOfNotNull(
         grupo(
             "Ayuda",
             boton(
@@ -357,5 +357,36 @@ fun apartadoAyuda(pedida: Boolean, version: String, alVerGuia: () -> Unit, alVer
             ),
             boton("verNovedades", "Novedades", "Qué se agregó, se mejoró o se corrigió en cada actualización. $version", "Ver", hacer = alVerNovedades),
         ),
+        diagnostico,
     ),
 )
+
+/** Diagnóstico: cuánto tarda AIO en abrir en esta PC (los últimos arranques), para copiarlo. null: todavía se está leyendo. */
+internal fun grupoDiagnostico(arranques: List<com.aio.sistema.Arranque>?, copiado: Boolean, alCopiar: () -> Unit): GrupoCineAjustes {
+    fun seg(a: com.aio.sistema.Arranque) = com.aio.sistema.RegistroDeArranque.segundos(a.de(com.aio.sistema.RegistroDeArranque.Lista))
+    val ultimo = arranques?.firstOrNull()
+    return grupo(
+                "Diagnóstico",
+                FilaPanel(
+                    "arranques", "Cuánto tarda en abrir",
+                    if (ultimo == null) "Los últimos 20 arranques de AIO en esta PC, con lo que tardó cada parte. No se manda a ningún lado."
+                    else "Arranque rápido: ${ultimo.archivo.replaceFirstChar { it.lowercase() }}. Los últimos 20, con lo que tardó cada parte. No se manda a ningún lado.",
+                    valor = if (arranques == null) "Leyendo…" else ultimo?.let(::seg) ?: "Sin datos", activa = ultimo != null,
+                ) {
+                    listOf(
+                        GrupoCineAjustes("", listOf(boton("copiarArranques", "Copiar todo", "Para pegarlo en un mensaje.", if (copiado) "Copiado" else "Copiar", hacer = alCopiar))),
+                        GrupoCineAjustes(
+                            "Últimos arranques",
+                            arranques.orEmpty().mapIndexed { i, a ->
+                                com.aio.cine.FilaDato(
+                                    "arranque:$i", com.aio.sistema.RegistroDeArranque.fecha(a),
+                                    "Versión ${a.version} ${a.tipo}. Arranque rápido: ${a.archivo.replaceFirstChar { it.lowercase() }}. " +
+                                        a.marcas.joinToString(" · ") { (n, ms) -> "$n ${com.aio.sistema.RegistroDeArranque.segundos(ms)}" },
+                                    seg(a),
+                                )
+                            },
+                        ),
+                    )
+                },
+    )
+}

@@ -109,7 +109,7 @@ class EstadoAio(val persistir: Boolean = true) {
 
     /** ↓ más allá de los botones del Inicio: la Biblioteca sube a ocupar su lugar, con el enfoque en su primer juego. */
     fun bajarABiblioteca(juegos: com.aio.juegos.EstadoJuegos) {
-        juegos.abrirPestana(com.aio.juegos.PestanaJuegos.Biblioteca)
+        juegos.abrirPestana(com.aio.juegos.PestanaJuegos.Recientes)
         juegos.enfocarPrimero = true
         deslizando = true
         seccion = Seccion.Juegos

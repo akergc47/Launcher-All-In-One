@@ -327,6 +327,7 @@ internal class MotorDescubrir(
             val ahora = System.currentTimeMillis()
             (ventana + extra).forEach { if (necesita(it) && ahora - (fallos[it] ?: 0L) > 2 * 60_000L) pedidos += it }
         }
+        hayPedidos.trySend(Unit)
     }
 
     /** Lo que falló se puede volver a pedir ya (las pruebas). */
@@ -578,6 +579,9 @@ internal class MotorDescubrir(
         }
     }
 
+    /** Despierta a [trabajar] al pedir algo: sin pedidos no gasta nada (antes se asomaba cada segundo). */
+    private val hayPedidos = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+
     private suspend fun trabajar() {
         var sinGuardar = 0
         while (alcance.isActive) {
@@ -585,7 +589,8 @@ internal class MotorDescubrir(
                 if (++sinGuardar >= 10) { guardarDatos(); sinGuardar = 0 }
             } else {
                 if (sinGuardar > 0) { guardarDatos(); sinGuardar = 0 }
-                delay(1_000)
+                // con algo pendiente que falló se vuelve a intentar; si no, a esperar
+                if (pendientes() > 0) delay(1_000) else hayPedidos.receive()
             }
         }
     }
@@ -873,60 +878,6 @@ internal object VistaCatalogo {
                 id = j.clave,
             )
         }
-    }
-
-    /** La página de descarga de un juego. */
-    fun descarga(j: JuegoCatalogo, info: InfoSteam?, carpetaJuegos: String, ahora: Long = System.currentTimeMillis()): DatosDescarga {
-        val i = info?.takeIf { !it.sinSteam }
-        val nombre = i?.nombre?.takeIf { it.isNotBlank() } ?: j.nombre
-        val fuentes = j.fuentes.associateBy { it.id }
-        val opciones = j.entradas.mapIndexed { n, e ->
-            val f = fuentes[e.sourceId]
-            val idiomas = buildList {
-                if (EntryTag.SPANISH in e.tags) add("Español")
-                if (EntryTag.MULTILANG in e.tags) add("Varios idiomas")
-            }
-            val confiable = f?.trust == SourceTrust.TRUSTED
-            OpcionDescarga(
-                id = "${e.sourceId}:$n",
-                fuente = f?.name ?: "Fuente",
-                titulo = tituloVersion(e.title),
-                detalle = listOfNotNull(
-                    NombresCatalogo.peso(e.sizeBytes),
-                    idiomas.joinToString(", ").ifEmpty { null },
-                    if (confiable) "Confiable" else f?.trust?.label?.let { if (f.trust == SourceTrust.UNKNOWN) "Sin verificar" else it },
-                    e.uploadMs?.let { "Actualizado ${haceCuanto(ahora - it)}" },
-                ).joinToString(" · "),
-                estado = when {
-                    f?.favorite == true -> EstadoFuente.Favorita
-                    confiable -> EstadoFuente.Disponible
-                    else -> EstadoFuente.SinVerificar
-                },
-                pesoGb = NombresCatalogo.gb(e.sizeBytes),
-                espanol = EntryTag.SPANISH in e.tags,
-                preinstalada = EntryTag.PREINSTALLED in e.tags || EntryTag.PORTABLE in e.tags,
-                rapida = e.uris.any { !it.startsWith("magnet:", ignoreCase = true) },
-                confianza = (if (f?.favorite == true) 10 else 0) + (3 - (f?.trust?.ordinal ?: 1)),
-                enlaces = e.uris,
-            )
-        }
-        return DatosDescarga(
-            id = j.clave,
-            nombre = nombre,
-            etiqueta = if (ahora - j.agregadoMs < 14 * 86_400_000L) "NUEVO EN TUS FUENTES" else "EN TUS FUENTES",
-            datos = listOfNotNull(
-                descriptores(i, 1).firstOrNull(),
-                i?.porcentaje?.let { "Steam $it %" },
-                (i?.lanzamiento?.year ?: i?.anio)?.let { "Lanzamiento $it" },
-            ),
-            descripcion = i?.descripcion,
-            carpeta = "Carpeta: $carpetaJuegos\\${nombre.replace(Regex("""[\\/:*?"<>|]"""), "")}",
-            degradadoPortada = listOf(0f to color(j.clave), 0.55f to Color(0xFF7A5A2E), 1f to color(j.clave)),
-            portada = info?.miniatura,
-            degradadoFondo = listOf(0f to color(j.clave), 0.55f to Color(0xFF3D2E7A), 1f to Color(0xFF0B0D12)),
-            fondo = info?.aLoAncho,
-            opciones = opciones,
-        )
     }
 
     /** «Versión completa · v1.0.4» a partir del título de la fuente. */

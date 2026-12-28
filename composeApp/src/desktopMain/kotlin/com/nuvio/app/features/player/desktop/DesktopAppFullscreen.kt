@@ -211,15 +211,13 @@ internal class DesktopAppFullscreenController {
             windowState.placement == WindowPlacement.Maximized
 
         val hwnd = AwtNativeViewResolver.resolveNativeViewPointer(window)
-        runCatching {
-            NativePlayerBridge.setWindowBorderlessFullscreen(
-                windowHwnd = hwnd,
-                fullscreen = true,
-                x = (screenBounds.x * scaleX).toInt(),
-                y = (screenBounds.y * scaleY).toInt(),
-                width = (screenBounds.width * scaleX).toInt(),
-                height = (screenBounds.height * scaleY).toInt(),
-            )
+        val x = (screenBounds.x * scaleX).toInt()
+        val y = (screenBounds.y * scaleY).toInt()
+        val width = (screenBounds.width * scaleX).toInt()
+        val height = (screenBounds.height * scaleY).toInt()
+        // AIO: sin cargar el puente nativo al abrir; si no se puede, con él como antes
+        if (!VentanaWindows.entrar(hwnd, x, y, width, height)) runCatching {
+            NativePlayerBridge.setWindowBorderlessFullscreen(windowHwnd = hwnd, fullscreen = true, x = x, y = y, width = width, height = height)
         }.onFailure { error ->
             log.w(error) { "borderless fullscreen unavailable" }
             return
@@ -235,7 +233,7 @@ internal class DesktopAppFullscreenController {
 
     private fun exitWindowsFullscreen(window: Window, windowState: WindowState? = null) {
         val fullscreenState = windowsFullscreenState?.takeIf { it.window === window } ?: return
-        NativePlayerBridge.setWindowBorderlessFullscreen(
+        if (!VentanaWindows.salir(fullscreenState.windowHwnd)) NativePlayerBridge.setWindowBorderlessFullscreen(
             windowHwnd = fullscreenState.windowHwnd,
             fullscreen = false,
             x = 0,

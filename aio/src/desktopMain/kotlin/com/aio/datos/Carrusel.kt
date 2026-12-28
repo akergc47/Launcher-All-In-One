@@ -10,8 +10,6 @@ data class JuegoCarrusel(
     val amigos: List<Pair<String, Color>> = emptyList(),
     val generos: String = "",
     val modos: String = "",
-    /** Portada que se mueve (degradado de 135°) en lugar del color liso. */
-    val fondoMovil: List<Pair<Float, Color>>? = null,
     /** Archivo o dirección de la portada (si no, se ve [color]). */
     val portada: String? = null,
     /** Id del juego en la biblioteca (null en los datos de ejemplo). */
@@ -42,7 +40,6 @@ object MuestraCarrusel {
         JuegoCarrusel(
             "Forza Horizon 5", Color(0xFF2E6B5A), Tienda.Xbox, listOf("LU" to Azul, "JR" to Naranja, "AN" to Verde),
             generos = "Carreras · Mundo abierto", modos = "Un jugador · Multijugador en línea",
-            fondoMovil = listOf(0f to Color(0xFF2E6B5A), 0.55f to Color(0xFF2E5F7A), 1f to Color(0xFF2E6B5A)),
         ),
         JuegoCarrusel("The Witcher 3", Color(0xFF4A4F5C), Tienda.Gog, listOf("MA" to Rojo)),
         JuegoCarrusel("Fortnite", Color(0xFF2E5F7A), Tienda.Epic),

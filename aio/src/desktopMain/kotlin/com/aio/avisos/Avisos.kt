@@ -50,7 +50,7 @@ class Aviso(
 }
 
 /** A dónde lleva una notificación. */
-enum class DestinoAviso { DescargasJuegos, Juegos, Actualizaciones }
+enum class DestinoAviso { Juegos, Actualizaciones }
 
 /** Recibe las notificaciones de todo AIO. [reloj]: la hora (en las pruebas, fija). */
 class ServicioAvisos(private val reloj: () -> Long = System::currentTimeMillis) {

@@ -52,6 +52,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -65,13 +66,24 @@ internal object ArranqueCine {
     private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _listo = MutableStateFlow(false)
     val listo: StateFlow<Boolean> = _listo
-    private var empezado = false
+    /** Ya se empezó a preparar (en el hilo de la interfaz). */
+    var empezado = false
+        private set
+    private var conCatalogos = false
 
     const val PerfilLocal = "Sala"
 
-    fun arrancar() {
+    /**
+     * El perfil y los repositorios (la biblioteca, lo visto, las claves). No al abrir AIO: al entrar a Cine o a Configuración o, si no,
+     * a los segundos de haber abierto, cuando ya nada más compite.
+     */
+    fun preparar() {
         if (empezado) return
         empezado = true
+        com.nuvio.app.features.plugins.configureDesktopQuickJsLibrary()
+        ProfileRepository.loadCachedProfiles()
+        com.nuvio.app.features.autosync.AutoSyncPreferencesDesktop.initialize()
+        com.nuvio.app.features.discordrpc.DiscordPresenceManager.start()
         alcance.launch {
             runCatching {
                 if (AuthStorage.loadAnonymousUserId() == null) AuthRepository.signInAnonymously()
@@ -96,6 +108,15 @@ internal object ArranqueCine {
                 }
             }
             _listo.value = true
+        }
+    }
+
+    /** Los catálogos del Inicio de Cine (van a internet): solo cuando se van a ver. */
+    fun catalogos() {
+        if (conCatalogos) return
+        conCatalogos = true
+        alcance.launch {
+            listo.first { it }
             // las filas de tus colecciones en el Inicio siguen a lo que importes o quites
             launch { CollectionRepository.initialize(); CollectionRepository.collections.collectLatest { HomeCatalogSettingsRepository.syncCollections(it) } }
             // los catálogos del Inicio siguen a los complementos (como MainAppContent)

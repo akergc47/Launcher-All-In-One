@@ -179,7 +179,7 @@ private fun ElegirEscena(
     val listos = juegos ?: return
     val lugar = lugarDe(estado)
     val sinCine = !s.prueba && listos.isNotEmpty() && ReglasSalva.orden(lugar, false, encendidas).firstOrNull() == CategoriaSalva.Videojuegos
-    val inicio = if (sinCine) null else cine?.vistaInicio()
+    val inicio = if (sinCine) null else cine?.run { remember(this) { preparar(com.aio.cine.UsoCine.Datos) }; vistaInicio() }
     val biblioteca = if (sinCine) null else cine?.vistaBiblioteca()
     val estrenos = calendario?.datos?.estrenos.orEmpty()
     val vez = s.pruebas

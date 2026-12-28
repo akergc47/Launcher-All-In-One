@@ -102,8 +102,8 @@ class DescargasEnLaAppTest {
             assertTrue(kotlin.math.abs(p.x - 24f) < 0.6f && kotlin.math.abs(p.y + p.alto - (alto - 6f)) < 0.6f, "$p")
             assertTrue(dice("Hades II") && dice("62 % · 24 MB/s · 8 min"))
             val lugares: List<Pair<String, () -> Unit>> = listOf(
-                "Inicio" to { estado.seccion = Seccion.Inicio }, "Biblioteca" to { estado.seccion = Seccion.Juegos },
-                "Descubrir" to { juegos.pestana = PestanaJuegos.Descubrir }, "Descargas" to { juegos.pestana = PestanaJuegos.Descargas },
+                "Inicio" to { estado.seccion = Seccion.Inicio }, "Juegos" to { estado.seccion = Seccion.Juegos },
+                "Estadisticas" to { juegos.pestana = PestanaJuegos.Estadisticas },
                 "Cine" to { estado.seccion = Seccion.Cine }, "Ficha" to { cine.abrirFicha(com.aio.datos.MuestraCine.dune) },
                 "Musica" to { estado.seccion = Seccion.Musica },
                 "Configuracion" to { estado.abrirConfiguracion(PaginaAjustes.Fuentes, ajuste = "avisoDescarga") }, "Novedades" to { estado.encima = Encima.Novedades },
@@ -187,9 +187,12 @@ class DescargasEnLaAppTest {
         for (n in listOf("Hades II", "Forza Horizon 5", "Stardew Valley", "Sea of Thieves", "No se pudo descargar")) assertTrue(dice(n), n)
         assertFalse(registro.todas().any { "Ana" in it.valor || ".rar" in it.valor }, "nada de archivos ni carpetas")
         captura("App_Descarga_VariasLista")
-        // «Ver descargas»
+        // «Abrir carpeta»: la de la que está bajando (la pantalla de Descargas se está rehaciendo)
+        val abiertas = mutableListOf<String>()
+        motores.descargas.abridor = { abiertas += it.toString(); com.aio.juegos.ResultadoAbrir.Abierto }
+        val seccion = estado.seccion
         val l = lista()!!; clic(l.x + 60, l.y + l.alto - 28); cuadros(60)
-        assertEquals(Seccion.Juegos, estado.seccion); assertEquals(PestanaJuegos.Descargas, juegos.pestana); assertNull(lista())
+        assertEquals(seccion, estado.seccion, "sin salir de donde estabas"); assertNull(lista())
     }
 
     @Test fun alTerminarSuenaSeCelebraYSeVa() = probar {

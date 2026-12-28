@@ -5,14 +5,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /** De dónde se abrió la página de un juego: su lista es la que recorren LB y RB. */
-enum class OrigenFicha { Biblioteca, Carrusel, Descubrir }
+enum class OrigenFicha { Biblioteca, Carrusel }
 
-/** Estado de la sección Juegos mientras AIO está abierto. Juegos abre directo en sus pestañas (Biblioteca, Descubrir…). */
+/** Estado de la sección Juegos mientras AIO está abierto. Juegos abre directo en sus pestañas. */
 class EstadoJuegos {
-    var pestana by mutableStateOf(PestanaJuegos.Biblioteca)
-    val biblioteca = EstadoBiblioteca()
-    val descubrir = EstadoDescubrir()
-    val descargas = EstadoDescargas()
+    var pestana by mutableStateOf(PestanaJuegos.Recientes)
+    /** Lo escrito en «Buscar en tus juegos». */
+    var busqueda by mutableStateOf("")
     val estadisticas = EstadoEstadisticas()
     /** La edición abierta de «Agregar juegos» (null: no hay; la pestaña no se ve). */
     internal var agregar by mutableStateOf<EdicionAgregar?>(null)
@@ -24,10 +23,6 @@ class EstadoJuegos {
     var ficha by mutableStateOf<String?>(null)
     /** Se regresa a la página de este juego con su banda sonora abierta (B en el álbum que se vio desde ahí). */
     var volverABanda: String? = null
-    /** La página abierta de un juego de tus fuentes (de Descubrir), encima de las pestañas. */
-    var descarga by mutableStateOf<String?>(null)
-    /** La lista de fuentes de ese juego (la página de descarga de siempre), encima de su página. */
-    var fuentesDe by mutableStateOf<String?>(null)
     /**
      * La lista de donde se abrió la página del juego (sus ids, en el orden y con los filtros que tenía):
      * LB y RB pasan al juego de al lado sin volver a la lista.
@@ -42,20 +37,15 @@ class EstadoJuegos {
         listaFicha = lista; origenFicha = origen; ficha = id
     }
 
-    /** Abre la página de un juego de Descubrir recordando la lista (con su orden y filtros). */
-    fun abrirDescarga(id: String, lista: List<String>) {
-        listaFicha = lista; origenFicha = OrigenFicha.Descubrir; descarga = id
-    }
-
     /** El juego de al lado de [id] en la lista de donde se abrió ([d] = -1 el anterior, 1 el siguiente); null si no hay. */
     fun juegoAlLado(id: String?, d: Int): String? {
         val i = listaFicha.indexOf(id ?: return null)
         return if (i < 0) null else listaFicha.getOrNull(i + d)
     }
 
-    /** Al llegar a la Biblioteca, el enfoque va a su primer juego (una vez). */
+    /** Al llegar a Juegos, el enfoque va al primer juego (una vez). */
     var enfocarPrimero by mutableStateOf(false)
-    /** Buscar del menú lateral: al abrir Biblioteca o Descubrir, el enfoque va a su caja de búsqueda (una vez). */
+    /** Buscar del menú lateral: al abrir Juegos, el enfoque va a la caja de búsqueda (una vez). */
     var pedirBusqueda by mutableStateOf(false)
     /** Aviso de algo que salió bien (abajo al centro, 5 s). */
     var aviso by mutableStateOf<String?>(null)

@@ -69,15 +69,13 @@ val PistasInicioVerMas = listOf(
     Pista("A", "Abrir el calendario"), Pista("↑", "Las series"), Pista("→", "Jugar y más"), Pista("Y", "Filtros"),
 )
 val PistasInicioAcciones = listOf(
-    Pista("A", "Elegir"), Pista("↑", "Volver a los juegos"), Pista("↓", "Biblioteca"), Pista("Y", "Filtros"),
+    Pista("A", "Elegir"), Pista("↑", "Volver a los juegos"), Pista("↓", "Recientes"), Pista("Y", "Filtros"),
 )
 /** Con una serie por estrenarse a la izquierda de los botones. */
 val PistasInicioAccionesConAviso = listOf(
-    Pista("A", "Elegir"), Pista("←", "Próximos estrenos"), Pista("↑", "Volver a los juegos"), Pista("↓", "Biblioteca"), Pista("Y", "Filtros"),
+    Pista("A", "Elegir"), Pista("←", "Próximos estrenos"), Pista("↑", "Volver a los juegos"), Pista("↓", "Recientes"), Pista("Y", "Filtros"),
 )
-val PistasBiblioteca = listOf(
-    Pista("A", "Ver juego"), Pista("X", "Jugar"), Pista("Y", "Filtros"), Pista("LB · RB", "Orden"), Pista("LT · RT", "Pestañas"),
-)
+val PistasRecientes = listOf(Pista("A", "Ver juego"), Pista("X", "Jugar"), Pista("Y", "Buscar"), Pista("LT · RT", "Pestañas"))
 val PistasEstadisticas = listOf(Pista("A", "Elegir"), Pista("LT · RT", "Pestañas"))
 
 /**

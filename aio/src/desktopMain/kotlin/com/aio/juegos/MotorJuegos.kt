@@ -117,10 +117,13 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
             }
             runCatching { monitor.start() }
             if (buscarAlEmpezar) {
-                delay(3_000) // primero que termine de abrir AIO
-                buscarEnTiendas()
+                delay(EsperaTiendasMs) // primero que termine de abrir AIO
+                // las tiendas no se leen en cada arranque: solo si instalaste algo o ya pasaron 12 horas
+                val huella = huellaDeTiendas()
+                if (tocaBuscar(preferencias?.ultimaBusqueda.orEmpty(), huella, System.currentTimeMillis())) buscarEnTiendas()
+                else withContext(Dispatchers.Main) { buscarPortadas(); buscarCalificaciones(); buscarAnimadas() }
             } else if (calificarAlEmpezar) {
-                delay(3_000)
+                delay(EsperaTiendasMs)
                 withContext(Dispatchers.Main) { buscarPortadas(); buscarCalificaciones(); buscarAnimadas() }
             }
         }
@@ -212,6 +215,7 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
                     .map { it.lowercase().trimEnd('\\', '/') }.toSet()
                 paso(GameSource.INSTALLED, "tus programas") { InstalledProgramsScanner.scan(deTiendas) }
             }
+            val huella = huellaDeTiendas()
             withContext(Dispatchers.Main) {
                 val antes = juegos.associateBy { it.id }
                 val juntos = LibraryMerger.merge(juegos, resultados)
@@ -221,6 +225,7 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
                 buscando = false
                 avisos = mensajes
                 guardar()
+                preferencias?.ultimaBusqueda = "${System.currentTimeMillis()}|$huella"
                 buscarPortadas(nuevos = juntos.filter { it.id !in antes }.map { it.id })
                 buscarCalificaciones()
                 buscarAnimadas()
@@ -712,3 +717,22 @@ internal fun Game.aBiblioteca(horas: HorasJugadas = HorasJugadas.Combinar, amigo
     portada = artwork.cover?.location,
     faltanHoras = remainingHours?.takeIf { it >= 1 },
 )
+
+/** Lo que se espera al abrir AIO antes de ver las tiendas: esos segundos son para lo que se está usando. */
+private const val EsperaTiendasMs = 8_000L
+
+/** Cada cuánto se buscan juegos en las tiendas aunque no se note ningún cambio. */
+private const val CadaCuantoTiendasMs = 12 * 3_600_000L
+
+/** ¿Hay que buscar? [ultima]: «cuándo|huella» de la última vez; vacía: nunca. */
+internal fun tocaBuscar(ultima: String, huella: String, ahora: Long): Boolean {
+    val cuando = ultima.substringBefore('|').toLongOrNull() ?: return true
+    return ahora - cuando !in 0 until CadaCuantoTiendasMs || ultima.substringAfter('|', "") != huella
+}
+
+/** Cambia al instalar o quitar un juego de Steam o Epic: la fecha de las carpetas donde los anotan. Leerlas no cuesta nada. */
+private fun huellaDeTiendas(): String = runCatching {
+    val steam = SteamLibrary.findRoot()?.let { SteamLibrary.libraryFolders(it) }.orEmpty()
+    val epic = System.getenv("ProgramData")?.let { Path.of(it, "Epic", "EpicGamesLauncher", "Data", "Manifests") }
+    (steam + listOfNotNull(epic)).joinToString(",") { d -> runCatching { Files.getLastModifiedTime(d).toMillis() }.getOrDefault(0L).toString() }
+}.getOrDefault("")

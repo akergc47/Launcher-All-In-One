@@ -120,12 +120,6 @@ class DescubrirTest {
         assertEquals(listOf("Mi fuente 2", "Mi fuente 1"), h.fuentes.map { it.name }, "la fuente favorita primero")
         assertEquals(9L shl 30, h.bytes)
         assertEquals(20, h.agregadoMs)
-        val d = VistaCatalogo.descarga(h, null, "D:\\Juegos", ahora = 20 + 2 * 86_400_000L)
-        assertEquals(EstadoFuente.Favorita, d.opciones[0].estado)
-        assertEquals(EstadoFuente.SinVerificar, d.opciones[1].estado)
-        assertTrue(d.opciones[0].rapida && !d.opciones[1].rapida, "enlace directo vs. torrent")
-        assertEquals("Carpeta: D:\\Juegos\\Hades II", d.carpeta)
-        assertTrue(d.opciones[0].detalle.endsWith("Actualizado hace 2 días"), d.opciones[0].detalle)
     }
 
     private fun tarjeta(nombre: String, gb: Double?, generos: Set<GeneroJuego> = emptySet(), precio: Double? = null, fuentes: List<String> = listOf("F1")) =
@@ -162,23 +156,6 @@ class DescubrirTest {
         assertTrue(LanzamientoJuego.Recientes.incluye(LocalDate.of(2026, 5, 1), hoy))
         assertTrue(LanzamientoJuego.Proximos.incluye(LocalDate.of(2026, 9, 1), hoy))
         assertEquals("9 870", numeroConEspacios(9870))
-    }
-
-    @Test fun filtroDeFuentesEnLaDescarga() {
-        val o = listOf(
-            OpcionDescarga("a", "A", "", "", EstadoFuente.SinVerificar, 28.0, confianza = 1),
-            OpcionDescarga("b", "B", "", "", EstadoFuente.Favorita, 46.0, espanol = true, confianza = 13),
-            OpcionDescarga("c", "C", "", "", EstadoFuente.Disponible, 61.0, espanol = true, rapida = true, confianza = 3),
-        )
-        val e = EstadoDescarga()
-        assertEquals(listOf("b", "c", "a"), e.aplicar(o).map { it.id }, "de fábrica: más confiables primero")
-        assertEquals("Filtro: Más confiables", e.textoFiltro())
-        e.alternar(FiltroFuente.Confiables); e.alternar(FiltroFuente.MenorTamano)
-        assertEquals(listOf("a", "b", "c"), e.aplicar(o).map { it.id })
-        e.alternar(FiltroFuente.Espanol)
-        assertEquals(listOf("b", "c"), e.aplicar(o).map { it.id })
-        e.alternar(FiltroFuente.Favoritas)
-        assertEquals(listOf("b"), e.aplicar(o).map { it.id })
     }
 
     @Test fun ajustesEnArchivo() {

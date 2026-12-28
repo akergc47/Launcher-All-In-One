@@ -77,7 +77,7 @@ class MenusTest {
         try {
             pintar()
             val antes = foto()
-            avisos.mandar("Celeste está listo", "Descarga completa", IconoAviso.Descarga, abrir = DestinoAviso.DescargasJuegos)
+            avisos.mandar("Celeste está listo", "Descarga completa", IconoAviso.Descarga, abrir = DestinoAviso.Juegos)
             repeat(40) { avisos.mandar("Control conectado", "Xbox o compatible", IconoAviso.Control) }
             pintar()
             assertEquals(antes, foto(), "nada sale encima de la pantalla: solo el punto en el acceso al menú")
@@ -89,7 +89,7 @@ class MenusTest {
             repeat(40) { boton(Boton.Abajo) }
             boton(Boton.A)
             assertFalse(estado.menuPrincipal)
-            assertEquals(Seccion.Juegos, estado.seccion); assertEquals(PestanaJuegos.Descargas, juegos.pestana, "A lleva a donde pasó")
+            assertEquals(Seccion.Juegos, estado.seccion); assertEquals(PestanaJuegos.Recientes, juegos.pestana, "A lleva a donde pasó")
             // X las borra sin salir del menú; se está en Juegos: Notificaciones queda tres abajo
             boton(Boton.Menu); repeat(3) { boton(Boton.Abajo) }; boton(Boton.A); boton(Boton.X)
             assertTrue(avisos.historial.isEmpty() && estado.menuPrincipal)
@@ -116,11 +116,9 @@ class MenusTest {
             assertTrue(estado.menuPrincipal, "Inicio (Guía) abre el menú principal")
             tecla(e, Key.DirectionDown)
             tecla(e, Key.Enter)
-            assertTrue(estado.menuPrincipal, "Juegos abre su lista: Biblioteca, Descubrir y Descargas")
-            tecla(e, Key.Enter)
             assertFalse(estado.menuPrincipal)
-            assertEquals(Seccion.Juegos, estado.seccion, "Juegos › Biblioteca")
-            assertEquals(PestanaJuegos.Biblioteca, juegos.pestana)
+            assertEquals(Seccion.Juegos, estado.seccion, "Juegos")
+            assertEquals(PestanaJuegos.Recientes, juegos.pestana)
             // Energía › Suspender pide confirmación; B la cancela sin cerrar el menú
             tecla(e, Key.MoveHome)
             repeat(10) { tecla(e, Key.DirectionDown) }

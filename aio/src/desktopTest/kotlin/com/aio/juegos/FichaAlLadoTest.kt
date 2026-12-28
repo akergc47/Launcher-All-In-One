@@ -33,9 +33,6 @@ class FichaAlLadoTest {
         e.abrirFicha("x", listOf("x", "y"), OrigenFicha.Carrusel)
         assertEquals(OrigenFicha.Carrusel, e.origenFicha)
         assertEquals("y", e.juegoAlLado("x", 1))
-        e.abrirDescarga("m", listOf("l", "m", "n"))
-        assertEquals(OrigenFicha.Descubrir, e.origenFicha)
-        assertEquals("n", e.juegoAlLado("m", 1), "también en la página de descarga de Descubrir")
     }
 
     @Test fun lbYRbPasanAlJuegoDeAlLadoYNoSalenDeLaPagina() = enHiloUi {

@@ -14,40 +14,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
-import com.aio.datos.MuestraDescarga
-import com.aio.datos.MuestraDescargas
-import com.aio.datos.MuestraDescubrir
 import com.aio.datos.MuestraJuegos
 import com.aio.datos.MuestraFicha
-import com.aio.juegos.AccionesDescubrir
-import com.aio.juegos.AccionesPaginaFuente
-import com.aio.juegos.AccionesVerMas
-import com.aio.juegos.CategoriaDescubrir
-import com.aio.juegos.EstadoPaginaFuente
-import com.aio.juegos.FilasDescubrir
-import com.aio.juegos.MenuVerMas
-import com.aio.juegos.PaginaFuente
-import com.aio.juegos.PanelFuente
-import com.aio.juegos.PantallaDescubrir
-import com.aio.juegos.PrecioEnTienda
-import com.aio.juegos.RenglonPanel
-import com.aio.juegos.TarjetaDescubrir
-import com.aio.juegos.VerMasDescubrir
-import com.aio.juegos.DescargaDescubrir
-import com.aio.juegos.DescargasJuegos
-import com.aio.juegos.EstadoDescargas
-import com.aio.juegos.FiltroBusqueda
-import com.aio.juegos.EstadoDescarga
-import com.aio.juegos.EstadoDescubrir
-import java.time.LocalDate
 import com.aio.juegos.EstadoFicha
 import com.aio.juegos.FichaJuego
 import com.aio.juegos.PanelFicha
-import com.aio.juegos.BibliotecaJuegos
-import com.aio.juegos.EstadoBiblioteca
-import com.aio.juegos.FiltroTienda
-import com.aio.juegos.Mostrar
-import com.aio.juegos.OrdenBiblioteca
 import com.aio.juegos.PaginaJuegos
 import com.aio.juegos.PestanaJuegos
 import com.aio.datos.MuestraCarrusel
@@ -143,7 +114,7 @@ class CapturasTest {
         capturar("AjustesFuentes__agregar", 1440, 810) { MarcoEn(PaginaAjustes.Fuentes, fuentes, "agregarFuente", panel = true) }
     }
 
-    @Test fun ajustesJuegos() = capturar("AjustesJuegos", 1440, 810) { MarcoEn(PaginaAjustes.Biblioteca, apartadoBiblioteca(PreferenciasJuegos(), "Portal"), "tamano") }
+    @Test fun ajustesJuegos() = capturar("AjustesJuegos", 1440, 810) { MarcoEn(PaginaAjustes.Biblioteca, apartadoBiblioteca(PreferenciasJuegos(), "Portal"), "ocultos") }
 
     @Test fun ajustesSonidos() = capturar("AjustesSonidos", 1440, 810) { MarcoEn(PaginaAjustes.Sonidos, apartadoSonidos(PreferenciasJuegos(), "D:\\AIO\\Juegos\\Sonidos"), "sonidosVolumen") }
 
@@ -199,52 +170,22 @@ class CapturasTest {
         capturar("AjustesClaves__panel", 1440, 810) { MarcoEn(PaginaAjustes.Claves, apartadoClaves(claves, false), "clave:SteamGridDB", panel = true) }
     }
 
-    @Test fun juegosBiblioteca() = capturar("JuegosBiblioteca", 1440, 900) {
-        val estado = EstadoBiblioteca(mostrar = Mostrar.Instalados, orden = OrdenBiblioteca.MasJugados, panelAbierto = true).apply { tiendas = setOf(FiltroTienda.Steam, FiltroTienda.Epic) }
-        PaginaJuegos(PestanaJuegos.Biblioteca) { m -> BibliotecaJuegos(estado, MuestraJuegos.biblioteca, 26, m, enfocadoSinMapa = 9) }
-    }
-
-    /** Descubrir (diseño Q): el destacado, las filas y una portada abierta. */
-    @Test fun juegosDescubrir() {
-        val filas = FilasDescubrir.de(CategoriaDescubrir.Destacados, MuestraDescubrir.tarjetas)
-        capturar("DescubrirQ", 1440, 810) { PantallaDescubrir(EstadoDescubrir(), filas, MuestraDescubrir.destacado, AccionesDescubrir(), totalJuegos = 16) }
-        // sin nada: lo dice
-        capturar("DescubrirQ__sinFuentes", 1440, 810) { PantallaDescubrir(EstadoDescubrir(), emptyList(), null, AccionesDescubrir(), aviso = "Todavía no tienes fuentes.") }
-    }
-
-    /** «Ver más» (diseño R) con sus precios a la derecha, y su menú de orden. */
-    @Test fun juegosVerMas() {
-        fun precios(t: TarjetaDescubrir) = listOf(
-            PrecioEnTienda("Steam", 289.0, "https://ejemplo.test"), PrecioEnTienda("GOG", 251.0, "https://ejemplo.test", aprox = true, oferta = true, menor = true),
-            PrecioEnTienda("Epic", null, "https://ejemplo.test"), PrecioEnTienda("Xbox", null, "https://ejemplo.test"),
-        )
-        capturar("DescubrirR", 1440, 810) { VerMasDescubrir(EstadoDescubrir(), MuestraDescubrir.tarjetas, ::precios, AccionesVerMas()) }
-        capturar("DescubrirR__orden", 1440, 810) { VerMasDescubrir(EstadoDescubrir().apply { menu = MenuVerMas.Orden }, MuestraDescubrir.tarjetas, ::precios, AccionesVerMas()) }
-        capturar("DescubrirR__filtros", 1440, 810) {
-            VerMasDescubrir(EstadoDescubrir().apply { panelFiltros = true }, MuestraDescubrir.tarjetas, ::precios, AccionesVerMas(), fuentesDisponibles = listOf("Mi fuente 1", "Mi fuente 2"), hoy = LocalDate.of(2026, 6, 1))
+    /** Lo que hay en Juegos mientras se rehacen sus pantallas. */
+    @Test fun juegosRecientes() {
+        val lista = com.aio.juegos.recientes(MuestraJuegos.biblioteca, "", setOf(MuestraJuegos.biblioteca[2].id))
+        capturar("JuegosRecientes", 1440, 810) {
+            PaginaJuegos(PestanaJuegos.Recientes) { m -> com.aio.juegos.JuegosRecientes(lista, "", {}, total = MuestraJuegos.biblioteca.size, abiertos = setOf(MuestraJuegos.biblioteca[2].id), modifier = m) }
+        }
+        capturar("JuegosRecientes__vacia", 1440, 810) {
+            PaginaJuegos(PestanaJuegos.Recientes) { m -> com.aio.juegos.JuegosRecientes(emptyList(), "zz", {}, total = 26, abiertos = emptySet(), modifier = m, aviso = "Ninguno de tus juegos se llama así.") }
         }
     }
 
-    /** La página de un juego (diseño V) y lo que se abre encima. */
-    @Test fun juegosPaginaFuente() {
-        val d = MuestraDescubrir.pagina
-        capturar("PaginaFuenteV", 1440, 810) { PaginaFuente(d, EstadoPaginaFuente(), AccionesPaginaFuente()) }
-        capturar("PaginaFuenteV__acerca", 1440, 810) { PaginaFuente(d, EstadoPaginaFuente().apply { panel = PanelFuente.Acerca }, AccionesPaginaFuente()) }
-        capturar("PaginaFuenteV__similares", 1440, 810) {
-            PaginaFuente(d, EstadoPaginaFuente().apply { panel = PanelFuente.Similares }, AccionesPaginaFuente(), MuestraDescubrir.tarjetas.take(10).map { RenglonPanel(it.id, it.nombre, it.detalle, it.precio) })
-        }
-        capturar("PaginaFuenteV__captura", 1440, 810) { PaginaFuente(d, EstadoPaginaFuente().apply { captura = 2 }, AccionesPaginaFuente()) }
-    }
-
-    @Test fun juegosDescargaDescubrir() = capturar("JuegosDescargaDescubrir", 1440, 900) {
-        DescargaDescubrir(MuestraDescarga.datos, EstadoDescarga().apply { panelFiltro = true }, seleccionSinMapa = 0)
-    }
-
-    @Test fun juegosDescargas() = capturar("JuegosDescargas", 1440, 810) {
-        val e = EstadoDescargas().apply { busqueda = "Bodycam"; filtros = setOf(FiltroBusqueda.SoloConfianza) }
-        PaginaJuegos(PestanaJuegos.Descargas) { m ->
-            DescargasJuegos(e, MuestraDescargas.resultados, MuestraDescargas.enCurso, "TorBox · 48 MB/s", MuestraDescargas.fuentes, m, enfocadoSinMapa = 0)
-        }
+    @Test fun ajustesDiagnostico() {
+        val l = List(4) { i -> com.aio.sistema.Arranque(1_798_400_000_000L - i * 86_400_000L, 59, "portable", if (i < 3) "Sí" else "No: se crea al cerrar AIO", listOf("Java lista" to 160L, "Ajustes leídos" to 480L, "Ventana con el logo" to 790L, "Se puede usar" to 1_600L + i * 900)) }
+        val d = com.aio.configuracion.apartadoAyuda(false, "Tienes la versión 2.1.", {}, {}, com.aio.configuracion.grupoDiagnostico(l, false) {})
+        capturar("AjustesDiagnostico", 1440, 810) { MarcoEn(PaginaAjustes.Ayuda, d, "arranques") }
+        capturar("AjustesDiagnostico__panel", 1440, 810) { MarcoEn(PaginaAjustes.Ayuda, d, "arranques", panel = true) }
     }
 
     @Test fun juegosEstadisticas() = capturar("JuegosEstadisticas", 1440, 900) {

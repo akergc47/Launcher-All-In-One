@@ -4,7 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.graphics.asComposeImageBitmap
 import com.sun.jna.Library
 import com.sun.jna.Memory
 import com.sun.jna.Native
@@ -12,7 +12,7 @@ import com.sun.jna.Pointer
 import com.sun.jna.ptr.PointerByReference
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
-import org.jetbrains.skia.Image
+import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ImageInfo
 
 /*
@@ -46,7 +46,11 @@ internal interface LibMpvVideo : Library {
     fun mpv_render_context_update(rc: Pointer): Long
     fun mpv_render_context_render(rc: Pointer, params: Pointer): Int
     fun mpv_render_context_free(rc: Pointer)
+    fun mpv_render_context_set_update_callback(rc: Pointer, aviso: AvisoCuadro?, dato: Pointer?)
 }
+
+/** mpv avisa que hay algo nuevo que dibujar (desde un hilo suyo: aquí no se le puede llamar). */
+internal fun interface AvisoCuadro : com.sun.jna.Callback { fun hay(dato: Pointer?) }
 
 /** Lo que dice mpv de cómo va el video. */
 enum class EstadoVideo { SinIniciar, Cargando, Reproduciendo, Terminado, Fallo }
@@ -110,7 +114,9 @@ class VideoMpv(
         val c = l.mpv_create() ?: return null
         // sin ventana, sin teclas ni scripts de mpv, sin la configuración del usuario de mpv
         val opciones = linkedMapOf(
-            "config" to "no", "terminal" to "no", "idle" to "yes", "vo" to "libmpv", "hwdec" to "no", "osc" to "no",
+            "config" to "no", "terminal" to "no", "idle" to "yes", "vo" to "libmpv",
+            // decodifica la tarjeta de video si puede (y copia el cuadro); si no, el procesador, como siempre
+            "hwdec" to "auto-copy-safe", "osc" to "no",
             "input-default-bindings" to "no", "input-vo-keyboard" to "no", "load-scripts" to "no", "ytdl" to "no",
             "keep-open" to "no", "audio-client-name" to "AIO", "scale" to "bilinear", "dscale" to "bilinear", "cscale" to "bilinear",
             "sub" to "no", "sid" to "no", "volume-max" to "100", "volume" to "60", "loop-file" to "no",
@@ -130,10 +136,18 @@ class VideoMpv(
         render = rc.value
         vivo = true
         sinLibreria = false
+        runCatching { l.mpv_render_context_set_update_callback(rc.value, avisoCuadro, null) }
         hiloEventos = Thread({ bucleEventos(l, c) }, "aio-video-eventos").apply { isDaemon = true; start() }
         hiloCuadros = Thread({ bucleCuadros(l, rc.value) }, "aio-video-cuadros").apply { isDaemon = true; start() }
         return c
     }
+
+    private val hayCuadro = java.util.concurrent.Semaphore(0)
+    /** Se guarda aquí para que Java no la recoja mientras mpv la usa. */
+    private val avisoCuadro = AvisoCuadro { hayCuadro.release() }
+
+    /** Duerme hasta que mpv avise (o un rato, por si un aviso se perdió). En pausa no gasta nada. */
+    private fun esperarCuadro() { hayCuadro.tryAcquire(200, java.util.concurrent.TimeUnit.MILLISECONDS); hayCuadro.drainPermits() }
 
     private fun poner(nombre: String, valor: String) {
         val c = iniciar() ?: return
@@ -217,9 +231,10 @@ class VideoMpv(
         val l = lib ?: return
         ctx = null
         runCatching { l.mpv_wakeup(c) }
+        hayCuadro.release()
         runCatching { hiloCuadros?.join(1500) }
         runCatching { hiloEventos?.join(1500) }
-        render?.let { runCatching { l.mpv_render_context_free(it) } }
+        render?.let { runCatching { l.mpv_render_context_set_update_callback(it, null, null) }; runCatching { l.mpv_render_context_free(it) } }
         render = null
         runCatching { l.mpv_terminate_destroy(c) }
     }
@@ -252,10 +267,15 @@ class VideoMpv(
         }
     }
 
+    private companion object { const val CuadrosQueSeGuardan = 8 }
+
     /** Pide cada cuadro nuevo a mpv, lo copia a una imagen y la deja en [fotograma]. */
     private fun bucleCuadros(l: LibMpvVideo, rc: Pointer?) {
         rc ?: return
         var buffer: Memory? = null
+        // el mismo para todos los cuadros (Skia hace su copia): antes eran 3.7 MB nuevos por cuadro
+        var bytes = ByteArray(0)
+        val recientes = ArrayDeque<Bitmap>()
         var ancho = 0
         var alto = 0
         val tam = Memory(8)
@@ -264,13 +284,14 @@ class VideoMpv(
         while (vivo) {
             // MPV_RENDER_UPDATE_FRAME = 1: hay un cuadro nuevo
             val bandera = l.mpv_render_context_update(rc)
-            if (bandera and 1L == 0L) { Thread.sleep(4); continue }
-            if (estado != EstadoVideo.Reproduciendo && estado != EstadoVideo.Cargando) { Thread.sleep(4); continue }
+            if (bandera and 1L == 0L) { esperarCuadro(); continue }
+            if (estado != EstadoVideo.Reproduciendo && estado != EstadoVideo.Cargando) { esperarCuadro(); continue }
             val w = anchoPedido
             val h = altoPedido
             if (buffer == null || w != ancho || h != alto) {
                 ancho = w; alto = h
                 buffer = Memory(w.toLong() * h * 4)
+                bytes = ByteArray(w * h * 4)
             }
             tam.setInt(0, w); tam.setInt(4, h)
             paso.setLong(0, w.toLong() * 4)
@@ -282,12 +303,16 @@ class VideoMpv(
                 setInt(64, 0); setPointer(72, null)
             }
             if (l.mpv_render_context_render(rc, params) < 0) continue
-            val bytes = buffer.getByteArray(0, w * h * 4)
+            buffer.read(0, bytes, 0, bytes.size)
             // «bgr0»: el cuarto byte viene en cero; se pone opaco para que ninguna conversión lo tome por transparente
             var i = 3
             while (i < bytes.size) { bytes[i] = -1; i += 4 }
-            val imagen = Image.makeRaster(ImageInfo(w, h, ColorType.BGRA_8888, ColorAlphaType.OPAQUE), bytes, w * 4)
-            fotograma = imagen.toComposeImageBitmap()
+            val mapa = Bitmap().apply { installPixels(ImageInfo(w, h, ColorType.BGRA_8888, ColorAlphaType.OPAQUE), bytes, w * 4); setImmutable() }
+            fotograma = mapa.asComposeImageBitmap()
+            // cada cuadro ocupa 3.7 MB fuera de lo que Java ve: si se le dejan a ella, se juntan cientos de MB antes de que los suelte.
+            // Se cierran aquí, ya que hay otros más nuevos (el que se está dibujando nunca es tan viejo)
+            recientes.addLast(mapa)
+            if (recientes.size > CuadrosQueSeGuardan) recientes.removeFirst().close()
             hayImagen = true
         }
     }

@@ -2,11 +2,8 @@
 
 package com.aio.app
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -101,35 +98,16 @@ class AppAioTest {
             e.render(0)
             estado.seccion = Seccion.Juegos
             e.render(0)
-            assertEquals(PestanaJuegos.Biblioteca, juegos.pestana, "Juegos abre directo en la biblioteca (sin pantalla de tema)")
-            tecla(e, Key.F)
-            assertEquals(true, juegos.biblioteca.panelAbierto, "Y abre y cierra «Filtrar y ordenar»")
+            assertEquals(PestanaJuegos.Recientes, juegos.pestana, "Juegos abre en lo último que jugaste")
             e.render(500_000_000L)
-            guardar(e, "App_JuegosBiblioteca")
+            guardar(e, "App_JuegosRecientes")
+            assertEquals(listOf(PestanaJuegos.Recientes, PestanaJuegos.Estadisticas), PestanaJuegos.visibles(conAgregar = false), "Biblioteca, Descubrir y Descargas se están rehaciendo")
             tecla(e, Key.PageDown)
-            assertEquals(PestanaJuegos.Descubrir, juegos.pestana, "RT: pestaña siguiente")
-            e.render(500_000_000L)
-            guardar(e, "App_JuegosDescubrir")
-            // en Descubrir LB/RB (Q/E) cambian la categoría, LT/RT siguen cambiando de pestaña y Y va a buscar en «Ver más»
-            tecla(e, Key.E)
-            assertEquals(PestanaJuegos.Descubrir, juegos.pestana, "RB no cambia de pestaña")
-            assertEquals(com.aio.juegos.CategoriaDescubrir.Novedades, juegos.descubrir.categoria, "RB en Descubrir: siguiente categoría")
-            tecla(e, Key.F)
-            assertEquals(com.aio.juegos.VistaDescubrir.VerMas, juegos.descubrir.vista)
-            for (i in 1..40) e.render(500_000_000L + i * 25_000_000L)
-            assertEquals(false, juegos.descubrir.deslizando, "la animación termina")
-            tecla(e, Key.Escape); tecla(e, Key.Escape)
-            assertEquals(com.aio.juegos.VistaDescubrir.Principal, juegos.descubrir.vista, "B regresa a la pantalla principal")
-            for (i in 1..40) e.render(1_600_000_000L + i * 25_000_000L)
-            tecla(e, Key.PageDown)
-            assertEquals(PestanaJuegos.Descargas, juegos.pestana, "RT en Descubrir: pestaña siguiente")
-            e.render(0)
-            tecla(e, Key.PageDown)
-            assertEquals(PestanaJuegos.Estadisticas, juegos.pestana, "RT en Descargas: Estadísticas")
+            assertEquals(PestanaJuegos.Estadisticas, juegos.pestana, "RT: Estadísticas")
             e.render(500_000_000L)
             guardar(e, "App_JuegosEstadisticas")
             tecla(e, Key.PageDown)
-            assertEquals(PestanaJuegos.Biblioteca, juegos.pestana, "RT en la última pestaña vuelve a la primera")
+            assertEquals(PestanaJuegos.Recientes, juegos.pestana, "RT en la última pestaña vuelve a la primera")
             // con una edición abierta aparece «Agregar juegos» al final; LB y RB cambian el tipo de imagen; B regresa sin cerrarla
             juegos.agregar = com.aio.juegos.EdicionAgregar({ "" }, enLinea = false)
             juegos.pestana = PestanaJuegos.Estadisticas
@@ -141,14 +119,12 @@ class AppAioTest {
             tecla(e, Key.E)
             assertEquals(com.aio.juegos.TipoImagen.Fondo, juegos.agregar?.ui?.tipo, "RB: el fondo")
             tecla(e, Key.Escape)
-            assertEquals(PestanaJuegos.Biblioteca, juegos.pestana, "B regresa a la Biblioteca")
+            assertEquals(PestanaJuegos.Recientes, juegos.pestana, "B regresa a los recientes")
             assertNotNull(juegos.agregar, "la edición sigue abierta")
             cerrarAgregar(juegos)
             assertEquals(null, juegos.agregar)
-            juegos.abrirPestana(PestanaJuegos.Biblioteca)
+            juegos.abrirPestana(PestanaJuegos.Recientes)
             e.render(0)
-            tecla(e, Key.Escape)
-            assertEquals(false, juegos.biblioteca.panelAbierto, "B primero cierra el panel")
             tecla(e, Key.Escape)
             assertEquals(Seccion.Juegos, estado.seccion, "B sin nada abierto no cambia de sección…")
             assertEquals(true, estado.menuPrincipal, "…abre el menú lateral")

@@ -35,13 +35,12 @@ class CostoCuadroTest {
         medir("Inicio") { _, _ -> }
         medir("Cine, inicio") { e, _ -> e.seccion = Seccion.Cine }
         medir("Cine, una serie") { e, c -> e.seccion = Seccion.Cine; c.abrirFicha(MuestraCine.inicio.seguirViendo.first { it.titulo.esSerie }.titulo) }
-        medir("Biblioteca") { e, _ -> e.seccion = Seccion.Juegos }
-        medir("Descubrir", com.aio.juegos.EstadoJuegos().apply { pestana = com.aio.juegos.PestanaJuegos.Descubrir }) { e, _ -> e.seccion = Seccion.Juegos }
+        medir("Juegos") { e, _ -> e.seccion = Seccion.Juegos }
         medir("Música") { e, _ -> e.seccion = Seccion.Musica }
         medir("Calendario") { e, c -> e.seccion = Seccion.Cine; c.pestana = com.aio.cine.PestanaCine.Calendario }
         medir("Configuración") { e, _ -> e.abrirConfiguracion(com.aio.configuracion.PaginaAjustes.Aspecto) }
         File("build/aio-medidas").apply { mkdirs() }.resolve("costo-cuadro.txt").writeText(renglones.joinToString("\n", postfix = "\n"))
         println(renglones.joinToString("\n"))
-        assertTrue(renglones.size == 8)
+        assertTrue(renglones.size == 7)
     }
 }

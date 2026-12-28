@@ -221,7 +221,9 @@ internal class PlaytimeMonitor(
         var rounds = 0
         while (running.get()) {
             // nothing installed: nothing to look for. The paths are read again from scratch every so often (a pid can be reused)
-            if (games().any { it.installed } || active.isNotEmpty()) runCatching {
+            // mientras el juego sigue abierto basta ver que su proceso vive (casi gratis); todos los procesos, una de cada tres vueltas
+            if (stillPlaying() && expectedGameId == null && rounds % 3 != 0) { rounds++; val now = System.currentTimeMillis(); active.values.forEach { it.lastSeenMs = now } }
+            else if (games().any { it.installed } || active.isNotEmpty()) runCatching {
                 if (rounds++ % 8 == 0) known.clear()
                 tick(processes = GameProcesses.snapshot(known))
             }
@@ -233,6 +235,9 @@ internal class PlaytimeMonitor(
             }
         }
     }
+
+    /** Every game in progress still has one of its processes alive. */
+    private fun stillPlaying(): Boolean = active.isNotEmpty() && active.values.all { a -> a.pids.any { ProcessHandle.of(it).map(ProcessHandle::isAlive).orElse(false) } }
 
     fun tick(now: Long = System.currentTimeMillis(), processes: List<RunningProcess> = GameProcesses.snapshot()) {
         val candidates = games().filter { it.installed && (GameProcesses.isTrackableDir(it.installDir) || it.exePath != null || it.processNames.isNotEmpty()) }

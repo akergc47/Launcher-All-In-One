@@ -5,12 +5,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -51,13 +46,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -89,7 +82,6 @@ import com.aio.ui.absolutoCss
 import com.aio.ui.clavesCss
 import com.aio.ui.degradadoLinealCss
 import com.aio.ui.medida
-import com.aio.ui.rellenar
 import com.aio.ui.sombras
 import com.aio.ui.sombraHorneada
 import com.aio.ui.tapaElRaton
@@ -338,8 +330,8 @@ internal fun RejillaArte(
 /** El lugar de una imagen que todavía no llega. */
 @Composable
 private fun Marcador(ancho: Dp, alto: Dp) {
-    val brillo = rememberInfiniteTransition(label = "marcador").animateFloat(0.05f, 0.13f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "brillo")
-    Box(Modifier.padding(bottom = PieOpcion).size(ancho, alto).clip(RoundedCornerShape(14.tv)).drawBehind { drawRect(Color.White.copy(alpha = brillo.value)) })
+    val brillo = com.aio.ui.cicloInfinito(1600)
+    Box(Modifier.padding(bottom = PieOpcion).size(ancho, alto).clip(RoundedCornerShape(14.tv)).drawBehind { drawRect(Color.White.copy(alpha = 0.05f + 0.08f * com.aio.ui.idaYVuelta(brillo.value))) })
 }
 
 /** Una opción: «Opción 1» o «Actual · Opción 2»; enfocada, con el anillo lila de 4 a 5 del borde. */
@@ -398,12 +390,12 @@ private fun PanelPartidas(d: FichaDatos) {
 
 /**
  * Los 10 juegos parecidos de Descubrir, en lista: cada fila con su portada y qué tienen en común. A la derecha, los datos de la
- * enfocada y su mini tráiler, que empieza solo. A la abre en Descubrir (con el dedo o el mouse: un toque la enfoca y otro la abre).
+ * enfocada y su mini tráiler, que empieza solo. A la abre en la tienda de Steam (con el dedo o el mouse: un toque la enfoca y otro la abre).
  */
 @Composable
 private fun PanelSimilares(d: FichaDatos, estado: EstadoFicha, acciones: AccionesFicha, trailers: TrailersDeJuegos?) {
     if (d.similares.isEmpty()) {
-        MensajePanel(AioIconos.Capas, if (d.sinFuentes) "Todavía no hay juegos en Descubrir" else d.avisoSimilares ?: "Buscando juegos parecidos…", if (d.sinFuentes) d.avisoSimilares.orEmpty() else "") {
+        MensajePanel(AioIconos.Capas, if (d.sinFuentes) "Todavía no hay juegos en tus fuentes" else d.avisoSimilares ?: "Buscando juegos parecidos…", if (d.sinFuentes) d.avisoSimilares.orEmpty() else "") {
             if (d.sinFuentes) BotonPanel("agregarFuentes", "Agregar una fuente", AioIconos.Mas, principal = true) { acciones.alAgregarFuentes() }
         }
         EnfocarAlAbrir(d.sinFuentes)
@@ -436,7 +428,7 @@ private fun FilaSimilar(s: SimilarFicha, si: Boolean, acciones: AccionesFicha) {
     val clave = "similar:${s.id}"
     val mapa = LocalMapaEnfoque.current
     Row(
-        Modifier.medida("caja", "similar").fillMaxWidth().height(57.dp).accion(clave, 12.dp, anillo = false) { if (mapa == null || mapa.enfocado == clave) acciones.alAbrirEnDescubrir(s) else mapa.enfocado = clave }
+        Modifier.medida("caja", "similar").fillMaxWidth().height(57.dp).accion(clave, 12.dp, anillo = false) { if (mapa == null || mapa.enfocado == clave) acciones.alAbrirEnTienda(s) else mapa.enfocado = clave }
             .clip(forma).background(if (si) ColoresAjustes.foco else Color.Transparent).let { if (si) it.border(1.5.dp, ColoresAjustes.acento, forma) else it }.padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -445,7 +437,7 @@ private fun FilaSimilar(s: SimilarFicha, si: Boolean, acciones: AccionesFicha) {
             Texto(s.nombre, texto(15.5.sp, FontWeight.SemiBold), lineas = 1)
             Texto(s.motivo, texto(12.sp, color = ColoresAjustes.Detalle), lineas = 1)
         }
-        if (si) Texto("Abrir en Descubrir  ›", texto(13.sp, FontWeight.SemiBold, ColoresAjustes.Valor), sinCorte = true)
+        if (si) Texto("Ver en Steam  ›", texto(13.sp, FontWeight.SemiBold, ColoresAjustes.Valor), sinCorte = true)
     }
 }
 

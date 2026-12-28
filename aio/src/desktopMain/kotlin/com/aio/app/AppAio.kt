@@ -1,6 +1,5 @@
 package com.aio.app
 
-import com.aio.juegos.tiendaVisible
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
@@ -11,9 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -25,11 +22,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aio.datos.MuestraCarrusel
 import com.aio.entrada.Boton
 import com.aio.entrada.Despachador
 import com.aio.entrada.LocalDespachador
@@ -40,10 +35,7 @@ import com.aio.entrada.TipoEvento
 import com.aio.entrada.esconderPunteroQuieto
 import com.aio.entrada.rememberMapaEnfoque
 import com.aio.juegos.EstadoJuegos
-import com.aio.juegos.aBiblioteca
 import com.aio.ui.CajaCss
-import com.aio.juegos.MotorJuegos
-import com.aio.juegos.PestanaJuegos
 import com.aio.salvapantallas.sinDibujarSiSeTapa
 import com.aio.salvapantallas.vigilarInactividad
 import com.aio.shell.Seccion
@@ -51,13 +43,10 @@ import com.aio.ui.AioColores
 import com.aio.menus.EstadoSistema
 import com.aio.video.VideoInicioVivo
 import com.aio.ui.AioTema
-import com.aio.ui.ColumnaCss
 import com.aio.ui.ConEstiloBase
 import com.aio.ui.LocalAioTema
 import com.aio.ui.Texto
-import com.aio.ui.pesoCss
 import com.aio.ui.texto
-import com.aio.ui.titulo
 
 /** Tamaño de las ilustraciones (1440 × 810 dp): AIO se escala para que ese tamaño quepa entero en la ventana. */
 private const val AnchoDiseno = 1440f
@@ -221,12 +210,24 @@ fun AppAio(
         estadoCine.alSoltar = { cine?.soltar(it) }
         onDispose { estadoCine.alSoltar = {} }
     }
+    // cuánto tardó en abrir (Configuración › Ayuda › Diagnóstico): se anota cuando ya no estorba
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.withFrameNanos { }
+        androidx.compose.runtime.withFrameNanos { }
+        com.aio.sistema.RegistroDeArranque.marca(com.aio.sistema.RegistroDeArranque.Lista)
+        if (!estado.persistir) return@LaunchedEffect
+        kotlinx.coroutines.delay(6_000)
+        withContext(Dispatchers.IO) { com.aio.sistema.RegistroDeArranque.guardar(com.aio.datos.Rutas.archivo("arranques.json")) }
+    }
     // «Mientras juegas»: AIO se minimiza al abrir un juego desde AIO y vuelve al cerrarse el último.
     // Reglas de reproducción: al abrir un juego (desde AIO o desde otra tienda) se cierra la película o serie.
     DisposableEffect(motores) {
         var minimizadoPorJuego = false
         motores.biblioteca.alAbrirJuego = { desdeAio ->
             alcance.launch { reglas.alAbrirJuego() }
+            // la memoria y el procesador son del juego
+            com.aio.sistema.Jugando.si = true
+            if (estado.persistir) alcance.launch(Dispatchers.Default) { com.aio.ui.PresupuestoImagenes.soltarTodo(); cine?.soltarMemoria(); System.gc() }
             // «Prioridad baja de AIO» (Configuración › Juegos › Mientras juegas)
             if (estado.persistir && estado.generales.prioridadBajaEnJuego) com.aio.sistema.PrioridadProceso.poner(true)
             if (estado.persistir && desdeAio && motores.preferencias.minimizarAlJugar) ventanaAio()?.let { v ->
@@ -235,6 +236,7 @@ fun AppAio(
             }
         }
         motores.biblioteca.alCerrarJuego = { ninguno ->
+            if (ninguno) com.aio.sistema.Jugando.si = false
             if (estado.persistir && ninguno && estado.generales.prioridadBajaEnJuego) com.aio.sistema.PrioridadProceso.poner(false)
             if (estado.persistir && ninguno && minimizadoPorJuego) {
                 minimizadoPorJuego = false
@@ -250,17 +252,23 @@ fun AppAio(
             motores.biblioteca.alCerrarJuego = {}
         }
     }
-    // la Biblioteca abre con el filtro, el orden y el tamaño de Configuración › Juegos
-    remember(motores) {
-        juegos.biblioteca.mostrar = motores.preferencias.filtroAlAbrir
-        juegos.biblioteca.orden = motores.preferencias.ordenAlAbrir
-        juegos.biblioteca.tamano = motores.preferencias.tamano
-    }
     // el calendario de Cine se pone al día solo, aunque no entres a Cine: el Inicio avisa lo que está por estrenarse
     LaunchedEffect(calendario) {
         if (!estado.persistir || calendario == null) return@LaunchedEffect
         kotlinx.coroutines.delay(15_000)
         while (true) { calendario.actualizarSiHaceFalta(horas = 6); kotlinx.coroutines.delay(20 * 60_000) }
+    }
+    // Cine no trabaja al abrir AIO: empieza al entrar (o en Configuración, que muestra lo suyo) y, si no, después de unos segundos
+    val usoCine = when {
+        estadoCine.reproduciendo || (estado.encima == Encima.Nada && estado.seccion == Seccion.Cine) -> com.aio.cine.UsoCine.Cine
+        estado.encima == Encima.Configuracion || estado.asistente -> com.aio.cine.UsoCine.Datos
+        else -> null
+    }
+    if (usoCine != null) remember(cine, usoCine) { cine?.preparar(usoCine) }
+    LaunchedEffect(cine) {
+        if (!estado.persistir || cine == null) return@LaunchedEffect
+        kotlinx.coroutines.delay(12_000)
+        cine.preparar(com.aio.cine.UsoCine.Reposo)
     }
     // al seguir algo nuevo desde su ficha, sus fechas se buscan enseguida
     LaunchedEffect(calendario, calendario?.seguidos?.agregados) {
@@ -271,9 +279,16 @@ fun AppAio(
     // la hora y la batería de verdad, abajo del menú lateral
     val formatoHora = estado.generales.formatoHora
     var pocasAnimaciones by remember { mutableStateOf(false) }
+    // sin cargador, además, los tráileres no empiezan solos
+    var sinCargador by remember { mutableStateOf(false) }
     val sistema by produceState(EstadoSistema(null, com.aio.sistema.Hora.texto(formatoHora, java.time.LocalTime.now())), formatoHora) {
         while (true) {
-            val (bateria, pocas) = withContext(Dispatchers.IO) { com.aio.juegos.motor.SystemActions.stats().batteryPercent to (estado.persistir && (motores.reducirAnimaciones() || !com.aio.sistema.EfectosWindows.animaciones())) }
+            val (bateria, ahorrar, pocas) = withContext(Dispatchers.IO) {
+                val ahorrar = estado.persistir && motores.reducirAnimaciones()
+                Triple(com.aio.juegos.motor.SystemActions.stats().batteryPercent, ahorrar, ahorrar || (estado.persistir && !com.aio.sistema.EfectosWindows.animaciones()))
+            }
+            sinCargador = ahorrar
+            motores.reducirAnimacionesAhora = ahorrar
             pocasAnimaciones = pocas
             value = EstadoSistema(bateria, com.aio.sistema.Hora.texto(formatoHora, java.time.LocalTime.now()))
             kotlinx.coroutines.delay(15_000)
@@ -312,7 +327,7 @@ fun AppAio(
     }
     // lo que no para de moverse se detiene con AIO detrás de otra ventana, o si se pidió menos movimiento
     val alFrente = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
-    val animacionesVivas = !estado.persistir || (alFrente && !pocasAnimaciones)
+    val animacionesVivas = !estado.persistir || (alFrente && !pocasAnimaciones && motores.preferencias.transiciones != com.aio.juegos.Transiciones.Ninguna)
     com.aio.salvapantallas.ConectarSalvapantallas(
         estado, despachador, motores, juegos, estadoCine, musica, estadoMusica, alFrente,
         bloqueado = { reproduccion != null || trailerGrande.abierto }, enTrailer = { reglas.enTrailer || (trailersJuegos.video != null && !trailersJuegos.quieto) },
@@ -356,7 +371,7 @@ fun AppAio(
             com.aio.teclado.LocalTeclado provides teclado,
             com.aio.ui.GlifosBotones.Local provides familia,
             com.aio.cine.calendario.LocalHora24 provides com.aio.sistema.Hora.en24(formatoHora),
-            com.aio.cine.LocalVistaPreviaCine provides estado.generales.cineVistaPrevia,
+            com.aio.cine.LocalVistaPreviaCine provides (estado.generales.cineVistaPrevia && !sinCargador),
             com.aio.cine.LocalSonidoTrailer provides sonidoTrailer,
             LocalTrailersJuegos provides trailersJuegos,
             com.aio.cine.LocalTrailerGrande provides trailerGrande,
@@ -392,7 +407,11 @@ fun AppAio(
                     Box(Modifier.fillMaxSize().sinDibujarSiSeTapa(estado.salvapantallas)) {
                     when (estado.encima) {
                         Encima.Nada -> CajaCss(Modifier.fillMaxSize()) {
-                            SeccionActual(estado, motores, juegos, cine, estadoCine, calendario, sistema.hora, densidadOriginal, abrirEnlace, musica, estadoMusica)
+                            // con la página de un juego, el menú lateral o un tráiler grande encima, lo de atrás no se mueve
+                            val tapada = remember(juegos, trailerGrande) { { juegos.ficha != null || juegos.iniciandoConStart != null || estado.menuPrincipal || trailerGrande.abierto } }
+                            CompositionLocalProvider(com.aio.ui.LocalTapada provides tapada) {
+                                SeccionActual(estado, motores, juegos, cine, estadoCine, calendario, sistema.hora, densidadOriginal, abrirEnlace, musica, estadoMusica)
+                            }
                             CapasDeJuegos(estado, motores, juegos, abrirEnlace, musica, estadoMusica)
                         }
                         Encima.Configuracion -> PantallaConfiguracion(
@@ -516,7 +535,7 @@ private fun SeccionActual(
                     estado.seccion = Seccion.Cine
                 }
             },
-            juegos = { PantallaJuegos(estado, motores, juegos, abrirEnlace) },
+            juegos = { PantallaJuegos(estado, motores, juegos) },
         )
         // Cine con el diseño de AIO; lo que dibuja Nuvio (el reproductor) usa la densidad de la ventana
         Seccion.Cine -> if (cine != null && calendario != null) CompositionLocalProvider(com.aio.cine.LocalDensidadVentana provides densidadOriginal) {

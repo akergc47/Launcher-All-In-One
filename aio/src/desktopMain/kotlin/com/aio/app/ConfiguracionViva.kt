@@ -10,7 +10,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -153,7 +152,7 @@ private fun apartadoVivo(
         PaginaAjustes.Respaldo -> respaldoVivo(estado)
         PaginaAjustes.Ayuda -> com.aio.configuracion.apartadoAyuda(
             pedida = com.aio.guias.Guias.Todas.none(estado.guias::vista), version = "Tienes la ${estado.novedades.todas.firstOrNull { it.compilacion == null }?.nombre?.lowercase() ?: "versión de desarrollo"} (${com.aio.actualizar.VersionAio.esta.texto}).",
-            alVerGuia = { estado.guias.reiniciar() }, alVerNovedades = { estado.abrirNovedades() },
+            alVerGuia = { estado.guias.reiniciar() }, alVerNovedades = { estado.abrirNovedades() }, diagnostico = diagnosticoVivo(estado),
         )
         PaginaAjustes.MusicaReproduccion, PaginaAjustes.MusicaDescargas, PaginaAjustes.MusicaLetras, PaginaAjustes.MusicaPc,
         -> ContenidoPagina(emptyList()) // los pone PublicarMusica

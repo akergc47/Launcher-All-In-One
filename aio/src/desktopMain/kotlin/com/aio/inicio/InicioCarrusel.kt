@@ -3,8 +3,6 @@ package com.aio.inicio
 import com.aio.ui.velo
 import com.aio.ui.sombraHorneada
 import com.aio.ui.fondoHorneado
-import com.aio.ui.clavesCss
-import com.aio.ui.cicloInfinito
 import androidx.compose.foundation.layout.widthIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
@@ -44,7 +42,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.composed
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -58,7 +55,6 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aio.datos.EstiloFiltro
@@ -83,24 +79,19 @@ import com.aio.ui.CajaCss
 import com.aio.ui.ColumnaCss
 import com.aio.ui.EaseInOutCss
 import com.aio.ui.FilaCss
-import com.aio.ui.FondoCompartido
 import com.aio.ui.Insignia
 import com.aio.ui.Justificar
 import com.aio.ui.LocalAioTema
-import com.aio.ui.LocalFondoCompartido
 import com.aio.ui.LocalSombraTexto
 import com.aio.ui.Sombra
 import com.aio.ui.Texto
 import com.aio.ui.absolutoCss
 import com.aio.ui.contornoCss
-import com.aio.ui.degradadoLinealCss
 import com.aio.ui.degradadoRadialElipse
-import com.aio.ui.fondoMovilCss
 import com.aio.ui.medida
 import com.aio.ui.reflejoCss
 import com.aio.ui.rellenar
 import com.aio.ui.sombraTextoCss
-import com.aio.ui.sombras
 import com.aio.ui.texto
 import com.aio.ui.titulo
 import kotlin.math.abs
@@ -143,7 +134,7 @@ private const val Alcance = 8
 /**
  * Inicio · Carrusel. Ilustración: diseno/ilustraciones/InicioCarrusel.dc.html, sin la barra de arriba (todo sube 50 y,
  * en pantallas más altas que 810, el carrusel y su ficha se centran). Portadas grandes en carrusel con reflejo (las de
- * los lados más chicas y oscuras), el enfocado al centro con su brillo que pasa y la barra de «listo para jugar»;
+ * los lados más chicas y oscuras), el enfocado al centro;
  * abajo a la izquierda, junto a los botones, las series que están por estrenarse ([aviso]). El panel de filtros de la derecha está escondido hasta que se
  * pulsa el botón de filtro; mientras está abierto el carrusel se corre a la izquierda.
  *
@@ -391,9 +382,8 @@ private val AltoImagen: Dp = (340 * 1.14f).dp
 
 /**
  * Portada del carrusel (radio 16, reflejo de 8 abajo). La que llega al centro crece a 1.14 y toma el contorno blanco de
- * 4 a 4 de distancia (que se enciende y apaga según qué tan cerca está); la enfocada lleva la sombra 0 30 60 al 60 %,
- * el fondo que se mueve, el brillo que la cruza cada 3.6 s y la barra blanca de abajo, y no lleva nombre. Las de los
- * lados, brillo al 60 %. Escala, contorno y brillo se leen de [pos] al dibujar.
+ * 4 a 4 de distancia (que se enciende y apaga según qué tan cerca está); la enfocada lleva la sombra 0 30 60 al 60 % y
+ * no lleva nombre; en reposo no se mueve nada. Las de los lados, brillo al 60 %. Escala, contorno y brillo se leen de [pos] al dibujar.
  */
 @Composable
 private fun PortadaCarrusel(j: JuegoCarrusel, indice: Int, pos: State<Float>, enfocada: Boolean, modifier: Modifier) {
@@ -420,7 +410,7 @@ private fun PortadaCarrusel(j: JuegoCarrusel, indice: Int, pos: State<Float>, en
         }
     if (enfocada) m = m.sombraHorneada(16f, 130f, Sombra(Color.Black.copy(alpha = 0.6f), y = 30f, desenfoque = 60f))
     m = m.reflejoCss(8.dp, 0.7f, 0.18f, 16.dp) { 1f - 0.4f * abs(indice - pos.value).coerceAtMost(1f) }.clip(forma)
-    m = if (j.fondoMovil != null && enfocada && j.portada == null) m.fondoMovilCss(135f, *j.fondoMovil.toTypedArray()) else m.background(j.color)
+    m = m.background(j.color)
     CompositionLocalProvider(LocalSombraTexto provides sombraTextoCss(Color.Black.copy(alpha = 0.6f), 0f, 1f, 3f)) {
         CajaCss(m) {
             j.portada?.let { com.aio.ui.ImagenPortadaEscalada(it, AnchoImagen, AltoImagen, Modifier.fillMaxSize(), seEncoge = true) }
@@ -437,41 +427,8 @@ private fun PortadaCarrusel(j: JuegoCarrusel, indice: Int, pos: State<Float>, en
                     j.amigos.forEach { (letras, color) -> Avatar(letras, color, cursiva = true, enPortada = true) }
                 }
             }
-            if (enfocada) {
-                Brillo(Modifier.absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp))
-                BarraLanzamiento(Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, abajo = 0.dp, alto = 4.dp))
-            }
         }
     }
-}
-
-/** «.glint»: franja de luz a 135° que cruza la portada (0 → 55 % de 3.6 s, ease-in-out). */
-@Composable
-internal fun Brillo(modifier: Modifier) {
-    val t = cicloInfinito(3600)
-    Box(
-        modifier.graphicsLayer {
-            // de −1 a 1 en los primeros 1.98 s; el resto, afuera
-            val p = clavesCss(t.value, EaseInOutCss, 0f to -1f, 0.55f to 1f, 1f to 1f)
-            translationX = p * size.width; translationY = p * size.height
-        }.background(
-            degradadoLinealCss(
-                135f,
-                0.4f to Color.Transparent, 0.5f to Color.White.copy(alpha = 0.32f), 0.6f to Color.Transparent,
-            ),
-        ),
-    )
-}
-
-/** «.launch::after»: barra de 4 abajo con un destello blanco que corre de izquierda a derecha cada 1.4 s. */
-@Composable
-private fun BarraLanzamiento(modifier: Modifier) {
-    val t = cicloInfinito(1400)
-    Box(
-        modifier.graphicsLayer { translationX = (-1f + 2f * EaseInOutCss.transform(t.value)) * size.width }.background(
-            degradadoLinealCss(90f, 0f to Color.Transparent, 0.5f to Color.White, 1f to Color.Transparent),
-        ),
-    )
 }
 
 /**

@@ -106,7 +106,7 @@ internal class MotorAmigos(private val carpeta: Path, private val cada: Long = 1
     fun iniciar(clave: () -> String) {
         cargar()
         alcance.launch {
-            delay(5_000)
+            delay(20_000)
             while (true) {
                 val c = runCatching(clave).getOrDefault("")
                 if (c.isNotBlank()) withContext(Dispatchers.Main) { actualizar(c) }

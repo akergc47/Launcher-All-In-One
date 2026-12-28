@@ -14,6 +14,7 @@ import com.nuvio.app.features.trakt.TraktAuthRepository
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -73,6 +74,8 @@ internal object CalendarioNuvio : FuentesCalendario {
     }
 
     override suspend fun automaticos(): List<Seguido> {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { ArranqueCine.preparar() }
+        ArranqueCine.listo.first { it }
         LibraryRepository.ensureLoaded()
         WatchProgressRepository.ensureLoaded()
         val p = WatchProgressRepository.uiState.value

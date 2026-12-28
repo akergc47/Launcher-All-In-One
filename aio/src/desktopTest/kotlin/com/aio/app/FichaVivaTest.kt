@@ -21,7 +21,6 @@ import com.aio.juegos.EstadoJuegos
 import com.aio.juegos.FuenteBanda
 import com.aio.juegos.ImagenCandidata
 import com.aio.juegos.OrigenFicha
-import com.aio.juegos.PestanaJuegos
 import com.aio.juegos.ProveedorArte
 import com.aio.juegos.ProveedorCatalogo
 import com.aio.juegos.TipoImagen
@@ -54,6 +53,8 @@ import kotlin.test.assertTrue
 
 /** La página de un juego dentro de AIO: a pantalla completa, sin que nada pase a lo de atrás, y sus paneles con el control. */
 class FichaVivaTest {
+    private val enlaces = java.util.concurrent.CopyOnWriteArrayList<String>()
+
     private class Prueba(val e: ImageComposeScene, val d: Despachador, val estado: EstadoAio, val juegos: EstadoJuegos, val motores: MotoresJuegos, val musica: MotorMusicaMuestra, val estadoMusica: EstadoMusica) {
         var t = 0L
         fun cuadros(n: Int = 4) = repeat(n) { t += 16_666_667L; e.render(t).close() }
@@ -155,12 +156,12 @@ class FichaVivaTest {
         val estado = EstadoAio(persistir = false).apply { motoresDePrueba = motores }
         val juegos = EstadoJuegos(); val d = Despachador(); val musica = MotorMusicaMuestra(); val estadoMusica = EstadoMusica()
         val e = ImageComposeScene(1440, 810, Density(1f)) {
-            AppAio(cine = cine, abrirEnlace = {}, estado = estado, juegos = juegos, estadoCine = EstadoCine(), musica = musica, estadoMusica = estadoMusica, despachador = d)
+            AppAio(cine = cine, abrirEnlace = { enlaces += it }, estado = estado, juegos = juegos, estadoCine = EstadoCine(), musica = musica, estadoMusica = estadoMusica, despachador = d)
         }
         try {
             Prueba(e, d, estado, juegos, motores, musica, estadoMusica).run {
                 cuadros()
-                hasta("la biblioteca y las fuentes") { motores.biblioteca.cargado && motores.descubrir.cargado }
+                hasta("la biblioteca") { motores.biblioteca.cargado }
                 for (n in listOf("Hades", "Otro juego", "Un tercero")) motores.biblioteca.agregar(n, Path.of("/tmp/${n.replace(' ', '-')}.exe"), esJuego = true)
                 motores.fichaEnLinea = enLinea
                 cuadros()
@@ -291,26 +292,21 @@ class FichaVivaTest {
         assertTrue(panelBanda() > 600)
     }
 
-    @Test fun diezSimilaresYSeAbrenEnDescubrir() = probar(enLinea = false) {
+    @Test fun diezSimilaresYSeVenEnSteam() = probar(enLinea = false) {
+        assertTrue(motores.descubrir.juegos.isEmpty(), "las fuentes no se leen al abrir AIO")
         abrir()
         elegirOpcion(2)
         hasta("los parecidos") { motores.descubrir.juegos.isNotEmpty() && run { boton(Boton.Abajo); d.aparato == Aparato.Control } }
         repeat(30) { Thread.sleep(5); cuadros(1) }
         captura("App_FichaSimilares")
-        // abajo del todo son 10: al abrir el enfocado, su lista tiene los 10
-        boton(Boton.A)
-        hasta("Descubrir") { juegos.descarga != null }
-        assertNull(juegos.ficha)
-        assertEquals(Seccion.Juegos, estado.seccion); assertEquals(PestanaJuegos.Descubrir, juegos.pestana)
-        assertEquals(10, juegos.listaFicha.size, "10 juegos similares")
-        assertTrue(juegos.descarga in juegos.listaFicha && "hades" !in juegos.listaFicha)
-        assertEquals("hades ii", juegos.listaFicha.first(), "el de la saga va primero")
-        boton(Boton.B)
-        assertNull(juegos.descarga)
+        // su página en la tienda (o, si no se sabe, lo dice): la ficha sigue ahí
+        enlaces.clear()
+        hasta("Steam o el aviso") { boton(Boton.A); enlaces.firstOrNull()?.startsWith("https://store.steampowered.com/app/") == true || juegos.aviso?.endsWith("no tiene página en Steam.") == true }
+        assertNotNull(juegos.ficha)
     }
 
     @Test fun sinFuentesLoDiceYLlevaAAgregarlas() = probar(catalogo = 0, enLinea = false) {
-        abrir(); elegirOpcion(2); cuadros(10)
+        abrir(); elegirOpcion(2); hasta("las fuentes") { motores.descubrir.cargado }; cuadros(10)
         captura("App_FichaSimilares_sinFuentes")
         boton(Boton.A)
         assertEquals(Encima.Configuracion, estado.encima)

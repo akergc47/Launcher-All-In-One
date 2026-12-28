@@ -102,7 +102,7 @@ class TecladoEnTodaLaAppTest {
         fun limpiar() {
             estado.menuPrincipal = false; estado.encima = Encima.Nada; estado.asistente = false
             estado.carrusel.panelAbierto = false; estado.carrusel.zona = ZonaCarrusel.Juegos; estado.ajustes.cerrarBusqueda()
-            juegos.ficha = null; juegos.descarga = null; juegos.fuentesDe = null; juegos.descubrir.volverAPrincipal(); juegos.descubrir.deslizando = false; juegos.agregar = null; juegos.lossless = false; juegos.biblioteca.panelAbierto = false
+            juegos.ficha = null; juegos.agregar = null; juegos.lossless = false; juegos.busqueda = ""
             while (cine.volver()) Unit
             estadoMusica.irA(DestinoMusica.Inicio); while (estadoMusica.volver()) Unit; estadoMusica.cerrarMini()
             estado.seccion = Seccion.Inicio
@@ -188,13 +188,9 @@ class TecladoEnTodaLaAppTest {
     }
 
     @Test fun juegos() = probar(conJuegos = true) {
-        for (p in listOf(PestanaJuegos.Biblioteca, PestanaJuegos.Descubrir, PestanaJuegos.Descargas, PestanaJuegos.Estadisticas))
+        for (p in listOf(PestanaJuegos.Recientes, PestanaJuegos.Estadisticas))
             revisar("Juegos › $p") { estado.seccion = Seccion.Juegos; juegos.pestana = p }
-        revisar("Juegos › Biblioteca, filtros") { estado.seccion = Seccion.Juegos; juegos.pestana = PestanaJuegos.Biblioteca; cuadros(); tecla(Key.F) }
-        revisar("Juegos › Biblioteca, buscando") { estado.seccion = Seccion.Juegos; juegos.pestana = PestanaJuegos.Biblioteca; juegos.pedirBusqueda = true; cuadros(); tecla(Key.Enter) }
-        // Y: «Ver más», ya escribiendo (después de su animación)
-        revisar("Juegos › Descubrir, Ver más") { estado.seccion = Seccion.Juegos; juegos.pestana = PestanaJuegos.Descubrir; cuadros(); tecla(Key.F); cuadros(40) }
-        revisar("Juegos › Descargas, buscando") { estado.seccion = Seccion.Juegos; juegos.pestana = PestanaJuegos.Descargas; cuadros(); tecla(Key.F) }
+        revisar("Juegos, buscando") { estado.seccion = Seccion.Juegos; juegos.pestana = PestanaJuegos.Recientes; juegos.pedirBusqueda = true; cuadros(); tecla(Key.Enter) }
         revisar("Juegos › Agregar") { estado.seccion = Seccion.Juegos; juegos.agregar = EdicionAgregar({ "" }, enLinea = false); juegos.pestana = PestanaJuegos.Agregar }
         val ids = motores.biblioteca.juegos.map { it.id }
         revisar("Página de un juego") { estado.seccion = Seccion.Juegos; juegos.abrirFicha(ids[1], ids, OrigenFicha.Biblioteca) }
@@ -318,7 +314,7 @@ class TecladoEnTodaLaAppTest {
         cuadros(40)
         e.sendKeyEvent(KeyEvent(Key.DirectionDown, KeyEventType.KeyUp))
         assertFalse(estado.deslizando, "y terminan")
-        assertEquals(PestanaJuegos.Biblioteca, juegos.pestana)
+        assertEquals(PestanaJuegos.Recientes, juegos.pestana)
         cuadros(6)
         tecla(Key.Enter)
         assertNotNull(juegos.ficha, "el enfoque quedó en el primer juego")

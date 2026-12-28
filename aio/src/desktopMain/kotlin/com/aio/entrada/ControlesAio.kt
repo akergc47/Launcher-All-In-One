@@ -134,7 +134,7 @@ class ServicioHid(private val bus: BusHid = HidWindows) {
         hilo = Thread({
             while (corre) {
                 runCatching { buscar() }
-                try { Thread.sleep(2000) } catch (_: InterruptedException) { break }
+                try { Thread.sleep(if (com.aio.sistema.Jugando.si) 10_000 else 2_000) } catch (_: InterruptedException) { break }
             }
         }, "buscar-hid").apply { isDaemon = true; start() }
     }

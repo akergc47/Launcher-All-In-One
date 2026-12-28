@@ -55,7 +55,6 @@ import com.nuvio.app.features.details.MetaScreenSectionKey
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import com.nuvio.app.features.details.MetaScreenSettingsUiState
 import com.nuvio.app.features.details.seriesPrimaryAction
-import com.nuvio.app.features.details.youtubePlaybackUrl
 import com.nuvio.app.features.downloads.DownloadItem
 import com.nuvio.app.features.downloads.DownloadStatus
 import com.nuvio.app.features.downloads.DownloadsRepository
@@ -99,7 +98,23 @@ class MotorCineNuvio : MotorCine {
     internal var servicios = ServiciosCine()
     private val json = Json { ignoreUnknownKeys = true }
 
-    init { ArranqueCine.arrancar() }
+    /** Las claves que se pusieron antes de que Cine empezara: van con él. */
+    private var clavesPendientes: com.aio.cine.ClavesCine? = null
+
+    override fun preparar(uso: com.aio.cine.UsoCine) {
+        ArranqueCine.preparar()
+        clavesPendientes?.let { clavesPendientes = null; ajustesCine.ponerClaves(it) }
+        if (uso != com.aio.cine.UsoCine.Reposo) ArranqueCine.catalogos()
+        // el puente nativo (libmpv) y el motor web del reproductor, listos para la primera película
+        if (uso == com.aio.cine.UsoCine.Cine) alcance.launch(kotlinx.coroutines.Dispatchers.IO) {
+            kotlinx.coroutines.delay(1_500)
+            com.nuvio.app.features.player.desktop.preloadNativePlayerBridgeAsync()
+        }
+    }
+
+    override fun soltarMemoria() {
+        if (ArranqueCine.empezado) runCatching { coil3.SingletonImageLoader.get(coil3.PlatformContext.INSTANCE).memoryCache?.clear() }
+    }
 
     // ───────────── Vistas ─────────────
 
@@ -654,7 +669,7 @@ class MotorCineNuvio : MotorCine {
     @Composable
     override fun ajustes(pagina: com.aio.cine.PaginaCine): List<com.aio.cine.GrupoCineAjustes> = ajustesCine.pagina(pagina)
 
-    override fun ponerClaves(claves: com.aio.cine.ClavesCine) = ajustesCine.ponerClaves(claves)
+    override fun ponerClaves(claves: com.aio.cine.ClavesCine) { if (ArranqueCine.empezado) ajustesCine.ponerClaves(claves) else clavesPendientes = claves }
 
     override val traeClaveTmdb: Boolean get() = com.nuvio.app.features.tmdb.TmdbConfig.API_KEY.isNotBlank()
 

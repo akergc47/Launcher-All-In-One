@@ -10,13 +10,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -303,12 +300,8 @@ fun PrimerInicioListo(
                                 if (avance != null) Box(Modifier.fillMaxWidth(avance.coerceIn(0f, 1f)).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color.White))
                                 else {
                                     // sin un avance que medir: un tramo que va y viene (sigue trabajando, no se sabe cuánto falta)
-                                    val t = androidx.compose.animation.core.rememberInfiniteTransition()
-                                    val x by t.animateFloat(
-                                        0f, 1f,
-                                        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1400, easing = androidx.compose.animation.core.LinearEasing)),
-                                    )
-                                    Box(Modifier.fillMaxWidth(0.35f).height(6.dp).graphicsLayer { translationX = x * (size.width / 0.35f * 0.65f) }.clip(RoundedCornerShape(3.dp)).background(Color.White))
+                                    val x = com.aio.ui.cicloInfinito(1400, quieto = 0.5f)
+                                    Box(Modifier.fillMaxWidth(0.35f).height(6.dp).graphicsLayer { translationX = x.value * (size.width / 0.35f * 0.65f) }.clip(RoundedCornerShape(3.dp)).background(Color.White))
                                 }
                             }
                         }

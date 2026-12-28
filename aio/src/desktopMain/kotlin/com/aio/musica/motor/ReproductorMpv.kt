@@ -108,17 +108,25 @@ class ReproductorMpv(
         ctx = c
         vivo = true
         sinLibreria = false
+        pendientes.forEach { (k, v) -> l.mpv_set_property_string(c, k, v) }
+        pendientes.clear()
         hilo = Thread({ bucle(l, c) }, "aio-musica-mpv").apply { isDaemon = true; start() }
         return c
     }
 
+    /** Lo que se pidió (volumen, normalizar, salida…) antes de que hiciera falta libmpv: se pone al cargarla. */
+    private val pendientes = LinkedHashMap<String, String>()
+
+    /** Adelantar o detener no tienen sentido sin nada abierto: no cargan libmpv. */
     private fun comando(vararg args: String) {
-        val c = iniciar() ?: return
+        val c = ctx ?: return
         lib?.mpv_command(c, arrayOf(*args, null))
     }
 
+    /** libmpv pesa 115 MB: no se carga por un ajuste, solo al sonar la primera canción ([abrir]). */
+    @Synchronized
     private fun poner(nombre: String, valor: String) {
-        val c = iniciar() ?: return
+        val c = ctx ?: run { pendientes[nombre] = valor; return }
         lib?.mpv_set_property_string(c, nombre, valor)
     }
 

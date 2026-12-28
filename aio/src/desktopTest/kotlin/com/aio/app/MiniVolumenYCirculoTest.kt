@@ -87,8 +87,8 @@ class MiniVolumenYCirculoTest {
     @Test fun laEtiquetaAcompanaPorTodaLaAppSinTomarElEnfoque() = probar {
         val lugares: List<Pair<String, () -> Unit>> = listOf(
             "Inicio" to { estado.seccion = Seccion.Inicio },
-            "Biblioteca" to { estado.seccion = Seccion.Juegos },
-            "Descubrir" to { juegos.pestana = PestanaJuegos.Descubrir },
+            "Juegos" to { estado.seccion = Seccion.Juegos },
+            "Estadisticas" to { juegos.pestana = PestanaJuegos.Estadisticas },
             "Cine" to { estado.seccion = Seccion.Cine; cine.pestana = PestanaCine.Calendario },
             "Ficha" to { cine.abrirFicha(com.aio.datos.MuestraCine.dune) },
             "Configuracion" to { estado.abrirConfiguracion(PaginaAjustes.Sonidos) },
@@ -209,9 +209,8 @@ class MiniVolumenYCirculoTest {
 
     @Test fun capturasDelMenuYDelDeslizamiento() = probar {
         boton(Boton.Menu)
-        boton(Boton.Abajo); boton(Boton.Derecha)
+        boton(Boton.Abajo)
         captura("App_MenuLateral_Juegos")
-        boton(Boton.B)
         repeat(3) { boton(Boton.Abajo) }
         boton(Boton.A)
         captura("App_MenuLateral_Buscar")

@@ -69,7 +69,7 @@ class FuenteAutomaticaNuvioTest {
 class AjustesFuenteTest {
     @Test fun lasPaginasSeArmanYOfrecenSoloTusIdiomas() {
         // antes de que Nuvio arranque, lo elegido solo se guarda para después
-        ArranqueCine.arrancar()
+        ArranqueCine.preparar(); ArranqueCine.catalogos()
         kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeout(20_000) { ArranqueCine.listo.first { it } } }
         val servicios = com.aio.cine.ServiciosCine()
         val muestra = com.aio.datos.MotorCineMuestra()

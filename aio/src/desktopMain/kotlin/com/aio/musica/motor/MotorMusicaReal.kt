@@ -290,13 +290,16 @@ class MotorMusicaReal(
         )
         publicarCola()
         avisarSonando()
-        if (!reproductor.disponible) {
-            vista = vista.copy(estado = EstadoSonido.EnPausa, error = "No se encontró libmpv: Música no puede sonar en esta compilación.")
-            servicios.aviso("No se encontró libmpv para el audio.")
-            avisarPausa()
-            return
-        }
         trabajoSonido = alcance.launch {
+            // la primera vez se carga libmpv: nunca en el hilo de la interfaz
+            if (!reproductor.disponible) {
+                if (generacion.get() == gen) withContext(Dispatchers.Main) {
+                    vista = vista.copy(estado = EstadoSonido.EnPausa, error = "No se encontró libmpv: Música no puede sonar en esta compilación.")
+                    servicios.aviso("No se encontró libmpv para el audio.")
+                    avisarPausa()
+                }
+                return@launch
+            }
             val fuente = runCatching { fuenteDe(c) }.getOrElse { e ->
                 if (generacion.get() == gen) withContext(Dispatchers.Main) { falloCancion(e.message ?: "No se pudo abrir la canción.") }
                 return@launch

@@ -4,11 +4,7 @@ import com.aio.entrada.arrastrarConDedo
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -353,7 +349,7 @@ private fun TarjetaFuente(s: FuenteCine, enfocada: Boolean, entrada: () -> Float
 private fun BoxScope.Preparando(v: VistaFuentesCine, arte: ArteFondo) {
     val entra = remember { Animatable(0f) }
     LaunchedEffect(Unit) { entra.animateTo(1f, tween(300, easing = MovimientoCine.EaseInOut)) }
-    val respirar = rememberInfiniteTransition(label = "respirar").animateFloat(1f, 1.04f, infiniteRepeatable(tween(2000, easing = MovimientoCine.EaseInOut), RepeatMode.Reverse), label = "logo")
+    val respirar = com.aio.ui.cicloInfinito(4000)
     Box(Modifier.matchParentSize().graphicsLayer { alpha = entra.value }.background(Color.Black), contentAlignment = Alignment.Center) {
         FondoPantalla(arte)
         Box(
@@ -363,7 +359,7 @@ private fun BoxScope.Preparando(v: VistaFuentesCine, arte: ArteFondo) {
             },
         )
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.tv)) {
-            Box(Modifier.graphicsLayer { scaleX = respirar.value; scaleY = respirar.value }) { LogoTitulo(v.logo, v.titulo, 440.tv, 180.tv, 54) }
+            Box(Modifier.graphicsLayer { val e = 1f + 0.04f * com.aio.ui.idaYVuelta(respirar.value); scaleX = e; scaleY = e }) { LogoTitulo(v.logo, v.titulo, 440.tv, 180.tv, 54) }
             Texto(v.mensajePreparando ?: "Preparando la reproducción…", letra(22, FontWeight.Medium, Color.White.copy(alpha = 0.85f)), lineas = 2)
             // mientras contestan los complementos: cuántos van y cuántas fuentes hay
             if (v.grupos.isNotEmpty() && v.pendientes > 0) {

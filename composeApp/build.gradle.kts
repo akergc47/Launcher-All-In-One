@@ -13,9 +13,9 @@ import org.gradle.api.tasks.TaskAction
 import org.gradle.jvm.tasks.Jar
 import org.gradle.language.jvm.tasks.ProcessResources
 import org.gradle.process.ExecOperations
-import org.jetbrains.compose.desktop.application.dsl.AotMode
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.compose.desktop.application.tasks.AbstractJLinkTask
+import org.jetbrains.compose.desktop.application.dsl.AotMode
 import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 import org.gradle.process.CommandLineArgumentProvider
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
@@ -1421,6 +1421,9 @@ compose.desktop {
             description = "AIO · Launcher All In One"
             if (isMacHost) {
                 appResourcesRootDir.set(macosPlayerAppResourcesRoot)
+            } else {
+                // AIO: el logo que enseña Java antes de empezar (-splash, abajo)
+                appResourcesRootDir.set(layout.projectDirectory.dir("src/desktopMain/recursos-app"))
             }
             modules(
                 "java.instrument",
@@ -1496,8 +1499,8 @@ compose.desktop {
         buildTypes.release.proguard {
             isEnabled.set(false)
         }
-        // AIO: la primera vez que se cierra, Java guarda sus clases ya preparadas junto a la app (app.jsa, unos 75 MB) y desde
-        // ahí abre en la mitad del tiempo. Si no puede escribir ahí o la app cambió, abre como siempre y lo vuelve a intentar.
+        // AIO: Java con sus propias clases ya preparadas (classes.jsa) y el archivo de arranque de AIO, que se apoya en ellas. Este modo lo
+        // pondría junto a la app; más abajo se cambia de lugar.
         buildTypes.release.aot {
             mode = AotMode.AppCdsAuto
             exitAppOnAotFailure = false
@@ -1514,6 +1517,8 @@ abstract class AdelgazarBibliotecas : DefaultTask() {
     @get:org.gradle.api.tasks.Classpath abstract val bibliotecas: ConfigurableFileCollection
     /** El código de AIO y Nuvio: de ahí (y de las demás bibliotecas) se sabe qué íconos se usan. */
     @get:org.gradle.api.tasks.Classpath abstract val propio: ConfigurableFileCollection
+    /** Sin clave de Sentry los informes de fallos no van a ningún lado (Main.kt ni la carga). */
+    @get:Input abstract val conSentry: Property<Boolean>
     /** «windows», «linux» o «macos». */
     @get:Input abstract val sistema: Property<String>
     @get:OutputDirectory abstract val salida: DirectoryProperty
@@ -1526,7 +1531,9 @@ abstract class AdelgazarBibliotecas : DefaultTask() {
     @TaskAction
     fun adelgazar() {
         val destino = salida.get().asFile.apply { deleteRecursively(); mkdirs() }
-        val jars = bibliotecas.files.filter { it.isFile && it.extension == "jar" }
+        // dbus es de Linux (apagar el protector de pantalla, los botones multimedia del escritorio)
+        fun sobra(n: String) = (sistema.get() != "linux" && n.startsWith("dbus-java")) || (!conSentry.get() && Regex("sentry-\\d.*").matches(n))
+        val jars = bibliotecas.files.filter { it.isFile && it.extension == "jar" && !sobra(it.name) }
         val deIconos = jars.filter { it.name.startsWith("material-icons-extended") }.toSet()
         val usados = HashSet<String>()
         for (j in (jars - deIconos) + propio.files.filter { it.isFile }) entradas(j) { z, e ->
@@ -1567,10 +1574,11 @@ val adelgazarBibliotecas = tasks.register<AdelgazarBibliotecas>("adelgazarBiblio
     bibliotecas.from(configurations.named("desktopRuntimeClasspath"))
     propio.from(tasks.named("desktopJar"))
     sistema.set(if (isWindowsHost) "windows" else if (isMacHost) "macos" else "linux")
+    conSentry.set(runtimeConfigValue("SENTRY_DESKTOP_DSN").isNotBlank())
     salida.set(layout.buildDirectory.dir("aio-bibliotecas"))
 }
 
-// el Java que va adentro, comprimido: ocupa la mitad ya instalado (las clases que se usan salen de app.jsa)
+// el Java que va adentro, comprimido: ocupa la mitad ya instalado (las clases que se usan salen del archivo de arranque)
 tasks.withType<AbstractJLinkTask>().configureEach {
     freeArgs.add("--compress=zip-6")
     // la copia para memorias de más de 32 GB: AIO usa a lo más 2 (-Xmx2g)
@@ -1582,6 +1590,18 @@ afterEvaluate {
     tasks.withType<AbstractJPackageTask>().configureEach {
         val principal = launcherMainJar
         files.setFrom(principal, adelgazarBibliotecas.map { fileTree(it.salida) })
+    }
+    // AIO: la primera vez que se cierra, Java guarda sus clases ya preparadas (unos 80 MB) y desde ahí abre en la mitad del tiempo. Si no
+    // puede escribir o el archivo no sirve, abre como siempre. Dónde y por qué: com.aio.sistema.ArchivoDeArranque.
+    //  · En Windows, en la carpeta ProgramData del disco donde está AIO: en Archivos de programa no hay permiso, y AIO.cfg solo sabe
+    //    decir dónde está la app ($APPDIR), sin variables. Los «..» de sobra se quedan en la raíz del disco. Con «/»:
+    //    jpackage se come las diagonales invertidas, y Java en Windows entiende las dos.
+    //  · Con el número de compilación: cada versión estrena archivo (Java no rehace uno cuyos .jar cambiaron de nombre).
+    val compilacion = providers.environmentVariable("AIO_BUILD_NUMBER").orElse("0").get()
+    val arranque = if (isWindowsHost) "\$APPDIR" + "/..".repeat(12) + "/ProgramData/AIO/arranque-$compilacion.jsa" else "\$APPDIR/arranque-$compilacion.jsa"
+    tasks.withType<AbstractJPackageTask>().configureEach {
+        val deCompose = launcherJvmArgs.get().filterNot { it.startsWith("-XX:SharedArchiveFile=") || it == "-XX:+AutoCreateSharedArchive" }
+        launcherJvmArgs.set(deCompose + listOf("-XX:SharedArchiveFile=$arranque", "-XX:+AutoCreateSharedArchive", "-splash:\$APPDIR/resources/aio-logo.png"))
     }
 }
 

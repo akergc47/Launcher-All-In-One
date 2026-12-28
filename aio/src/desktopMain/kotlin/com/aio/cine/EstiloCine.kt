@@ -4,8 +4,7 @@ import com.aio.ui.velo
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
+
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -305,11 +304,12 @@ internal fun Modifier.veloAbajo(): Modifier {
 /** Un giro sin fin (el «cargando» de las pantallas): ocho rayitas, como el del sistema del Apple TV. */
 @Composable
 internal fun Cargando(modifier: Modifier = Modifier, tamano: Dp = 44.tv) {
-    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "cargando")
-    val giro = t.animateFloat(0f, 8f, androidx.compose.animation.core.infiniteRepeatable(tween(800, easing = LinearEasing)), label = "giro")
+    // cambia de rayita diez veces por segundo: no hace falta dibujar más
+    val giro = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(100); giro.intValue = (giro.intValue + 1) % 8 } }
     Box(
         modifier.size(tamano).drawBehind {
-            val paso = giro.value.toInt()
+            val paso = giro.intValue
             for (i in 0 until 8) {
                 val a = 1f - ((paso - i + 8) % 8) / 9f
                 rotate(i * 45f) {

@@ -79,6 +79,8 @@ class PreferenciasJuegos internal constructor(private val almacen: KeyValueStore
     // ── Tiendas
     /** Tiendas apagadas (nombres de GameSource): no se buscan y sus juegos no se ven. */
     var tiendasApagadas by conjunto("aio_tiendas_apagadas")
+    /** Cuándo se buscó en las tiendas la última vez y cómo estaban sus carpetas («ms|huella»). */
+    var ultimaBusqueda by texto("aio_ultima_busqueda", "") { true }
     var buscarAlIniciar by si("aio_buscar_al_iniciar", true)
     /** «Agregar mis apps como juegos»: programas instalados que parecen juegos (fuera de las tiendas). */
     var appsComoJuegos by si("aio_apps_como_juegos", false)

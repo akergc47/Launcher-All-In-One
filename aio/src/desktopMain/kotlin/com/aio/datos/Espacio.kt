@@ -18,11 +18,11 @@ import java.nio.file.attribute.BasicFileAttributes
 /** Cada cosa que se puede borrar. [seguro]: entra en «Borrar todo lo seguro». [pregunta]: lo que se dice antes de borrar. */
 enum class QueOcupa(val nombre: String, val explicacion: String, val pregunta: String, val seguro: Boolean = true) {
     PortadasJuegos("Portadas de juegos", "Portadas, fondos y logos que AIO bajó. Las que elegiste tú se quedan.", "Se vuelven a bajar al ver tu biblioteca. Las que elegiste se quedan."),
-    FuentesExternas("Imágenes de fuentes externas", "Las portadas chicas de Descubrir y «Ver más».", "Se vuelven a bajar al entrar a Descubrir."),
+    FuentesExternas("Imágenes de fuentes externas", "Las portadas chicas de los juegos de tus fuentes.", "Se vuelven a bajar cuando hagan falta."),
     Cine("Pósteres de Cine", "Pósteres, fondos y logos de películas y series.", "Se vuelven a bajar al entrar a Cine."),
     Capturas("Capturas y tráileres", "Capturas de juegos, miniaturas de video y lo que se guarda de los tráileres.", "Se vuelven a bajar al verlas."),
     Musica("Caché de Música", "Portadas y recomendaciones guardadas. Tus canciones descargadas no se tocan.", "Las recomendaciones y portadas se vuelven a bajar. Tu música descargada, tus playlists y tus Me gusta se quedan."),
-    Datos("Fichas y precios guardados", "Descripciones, precios y nombres de juegos que AIO consultó en internet.", "Se vuelven a consultar poco a poco; Descubrir puede tardar más la primera vez."),
+    Datos("Fichas y precios guardados", "Descripciones, precios y nombres de juegos que AIO consultó en internet.", "Se vuelven a consultar poco a poco."),
     Peliculas("Video guardado al ver películas", "Los pedazos de películas y series que se guardan mientras se ven (P2P) y subtítulos temporales.", "Lo que dejaste a la mitad sigue donde iba, pero el video se vuelve a bajar."),
     Otras("Otras imágenes", "Imágenes bajadas que no son de lo anterior.", "Se vuelven a bajar al verlas."),
     Registros("Registros de errores", "Anotaciones de fallas para revisar problemas.", "No cambia nada de AIO."),

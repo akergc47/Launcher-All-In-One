@@ -7,32 +7,26 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import com.aio.entrada.verticalConDedo
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aio.entrada.accion
 import com.aio.ui.AioColores
-import com.aio.ui.AioIcono
 import com.aio.ui.AioIconos
 import com.aio.ui.Boton
 import com.aio.ui.BotonIcono
-import com.aio.ui.CajaCss
 import com.aio.ui.ColumnaCss
 import com.aio.ui.FilaCss
 import com.aio.ui.Justificar
 import com.aio.ui.LocalAioTema
 import com.aio.ui.Texto
-import com.aio.ui.tarjeta
 import com.aio.ui.pesoCss
 import com.aio.ui.texto
 import com.aio.ui.titulo
@@ -109,36 +103,3 @@ fun ChipPlano(clave: String, titulo: String, elegido: Boolean, alElegir: () -> U
         tamano = 12.sp,
     )
 }
-
-/** Una opción del menú plano. */
-data class OpcionMenu(val id: String, val titulo: String, val activa: Boolean)
-
-/** La clave de enfoque de una opción del menú plano (el que lo abre pone ahí el enfoque). */
-fun claveOpcionMenu(id: String) = "menu:$id"
-
-/**
- * El menú plano de una lista de opciones (orden): una caja de fondo liso con un renglón por opción y la activa marcada
- * con ✓ y en negritas. Sin animaciones. A elige, B cierra (lo manejan quienes lo abren con su mapa de enfoque).
- */
-@Composable
-fun MenuPlano(titulo: String, opciones: List<OpcionMenu>, alElegir: (OpcionMenu) -> Unit, modifier: Modifier = Modifier, ancho: Dp = 320.dp) {
-    ColumnaCss(
-        modifier.width(ancho).tarjeta(14.dp, Color(0xFF11151D)).padding(8.dp),
-        separacion = 2.dp,
-    ) {
-        Texto(titulo, texto(12.sp, FontWeight.Bold, AioColores.Apagado), Modifier.padding(start = 10.dp, top = 6.dp, bottom = 4.dp), sinCorte = true)
-        opciones.forEach { o ->
-            FilaCss(
-                Modifier.fillMaxWidth().accion(claveOpcionMenu(o.id), 10.dp) { alElegir(o) }
-                    .clip(RoundedCornerShape(10.dp)).background(if (o.activa) Color.White.copy(alpha = 0.08f) else Color.Transparent)
-                    .padding(vertical = 10.dp, horizontal = 10.dp),
-                separacion = 10.dp,
-            ) {
-                CajaCss(Modifier.width(16.dp)) { if (o.activa) AioIcono(AioIconos.Palomita, AioColores.Texto, 16.dp) }
-                Texto(o.titulo, texto(14.sp, if (o.activa) FontWeight.Bold else FontWeight.Normal, if (o.activa) AioColores.Texto else AioColores.TextoSecundario), sinCorte = true)
-            }
-        }
-    }
-}
-
-internal fun <T> Set<T>.alternar(x: T): Set<T> = if (x in this) this - x else this + x

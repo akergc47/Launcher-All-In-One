@@ -34,7 +34,8 @@ import okio.BufferedSource
 import okio.FileSystem
 import okio.Path
 
-private const val ImageMemoryCacheBytes = 256L * 1024 * 1024
+// AIO: solo lo usan los diálogos de Nuvio (antes 256 MB)
+private const val ImageMemoryCacheBytes = 64L * 1024 * 1024
 private const val ImageDiskCacheBytes = 512L * 1024 * 1024
 
 internal actual val platformProvidesImageLoader: Boolean = false

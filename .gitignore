@@ -43,3 +43,6 @@ __pycache__/
 # AIO: binarios de Nuvio que van en Git LFS (libmpv se baja en la compilación; macOS no se usa)
 composeApp/src/desktopMain/native/windows/runtime/libmpv-2.dll
 composeApp/src/desktopMain/native/macos/runtime/
+
+# volcados de Java al fallar
+hs_err_pid*.log

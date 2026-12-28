@@ -110,7 +110,7 @@ private fun panelAvisoDescarga(p: com.aio.juegos.PreferenciasJuegos) = FilaPanel
     listOf(
         grupo(
             "",
-            si("avisoDescargaVer", "Ver la descarga en toda la app", "Apagada, el avance se ve solo en Descargas.", p.avisoDescarga) { p.avisoDescarga = it },
+            si("avisoDescargaVer", "Ver la descarga en toda la app", "Con el avance, pausar y abrir su carpeta.", p.avisoDescarga) { p.avisoDescarga = it },
             if (p.avisoDescarga) uno(
                 "avisoDescargaLugar", "Dónde va", "Se cambia de lugar sola si ahí taparía el reproductor de Música, el teclado o la película en la ventanita. Sobre una película va arriba.",
                 LugarDescarga.entries, p.avisoDescargaLugar, { it.titulo }, detalle = { it.detalle },
@@ -127,11 +127,11 @@ private fun panelAvisoDescarga(p: com.aio.juegos.PreferenciasJuegos) = FilaPanel
 private fun panelDeFuente(f: FuenteAjuste, a: AccionesFuentes) = listOf(
     grupo(
         "",
-        si("activa", "Usar esta fuente", "Apagada, sus juegos no salen en Descubrir.", f.activa) { a.alActivar(f, it) },
+        si("activa", "Usar esta fuente", "Por ahora se usan en «Similares», en la página de un juego.", f.activa) { a.alActivar(f, it) },
         uno("confianza", "Confianza", "Lo que piensas de esta fuente; se ve al descargar.", Confianzas.indices.toList(), f.confianza, { Confianzas[it] }) { a.alConfianza(f, it) },
         si("favorita", "Favorita", "Se prefiere cuando un juego está en varias.", f.favorita) { a.alFavorita(f) },
         FilaDato("estado", if (f.error) "Problema al leerla" else "Última lectura", f.informe.orEmpty(), f.detalle),
         boton("actualizar", "Actualizar", "Vuelve a leer la lista.", "Actualizar") { a.alActualizar(f) },
-        boton("quitar", "Quitar fuente", "", "Quitar", confirmar = "Se quita «${f.nombre}» y sus juegos dejan de salir en Descubrir. Lo que ya descargaste se queda.") { a.alQuitar(f) },
+        boton("quitar", "Quitar fuente", "", "Quitar", confirmar = "Se quita «${f.nombre}» y sus juegos dejan de salir en Similares. Lo que ya descargaste se queda.") { a.alQuitar(f) },
     ),
 )

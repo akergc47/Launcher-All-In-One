@@ -35,7 +35,6 @@ import com.aio.juegos.NombresCatalogo
 import com.aio.juegos.OpcionPista
 import com.aio.juegos.OrigenFicha
 import com.aio.juegos.PanelFicha
-import com.aio.juegos.PestanaJuegos
 import com.aio.juegos.PistaBanda
 import com.aio.juegos.SelectorArte
 import com.aio.juegos.imagenMia
@@ -61,11 +60,11 @@ import kotlinx.coroutines.withContext
 
 /**
  * La página de un juego con sus acciones de verdad. LB y RB pasan al juego de al lado de la lista de donde se abrió
- * (Biblioteca, Carrusel o Descubrir) con su orden y sus filtros; la página se reconstruye con una entrada corta que viene
+ * (Juegos o el Inicio) con su orden; la página se reconstruye con una entrada corta que viene
  * del lado hacia donde se va, y el enfoque se queda en el mismo botón.
  */
 @Composable
-internal fun PantallaFicha(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuegos, g: Game, musica: MotorMusica?, estadoMusica: com.aio.musica.EstadoMusica? = null) {
+internal fun PantallaFicha(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuegos, g: Game, musica: MotorMusica?, estadoMusica: com.aio.musica.EstadoMusica? = null, abrirEnlace: (String) -> Unit = {}) {
     val motor = m.biblioteca
     val p = m.preferencias
     val mapaPagina = remember { MapaEnfoque() }
@@ -120,12 +119,12 @@ internal fun PantallaFicha(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuego
         LaunchedEffect(g.id, appSteam) {
             if (m.fichaEnLinea) withContext(Dispatchers.IO) { m.fuenteLogros(g) }?.let { m.logros[g.id] = it }
         }
-        val regresaA = if (estado.origenFicha == OrigenFicha.Carrusel) "Inicio" else "Biblioteca"
+        val regresaA = if (estado.origenFicha == OrigenFicha.Carrusel) "Inicio" else "Juegos"
         val base = remember(g, md.fichas, busqueda, m.logros[g.id], motor.amigos.amigos, motor.amigos.porJuego, regresaA) {
             fichaDe(g, md.fichas[md.claveMia(g.title, appSteam)], busqueda, m.logros[g.id], motor.amigos.enPortada(g).map { it.nombre }, regresaA)
         }
         val similares = rememberSimilares(m, g, ficha)
-        val trailer = rememberTrailerSimilar(m, ficha, similares.lista, alFrente = !app.menuPrincipal && app.encima == Encima.Nada)
+        val trailer = rememberTrailerSimilar(m, ficha, similares.lista, alFrente = !app.menuPrincipal && app.encima == Encima.Nada && !m.reducirAnimacionesAhora)
         val trailersJuegos = LocalTrailersJuegos.current
         val banda = rememberBanda(m, g, ficha, musica)
         val alcance = rememberCoroutineScope()
@@ -155,7 +154,7 @@ internal fun PantallaFicha(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuego
                 alAnterior = if (anterior != null) ({ pasarA(anterior, -1) }) else null,
                 alSiguiente = if (siguiente != null) ({ pasarA(siguiente, 1) }) else null,
                 alSonidoTrailer = { trailersJuegos?.let { it.silenciado = !it.silenciado } },
-                alAbrirEnDescubrir = { s -> abrirEnDescubrir(app, estado, s, similares.lista) },
+                alAbrirEnTienda = { s -> md.enlaceDe(s.id)?.let(abrirEnlace) ?: run { estado.aviso = "${s.nombre} no tiene página en Steam." } },
                 alAgregarFuentes = { app.abrirConfiguracion(PaginaAjustes.Fuentes) },
                 alReproducirPista = { i -> banda.tocar(i) },
                 alBuscarBanda = { banda.buscarOtraVez() },
@@ -194,24 +193,16 @@ internal fun PantallaFicha(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuego
     }
 }
 
-/** Cierra la página del juego y abre [s] en Descubrir (su página, con los demás parecidos con LB y RB); B queda en Descubrir. */
-internal fun abrirEnDescubrir(app: EstadoAio, estado: EstadoJuegos, s: SimilarFicha, lista: List<SimilarFicha>) {
-    estado.ficha = null
-    estado.fuentesDe = null
-    estado.abrirPestana(PestanaJuegos.Descubrir)
-    app.seccion = Seccion.Juegos
-    estado.abrirDescarga(s.id, lista.map { it.id })
-}
+/** La página de un juego parecido en la tienda de Steam (null: no está ahí o aún no se sabe). */
+private fun com.aio.juegos.MotorDescubrir.enlaceDe(clave: String): String? =
+    datos[clave]?.takeIf { !it.sinSteam && it.appId.isNotBlank() }?.let { "https://store.steampowered.com/app/${it.appId}/" }
 
 // ───────────── Los parecidos
 
 internal class SimilaresVivos(val lista: List<SimilarFicha>, val aviso: String?, val sinFuentes: Boolean, val tema: String)
 
-/** Desde que se abre la página hasta que se empiezan a buscar sus parecidos: primero va lo que se ve. */
-private const val EsperaSimilaresMs = 1_200L
-
 /**
- * Los 10 parecidos de Descubrir. Se empiezan a buscar poco después de abrir la página (así ya están al abrir el panel) y la lista
+ * Los 10 parecidos de Descubrir. Se empiezan a buscar al abrir el panel y la lista
  * sale con lo que se tenga y mejora sola; con el panel abierto se completan sus datos.
  */
 @Composable
@@ -221,11 +212,11 @@ private fun rememberSimilares(m: MotoresJuegos, g: Game, ficha: EstadoFicha): Si
     var base by remember { mutableStateOf<BaseSimilares?>(null) }
     var lista by remember { mutableStateOf<List<SimilarFicha>>(emptyList()) }
     var intento by remember { mutableIntStateOf(0) }
-    LaunchedEffect(abierto) { if (abierto && base?.sinRed == true) intento++ }
+    LaunchedEffect(abierto) { if (abierto) m.abrirFuentes(); if (abierto && base?.sinRed == true) intento++ }
     LaunchedEffect(g.id, intento, md.cargado) {
         if (!md.cargado || md.juegos.isEmpty()) return@LaunchedEffect
-        // con el panel ya abierto no se espera
-        if (!ficha.similaresPedidos) kotlinx.coroutines.withTimeoutOrNull(EsperaSimilaresMs) { androidx.compose.runtime.snapshotFlow { ficha.panel }.first { it == PanelFicha.Similares } }
+        // solo al abrir el panel: sus fuentes no se leen por mirar la página
+        if (!ficha.similaresPedidos) androidx.compose.runtime.snapshotFlow { ficha.panel }.first { it == PanelFicha.Similares }
         ficha.similaresPedidos = true
         md.parecidosPorPartes(g.title, g.steamAppId, m.fichaEnLinea).collect { base = it }
     }
@@ -245,9 +236,9 @@ private fun rememberSimilares(m: MotoresJuegos, g: Game, ficha: EstadoFicha): Si
     val aviso = when {
         lista.isNotEmpty() -> if (base?.sinRed == true) "Sin conexión: se eligieron con lo que ya se sabía." else null
         !md.cargado -> "Leyendo tus fuentes…"
-        md.fuentes.isEmpty() || md.juegos.isEmpty() -> "Los parecidos salen de Descubrir, y todavía no tienes juegos ahí. Agrega una fuente y aquí verás 10."
+        md.fuentes.isEmpty() || md.juegos.isEmpty() -> "Los parecidos salen de tus fuentes de juegos, y todavía no tienes. Agrega una y aquí verás 10."
         base == null -> "Buscando juegos parecidos…"
-        else -> "No hay otros juegos en Descubrir."
+        else -> "No hay otros juegos en tus fuentes."
     }
     val tema = Similares.propias(base?.info?.etiquetas.orEmpty()).mapNotNull(Similares::enEspanol).distinct().take(3).joinToString(" · ")
         .ifEmpty { categoriasDe(g).joinToString(" · ") { it.titulo } }

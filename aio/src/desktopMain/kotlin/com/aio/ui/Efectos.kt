@@ -1,6 +1,5 @@
 package com.aio.ui
 
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -278,18 +277,10 @@ fun Modifier.fondoMovilCss(
     hasta: Offset = Offset(1f, 0.7f),
     duracionMs: Int = 7000,
 ): Modifier {
-    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "fondo")
-    val avance = t.animateFloat(
-        0f, 1f,
-        androidx.compose.animation.core.infiniteRepeatable(
-            androidx.compose.animation.core.tween(duracionMs, easing = EaseInOutCss),
-            androidx.compose.animation.core.RepeatMode.Reverse,
-        ),
-        label = "avance",
-    )
+    val avance = cicloInfinito(duracionMs * 2)
     val brocha = remember(angulo, paradas.toList()) { degradadoLinealCss(angulo, *paradas) as ShaderBrush }
     return this.drawBehind {
-        val p = avance.value
+        val p = idaYVuelta(avance.value)
         val w = size.width * 2.2f
         val h = size.height * 2.2f
         val x = (size.width - w) * (desde.x + (hasta.x - desde.x) * p)

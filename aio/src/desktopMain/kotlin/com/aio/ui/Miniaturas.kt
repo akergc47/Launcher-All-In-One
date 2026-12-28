@@ -60,30 +60,16 @@ object Miniaturas {
     private val bajadas = Semaphore(6)
     private val fallidas = FallosImagen()
 
-    private val memoria = object : LinkedHashMap<String, ImageBitmap>(64, 0.75f, true) {}
-    private var bytesEnMemoria = 0L
+    private val memoria = UltimasImagenes(Int.MAX_VALUE, MAXIMO_MEMORIA)
 
     fun reiniciarContadores() { descargadas.set(0); deDisco.set(0); canceladas.set(0) }
 
     /** Vacía la memoria y las fallidas (las pruebas). */
-    fun vaciarMemoria() = synchronized(memoria) { memoria.clear(); bytesEnMemoria = 0L; fallidas.vaciar() }
+    fun vaciarMemoria() { memoria.vaciar(); fallidas.vaciar() }
 
-    fun enMemoria(url: String): ImageBitmap? = synchronized(memoria) { memoria[url] }
+    fun enMemoria(url: String): ImageBitmap? = memoria[url]
 
-    private fun guardarEnMemoria(url: String, imagen: ImageBitmap) = synchronized(memoria) {
-        val previa = memoria.put(url, imagen)
-        if (previa != null) bytesEnMemoria -= bytes(previa)
-        bytesEnMemoria += bytes(imagen)
-        val it = memoria.entries.iterator()
-        while (bytesEnMemoria > MAXIMO_MEMORIA && it.hasNext()) {
-            val e = it.next()
-            if (e.key == url) continue
-            bytesEnMemoria -= bytes(e.value)
-            it.remove()
-        }
-    }
-
-    private fun bytes(i: ImageBitmap) = i.width.toLong() * i.height * 4
+    private fun guardarEnMemoria(url: String, imagen: ImageBitmap) { memoria[url] = imagen }
 
     private fun archivoMiniatura(url: String): File {
         val hash = MessageDigest.getInstance("SHA-1").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }

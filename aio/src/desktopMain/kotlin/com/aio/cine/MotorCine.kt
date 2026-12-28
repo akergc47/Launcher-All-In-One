@@ -9,7 +9,23 @@ import androidx.compose.runtime.Composable
  * Las vistas se leen dentro de una composición (son estado de Compose: cambian solas cuando cambia Nuvio). Las
  * acciones se llaman desde cualquier lugar del hilo de la interfaz.
  */
+/** Para qué se va a usar Cine: decide cuánto se prepara. */
+enum class UsoCine {
+    /** Nadie lo abrió: solo tu perfil y tu biblioteca (el Calendario y las claves los necesitan). */
+    Reposo,
+    /** Configuración, el asistente o el salvapantallas: también los catálogos. */
+    Datos,
+    /** Se entró a Cine: también el reproductor. */
+    Cine,
+}
+
 interface MotorCine {
+    /** Pone a andar lo de Cine si aún no lo estaba (al abrir AIO no trabaja). En el hilo de la interfaz; repetirlo no cuesta. */
+    fun preparar(uso: UsoCine) {}
+
+    /** Al abrir un juego: suelta las imágenes que guarda en la memoria (se vuelven a leer del disco). */
+    fun soltarMemoria() {}
+
     // ───────────── Vistas ─────────────
 
     @Composable fun vistaInicio(): VistaInicioCine

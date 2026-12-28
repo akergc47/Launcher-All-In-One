@@ -1,6 +1,18 @@
 {
   "versiones": [
     {
+      "version": "2.1",
+      "fecha": "2026-12-28",
+      "entradas": [
+        { "tipo": "MEJORADO", "texto": "AIO abre más rápido: Cine y el sonido de Música se cargan al usarlos. Se nota desde la segunda vez que la abras tras actualizar." },
+        { "tipo": "MEJORADO", "texto": "Inicio sin la animación de cristal de la portada: quieto, casi no usa el procesador." },
+        { "tipo": "MEJORADO", "texto": "Menos consumo: lo que queda detrás de otra pantalla no se mueve y, al abrir un juego, AIO suelta la memoria de sus imágenes." },
+        { "tipo": "MEJORADO", "texto": "Sin cargador, los tráileres y las portadas animadas ya no empiezan solos (con «Reducir animaciones sin cargador»)." },
+        { "tipo": "MEJORADO", "texto": "Biblioteca, Descubrir y Descargas se están rehaciendo. Mientras, Juegos muestra lo último que jugaste; nada de lo tuyo se borró." },
+        { "tipo": "NUEVO", "texto": "Configuración › Ayuda › Diagnóstico: cuánto tardó AIO en abrir las últimas 20 veces, con un botón para copiarlo." }
+      ]
+    },
+    {
       "version": "2.0",
       "fecha": "2026-12-27",
       "entradas": [

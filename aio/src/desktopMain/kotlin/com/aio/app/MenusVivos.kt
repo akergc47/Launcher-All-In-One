@@ -45,7 +45,7 @@ internal fun entradaActual(estado: EstadoAio, juegos: EstadoJuegos): String = wh
 
 /**
  * El menú lateral (Guía, Menú, la tecla Inicio o el acceso de abajo a la izquierda) con lo de verdad: las secciones,
- * Buscar (en tu biblioteca, en Descubrir, en Música o en Cine), Notificaciones, Configuración (ahí están los controles) y Energía,
+ * Buscar (en tu biblioteca, en Música o en Cine), Notificaciones, Configuración (ahí están los controles) y Energía,
  * con la hora y la batería abajo. Abre con el enfoque en donde estás.
  */
 @Composable
@@ -69,32 +69,20 @@ internal fun MenuPrincipalVivo(
     fun ir(s: Seccion, pestana: PestanaJuegos? = null) {
         estado.seccion = s
         estado.encima = Encima.Nada
-        if (pestana != null) { juegos.ficha = null; juegos.descarga = null; juegos.fuentesDe = null; juegos.pestana = pestana }
+        if (pestana != null) { juegos.ficha = null; juegos.pestana = pestana }
         cerrar()
     }
     val actual = remember { entradaActual(estado, juegos) }
     val entradas = buildList {
         add(EntradaPrincipal("inicio", "Inicio", { AioIconos.Inicio }) { ir(Seccion.Inicio) })
-        val deJuegos = listOf(
-            Triple(PestanaJuegos.Biblioteca, "Biblioteca", { AioIconos.Biblioteca }),
-            Triple(PestanaJuegos.Descubrir, "Descubrir", { AioIconos.Destello }),
-            Triple(PestanaJuegos.Descargas, "Descargas", { AioIconos.Descargar }),
-        )
-        add(EntradaPrincipal(
-            "juegos", "Juegos", { AioIconos.Biblioteca },
-            sub = deJuegos.map { (p, nombre, icono) -> EntradaPrincipal("j:${p.name}", nombre, icono) { ir(Seccion.Juegos, p) } },
-            subInicial = if (estado.seccion == Seccion.Juegos) deJuegos.indexOfFirst { it.first == juegos.pestana }.coerceAtLeast(0) else 0,
-        ))
+        add(EntradaPrincipal("juegos", "Juegos", { AioIconos.Biblioteca }) { ir(Seccion.Juegos, PestanaJuegos.Recientes) })
         if (hayMusica) add(EntradaPrincipal("musica", "Música", { AioIconos.Musica }) { ir(Seccion.Musica) })
         if (hayCine) add(EntradaPrincipal("cine", "Cine", { AioIconos.Cine }) { ir(Seccion.Cine) })
         add(EntradaPrincipal(
             "buscar", "Buscar", { AioIconos.Buscar },
             sub = buildList {
                 add(EntradaPrincipal("b:biblioteca", "En tu biblioteca de juegos", { AioIconos.Biblioteca }) {
-                    ir(Seccion.Juegos, PestanaJuegos.Biblioteca); juegos.pedirBusqueda = true
-                })
-                add(EntradaPrincipal("b:descubrir", "Juegos de fuentes externas", { AioIconos.Destello }) {
-                    ir(Seccion.Juegos, PestanaJuegos.Descubrir); juegos.pedirBusqueda = true
+                    ir(Seccion.Juegos, PestanaJuegos.Recientes); juegos.pedirBusqueda = true
                 })
                 if (alBuscarMusica != null) add(EntradaPrincipal("b:musica", "En Música", { AioIconos.Musica }) { ir(Seccion.Musica); alBuscarMusica() })
                 if (alBuscarCine != null) add(EntradaPrincipal("b:cine", "Serie o Película", { AioIconos.Cine }) { ir(Seccion.Cine); alBuscarCine() })
@@ -102,7 +90,6 @@ internal fun MenuPrincipalVivo(
         ))
         add(entradaNotificaciones(avisos) { d ->
             when (d) {
-                DestinoAviso.DescargasJuegos -> ir(Seccion.Juegos, PestanaJuegos.Descargas)
                 DestinoAviso.Juegos -> ir(Seccion.Juegos)
                 DestinoAviso.Actualizaciones -> { estado.abrirConfiguracion(com.aio.configuracion.PaginaAjustes.Actualizaciones); cerrar() }
             }
@@ -200,9 +187,9 @@ internal fun AvisosDeAio(
             if (antes == null || antes == j.state) continue
             val nombre = dl.nombreJuego(j.title)
             when (j.state) {
-                DownloadState.DONE -> avisos.mandar("$nombre está listo", "Descarga completa", IconoAviso.Descarga, abrir = DestinoAviso.DescargasJuegos)
-                DownloadState.FAILED -> avisos.mandar("No se pudo bajar $nombre", j.message.orEmpty(), IconoAviso.Error, alerta = true, abrir = DestinoAviso.DescargasJuegos)
-                DownloadState.HANDED_OFF -> avisos.mandar("$nombre se envió", j.route.label, IconoAviso.Descarga, abrir = DestinoAviso.DescargasJuegos)
+                DownloadState.DONE -> avisos.mandar("$nombre está listo", "Descarga completa", IconoAviso.Descarga, abrir = DestinoAviso.Juegos)
+                DownloadState.FAILED -> avisos.mandar("No se pudo bajar $nombre", j.message.orEmpty(), IconoAviso.Error, alerta = true, abrir = DestinoAviso.Juegos)
+                DownloadState.HANDED_OFF -> avisos.mandar("$nombre se envió", j.route.label, IconoAviso.Descarga, abrir = DestinoAviso.Juegos)
                 else -> {}
             }
         }

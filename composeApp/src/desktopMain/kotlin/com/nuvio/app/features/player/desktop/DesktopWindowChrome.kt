@@ -31,8 +31,11 @@ internal fun applyNativeDesktopWindowChrome(window: Window) {
 
 private fun applyWindowsWindowChrome(window: Window) {
     runCatching {
+        val hwnd = AwtNativeViewResolver.resolveNativeViewPointer(window)
+        // AIO: sin cargar el puente nativo; si no se puede, con él como antes
+        if (VentanaWindows.colores(hwnd, true, NuvioWindowBackgroundRgb, NuvioWindowBackgroundRgb, NuvioWindowTextRgb)) return@runCatching
         NativePlayerBridge.applyWindowChrome(
-            windowHwnd = AwtNativeViewResolver.resolveNativeViewPointer(window),
+            windowHwnd = hwnd,
             darkMode = true,
             captionColorRgb = NuvioWindowBackgroundRgb,
             borderColorRgb = NuvioWindowBackgroundRgb,

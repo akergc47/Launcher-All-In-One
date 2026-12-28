@@ -40,7 +40,7 @@ enum class ParteConfig(val id: String, val nombre: String, val explicacion: Stri
     Catalogos("catalogos", "Catálogos y carpetas de Cine", "Qué filas salen, su orden, sus nombres y tus colecciones"),
     Musica("musica", "Ajustes de Música", "Aspecto, calidad, letras y volumen"),
     Guias("guias", "Guías que ya viste", "Para que en la otra PC no vuelvan a salir las guías de primera vez", deFabrica = false),
-    Fuentes("fuentes", "Fuentes externas de juegos", "Las listas que agregaste en Descubrir", "Son tuyas: sus enlaces pueden ser privados."),
+    Fuentes("fuentes", "Fuentes externas de juegos", "Las listas de juegos que agregaste", "Son tuyas: sus enlaces pueden ser privados."),
     Complementos("complementos", "Complementos de Cine", "Los complementos (Stremio) instalados y cuáles están encendidos", "Muchos llevan tu cuenta o tu clave dentro del enlace."),
     Plugins("plugins", "Plugins de Cine", "Los repositorios de plugins y sus ajustes", "Sus ajustes pueden llevar datos de tus cuentas."),
     Claves("claves", "Claves de servicios", "TorBox, Real-Debrid, AllDebrid, TMDB, MDBList, SteamGridDB, Steam, IGDB y las demás", "Quien las tenga puede usar tus cuentas."),

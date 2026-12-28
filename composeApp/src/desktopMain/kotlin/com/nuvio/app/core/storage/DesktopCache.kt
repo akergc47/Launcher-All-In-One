@@ -14,6 +14,7 @@ internal object DesktopCache {
         files.forEach { (relativePath, bytes) ->
             writeIfChanged(resolveTarget(directory, relativePath), bytes)
         }
+        borrarAnteriores(directory)
         return directory
     }
 
@@ -31,7 +32,21 @@ internal object DesktopCache {
                 }
             }
         }
+        borrarAnteriores(directory)
         return directory
+    }
+
+    /**
+     * AIO: las copias de otras versiones (unos 130 MB cada una) ya no sirven y nadie las borraba. Aparte y sin prisa; una que esté en
+     * uso no se deja borrar y se queda para la próxima.
+     */
+    private fun borrarAnteriores(actual: Path) {
+        Thread {
+            runCatching {
+                Thread.sleep(20_000)
+                actual.parent.toFile().listFiles { f -> f.isDirectory && f.name != actual.fileName.toString() && f.name.matches(Regex("[0-9a-f]{24}")) }?.forEach { it.deleteRecursively() }
+            }
+        }.apply { isDaemon = true; name = "aio-copias-viejas"; priority = Thread.MIN_PRIORITY; start() }
     }
 
     private fun versionedDirectory(namespace: String, versionInputs: Map<String, ByteArray>): Path {

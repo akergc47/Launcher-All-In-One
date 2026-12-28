@@ -12,9 +12,8 @@ import kotlin.math.roundToLong
 
 /** Pestañas de Juegos (chips de arriba; LT/RT las cambian). */
 enum class PestanaJuegos(val titulo: String) {
-    Biblioteca("Biblioteca"),
-    Descubrir("Descubrir"),
-    Descargas("Descargas"),
+    /** Lo último que jugaste, mientras se rehacen Biblioteca, Descubrir y Descargas. */
+    Recientes("Recientes"),
     Estadisticas("Estadísticas"),
     /** Solo mientras hay una edición abierta . */
     Agregar("Agregar juegos"),

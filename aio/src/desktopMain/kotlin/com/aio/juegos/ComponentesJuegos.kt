@@ -2,7 +2,6 @@ package com.aio.juegos
 
 import com.aio.shell.GlifoBoton
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,12 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
@@ -38,9 +32,7 @@ import com.aio.ui.FilaCss
 import com.aio.ui.PortadaBase
 import com.aio.ui.Texto
 import com.aio.ui.absolutoCss
-import com.aio.ui.filtroFondo
 import com.aio.ui.texto
-import com.aio.ui.ImagenPortada
 import kotlin.math.max
 import kotlin.math.min
 
@@ -78,9 +70,6 @@ fun ChipJuegos(
         )
     }
 }
-
-/** Alto de la barra de pestañas de Juegos: 20 de margen, los chips de 30 y 10 de relleno (la misma en todas las páginas). */
-val AltoBarraPestanas = com.aio.shell.MargenSuperior + 30.dp + 10.dp
 
 /**
  * La barra de pestañas de Juegos completa: su margen de arriba y su fila de chips sobre el fondo liso. La usan
@@ -129,34 +118,6 @@ fun PestanasJuegos(
             Spacer(Modifier.pesoCss())
             final()
         }
-    }
-}
-
-/**
- * «Juego anterior» y «Juego siguiente» de la barra de la página de un juego, con sus botones (LB y RB). Sin juego de ese
- * lado el botón se ve apagado y no hace nada.
- */
-@Composable
-fun JuegoDeAlLado(anterior: (() -> Unit)?, siguiente: (() -> Unit)?) {
-    FilaCss(separacion = 8.dp) {
-        BotonDeAlLado("anteriorJuego", "LB", "Juego anterior", anterior, glifoPrimero = true)
-        BotonDeAlLado("siguienteJuego", "RB", "Juego siguiente", siguiente, glifoPrimero = false)
-    }
-}
-
-@Composable
-private fun BotonDeAlLado(clave: String, glifo: String, titulo: String, alElegir: (() -> Unit)?, glifoPrimero: Boolean) {
-    val activo = alElegir != null
-    Boton(
-        (if (activo) Modifier.accion(clave, 999.dp, alElegir = alElegir!!) else Modifier).graphicsLayer { alpha = if (activo) 1f else 0.4f },
-        clase = "chip",
-        forma = RoundedCornerShape(999.dp),
-        relleno = PaddingValues(vertical = 4.dp, horizontal = 10.dp),
-        separacion = 8.dp,
-    ) {
-        if (glifoPrimero) GlifoBoton(glifo)
-        Texto(titulo, texto(13.sp, color = AioColores.TextoSecundario), sinCorte = true)
-        if (!glifoPrimero) GlifoBoton(glifo)
     }
 }
 
@@ -236,36 +197,3 @@ fun PortadaJuego(
     }
 }
 
-/**
- * Fondo grande de arriba de las páginas de un juego («.hero»): el [arte], el mismo arte desenfocado (18) y más
- * saturado (115 %) que se ve a la izquierda y se desvanece hacia la derecha (backdrop-filter con máscara), y la
- * sombra que lo funde con el fondo hacia abajo (de 38 % a 100 %).
- */
-@Composable
-fun FondoHeroe(modifier: Modifier, arte: @Composable (Modifier) -> Unit) {
-    val densidad = LocalDensity.current.density
-    CajaCss(modifier) {
-        arte(Modifier.absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp))
-        Box(
-            Modifier.absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp)
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    drawRect(
-                        Brush.horizontalGradient(
-                            0f to Color.Black, 0.28f to Color.Black, 0.6f to Color.Black.copy(alpha = 0.55f), 1f to Color.Transparent,
-                        ),
-                        blendMode = BlendMode.DstIn,
-                    )
-                },
-        ) {
-            Box(Modifier.fillMaxSize().graphicsLayer { renderEffect = filtroFondo(18f, 1.15f, 1f, densidad); clip = true }) {
-                arte(Modifier.fillMaxSize())
-            }
-        }
-        Box(
-            Modifier.absolutoCss(arriba = 0.dp, derecha = 0.dp, abajo = 0.dp, izquierda = 0.dp)
-                .background(Brush.verticalGradient(0.38f to AioColores.Fondo.copy(alpha = 0f), 1f to AioColores.Fondo)),
-        )
-    }
-}

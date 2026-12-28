@@ -17,7 +17,6 @@ import com.aio.cine.EstadoCine
 import com.aio.cine.MotorCine
 import com.aio.descargas.AccionesAviso
 import com.aio.descargas.CapaDescargas
-import com.aio.descargas.EstadoAvisoDescargas
 import com.aio.descargas.EstorbosDescarga
 import com.aio.descargas.LugarDescarga
 import com.aio.descargas.MedidasDescarga
@@ -30,7 +29,6 @@ import com.aio.entrada.TiemposMantener
 import com.aio.guias.Guias
 import com.aio.juegos.EstadoJuegos
 import com.aio.juegos.MotorDescubrir
-import com.aio.juegos.PestanaJuegos
 import com.aio.juegos.miniatura
 import com.aio.musica.anchoMini
 import com.aio.musica.EstadoMusica
@@ -173,14 +171,8 @@ internal fun BoxScope.DescargaDeToda(estado: EstadoAio, motores: MotoresJuegos, 
         estado.descargas, sitio,
         AccionesAviso(
             alPausar = dl::pausar, alReanudar = dl::reanudar,
-            alVerDescargas = {
-                estado.menuPrincipal = false; estado.encima = Encima.Nada
-                // lo que esté abierto encima de Juegos (una ficha) se cierra
-                juegos.ficha = null; juegos.descarga = null; juegos.fuentesDe = null
-                juegos.descargas.modo = com.aio.juegos.ModoDescargas.MisDescargas
-                juegos.pestana = PestanaJuegos.Descargas
-                estado.seccion = Seccion.Juegos
-            },
+            // la pantalla de Descargas se está rehaciendo: se abre la carpeta donde se guarda
+            alVerDescargas = { (dl.trabajos.firstOrNull { !it.state.finished } ?: dl.trabajos.maxByOrNull { it.finishedMs ?: 0L })?.let { dl.abrirCarpeta(it.id) } },
         ),
         motores.preferencias.avisoDescargaAtajo.pista, ayuda && !estado.descargas.oculta && estado.descargas.celebrando == null,
     )

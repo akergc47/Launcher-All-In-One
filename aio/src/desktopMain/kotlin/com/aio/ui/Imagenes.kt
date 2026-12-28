@@ -18,6 +18,7 @@ import androidx.compose.ui.layout.findRootCoordinates
 import com.aio.datos.Rutas
 import com.aio.juegos.motor.Http
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -25,8 +26,8 @@ import java.io.File
 import java.security.MessageDigest
 import java.util.LinkedHashMap
 
-/** Imágenes completas ya leídas: a lo más 96 MB (antes se guardaban 300 sin mirar su tamaño: hasta 2 GB con fondos grandes). */
-private val cacheImagenes = UltimasImagenes(300, 96L * 1024 * 1024)
+/** Imágenes completas ya leídas: a lo más 64 MB. */
+private val cacheImagenes = UltimasImagenes(300, 64L * 1024 * 1024)
 
 private val rapidas = Dispatchers.IO.limitedParallelism(4)
 
@@ -130,21 +131,64 @@ internal fun Modifier.alAcercarse(alCambiar: (Boolean) -> Unit): Modifier = this
     },
 )
 
-/** Las últimas imágenes preparadas: a lo más [maximo] y [maxBytes] de memoria (la última siempre se queda). */
-private class UltimasImagenes(private val maximo: Int, private val maxBytes: Long) {
-    private val mapa = LinkedHashMap<String, ImageBitmap>(64, 0.75f, true)
+/**
+ * El tope de memoria de todas las imágenes preparadas (portadas, fondos, logos y miniaturas): antes cada una tenía el suyo y juntas
+ * llegaban a 416 MB. Al pasarse se suelta la que lleva más tiempo sin verse, sea de quien sea. Con 16 GB o menos (la Legion Go los
+ * comparte con su tarjeta de video), 128 MB.
+ */
+internal object PresupuestoImagenes {
+    internal val tope: Long = (if (memoriaDeLaPc() > 20L * 1024 * 1024 * 1024) 200L else 128L) * 1024 * 1024
+    private val caches = java.util.Collections.synchronizedList(ArrayList<UltimasImagenes>())
+    private val usos = java.util.concurrent.atomic.AtomicLong()
+
+    fun uso(): Long = usos.incrementAndGet()
+    fun anotar(c: UltimasImagenes) { caches += c }
+    fun bytes(): Long = synchronized(caches) { caches.sumOf { it.pesoTotal() } }
+
+    /** Suelta las que hace más que no se ven hasta caber en el tope (de cada una queda al menos la última). */
+    fun recortar(hasta: Long = tope) {
+        if (bytes() <= hasta) return
+        synchronized(caches) {
+            while (caches.sumOf { it.pesoTotal() } > hasta) {
+                val c = caches.filter { it.cuantas() > 1 }.minByOrNull { it.usoDeLaMasVieja() } ?: return
+                c.soltarLaMasVieja()
+            }
+        }
+    }
+
+    /** Al abrir un juego: la memoria es suya. Lo que siga en pantalla no se borra; lo demás se vuelve a leer del disco. */
+    fun soltarTodo() { synchronized(caches) { caches.forEach { it.vaciar() } } }
+
+    private fun memoriaDeLaPc(): Long = runCatching {
+        (java.lang.management.ManagementFactory.getOperatingSystemMXBean() as com.sun.management.OperatingSystemMXBean).totalMemorySize
+    }.getOrDefault(0L)
+}
+
+/** Las últimas imágenes preparadas: a lo más [maximo] y [maxBytes] de memoria (la última siempre se queda), dentro de [PresupuestoImagenes]. */
+internal class UltimasImagenes(private val maximo: Int, private val maxBytes: Long) {
+    private class Guardada(val imagen: ImageBitmap, @Volatile var uso: Long)
+    private val mapa = LinkedHashMap<String, Guardada>(64, 0.75f, true)
     private var bytes = 0L
     private fun peso(i: ImageBitmap) = i.width.toLong() * i.height * 4
 
+    init { PresupuestoImagenes.anotar(this) }
+
     @Synchronized fun vaciar() { mapa.clear(); bytes = 0L }
+    @Synchronized fun pesoTotal(): Long = bytes
+    @Synchronized fun cuantas(): Int = mapa.size
+    @Synchronized fun usoDeLaMasVieja(): Long = mapa.values.firstOrNull()?.uso ?: Long.MAX_VALUE
+    @Synchronized fun soltarLaMasVieja() { val i = mapa.entries.iterator(); if (i.hasNext()) { bytes -= peso(i.next().value.imagen); i.remove() } }
 
-    @Synchronized operator fun get(clave: String): ImageBitmap? = mapa[clave]
+    @Synchronized operator fun get(clave: String): ImageBitmap? = mapa[clave]?.let { it.uso = PresupuestoImagenes.uso(); it.imagen }
 
-    @Synchronized operator fun set(clave: String, imagen: ImageBitmap) {
-        mapa.put(clave, imagen)?.let { bytes -= peso(it) }
-        bytes += peso(imagen)
-        val viejas = mapa.entries.iterator()
-        while (mapa.size > 1 && (mapa.size > maximo || bytes > maxBytes)) { val v = viejas.next(); bytes -= peso(v.value); viejas.remove() }
+    operator fun set(clave: String, imagen: ImageBitmap) {
+        synchronized(this) {
+            mapa.put(clave, Guardada(imagen, PresupuestoImagenes.uso()))?.let { bytes -= peso(it.imagen) }
+            bytes += peso(imagen)
+            while (mapa.size > 1 && (mapa.size > maximo || bytes > maxBytes)) soltarLaMasVieja()
+        }
+        // fuera del candado propio: recortar mira las demás
+        PresupuestoImagenes.recortar()
     }
 }
 
@@ -338,15 +382,17 @@ fun ImagenPortadaEscalada(
  */
 @Composable
 fun ImagenPortada(ubicacion: String, modifier: Modifier = Modifier, animada: Boolean = false) {
+    val vivas = LocalAnimacionesVivas.current
+    val tapada = LocalTapada.current
     var imagen by remember(ubicacion) { mutableStateOf(cacheImagenes[ubicacion]) }
     LaunchedEffect(ubicacion) {
         if (imagen == null) insistir(ubicacion) { cargarImagen(ubicacion)?.let { imagen = it } != null }
     }
     // GIF o WebP animado: con [animada], sus cuadros en bucle con sus tiempos (si no, el primero)
     var cuadro by remember(ubicacion) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(ubicacion, animada, imagen != null) {
+    LaunchedEffect(ubicacion, animada && vivas, imagen != null) {
         cuadro = null
-        if (!animada || imagen == null) return@LaunchedEffect
+        if (!animada || !vivas || imagen == null) return@LaunchedEffect
         val codec = withContext(Dispatchers.IO) {
             runCatching { org.jetbrains.skia.Codec.makeFromData(org.jetbrains.skia.Data.makeFromBytes(archivoDe(ubicacion).readBytes())) }.getOrNull()
         } ?: return@LaunchedEffect
@@ -355,6 +401,7 @@ fun ImagenPortada(ubicacion: String, modifier: Modifier = Modifier, animada: Boo
         val tiempos = codec.framesInfo.map { it.duration.coerceAtLeast(20) }
         var i = 0
         while (true) {
+            if (tapada()) androidx.compose.runtime.snapshotFlow { tapada() }.first { !it }
             val bmp = withContext(Dispatchers.Default) {
                 runCatching {
                     org.jetbrains.skia.Bitmap().also { b ->

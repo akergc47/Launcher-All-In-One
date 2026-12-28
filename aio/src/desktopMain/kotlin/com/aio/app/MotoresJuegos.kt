@@ -6,6 +6,8 @@ import com.aio.juegos.MotorDescargas
 import com.aio.juegos.MotorDescubrir
 import com.aio.juegos.MotorJuegos
 import com.aio.juegos.appSteam
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -69,16 +71,21 @@ internal class MotoresJuegos(raiz: Path, val enLinea: Boolean, proveedor: com.ai
         return nombre
     }
 
+    /** Lo último que se supo de «Reducir animaciones sin cargador» (lo pone AppAio cada 15 s): se consulta al componer. */
+    var reducirAnimacionesAhora by androidx.compose.runtime.mutableStateOf(false)
+
     fun iniciar() {
         // «Buscar juegos nuevos al iniciar» (Configuración › Juegos › Tiendas); si no, solo las calificaciones
         biblioteca.iniciar(buscarAlEmpezar = enLinea && preferencias.buscarAlIniciar, calificarAlEmpezar = enLinea, amigosEnLinea = enLinea)
-        descubrir.iniciar(enLinea)
         descargas.iniciar()
         // la caché de imágenes no pasa de su límite (Configuración › Sistema › Almacenamiento)
         val recortar = { kotlin.concurrent.thread(isDaemon = true, name = "cache-imagenes") { recortarImagenes(ajustes.coverCacheMb * 1_048_576L) } }
         recortar()
         if (enLinea) com.aio.ui.Miniaturas.alLlenarse = { recortar() }
     }
+
+    /** Tus fuentes de juegos (los parecidos de la página de un juego y Configuración): leerlas es pesado, así que solo la primera vez que se ven. */
+    fun abrirFuentes() = descubrir.iniciar(enLinea)
 
     fun detener() {
         descargas.detener()

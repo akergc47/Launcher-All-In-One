@@ -13,7 +13,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
-import androidx.compose.animation.core.LinearEasing
 
 /** ease de CSS. */
 val EaseCss: Easing = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
@@ -43,8 +42,8 @@ fun avanceCss(ms: Float, duracionMs: Float, retrasoMs: Float = 0f): Float =
     ((ms - retrasoMs) / duracionMs).coerceIn(0f, 1f)
 
 /**
- * ¿Van las animaciones que no paran (el brillo de la portada, el borde naranja…)? No, con AIO detrás de otra ventana, con «Reducir
- * animaciones sin cargador» sin el cargador, o si Windows tiene apagados los efectos de animación. Lo pone AppAio.
+ * ¿Van las animaciones que no paran (el borde naranja, las guías…)? No, con AIO detrás de otra ventana, con «Reducir animaciones sin
+ * cargador» sin el cargador, con las transiciones en «Ninguna» o si Windows tiene apagados los efectos de animación. Lo pone AppAio.
  */
 val LocalAnimacionesVivas = staticCompositionLocalOf { true }
 
@@ -52,24 +51,37 @@ val LocalAnimacionesVivas = staticCompositionLocalOf { true }
 internal object AnimacionesTapadas { var si by mutableStateOf(false) }
 
 /**
- * El avance, de 0 a 1 y otra vez, de una animación de [duracionMs] que no termina. Se lee al dibujar: no vuelve a componer nada. Sin
- * animaciones ([LocalAnimacionesVivas]) se queda en [quieto] y no pide ningún cuadro.
+ * ¿Algo cubre esta pantalla (la página de un juego, el menú lateral, un tráiler grande)? Sus animaciones que no paran esperan a quedar
+ * otra vez a la vista. Es un estado que se consulta fuera de la composición: cambiarlo no compone nada.
+ */
+internal val LocalTapada = staticCompositionLocalOf<() -> Boolean> { { false } }
+
+/** Cuánto descansa una animación que no termina entre un cuadro y el siguiente: unos 30 por segundo, sea la pantalla de 60 o de 144 Hz. */
+private const val DescansoCicloMs = 26L
+
+/**
+ * El avance, de 0 a 1 y otra vez, de una animación decorativa de [duracionMs] que no termina. Se lee al dibujar: no vuelve a componer
+ * nada. Sin animaciones ([LocalAnimacionesVivas]) se queda en [quieto] y no pide ningún cuadro; tapada, tampoco.
  */
 @Composable
 fun cicloInfinito(duracionMs: Int, quieto: Float = 0f): State<Float> {
     val vivas = LocalAnimacionesVivas.current
+    val tapada = LocalTapada.current
     val avance = remember { mutableFloatStateOf(quieto) }
     LaunchedEffect(vivas, duracionMs) {
         if (!vivas) { avance.floatValue = quieto; return@LaunchedEffect }
         var inicio = -1L
         while (true) {
-            // tapada por el salvapantallas no pide cuadros
-            if (AnimacionesTapadas.si) androidx.compose.runtime.snapshotFlow { AnimacionesTapadas.si }.first { !it }
+            if (AnimacionesTapadas.si || tapada()) androidx.compose.runtime.snapshotFlow { AnimacionesTapadas.si || tapada() }.first { !it }
             withInfiniteAnimationFrameNanos { t ->
-            if (inicio < 0) inicio = t
-            avance.floatValue = ((t - inicio) / 1_000_000L % duracionMs) / duracionMs.toFloat()
+                if (inicio < 0) inicio = t
+                avance.floatValue = ((t - inicio) / 1_000_000L % duracionMs) / duracionMs.toFloat()
             }
+            kotlinx.coroutines.delay(DescansoCicloMs)
         }
     }
     return avance
 }
+
+/** De un [cicloInfinito], ida y vuelta con ease-in-out: 0 al empezar, 1 a la mitad y 0 al final. */
+fun idaYVuelta(t: Float): Float = EaseInOutCss.transform(if (t < 0.5f) t * 2 else 2 - t * 2)

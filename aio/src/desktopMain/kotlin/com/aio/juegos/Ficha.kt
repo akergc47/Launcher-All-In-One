@@ -40,7 +40,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import com.aio.cine.tv
@@ -83,9 +82,9 @@ class AccionesFicha(
     /** Pasar al juego de al lado de la lista de donde se abrió (null: no hay uno de ese lado). */
     val alAnterior: (() -> Unit)? = null,
     val alSiguiente: (() -> Unit)? = null,
-    /** Similares: callar o volver a oír su mini tráiler (empieza solo), abrirlo en Descubrir y, sin juegos ahí, agregar una fuente. */
+    /** Similares: callar o volver a oír su mini tráiler (empieza solo), ver su página en Steam y, sin juegos en tus fuentes, agregar una fuente. */
     val alSonidoTrailer: () -> Unit = {},
-    val alAbrirEnDescubrir: (SimilarFicha) -> Unit = {},
+    val alAbrirEnTienda: (SimilarFicha) -> Unit = {},
     val alAgregarFuentes: () -> Unit = {},
     /** Banda sonora: tocar desde una pista (la que suena: pausa o sigue) y buscarla otra vez. */
     val alReproducirPista: (Int) -> Unit = {},
@@ -130,7 +129,7 @@ internal fun pistasFicha(estado: EstadoFicha, enfocada: Any?, d: FichaDatos): Li
             Pista("LB · RB", "Portada / Fondo / Logo"), Pista("B", "Regresar"),
         )
         PanelFicha.Similares -> listOfNotNull(
-            Pista("↑ ↓", "Moverse"), Pista("A", if (k?.startsWith("similar:") == true) "Abrir en Descubrir" else "Elegir"),
+            Pista("↑ ↓", "Moverse"), Pista("A", if (k?.startsWith("similar:") == true) "Ver en Steam" else "Elegir"),
             Pista("X", "Sonido del tráiler").takeIf { d.trailer?.fase == FaseTrailer.Sonando }, Pista("B", "Regresar"),
         )
         PanelFicha.Editar -> listOf(PistaMoverse, Pista("A", if (k?.startsWith("campo:") == true) "Escribir" else "Elegir"), Pista("B", "Cancelar"))
