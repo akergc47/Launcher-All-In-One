@@ -1531,8 +1531,9 @@ abstract class AdelgazarBibliotecas : DefaultTask() {
     @TaskAction
     fun adelgazar() {
         val destino = salida.get().asFile.apply { deleteRecursively(); mkdirs() }
-        // dbus es de Linux (apagar el protector de pantalla, los botones multimedia del escritorio)
-        fun sobra(n: String) = (sistema.get() != "linux" && n.startsWith("dbus-java")) || (!conSentry.get() && Regex("sentry-\\d.*").matches(n))
+        // dbus-java se queda en todos los sistemas: el reproductor de Cine nombra sus clases aunque en Windows no las use, y sin ellas
+        // fallaba al abrir una película (DBusException). Solo se quita Sentry cuando no hay clave.
+        fun sobra(n: String) = !conSentry.get() && Regex("sentry-\\d.*").matches(n)
         val jars = bibliotecas.files.filter { it.isFile && it.extension == "jar" && !sobra(it.name) }
         val deIconos = jars.filter { it.name.startsWith("material-icons-extended") }.toSet()
         val usados = HashSet<String>()

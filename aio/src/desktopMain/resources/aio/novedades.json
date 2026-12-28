@@ -4,6 +4,7 @@
       "version": "2.2",
       "fecha": "2026-12-28",
       "entradas": [
+        { "tipo": "CORREGIDO", "texto": "Abrir una película en Cine ya no muestra el error «DBusException»." },
         { "tipo": "CORREGIDO", "texto": "Al cambiar la portada de un juego ya puedes ir a Cine, Música o Juegos: antes la página del juego se quedaba encima." },
         { "tipo": "CORREGIDO", "texto": "El menú (≡ o Inicio) se abre siempre, también con una ventana encima, y B siempre regresa un paso." },
         { "tipo": "CORREGIDO", "texto": "Elegir un archivo con la ventana de Windows ya no detiene AIO ni la deja detrás. B la cierra." },
