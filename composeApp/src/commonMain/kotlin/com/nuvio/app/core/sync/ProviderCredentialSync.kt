@@ -64,6 +64,10 @@ object ProviderCredentialSync {
         }
     }
 
+    /** AIO: lo que se usa si la cuenta no tiene la clave de ese servicio (la de Configuración › Cuentas). Cuenta como ya igual: no se sube. */
+    @kotlin.concurrent.Volatile
+    internal var localFallback: (provider: String) -> String = { "" }
+
     fun clearAccountState() {
         observeJob?.cancel()
         observeJob = null
@@ -94,7 +98,7 @@ object ProviderCredentialSync {
             val localSnapshot = currentSnapshot(profileId)
             val rows = pullRows(profileId)
             requireCurrentScope(credentialScope)
-            val remoteSnapshot = localSnapshot.mergeRemote(rows)
+            val remoteSnapshot = localSnapshot.mergeRemote(rows).withFallback(localFallback)
             val applied = remoteSnapshot != localSnapshot
             if (applied) {
                 isApplyingRemote = true

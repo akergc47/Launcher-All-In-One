@@ -38,6 +38,10 @@ internal data class ProviderCredentialSnapshot(
         require(values.map(ProviderCredentialValue::provider).distinct().size == values.size)
     }
 
+    /** AIO: lo que quedó vacío, con lo que diga [fallback]. */
+    fun withFallback(fallback: (String) -> String): ProviderCredentialSnapshot =
+        copy(values = values.map { if (it.value.isBlank()) it.copy(value = fallback(it.provider).trim()) else it })
+
     fun mergeRemote(rows: List<SupabaseProviderCredential>): ProviderCredentialSnapshot {
         val remoteByProvider = rows.associateBy { it.provider.lowercase() }
         return copy(

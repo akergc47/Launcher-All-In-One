@@ -129,6 +129,7 @@ val PalabrasAjustes: Map<ClaveAjuste, String> = buildMap {
     put(p(PaginaAjustes.Ayuda, "verGuia"), "ayuda tutorial instrucciones cómo se usa primera vez botones")
     put(p(PaginaAjustes.Ayuda, "verNovedades"), "ayuda cambios versión actualización nuevo mejoras correcciones")
     put(p(PaginaAjustes.Control, "btn:otros"), "volumen mini reproductor imagen en imagen menú lateral pestaña gatillos")
+    put(p(PaginaAjustes.Claves, "s:nuvio"), "iniciar sesión correo contraseña código perfil sincronizar cine")
     for (s in ServicioClave.entries) put(p(PaginaAjustes.Claves, claveDe(s)), "clave api cuenta ${s.uso}")
 }
 
@@ -142,7 +143,7 @@ private fun palabrasDe(p: PaginaCine): String = when (p) {
     PaginaCine.Complementos -> "addon addons plugins instalar ordenar prioridad mover arrastrar manifest"
     PaginaCine.Catalogos -> "netflix disney streaming plataformas carpetas filas inicio activar desactivar todos ordenar mover arrastrar colecciones seguir viendo"
     PaginaCine.VistaPrevia -> "poster póster abrir grande fondo detenerse enfocar tráiler trailer video sonido volumen aviso estreno"
-    PaginaCine.Servicios -> "debrid torbox trakt tmdb mdblist p2p torrent calificaciones"
+    PaginaCine.Servicios -> "nuvio cuenta iniciar sesión perfil sincronizar debrid torbox trakt tmdb mdblist p2p torrent calificaciones"
     PaginaCine.SesentaFps -> "lossless scaling fotogramas"
     PaginaCine.Avanzado -> "frecuencia monitor hz hercios decodificador rtx opengl botones reproductor ficha"
 }

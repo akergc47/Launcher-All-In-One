@@ -1,6 +1,16 @@
 {
   "versiones": [
     {
+      "version": "2.3",
+      "fecha": "2026-12-28",
+      "entradas": [
+        { "tipo": "NUEVO", "texto": "Cine: entra con tu cuenta de Nuvio y llegan tus complementos, ajustes, biblioteca y lo que ibas viendo." },
+        { "tipo": "NUEVO", "texto": "Está en Configuración › Cuentas y en Cine › Servicios conectados. Entras con tu correo o con un código desde el teléfono." },
+        { "tipo": "NUEVO", "texto": "Si tu cuenta tiene varios perfiles, eliges cuál usar ahí mismo, también los que piden PIN." },
+        { "tipo": "NUEVO", "texto": "Al cerrar sesión vuelve lo que tenías sin cuenta. Tus descargas no se tocan." }
+      ]
+    },
+    {
       "version": "2.2",
       "fecha": "2026-12-28",
       "entradas": [

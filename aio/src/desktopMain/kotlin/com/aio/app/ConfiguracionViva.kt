@@ -143,7 +143,7 @@ private fun apartadoVivo(
         PaginaAjustes.Tiendas -> tiendasVivas(motores)
         PaginaAjustes.Fuentes -> fuentesVivas(estado, motores)
         PaginaAjustes.AlJugar -> alJugarVivo(estado, motores)
-        PaginaAjustes.Claves -> com.aio.configuracion.clavesVivas(usosDeClaves(cine), abrirEnlace) { cine?.ponerClaves(clavesDeCine()) }
+        PaginaAjustes.Claves -> com.aio.configuracion.clavesVivas(usosDeClaves(cine), abrirEnlace, cine?.cuentaNuvio()) { cine?.ponerClaves(clavesDeCine()) }
         PaginaAjustes.Actualizaciones -> actualizacionesVivas(estado)
         PaginaAjustes.InicioWindows -> inicioConWindowsVivo()
         PaginaAjustes.Carpetas -> carpetasVivas(estado, motores, musica, estadoCine)

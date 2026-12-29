@@ -313,6 +313,11 @@ object SyncManager {
         startFullProfilePull(profileId = profileId, reason = "requested")
     }
 
+    /** AIO: lo mismo y avisa al terminar (no avisa si se cancela o si ya había una en marcha). */
+    internal fun pullAllForProfile(profileId: Int, onCompleted: (ProfileSyncResult) -> Unit) {
+        startFullProfilePull(profileId = profileId, reason = "requested", onCompleted = onCompleted)
+    }
+
     internal fun cancelAccountSync() {
         syncRequestGate.cancel()
         val previousAccountJob = synchronized(accountScopeLock) {
@@ -393,11 +398,15 @@ object SyncManager {
     private fun startFullProfilePull(
         profileId: Int,
         reason: String,
+        onCompleted: ((ProfileSyncResult) -> Unit)? = null,
     ) {
         val authState = AuthRepository.state.value
         if (authState !is AuthState.Authenticated || authState.isAnonymous) return
         if (ProfileRepository.activeProfileId != profileId) return
-        if (hasRecentFullPull(profileId)) return
+        if (hasRecentFullPull(profileId)) {
+            onCompleted?.invoke(ProfileSyncResult(emptySet()))
+            return
+        }
 
         val result = syncRequestGate.launch(
             scope = accountScopeSnapshot(),
@@ -441,6 +450,7 @@ object SyncManager {
                 }
             }
             log.i { "Full profile sync completed profile=$profileId reason=$reason" }
+            onCompleted?.invoke(syncResult)
         }
 
         when (result) {

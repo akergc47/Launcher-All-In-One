@@ -78,6 +78,9 @@ interface MotorCine {
     /** Pasa a Nuvio las claves de Configuración › Cuentas. */
     fun ponerClaves(claves: ClavesCine) = Unit
 
+    /** La fila «Cuenta de Nuvio» para Configuración › Cuentas (la misma de Cine › Servicios conectados); null: no hay. */
+    @Composable fun cuentaNuvio(): GrupoCineAjustes? = null
+
     /** Clave de reproducción de un video de muestra de Internet (para probar los 60 FPS); null si no se puede. */
     fun videoDePrueba(): Long? = null
 

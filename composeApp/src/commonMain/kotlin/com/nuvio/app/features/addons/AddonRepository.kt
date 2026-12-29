@@ -161,6 +161,8 @@ object AddonRepository {
             log.i { "pullFromServer() — applied ${urls.size} addons to state" }
         }.onFailure { e ->
             log.e(e) { "pullFromServer() — FAILED" }
+            // AIO: que quien sincroniza sepa que faltan (SyncManager lo anota y sigue)
+            throw e
         }
     }
 

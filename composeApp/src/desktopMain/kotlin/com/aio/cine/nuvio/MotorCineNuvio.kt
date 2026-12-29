@@ -129,6 +129,7 @@ class MotorCineNuvio : MotorCine {
         val orden by HomeCatalogSettingsRepository.uiState.collectAsState()
         val colecciones by remember { CollectionRepository.initialize(); CollectionRepository.collections }.collectAsState()
         val masPaginas = paginasExtra.toMap()
+        val cuenta by CuentaNuvio.estado.collectAsState()
         // Configuración › Cine › Seguir viendo y los pósteres propios
         val sv by remember { ContinueWatchingPreferencesRepository.ensureLoaded(); ContinueWatchingPreferencesRepository.uiState }.collectAsState()
         val posteres = posteresPropios(CustomPosterScreen.HOME)
@@ -138,7 +139,10 @@ class MotorCineNuvio : MotorCine {
         ) {
             value = siguientesEpisodios(progreso.entries, progreso.hiddenContentIds, vistos.items, vistos.watchedKeys, sv.upNextFromFurthestEpisode, sv.showUnairedNextUp)
         }
-        return remember(listo, home, addons, progreso, siguientes, orden, colecciones, masPaginas, vistos.watchedKeys, sv, posteres) {
+        return remember(listo, home, addons, progreso, siguientes, orden, colecciones, masPaginas, vistos.watchedKeys, sv, posteres, cuenta) {
+            if (listo && CuentaNuvio.faltaPerfil) return@remember VistaInicioCine(
+                carga = EstadoCarga.Error, mensaje = "Elige tu perfil en Configuración › Cine › Servicios conectados › Cuenta de Nuvio.",
+            )
             val enCurso = progreso.continueWatchingEntries
                 .filter { it.parentMetaId !in progreso.hiddenContentIds }
                 .map { it.lastUpdatedEpochMs to it.aSeguirViendo() }
@@ -176,7 +180,7 @@ class MotorCineNuvio : MotorCine {
                 seguirViendo = seguir,
                 filas = filas,
                 mensaje = home.errorMessage, conEncabezado = orden.heroEnabled,
-                ofrecerCinemeta = listo && addons.addons.isEmpty(),
+                ofrecerCinemeta = listo && addons.addons.isEmpty() && !CuentaNuvio.esperandoComplementos(sinNinguno = true),
                 vistos = if (vistos.watchedKeys.isEmpty()) emptySet() else filas.flatMap { f -> f.titulos.filter(::visto) }.map { it.clave }.toSet(),
             )
         }
@@ -614,7 +618,11 @@ class MotorCineNuvio : MotorCine {
     }
     override fun eliminarDescarga(id: String) = DownloadsRepository.cancelDownload(id)
 
-    override suspend fun instalarComplemento(url: String): String? = when (val r = AddonRepository.addAddon(url)) {
+    override suspend fun instalarComplemento(url: String): String? =
+        if (CuentaNuvio.esperandoComplementos(AddonRepository.uiState.value.addons.isEmpty())) "Espera a que lleguen los complementos de tu cuenta de Nuvio e intenta otra vez."
+        else agregarComplemento(url)
+
+    private suspend fun agregarComplemento(url: String): String? = when (val r = AddonRepository.addAddon(url)) {
         is AddAddonResult.Success -> null
         // un complemento que pide consentimiento de seguimiento se instala igual (AIO no muestra ese diálogo de Nuvio)
         is AddAddonResult.TrackingConsentRequired -> (AddonRepository.installWithTrackingConsent(r.manifest) as? AddAddonResult.Error)?.message
@@ -668,6 +676,9 @@ class MotorCineNuvio : MotorCine {
 
     @Composable
     override fun ajustes(pagina: com.aio.cine.PaginaCine): List<com.aio.cine.GrupoCineAjustes> = ajustesCine.pagina(pagina)
+
+    @Composable
+    override fun cuentaNuvio(): com.aio.cine.GrupoCineAjustes? = ajustesCine.cuentaNuvio()
 
     override fun ponerClaves(claves: com.aio.cine.ClavesCine) { if (ArranqueCine.empezado) ajustesCine.ponerClaves(claves) else clavesPendientes = claves }
 

@@ -25,7 +25,7 @@ import kotlinx.coroutines.sync.withLock
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 
-private const val KEY_HAD_ACCOUNT_SESSION = "had_account_session"
+internal const val KEY_HAD_ACCOUNT_SESSION = "had_account_session"
 private const val KEY_SIGNED_OUT_NOTICE = "signed_out_notice"
 
 object AuthRepository {

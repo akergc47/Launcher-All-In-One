@@ -15,11 +15,9 @@ import coil3.compose.setSingletonImageLoaderFactory
 import coil3.request.CachePolicy
 import coil3.request.crossfade
 import coil3.svg.SvgDecoder
-import com.nuvio.app.core.auth.AuthRepository
-import com.nuvio.app.core.auth.AuthState
-import com.nuvio.app.core.auth.AuthStorage
 import com.nuvio.app.core.network.NetworkStatusRepository
 import com.nuvio.app.core.poster.CustomPosterFallbackInterceptor
+import com.nuvio.app.core.sync.ProfileSettingsSync
 import com.nuvio.app.core.ui.CardDepthStyleRepository
 import com.nuvio.app.core.ui.LocalCardDepthStyleUiState
 import com.nuvio.app.core.ui.LocalPosterCardStyleUiState
@@ -33,7 +31,9 @@ import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.addons.isWaitingForFirstEnabledManifest
 import com.nuvio.app.features.collection.CollectionRepository
+import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
+import com.nuvio.app.features.home.HomeCatalogSettingsSyncService
 import com.nuvio.app.features.home.HomeRepository
 import com.nuvio.app.features.home.buildAddonCatalogRefreshSignature
 import com.nuvio.app.features.home.buildHomeCatalogDefinitions
@@ -44,6 +44,7 @@ import com.nuvio.app.features.servers.plex.PlexArtworkInterceptor
 import com.nuvio.app.features.servers.silo.SiloArtworkInterceptor
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.nuvio.app.features.tracking.TrackingSettingsRepository
+import com.nuvio.app.features.trakt.TraktCommentsSettings
 import com.nuvio.app.warmProfileBoundRepositories
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -58,9 +59,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Arranque de Nuvio para Cine, sin cuenta: un usuario local (el «continuar sin cuenta» de Nuvio), un perfil local
- * («Sala») elegido sin preguntar, los repositorios del perfil y los catálogos del Inicio. No se arranca membresía,
- * Watch Party ni sincronización con la cuenta de Nuvio; Simkl no se usa como origen de la biblioteca.
+ * Arranque de Nuvio para Cine. De fábrica, sin cuenta: un usuario local (el «continuar sin cuenta» de Nuvio), un perfil local
+ * («Sala») elegido sin preguntar, los repositorios del perfil y los catálogos del Inicio. Si entraste con tu cuenta de Nuvio, abre
+ * con ella y se sincroniza ([CuentaNuvio]). No se arrancan membresía ni Watch Party; sin cuenta, Simkl no se usa como origen de la biblioteca.
  */
 internal object ArranqueCine {
     private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -72,6 +73,7 @@ internal object ArranqueCine {
     private var conCatalogos = false
 
     const val PerfilLocal = "Sala"
+    const val ColorPerfil = "#E5484D"
 
     /**
      * El perfil y los repositorios (la biblioteca, lo visto, las claves). No al abrir AIO: al entrar a Cine o a Configuración o, si no,
@@ -80,34 +82,48 @@ internal object ArranqueCine {
     fun preparar() {
         if (empezado) return
         empezado = true
+        // Nuvio escribe en sus registros las direcciones de los complementos (algunas llevan claves): solo se dejan los avisos
+        co.touchlab.kermit.Logger.setMinSeverity(co.touchlab.kermit.Severity.Warn)
         com.nuvio.app.features.plugins.configureDesktopQuickJsLibrary()
         ProfileRepository.loadCachedProfiles()
         com.nuvio.app.features.autosync.AutoSyncPreferencesDesktop.initialize()
         com.nuvio.app.features.discordrpc.DiscordPresenceManager.start()
+        CuentaNuvio.leerModo()
         alcance.launch {
             runCatching {
-                if (AuthStorage.loadAnonymousUserId() == null) AuthRepository.signInAnonymously()
-                AuthRepository.initialize()
                 NetworkStatusRepository.ensureStarted()
-                val usuario = (AuthRepository.state.value as? AuthState.Authenticated)?.userId
-                if (usuario != null) {
-                    ProfileRepository.ensureLoaded(usuario)
-                    if (ProfileRepository.state.value.profiles.isEmpty()) {
-                        ProfileRepository.createProfile(name = PerfilLocal, avatarColorHex = "#E5484D")
-                    }
-                }
-                val perfil = ProfileRepository.state.value.activeProfile ?: ProfileRepository.state.value.profiles.firstOrNull()
-                perfil?.let { ProfileRepository.switchToProfile(it.profileIndex) }
-                warmProfileBoundRepositories()
-                EleccionNuvio.deFabrica()
-                ServerRepository.ensureLoaded()
-                // sin Simkl: si venía de Nuvio con la biblioteca de Simkl, vuelve a la local
-                TrackingSettingsRepository.ensureLoaded()
-                if (TrackingSettingsRepository.uiState.value.librarySourceMode == LibrarySourceMode.SIMKL) {
-                    TrackingSettingsRepository.setLibrarySourceMode(LibrarySourceMode.LOCAL)
-                }
+                CuentaNuvio.arrancar()
             }
             _listo.value = true
+        }
+    }
+
+    /** Mientras se cambia entre «sin cuenta» y la cuenta (o de perfil), Cine enseña que está cargando. */
+    internal fun poner(listo: Boolean) { _listo.value = listo }
+
+    /** Las claves de Configuración › Cuentas para el perfil que se abre (las pone AjustesCineNuvio). */
+    internal var clavesDelPerfil: (conCuenta: Boolean) -> Unit = {}
+
+    /**
+     * Abre [perfil] y carga todo lo suyo. Lo que se pone de fábrica va antes de que Nuvio empiece a observar los cambios: así, con
+     * cuenta, no se sube nada que no hayas cambiado tú.
+     */
+    internal suspend fun abrirPerfil(perfil: Int?, conCuenta: Boolean) {
+        ProfileSettingsSync.clearAccountState()
+        HomeCatalogSettingsSyncService.clearAccountState()
+        perfil?.let { ProfileRepository.switchToProfile(it) }
+        // Nuvio no los vuelve a leer al cambiar de perfil
+        DebridSettingsRepository.onProfileChanged()
+        TraktCommentsSettings.onProfileChanged()
+        EleccionNuvio.deFabrica()
+        clavesDelPerfil(conCuenta)
+        warmProfileBoundRepositories()
+        ServerRepository.ensureLoaded()
+        if (conCuenta) return
+        // sin Simkl: si venía de Nuvio con la biblioteca de Simkl, vuelve a la local
+        TrackingSettingsRepository.ensureLoaded()
+        if (TrackingSettingsRepository.uiState.value.librarySourceMode == LibrarySourceMode.SIMKL) {
+            TrackingSettingsRepository.setLibrarySourceMode(LibrarySourceMode.LOCAL)
         }
     }
 

@@ -1126,6 +1126,12 @@ val downloadDesktopAudioSyncRuntime = sherpaOnnxDesktopJars.map { (jarName, jarS
 
 tasks.withType<org.gradle.api.tasks.testing.Test>().matching { it.name == "desktopTest" }.configureEach {
     jvmArgs("--add-opens=java.desktop/java.awt.event=ALL-UNNAMED")
+    // AIO: las pruebas entran y salen de una cuenta de mentira; nunca con los datos de Nuvio ni la sesión de quien compila
+    val datosDePrueba = layout.buildDirectory.dir("datos-de-prueba").get().asFile
+    environment("XDG_CONFIG_HOME", datosDePrueba.path)
+    environment("APPDATA", datosDePrueba.path)
+    systemProperty("java.util.prefs.userRoot", datosDePrueba.path)
+    doFirst { datosDePrueba.deleteRecursively(); datosDePrueba.mkdirs() }
 }
 
 kotlin {

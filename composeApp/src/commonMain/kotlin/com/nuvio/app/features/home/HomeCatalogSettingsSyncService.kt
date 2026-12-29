@@ -90,6 +90,13 @@ object HomeCatalogSettingsSyncService {
     @Volatile
     private var cachedSharedSettings: CachedSharedSettings? = null
 
+    /** AIO: al entrar otra vez a la misma cuenta, nada se sube hasta volver a leer lo que tiene. */
+    fun clearAccountState() {
+        pushJob?.cancel()
+        completedInitialPull = null
+        cachedSharedSettings = null
+    }
+
     suspend fun pullFromServer(profileId: Int) {
         runCatching {
             val pullToken = currentPullToken(profileId) ?: return

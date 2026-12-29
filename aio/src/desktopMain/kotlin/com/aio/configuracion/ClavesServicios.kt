@@ -182,8 +182,8 @@ internal fun estadoDeClave(s: ServicioClave, c: Clave): Pair<String, TonoFila> =
  * Cuentas: una fila por servicio con cómo va su clave; A abre su panel con los pasos para conseguirla, la caja (con mostrar y
  * pegar), probarla y abrir su página. [usos]: para qué sirve cuando el texto de siempre no es cierto en esta compilación.
  */
-fun apartadoClaves(claves: Map<ServicioClave, Clave>, mostrar: Boolean, a: AccionesClaves = AccionesClaves(), usos: Map<ServicioClave, String> = emptyMap()) = ContenidoPagina(
-    GrupoClaves.entries.mapIndexed { n, g ->
+fun apartadoClaves(claves: Map<ServicioClave, Clave>, mostrar: Boolean, a: AccionesClaves = AccionesClaves(), usos: Map<ServicioClave, String> = emptyMap(), /** Lo que va arriba de las claves. */ antes: GrupoCineAjustes? = null) = ContenidoPagina(
+    listOfNotNull(antes) + GrupoClaves.entries.mapIndexed { n, g ->
         val filas = ServicioClave.entries.filter { it.grupo == g }.map { s ->
             val c = claves[s] ?: Clave()
             val (texto, tono) = estadoDeClave(s, c)
@@ -228,7 +228,7 @@ private fun PasosDeClave(s: ServicioClave) {
  * la dirección (en el navegador del sistema).
  */
 @Composable
-fun clavesVivas(usos: Map<ServicioClave, String>, abrirPagina: (String) -> Unit, alGuardar: () -> Unit = {}): ContenidoPagina {
+fun clavesVivas(usos: Map<ServicioClave, String>, abrirPagina: (String) -> Unit, antes: GrupoCineAjustes? = null, alGuardar: () -> Unit = {}): ContenidoPagina {
     var claves by remember { mutableStateOf(AlmacenClaves.cargar()) }
     var mostrar by remember { mutableStateOf(false) }
     val alcance = rememberCoroutineScope()
@@ -267,6 +267,6 @@ fun clavesVivas(usos: Map<ServicioClave, String>, abrirPagina: (String) -> Unit,
             alMostrar = { mostrar = !mostrar },
             alAbrirPagina = { abrirPagina(it.direccion) },
         ),
-        usos,
+        usos, antes,
     )
 }

@@ -149,7 +149,7 @@ object NetworkStatusRepository {
         return NetworkCondition.Online
     }
 
-    private suspend fun probePublicInternet(): Boolean =
+    internal suspend fun probePublicInternet(): Boolean =
         probeReachable(PUBLIC_PROBE_PRIMARY) || probeReachable(PUBLIC_PROBE_FALLBACK)
 
     private suspend fun probeReachable(

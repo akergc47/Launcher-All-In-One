@@ -338,6 +338,12 @@ class MotorCineMuestra(
     }
 
     @Composable
+    override fun cuentaNuvio() = com.aio.cine.GrupoCineAjustes(
+        "Cuenta de Nuvio",
+        listOf(com.aio.cine.FilaPanel("s:nuvio", "Cuenta de Nuvio", "Tus complementos, ajustes, biblioteca y avance de Nuvio, también aquí.", "Sin cuenta") { emptyList() }),
+    )
+
+    @Composable
     override fun ajustes(pagina: com.aio.cine.PaginaCine): List<com.aio.cine.GrupoCineAjustes> = when (pagina) {
         com.aio.cine.PaginaCine.Fuentes -> com.aio.asistente.gruposDeEleccion(eleccion, ::elegir)
         com.aio.cine.PaginaCine.VistaPrevia -> com.aio.cine.gruposDeVistaPrevia(servicios ?: com.aio.cine.ServiciosCine(), "español latino")

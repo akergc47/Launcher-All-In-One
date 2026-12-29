@@ -5,7 +5,6 @@ import kotlinx.serialization.json.Json
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
-import java.util.Comparator
 import java.util.Locale
 import java.util.Properties
 import kotlin.io.path.exists
@@ -30,18 +29,32 @@ internal object DesktopStorage {
         stores.getOrPut(name) { Store(rootDir.resolve("$name.properties")) }
     }
 
+    /**
+     * AIO: almacenes de este equipo, no de una cuenta (descargas, volumen, pantalla, servidor…). No se borran ni se cambian al entrar o
+     * salir de una cuenta de Nuvio.
+     */
+    private val ofThisDevice = setOf(
+        "nuvio_downloads", "nuvio_desktop_renderer", "nuvio_app_icon", "nuvio_updater", "audio_sync_settings", "nuvio_autosync_settings",
+        "nuvio_player_runtime", "nuvio_discord_rich_presence", "nuvio_controller_sound", "nuvio_sentry_settings", "server_configuration",
+        "nuvio_sync_client_identity", "torrent_settings", "aio_cine_biblioteca",
+    )
+
+    /** Los archivos de [dir] que son de la cuenta (o de «sin cuenta»). Las carpetas (películas bajadas, tipografías, modelos) son del equipo. */
+    fun accountFiles(dir: Path = rootDir): List<Path> {
+        if (!dir.exists()) return emptyList()
+        return Files.list(dir).use { stream ->
+            stream.filter { Files.isRegularFile(it) && it.fileName.toString().removeSuffix(".properties") !in ofThisDevice }.toList()
+        }
+    }
+
+    /** AIO: lo que haya en memoria se vuelve a leer del disco. */
+    fun reload() = synchronized(stores) { stores.values.forEach(Store::clearInMemory) }
+
     fun wipe() {
-        synchronized(stores) {
-            stores.values.forEach(Store::clearInMemory)
-            stores.clear()
-        }
-        if (!rootDir.exists()) return
-        Files.walk(rootDir).use { stream ->
-            stream
-                .sorted(Comparator.reverseOrder())
-                .filter { it != rootDir }
-                .forEach { path -> runCatching { Files.deleteIfExists(path) } }
-        }
+        // los almacenes se quedan registrados: quien ya tiene uno lo sigue usando
+        reload()
+        accountFiles().forEach { path -> runCatching { Files.deleteIfExists(path) } }
+        reload()
     }
 
     private fun resolveAppDataDir(): Path {

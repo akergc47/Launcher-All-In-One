@@ -1,6 +1,7 @@
 package com.aio.cine.nuvio
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,11 +16,13 @@ import com.aio.cine.reproductor.LugarImagenEnImagen
 import com.aio.sistema.FrecuenciaPantalla
 import com.aio.cine.ClavesCine
 import com.aio.cine.FilaBoton
+import com.aio.cine.FilaCampo
 import com.aio.cine.FilaCineAjuste
 import com.aio.cine.FilaDato
 import com.aio.cine.FilaElemento
 import com.aio.cine.FilaInterruptor
 import com.aio.cine.FilaIr
+import com.aio.cine.FilaMarca
 import com.aio.cine.FilaOpciones
 import com.aio.cine.FilaPanel
 import com.aio.cine.FilaTexto
@@ -27,8 +30,11 @@ import com.aio.cine.FilaVarias
 import com.aio.cine.GrupoCineAjustes
 import com.aio.cine.PaginaCine
 import com.aio.cine.ServiciosCine
+import com.aio.cine.TonoFila
 import com.nuvio.app.core.poster.CustomPosterScreen
 import com.nuvio.app.core.poster.CustomPosterUrlRepository
+import com.nuvio.app.core.sync.ProviderCredentialIds
+import com.nuvio.app.core.sync.ProviderCredentialSync
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.audiosync.AudioSamplingMode
 import com.nuvio.app.features.audiosync.AudioSyncSettings
@@ -77,6 +83,7 @@ import com.nuvio.app.features.player.resetAppearance
 import com.nuvio.app.features.player.subtitleFontSizeRangeSp
 import com.nuvio.app.features.player.subtitleOutlineWidthRange
 import com.nuvio.app.features.plugins.PluginRepository
+import com.nuvio.app.features.profiles.NuvioProfile
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.search.SearchHistoryRepository
 import com.nuvio.app.features.settings.DesktopRendererSettings
@@ -112,7 +119,7 @@ import kotlinx.coroutines.launch
 
 /*
  * Configuración › Cine: cada página arma sus filas leyendo los repositorios de Nuvio y sus acciones escriben en
- * ellos. No entran cuenta, perfiles, membresía, Watch Party ni Simkl; tampoco lo que en Windows no hace nada
+ * ellos. No entran membresía, Watch Party ni Simkl; tampoco lo que en Windows no hace nada
  * (reproductor externo, motor y búfer de Android, ajustes de iOS), que se explica donde toca.
  */
 internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine, private val servicios: () -> ServiciosCine) {
@@ -128,11 +135,38 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
     // ── Claves de Configuración › Cuentas ──
     private var puestas = ClavesCine()
 
-    /** Lo nuevo se pone; lo que se borró en AIO se borra en Nuvio solo si Nuvio aún tiene lo que puso AIO. */
+    private var ultimas: ClavesCine? = null
+
+    init {
+        ArranqueCine.clavesDelPerfil = { conCuenta -> puestas = ClavesCine(); ultimas?.let { aplicarClaves(it, soloFaltantes = conCuenta) } }
+        ProviderCredentialSync.localFallback = { proveedor ->
+            ultimas?.let {
+                when (proveedor) {
+                    ProviderCredentialIds.TMDB -> it.tmdb
+                    ProviderCredentialIds.MDBLIST -> it.mdblist
+                    ProviderCredentialIds.debrid(DebridProviders.TORBOX_ID) -> it.torbox
+                    ProviderCredentialIds.debrid(DebridProviders.REAL_DEBRID_ID) -> it.realDebrid
+                    else -> null
+                }
+            }.orEmpty()
+        }
+    }
+
+    /** Con cuenta, las claves de AIO se usan en Cine pero ponerlas no las sube a Nuvio, y al abrir AIO manda la que ya tenga la cuenta. */
     fun ponerClaves(c: ClavesCine) {
+        val primera = ultimas == null
+        ultimas = c
+        if (!CuentaNuvio.enCuenta) { aplicarClaves(c, soloFaltantes = false); return }
+        ProviderCredentialSync.clearAccountState()
+        aplicarClaves(c, soloFaltantes = primera)
+        if (ArranqueCine.listo.value) ProviderCredentialSync.startObserving()
+    }
+
+    /** Lo nuevo se pone; lo que se borró en AIO se borra en Nuvio solo si Nuvio aún tiene lo que puso AIO. */
+    private fun aplicarClaves(c: ClavesCine, soloFaltantes: Boolean) {
         fun pasar(nueva: String, antes: String, actual: () -> String, poner: (String) -> Unit) {
             when {
-                nueva.isNotBlank() -> if (nueva != actual()) poner(nueva)
+                nueva.isNotBlank() -> if (nueva != actual() && (!soloFaltantes || actual().isBlank())) poner(nueva)
                 antes.isNotBlank() && actual() == antes -> poner("")
             }
         }
@@ -514,6 +548,7 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
         fun puesto(si: Boolean) = if (si) "Encendido" else "Apagado"
         val p2p = p2p()
         return listOf(
+            cuentaNuvio(),
             grupo(
                 "Servicios conectados",
                 panel("s:debrid", "Debrid y TorBox", "Abren las fuentes al instante, sin esperar.", conectados.joinToString(", ") { it.displayName }.ifEmpty { "Sin conectar" }, debrid()),
@@ -524,6 +559,94 @@ internal class AjustesCineNuvio(private val motor: () -> com.aio.cine.MotorCine,
                 nota = "Las claves se ponen en Cuentas.",
             ),
         )
+    }
+
+    // ───── Cuenta de Nuvio ─────
+
+    private var correo by mutableStateOf("")
+    private var contrasena by mutableStateOf("")
+    private var pin by mutableStateOf("")
+    /** Por qué no se abrió un perfil con PIN (su número y el motivo). */
+    private var avisoPin by mutableStateOf<Pair<Int, String>?>(null)
+
+    /** La fila «Cuenta de Nuvio» (también sale en Configuración › Cuentas). */
+    @Composable
+    fun cuentaNuvio(): GrupoCineAjustes {
+        val e by CuentaNuvio.estado.collectAsState()
+        val perfiles by ProfileRepository.state.collectAsState()
+        // lo escrito no se queda en memoria al entrar
+        LaunchedEffect(e is EstadoCuenta.Conectada) { if (e is EstadoCuenta.Conectada) { contrasena = ""; correo = "" } }
+        return grupo("Cuenta de Nuvio", filaCuenta(e, perfiles.profiles, perfiles.activeProfile, CuentaNuvio.faltaPerfil))
+    }
+
+    internal fun filaCuenta(e: EstadoCuenta, perfiles: List<NuvioProfile>, activo: NuvioProfile?, faltaPerfil: Boolean): FilaPanel {
+        val (valor, tono) = when (e) {
+            EstadoCuenta.NoDisponible -> "No disponible aquí" to TonoFila.Normal
+            is EstadoCuenta.SinCuenta -> "Sin cuenta" to if (e.aviso != null) TonoFila.Aviso else TonoFila.Normal
+            is EstadoCuenta.Ocupada -> e.que to TonoFila.Normal
+            is EstadoCuenta.ConCodigo -> "Iniciando" to TonoFila.Normal
+            is EstadoCuenta.Conectada -> (e.correo?.let { "Conectada ($it)" } ?: "Conectada") to if (e.aviso != null || faltaPerfil) TonoFila.Aviso else TonoFila.Bien
+        }
+        val grupos = when (e) {
+            EstadoCuenta.NoDisponible -> listOf(grupo("", FilaDato("n:no", "No disponible en esta compilación", "Esta versión de AIO se armó sin el servidor de Nuvio. Cine funciona igual, sin cuenta.")))
+            is EstadoCuenta.Ocupada -> listOf(grupo("", FilaDato("n:va", e.que, "Tarda unos segundos.")))
+            is EstadoCuenta.ConCodigo -> listOf(
+                if (e.terminando) grupo("", FilaDato("n:codigo", "Código aceptado", "Abriendo tu cuenta…"))
+                else grupo(
+                    "",
+                    FilaBoton("n:codigo", "Código: ${e.codigo}", "Entra a nuvio.tv/link en tu teléfono o PC, inicia sesión y escribe el código; AIO se conecta sola", "Abrir página") { servicios().abrirEnlace(e.direccion) },
+                    FilaBoton("n:codigo:no", "Cancelar", "", "Cancelar", hacer = CuentaNuvio::cancelarCodigo),
+                ),
+            )
+            is EstadoCuenta.SinCuenta -> listOf(
+                grupo(
+                    "Con tu correo",
+                    e.aviso?.let { FilaDato("n:aviso", "No estás conectado", it) },
+                    FilaCampo("n:correo", "Correo", correo, "Correo de tu cuenta de Nuvio") { correo = it.trim() },
+                    FilaCampo("n:contrasena", "Contraseña", contrasena, "Contraseña de tu cuenta de Nuvio", contrasena = true) { contrasena = it },
+                    FilaBoton("n:entrar", "Iniciar sesión", "Trae tus complementos, ajustes, biblioteca y avance", "Entrar", activa = correo.isNotBlank() && contrasena.isNotEmpty()) { CuentaNuvio.entrar(correo, contrasena) },
+                ),
+                grupo(
+                    "Con un código",
+                    FilaBoton("n:concodigo", "Iniciar con un código", "Sin escribir la contraseña aquí: lo apruebas en nuvio.tv/link", "Pedir código") { CuentaNuvio.entrarConCodigo { servicios().abrirEnlace(it) } },
+                    nota = "La contraseña no se guarda. Lo que tienes hoy sin cuenta se aparta y vuelve si cierras sesión.",
+                ),
+            )
+            is EstadoCuenta.Conectada -> listOfNotNull(
+                grupo(
+                    "",
+                    FilaDato("n:quien", e.correo ?: "Tu cuenta de Nuvio", e.aviso ?: if (e.trayendo) "Trayendo complementos, ajustes, biblioteca y avance…" else if (faltaPerfil) "Elige un perfil para traer lo suyo." else "Al día. Tu biblioteca y tu avance se revisan cada 15 minutos; lo demás, al abrir AIO."),
+                    FilaBoton("n:sync", "Sincronizar ahora", "Vuelve a traer todo de tu cuenta", if (e.trayendo) "Trayendo…" else "Sincronizar", activa = !e.trayendo && !faltaPerfil, hacer = CuentaNuvio::sincronizar),
+                ),
+                if (perfiles.isEmpty()) null else GrupoCineAjustes(if (faltaPerfil) "Elige tu perfil" else "Perfil", perfiles.map { filaPerfil(it, !faltaPerfil && it.profileIndex == activo?.profileIndex) }),
+                grupo(
+                    "",
+                    FilaBoton("n:salir", "Cerrar sesión", "Cine vuelve a lo que tenías sin cuenta", "Cerrar sesión", confirmar = "Se quita de esta PC lo que llegó de tu cuenta (en Nuvio no se borra nada) y vuelve lo que tenías sin cuenta. Las descargas se quedan.") { CuentaNuvio.cerrarSesion() },
+                    nota = "Lo que cambies en Cine también se guarda en tu cuenta de Nuvio. Las claves de Configuración › Cuentas no se suben al ponerlas ahí, pero sí si después cambias una clave o conectas un servicio dentro de Cine.",
+                ),
+            )
+        }
+        return FilaPanel("s:nuvio", "Cuenta de Nuvio", "Tus complementos, ajustes, biblioteca y avance de Nuvio, también aquí.", valor, tono) { grupos }
+    }
+
+    private fun filaPerfil(p: NuvioProfile, puesto: Boolean): FilaCineAjuste {
+        val clave = "n:perfil:${p.profileIndex}"
+        val nombre = p.name.ifBlank { "Perfil ${p.profileIndex}" }
+        if (!p.pinEnabled || puesto) return FilaMarca(clave, nombre, "", puesto, unica = true) { if (!puesto) CuentaNuvio.usarPerfil(p.profileIndex) }
+        val motivo = avisoPin?.takeIf { it.first == p.profileIndex }?.second.orEmpty()
+        val escrito = pin
+        return FilaPanel(clave, nombre, "Pide su PIN para abrirse", "PIN") {
+            listOf(
+                grupo(
+                    "",
+                    FilaCampo("n:pin", "PIN de $nombre", escrito, "PIN (solo números)", contrasena = true) { x -> pin = x.filter(Char::isDigit) },
+                    FilaBoton("n:pin:ok", "Abrir el perfil", motivo, "Abrir", activa = escrito.isNotEmpty()) {
+                        pin = ""; avisoPin = null
+                        CuentaNuvio.usarPerfil(p.profileIndex, escrito) { aviso -> avisoPin = aviso?.let { p.profileIndex to it } }
+                    },
+                ),
+            )
+        }
     }
 
     private val idiomasTmdb = listOf("es-MX", "es-ES", "en", "pt-BR", "pt-PT", "fr", "de", "it", "ja", "ko", "zh-CN", "ru", "nl", "pl", "tr", "ar", "hi")
