@@ -93,6 +93,7 @@ fun BarraPestanasJuegos(
     com.aio.shell.PestanasConIcono(
         visibles.map { p -> com.aio.shell.PestanaNav(p?.titulo ?: "Inicio", "pestana:${p?.name ?: "Inicio"}", icono = { iconoDe(p) }) }, visibles.indexOf(activa), { alElegir(visibles[it]) },
         modifier.anclaGuia(AnclaPestanas), final = final,
+        indicador = com.aio.shell.LocalIndicadorJuegos.current ?: androidx.compose.runtime.remember { com.aio.shell.IndicadorPestanas() },
     )
 }
 

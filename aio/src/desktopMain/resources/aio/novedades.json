@@ -1,6 +1,13 @@
 {
   "versiones": [
     {
+      "version": "2.9",
+      "fecha": "2026-12-29",
+      "entradas": [
+        { "tipo": "MEJORADO", "texto": "Al cambiar de pestaña en Juegos, Cine y Configuración, el resaltado se desliza hasta la nueva. También en Música y en el menú lateral." }
+      ]
+    },
+    {
       "version": "2.8",
       "fecha": "2026-12-29",
       "entradas": [

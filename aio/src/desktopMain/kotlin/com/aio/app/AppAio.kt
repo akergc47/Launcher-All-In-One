@@ -566,31 +566,36 @@ private fun SeccionActual(
     musica: com.aio.musica.MotorMusica?,
     estadoMusica: com.aio.musica.EstadoMusica,
 ) {
-    when (estado.seccion) {
-        Seccion.Inicio -> InicioVivo(
-            estado, motores, juegos, calendario,
-            // el Calendario de Cine, sin nada abierto encima
-            alVerCalendario = { estadoCine.irA(com.aio.cine.PestanaCine.Calendario); estado.seccion = Seccion.Cine },
-        ) { x ->
-            // la ficha de la serie en Cine, en su episodio; al regresar queda el Calendario (si no había nada abierto)
-            if (estadoCine.pila.isEmpty()) estadoCine.pestana = com.aio.cine.PestanaCine.Calendario
-            estadoCine.abrirFicha(com.aio.cine.calendario.tituloDe(x), x.temporada, x.episodio)
-            estado.seccion = Seccion.Cine
+    // el Inicio y las pestañas de Juegos comparten el resaltado de su barra; al llegar de otra sección es nuevo y no se anima
+    val deJuegos = estado.seccion == Seccion.Inicio || estado.seccion == Seccion.Juegos
+    val pestanas = remember(deJuegos) { if (deJuegos) com.aio.shell.IndicadorPestanas() else null }
+    CompositionLocalProvider(com.aio.shell.LocalIndicadorJuegos provides pestanas) {
+        when (estado.seccion) {
+            Seccion.Inicio -> InicioVivo(
+                estado, motores, juegos, calendario,
+                // el Calendario de Cine, sin nada abierto encima
+                alVerCalendario = { estadoCine.irA(com.aio.cine.PestanaCine.Calendario); estado.seccion = Seccion.Cine },
+            ) { x ->
+                // la ficha de la serie en Cine, en su episodio; al regresar queda el Calendario (si no había nada abierto)
+                if (estadoCine.pila.isEmpty()) estadoCine.pestana = com.aio.cine.PestanaCine.Calendario
+                estadoCine.abrirFicha(com.aio.cine.calendario.tituloDe(x), x.temporada, x.episodio)
+                estado.seccion = Seccion.Cine
+            }
+            Seccion.Juegos -> PantallaJuegos(estado, motores, juegos)
+            // Cine con el diseño de AIO; lo que dibuja Nuvio (el reproductor) usa la densidad de la ventana
+            Seccion.Cine -> if (cine != null && calendario != null) CompositionLocalProvider(com.aio.cine.LocalDensidadVentana provides densidadOriginal) {
+                // B sin nada que regresar: el menú lateral
+                com.aio.cine.SeccionCine(
+                    cine, estadoCine, calendario, alSalir = { estado.abrirMenuLateral() }, abrirAjustes = { estado.abrirConfiguracionCine(estado.ajustes.paginaCine) },
+                    abrirClaves = { estado.abrirConfiguracion(com.aio.configuracion.PaginaAjustes.Claves) }, hora = hora, reproductorAfuera = true,
+                )
+            } else Pendiente("Cine no está disponible en esta compilación.")
+            Seccion.Musica -> if (musica != null) com.aio.musica.SeccionMusica(
+                musica, estadoMusica,
+                alSalir = { estado.abrirMenuLateral() },
+                alAbrirAjustes = { estado.abrirConfiguracion(com.aio.configuracion.PaginaAjustes.MusicaReproduccion) },
+            ) else Pendiente("Música no está disponible en esta compilación.")
         }
-        Seccion.Juegos -> PantallaJuegos(estado, motores, juegos)
-        // Cine con el diseño de AIO; lo que dibuja Nuvio (el reproductor) usa la densidad de la ventana
-        Seccion.Cine -> if (cine != null && calendario != null) CompositionLocalProvider(com.aio.cine.LocalDensidadVentana provides densidadOriginal) {
-            // B sin nada que regresar: el menú lateral
-            com.aio.cine.SeccionCine(
-                cine, estadoCine, calendario, alSalir = { estado.abrirMenuLateral() }, abrirAjustes = { estado.abrirConfiguracionCine(estado.ajustes.paginaCine) },
-                abrirClaves = { estado.abrirConfiguracion(com.aio.configuracion.PaginaAjustes.Claves) }, hora = hora, reproductorAfuera = true,
-            )
-        } else Pendiente("Cine no está disponible en esta compilación.")
-        Seccion.Musica -> if (musica != null) com.aio.musica.SeccionMusica(
-            musica, estadoMusica,
-            alSalir = { estado.abrirMenuLateral() },
-            alAbrirAjustes = { estado.abrirConfiguracion(com.aio.configuracion.PaginaAjustes.MusicaReproduccion) },
-        ) else Pendiente("Música no está disponible en esta compilación.")
     }
 }
 

@@ -1,5 +1,8 @@
 package com.aio.musica
 
+import com.aio.shell.Seguir
+import com.aio.shell.lugarDe
+import com.aio.shell.tintar
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -102,24 +105,28 @@ internal fun MarcoBarra(motor: MotorMusica, estado: EstadoMusica, alAbrirAjustes
 private fun LadoBarra(motor: MotorMusica, estado: EstadoMusica, alAbrirAjustes: () -> Unit) {
     val p = LocalPaleta.current
     val sinPila = estado.pila.isEmpty() && !estado.letras
+    val resaltado = remember { com.aio.shell.IndicadorPestanas() }
+    resaltado.Seguir(if (sinPila) "lado:${estado.destino.name}" else null)
     Column(Modifier.width(AnchoLadoB).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(p.radioPanel)).background(p.panel).padding(8.dp)) {
-            NavB("Inicio", AioIconos.Inicio, "lado:Inicio", sinPila && estado.destino == DestinoMusica.Inicio) { estado.irA(DestinoMusica.Inicio) }
-            NavB("Buscar", AioIconos.Buscar, "lado:Buscar", sinPila && estado.destino == DestinoMusica.Buscar) { estado.buscar() }
+            NavB(resaltado, "Inicio", AioIconos.Inicio, "lado:Inicio", sinPila && estado.destino == DestinoMusica.Inicio) { estado.irA(DestinoMusica.Inicio) }
+            NavB(resaltado, "Buscar", AioIconos.Buscar, "lado:Buscar", sinPila && estado.destino == DestinoMusica.Buscar) { estado.buscar() }
         }
         BibliotecaB(motor, estado, alAbrirAjustes, Modifier.weight(1f))
     }
 }
 
 @Composable
-private fun NavB(texto: String, icono: ImageVector, clave: String, elegido: Boolean, alElegir: () -> Unit) {
+private fun NavB(resaltado: com.aio.shell.IndicadorPestanas, texto: String, icono: ImageVector, clave: String, elegido: Boolean, alElegir: () -> Unit) {
     val p = LocalPaleta.current
     Row(
-        Modifier.fillMaxWidth().height(44.dp).accion(clave, 6.dp, alElegir = alElegir).clip(RoundedCornerShape(6.dp)).padding(horizontal = 12.dp),
+        Modifier.fillMaxWidth().height(44.dp).lugarDe(resaltado, clave).accion(clave, 6.dp, alElegir = alElegir).clip(RoundedCornerShape(6.dp)).padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        AioIcono(if (elegido) com.aio.ui.rellenar(icono) else icono, if (elegido) p.texto else p.secundario, 24.dp)
-        Texto(texto, tt(p, 16, FontWeight.Bold, if (elegido) p.texto else p.secundario), sinCorte = true)
+        // el color se funde al cambiar (este estilo no lleva fondo en la elegida)
+        val color = { androidx.compose.ui.graphics.lerp(p.secundario, p.texto, resaltado.brillo(clave, clave.takeIf { elegido })) }
+        AioIcono(if (elegido) com.aio.ui.rellenar(icono) else icono, p.texto, 24.dp, Modifier.tintar(color))
+        Texto(texto, tt(p, 16, FontWeight.Bold, p.texto), Modifier.tintar(color), sinCorte = true)
     }
 }
 

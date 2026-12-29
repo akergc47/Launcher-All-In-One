@@ -1,5 +1,12 @@
 package com.aio.musica
 
+import com.aio.shell.Seguir
+import com.aio.shell.lugarDe
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -99,10 +106,19 @@ private fun LadoTarjetas(motor: MotorMusica, estado: EstadoMusica, alAbrirAjuste
     val biblioteca = motor.vistaBiblioteca(null).tarjetas
     val abierta = (estado.arriba as? PantallaMusica.Coleccion)?.ref?.takeIf { estado.pila.size == 1 }
     val sinPila = estado.pila.isEmpty()
-    Column(
+    // lo que se ve lleva un resaltado que se desliza de una entrada a otra
+    val resaltado = remember { com.aio.shell.IndicadorPestanas() }
+    val elegida = if (sinPila) "lado:${estado.destino.name}" else abierta?.let { "lado:col:${it.tipo}:${it.id}" }
+    resaltado.Seguir(elegida)
+    CompositionLocalProvider(LocalResaltadoLado provides resaltado) { Column(
         Modifier.width(AnchoLado).fillMaxHeight().background(p.lado)
             .border(width = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
-            .verticalConDedo(rememberScrollState()).padding(start = 12.dp, end = 12.dp, top = 26.dp, bottom = 12.dp),
+            .verticalConDedo(rememberScrollState()).padding(start = 12.dp, end = 12.dp, top = 26.dp, bottom = 12.dp)
+            .drawBehind {
+                resaltado.barra(elegida)?.let {
+                    drawRoundRect(Color.White.copy(alpha = 0.1f * resaltado.alfa(elegida)), Offset(0f, it.centro - it.ancho / 2), Size(size.width, it.ancho), CornerRadius(8.dp.toPx()))
+                }
+            },
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         CampoBuscarLado(estado)
@@ -130,8 +146,11 @@ private fun LadoTarjetas(motor: MotorMusica, estado: EstadoMusica, alAbrirAjuste
         ItemLado("Nueva playlist o importar", AioIconos.Mas, "lado:crear", false) { estado.menuCrear = true }
         Spacer(Modifier.height(10.dp))
         ItemLado("Ajustes de Música", AioIconos.Deslizadores, "lado:ajustes", false) { alAbrirAjustes() }
-    }
+    } }
 }
+
+/** El resaltado que comparten las entradas de la lista de la izquierda. */
+private val LocalResaltadoLado = androidx.compose.runtime.staticCompositionLocalOf { com.aio.shell.IndicadorPestanas() }
 
 @Composable
 private fun EncabezadoLado(texto: String) {
@@ -143,18 +162,20 @@ private fun EncabezadoLado(texto: String) {
 private fun ItemLado(texto: String, icono: ImageVector, clave: String, elegido: Boolean, estado: EstadoMusica? = null, objetivo: ObjetivoMenu? = null, alElegir: () -> Unit) {
     val p = LocalPaleta.current
     val mapa = LocalMapaEnfoque.current
+    val resaltado = LocalResaltadoLado.current
     if (objetivo != null) LocalObjetivos.current?.put(clave, objetivo)
     val enfocado = mapa?.enfocado == clave
     Row(
-        Modifier.fillMaxWidth().height(34.dp).accion(clave, 8.dp, alElegir = alElegir).clip(RoundedCornerShape(8.dp))
-            .background(if (enfocado) Color.White.copy(alpha = 0.2f) else if (elegido) Color.White.copy(alpha = 0.1f) else Color.Transparent)
+        Modifier.fillMaxWidth().height(34.dp).lugarDe(resaltado, clave).accion(clave, 8.dp, alElegir = alElegir).clip(RoundedCornerShape(8.dp))
+            // sobre el resaltado de la elegida (0.1), lo que falta para quedar igual que las demás enfocadas (0.2)
+            .background(if (enfocado) Color.White.copy(alpha = if (elegido) 0.111f else 0.2f) else Color.Transparent)
             
             .let { m -> if (objetivo != null && estado != null) m.clicDerecho { pt -> estado.menu = MenuMusica(objetivo, ancla = pt) } else m }
             .padding(horizontal = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         AioIcono(icono, p.acento, 17.dp)
-        Texto(texto, tm(14, if (elegido) FontWeight.SemiBold else FontWeight.Normal, p.texto), lineas = 1)
+        com.aio.shell.TextoFundido(texto, elegido, tm(14, FontWeight.SemiBold, p.texto), tm(14, FontWeight.Normal, p.texto), { resaltado.brillo(clave, clave.takeIf { elegido }) }, lineas = 1)
     }
 }
 

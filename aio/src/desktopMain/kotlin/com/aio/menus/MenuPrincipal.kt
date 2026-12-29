@@ -45,6 +45,9 @@ import com.aio.entrada.Boton
 import com.aio.entrada.ManejarEntrada
 import com.aio.entrada.TipoEvento
 import com.aio.shell.Pista
+import com.aio.shell.Seguir
+import com.aio.shell.lugarDe
+import com.aio.shell.tintar
 import com.aio.ui.AioColores
 import com.aio.ui.AioIcono
 import com.aio.ui.AioIconos
@@ -164,6 +167,10 @@ fun MenuPrincipal(
                     .clickable(remember { MutableInteractionSource() }, null, onClick = alCerrar),
             )
             val posiciones = remember { androidx.compose.runtime.mutableStateMapOf<Int, Float>() }
+            // el blanco de la marcada se desliza de una entrada a otra
+            val resaltado = remember { com.aio.shell.IndicadorPestanas() }
+            val foco = estado.foco
+            resaltado.Seguir(foco)
             var altoSub by remember { mutableStateOf(0f) }
             val densidad = LocalDensity.current.density
             ColumnaCss(
@@ -171,7 +178,12 @@ fun MenuPrincipal(
                     .graphicsLayer { translationX = -(1f - entrada.value) * size.width }
                     .background(Color(0xFF0F131A))
                     .bordeDerecho().padding(vertical = 24.dp, horizontal = 16.dp)
-                    .clickable(remember { MutableInteractionSource() }, null) { },
+                    .clickable(remember { MutableInteractionSource() }, null) { }
+                    .drawBehind {
+                        resaltado.barra(foco)?.let {
+                            drawRoundRect(AioColores.Texto, Offset(0f, it.centro - it.ancho / 2), Size(size.width, it.ancho), androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()), alpha = resaltado.alfa(foco))
+                        }
+                    },
                 separacion = 4.dp,
             ) {
                 FilaCss(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 18.dp), separacion = 12.dp) {
@@ -186,20 +198,22 @@ fun MenuPrincipal(
                 entradas.forEachIndexed { i, e ->
                     val marcada = estado.foco == i
                     FilaCss(
-                        Modifier.fillMaxWidth()
+                        Modifier.fillMaxWidth().lugarDe(resaltado, i)
                             .onGloballyPositioned { posiciones[i] = it.positionInRoot().y / densidad }
                             .clip(RoundedCornerShape(12.dp))
-                            .background(if (marcada) AioColores.Texto else Color.Transparent)
                             .clickable(remember { MutableInteractionSource() }, null) { estado.elegir(e, i, false) }
                             .let { if (e.clave == actual && !marcada) it.marcaActual(acento) else it }
                             .padding(vertical = 12.dp, horizontal = 16.dp),
                         separacion = 14.dp,
                     ) {
-                        val color = if (marcada) AioColores.FondoOscuro else if (e.clave == actual) acento else AioColores.Texto
-                        AioIcono(e.icono(), color, 21.dp)
-                        Texto(
-                            e.nombre, texto(16.sp, if (marcada) FontWeight.Bold else FontWeight.Normal, if (marcada) AioColores.FondoOscuro else AioColores.Texto),
-                            Modifier.pesoCss(), sinCorte = true,
+                        // el ícono y el nombre se oscurecen conforme llega el blanco
+                        val tapada = { resaltado.cobertura(i, foco) }
+                        val color = if (e.clave == actual) acento else AioColores.Texto
+                        val tinta = Modifier.tintar { tapada().takeIf { it > 0f }?.let { androidx.compose.ui.graphics.lerp(color, AioColores.FondoOscuro, it) } }
+                        AioIcono(e.icono(), color, 21.dp, tinta)
+                        com.aio.shell.TextoFundido(
+                            e.nombre, marcada, texto(16.sp, FontWeight.Bold, AioColores.FondoOscuro), texto(16.sp, FontWeight.Normal, AioColores.Texto),
+                            tapada, Modifier.pesoCss(), sinCorte = true,
                         )
                         if (e.insignia > 0) CajaCss(
                             Modifier.clip(RoundedCornerShape(999.dp)).background(AioColores.Rojo).padding(horizontal = 7.dp, vertical = 1.dp),
@@ -208,7 +222,7 @@ fun MenuPrincipal(
                         if (e.aviso != null) CajaCss(
                             Modifier.clip(RoundedCornerShape(999.dp)).background(AioColores.NaranjaVivo).padding(horizontal = 9.dp, vertical = 3.dp), alineacion = Alignment.Center,
                         ) { Texto(e.aviso, texto(11.sp, FontWeight.ExtraBold, Color(0xFF1A0F00)), sinCorte = true) }
-                        if (e.sub != null) AioIcono(AioIconos.FlechaDerecha, color, 16.dp)
+                        if (e.sub != null) AioIcono(AioIconos.FlechaDerecha, color, 16.dp, tinta)
                     }
                 }
                 if (sistema != null) {

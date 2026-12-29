@@ -1,6 +1,5 @@
 package com.aio.cine
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +22,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -42,8 +43,12 @@ import com.aio.entrada.MapaEnfoque
 import com.aio.entrada.ReglaMantener
 import com.aio.entrada.TiemposMantener
 import com.aio.entrada.TipoEvento
+import com.aio.shell.FilaDePestanas
 import com.aio.shell.FilaPistas
+import com.aio.shell.IndicadorPestanas
 import com.aio.shell.Pista
+import com.aio.shell.Seguir
+import com.aio.shell.arribaCentrado
 import com.aio.ui.AioColores
 import com.aio.ui.AioIcono
 import com.aio.ui.AioIconos
@@ -196,19 +201,32 @@ private fun PestanasCine(c: ContextoCine, foco: EnfoqueFilas, hora: String?, mod
         val p = PestanaCine.entries.getOrNull(i)
         if (enfocada && !foco.porRaton && p != null && p != estado.pestana) irAPestana(estado, p)
     }
+    // dos resaltados que se deslizan: el de la pestaña que se ve y, encima, el blanco del enfoque (aparece donde se entra y se va donde se deja)
+    val elegida = androidx.compose.runtime.remember { IndicadorPestanas() }
+    val enfoque = androidx.compose.runtime.remember { elegida.otro() }
+    val conFoco = if (enfocada) i else null
+    enfoque.Seguir(conFoco)
     Box(modifier.fillMaxWidth().padding(top = 46.tv).height(68.tv)) {
         Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.tv)) {
             Kbd("LT")
-            Row(
-                Modifier.height(68.tv).clip(CircleShape).background(Color(0xFF3A3F4A).copy(alpha = 0.62f))
+            FilaDePestanas(
+                elegida, PestanaCine.entries.size + 1, estado.pestana.ordinal, 0.dp,
+                Modifier.weight(1f, fill = false).height(68.tv).clip(CircleShape).background(Color(0xFF3A3F4A).copy(alpha = 0.62f))
                     .drawBehind { drawRoundRect(Color.White.copy(alpha = 0.18f), cornerRadius = CornerRadius(size.height / 2), style = Stroke(1.dp.toPx())) }
                     .padding(horizontal = 7.tv),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                PestanaCine.entries.forEachIndexed { k, p ->
-                    Pestana(p.titulo, p.icono, elegida = p == estado.pestana, enfocada = enfocada && i == k, Modifier.pestanaRaton(foco, k) { if (p != estado.pestana) irAPestana(estado, p) else foco.mover(Boton.Abajo) })
-                }
-                Pestana("Configuración", AioIconos.Engrane, elegida = false, enfocada = enfocada && i == PestanaCine.entries.size, Modifier.pestanaRaton(foco, PestanaCine.entries.size) { c.abrirAjustes() })
+                detras = { centro, ancho, alfa ->
+                    val alto = 54.tv.toPx(); val radio = CornerRadius(alto / 2)
+                    drawRoundRect(Color.White.copy(alpha = 0.26f * alfa), Offset(centro - ancho / 2, arribaCentrado(alto)), Size(ancho, alto), radio)
+                    enfoque.barra(conFoco)?.let { drawRoundRect(Color.White.copy(alpha = enfoque.alfa(conFoco)), Offset(it.centro - it.ancho / 2, arribaCentrado(alto)), Size(it.ancho, alto), radio) }
+                },
+            ) { k ->
+                val p = PestanaCine.entries.getOrNull(k)
+                val alElegir = { if (p == null) c.abrirAjustes() else if (p != estado.pestana) irAPestana(estado, p) else foco.mover(Boton.Abajo); Unit }
+                Pestana(
+                    p?.titulo ?: "Configuración", p?.icono ?: AioIconos.Engrane,
+                    with(elegida) { Modifier.deCamino(k) }.pestanaRaton(foco, k, alElegir).height(54.tv)
+                        .let { with(enfoque) { it.tintarDebajo(k, conFoco, 54.tv, Color.White, Color(0xFF20242E)) } },
+                )
             }
             Kbd("RT")
         }
@@ -226,19 +244,13 @@ private fun irAPestana(estado: EstadoCine, p: PestanaCine) {
 private fun Modifier.pestanaRaton(foco: EnfoqueFilas, i: Int, alElegir: () -> Unit): Modifier = this.controlRaton(foco, FilaPestanas, i, alElegir)
 
 @Composable
-private fun Pestana(t: String, icono: ImageVector, elegida: Boolean, enfocada: Boolean, modifier: Modifier) {
-    val a by animateFloatAsState(if (enfocada) 1f else 0f, MovimientoCine.foco(), label = "pestana")
-    val b by animateFloatAsState(if (elegida) 1f else 0f, MovimientoCine.foco(), label = "elegida")
-    val tinta = androidx.compose.ui.graphics.lerp(Color.White, Color(0xFF20242E), a)
+private fun Pestana(t: String, icono: ImageVector, modifier: Modifier) {
     Row(
-        modifier.height(54.tv).clip(CircleShape).drawBehind {
-            if (b > 0f) drawRect(Color.White.copy(alpha = 0.26f * b))
-            if (a > 0f) drawRect(Color.White.copy(alpha = a))
-        }.padding(horizontal = 26.tv),
+        modifier.padding(horizontal = 26.tv),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.tv),
     ) {
-        AioIcono(icono, tinta, 27.tv)
-        Texto(t, letra(26, FontWeight.SemiBold, tinta), sinCorte = true)
+        AioIcono(icono, Color.White, 27.tv)
+        Texto(t, letra(26, FontWeight.SemiBold, Color.White), sinCorte = true)
     }
 }
 

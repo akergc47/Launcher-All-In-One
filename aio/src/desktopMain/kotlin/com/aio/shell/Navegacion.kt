@@ -20,11 +20,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -58,7 +60,8 @@ internal val BordePlano = Color.White.copy(alpha = 0.14f)
 
 /**
  * Las pestañas de una sección: su nombre y, en la que se ve, una línea del color principal debajo. A los lados, los botones que las
- * cambian ([antes] y [despues], con el nombre de Xbox; null: no los hay). [repartidas]: ocupan todo el ancho, por igual.
+ * cambian ([antes] y [despues], con el nombre de Xbox; null: no los hay). [repartidas]: ocupan todo el ancho, por igual. Al cambiar, la línea
+ * se desliza a la nueva ([IndicadorPestanas]).
  */
 @Composable
 fun PestanasSeccion(
@@ -75,26 +78,34 @@ fun PestanasSeccion(
     /** El color de la línea (el estilo de Música lleva el suyo). */
     acento: Color = LocalAioTema.current.acento,
 ) {
-    Row(modifier.medida("caja", "pestanas").height(alto), horizontalArrangement = Arrangement.spacedBy(separacion), verticalAlignment = Alignment.CenterVertically) {
-        antes?.let { GlifoBoton(it) }
-        pestanas.forEachIndexed { i, p -> Pestana(p, i == actual, tamano, acento, if (repartidas) Modifier.weight(1f) else Modifier) { alElegir(i) } }
-        despues?.let { GlifoBoton(it) }
-    }
+    val indicador = remember { IndicadorPestanas() }
+    FilaDePestanas(
+        indicador, pestanas.size, actual, separacion, modifier.medida("caja", "pestanas").height(alto),
+        antes = antes?.let { { GlifoBoton(it) } }, despues = despues?.let { { GlifoBoton(it) } }, repartidas = repartidas,
+        detras = { centro, ancho, alfa ->
+            val grueso = 3.dp.toPx()
+            drawRoundRect(acento, Offset(centro - ancho / 2, size.height - grueso), Size(ancho, grueso), CornerRadius(grueso / 2), alpha = alfa)
+        },
+    ) { i -> Pestana(indicador, pestanas[i], i, actual, tamano) { alElegir(i) } }
 }
 
 @Composable
-private fun RowScope.Pestana(p: PestanaNav, si: Boolean, tamano: TextUnit, acento: Color, modifier: Modifier, alElegir: () -> Unit) {
+private fun Pestana(indicador: IndicadorPestanas, p: PestanaNav, i: Int, actual: Int, tamano: TextUnit, alElegir: () -> Unit) {
     val toque = if (p.clave != null) Modifier.accion(p.clave, 8.dp, 5.dp, alElegir = alElegir) else Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = alElegir)
     Column(
-        modifier.fillMaxHeight().then(toque).medida("caja", "pestana").drawBehind {
-            if (si) drawRoundRect(acento, Offset(0f, size.height - 3.dp.toPx()), Size(size.width, 3.dp.toPx()), CornerRadius(1.5.dp.toPx()))
-        },
+        with(indicador) { Modifier.deCamino(i) }.fillMaxHeight().then(toque).medida("caja", "pestana"),
         verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Texto(p.titulo, texto(tamano, if (si) FontWeight.Bold else FontWeight.Medium, if (si) AioColores.Texto else AioColores.TextoSecundario), sinCorte = true)
+        TextoFundido(
+            p.titulo, i == actual, texto(tamano, FontWeight.Bold, AioColores.Texto), texto(tamano, FontWeight.Medium, AioColores.TextoSecundario),
+            { indicador.brillo(i, actual) }, sinCorte = true, centrado = true,
+        )
         p.detalle?.let { Texto(it, texto(11.5.sp, color = AioColores.Apagado), Modifier.padding(top = 2.dp), lineas = 1) }
     }
 }
+
+/** Los íconos de las pestañas que no se ven. */
+private val ColorPestanaIcono = Color(0xFFC9C0C4)
 
 /** Alto de la barra de [PestanasConIcono]. */
 val AltoBarraIconos: Dp = 76.dp
@@ -112,22 +123,40 @@ fun PestanasConIcono(
     antes: String? = "LB",
     despues: String? = "RB",
     final: (@Composable () -> Unit)? = null,
+    /** El que comparten las barras de varias pantallas, para que el resaltado siga de una a otra. */
+    indicador: IndicadorPestanas = remember { IndicadorPestanas() },
 ) {
     Box(modifier.fillMaxWidth().height(AltoBarraIconos).padding(horizontal = 32.dp)) {
-        Row(Modifier.align(Alignment.Center).medida("caja", "pestanas"), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            antes?.let { GlifoBoton(it, lado = 28.dp) }
-            pestanas.forEachIndexed { i, p ->
-                val si = i == actual
-                val forma = androidx.compose.foundation.shape.CircleShape
-                Box(
-                    Modifier.medida("caja", "pestana").semantics { contentDescription = p.titulo; selected = si }
-                        .then(if (p.clave != null) Modifier.accion(p.clave, 26.dp, 3.dp) { alElegir(i) } else Modifier.clickable(remember { MutableInteractionSource() }, null) { alElegir(i) })
-                        .size(if (si) 92.dp else 46.dp, if (si) 50.dp else 46.dp).clip(forma)
-                        .then(if (si) Modifier.background(Color.Black.copy(alpha = 0.28f)).border(2.dp, AioColores.Texto, forma) else Modifier),
-                    contentAlignment = Alignment.Center,
-                ) { p.icono?.let { AioIcono(it(), if (si) AioColores.Texto else Color(0xFFC9C0C4), if (si) 29.dp else 24.dp) } }
+        FilaDePestanas(
+            indicador, pestanas.size, actual, 14.dp, Modifier.align(Alignment.Center).medida("caja", "pestanas"), ancla = 0.5f,
+            antes = antes?.let { { GlifoBoton(it, lado = 28.dp) } }, despues = despues?.let { { GlifoBoton(it, lado = 28.dp) } },
+            detras = { centro, ancho, alfa ->
+                val alto = 50.dp.toPx(); val borde = 2.dp.toPx(); val arriba = arribaCentrado(alto)
+                drawRoundRect(Color.Black.copy(alpha = 0.28f), Offset(centro - ancho / 2, arriba), Size(ancho, alto), CornerRadius(alto / 2), alpha = alfa)
+                drawRoundRect(
+                    AioColores.Texto, Offset(centro - ancho / 2 + borde / 2, arriba + borde / 2), Size(ancho - borde, alto - borde),
+                    CornerRadius((alto - borde) / 2), androidx.compose.ui.graphics.drawscope.Stroke(borde), alfa,
+                )
+            },
+        ) { i ->
+            val p = pestanas[i]
+            val si = i == actual
+            Box(
+                with(indicador) { Modifier.deCamino(i) }.medida("caja", "pestana").semantics { contentDescription = p.titulo; selected = si }
+                    .then(if (p.clave != null) Modifier.accion(p.clave, 26.dp, 3.dp) { alElegir(i) } else Modifier.clickable(remember { MutableInteractionSource() }, null) { alElegir(i) })
+                    .size(if (si) 92.dp else 46.dp, if (si) 50.dp else 46.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                // el ícono crece y se aclara conforme queda elegido
+                val lado = if (si) 29f else 24f
+                p.icono?.let {
+                    AioIcono(
+                        it(), if (si) AioColores.Texto else ColorPestanaIcono, lado.dp,
+                        Modifier.drawWithContent { val b = indicador.brillo(i, actual); scale((24f + 5f * b) / lado) { this@drawWithContent.drawContent() } }
+                            .tintar { indicador.brillo(i, actual).takeIf { b -> b != if (si) 1f else 0f }?.let { b -> lerp(ColorPestanaIcono, AioColores.Texto, b) } },
+                    )
+                }
             }
-            despues?.let { GlifoBoton(it, lado = 28.dp) }
         }
         final?.let { Box(Modifier.align(Alignment.CenterEnd)) { it() } }
     }
