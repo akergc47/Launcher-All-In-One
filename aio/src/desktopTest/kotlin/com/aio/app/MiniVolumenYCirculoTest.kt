@@ -205,9 +205,9 @@ class MiniVolumenYCirculoTest {
         assertEquals(0f, corridoPorVentanita(Rectangle(4000, 1300, 480, 270), ventana))
     }
 
-    // ───────────── Capturas del menú y del paso a la Biblioteca
+    // ───────────── Capturas del menú
 
-    @Test fun capturasDelMenuYDelDeslizamiento() = probar {
+    @Test fun capturasDelMenu() = probar {
         boton(Boton.Menu)
         boton(Boton.Abajo)
         captura("App_MenuLateral_Juegos")
@@ -216,11 +216,5 @@ class MiniVolumenYCirculoTest {
         captura("App_MenuLateral_Buscar")
         boton(Boton.B); boton(Boton.B)
         assertFalse(estado.menuPrincipal)
-        boton(Boton.Abajo)
-        d.enviar(EventoEntrada(Boton.Abajo, TipoEvento.Pulsar, Aparato.Control))
-        cuadros(13)
-        assertTrue(estado.deslizando)
-        val dir = File(System.getProperty("aio.capturas") ?: "build/aio-capturas")
-        File(dir, "App_InicioABiblioteca.png").writeBytes(e.render(t).encodeToData(EncodedImageFormat.PNG)!!.bytes)
     }
 }

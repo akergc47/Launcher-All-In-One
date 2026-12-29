@@ -9,9 +9,11 @@ enum class OrigenFicha { Biblioteca, Carrusel, Descubrir }
 
 /** Estado de la sección Juegos mientras AIO está abierto. Juegos abre directo en sus pestañas. */
 class EstadoJuegos {
-    var pestana by mutableStateOf(PestanaJuegos.Recientes)
+    var pestana by mutableStateOf(PestanaJuegos.Biblioteca)
     /** Lo escrito en «Buscar en tus juegos». */
     var busqueda by mutableStateOf("")
+    /** Cuántas portadas de la Biblioteca hay puestas: crecen de [JuegosPorTanda] en [JuegosPorTanda] al bajar. */
+    internal var puestas by androidx.compose.runtime.mutableIntStateOf(JuegosPorTanda)
     val estadisticas = EstadoEstadisticas()
     internal val descubrir = EstadoTienda()
     internal val descargas = EstadoDescargas()
@@ -41,9 +43,12 @@ class EstadoJuegos {
     var origenFicha by mutableStateOf(OrigenFicha.Biblioteca)
         private set
 
-    /** Abre la página de un juego (Biblioteca o Carrusel) recordando la lista de donde salió. */
-    fun abrirFicha(id: String, lista: List<String>, origen: OrigenFicha = OrigenFicha.Biblioteca) {
-        listaFicha = lista; origenFicha = origen; ficha = id
+    /** La página que se está abriendo empieza con su panel «Opciones» (X en el Inicio); se usa una vez. */
+    var conOpciones = false
+
+    /** Abre la página de un juego (Biblioteca o Inicio) recordando la lista de donde salió. [opciones]: ya con «Opciones» abierto. */
+    fun abrirFicha(id: String, lista: List<String>, origen: OrigenFicha = OrigenFicha.Biblioteca, opciones: Boolean = false) {
+        listaFicha = lista; origenFicha = origen; conOpciones = opciones; ficha = id
     }
 
     /** El juego de al lado de [id] en la lista de donde se abrió ([d] = -1 el anterior, 1 el siguiente); null si no hay. */
@@ -63,10 +68,4 @@ class EstadoJuegos {
         pestana = p
     }
 
-    /** LB / RB: pestaña anterior o siguiente. */
-    fun moverPestana(d: Int) {
-        val t = PestanaJuegos.visibles(agregar != null)
-        val i = t.indexOf(pestana).coerceAtLeast(0)
-        pestana = t[(i + d + t.size) % t.size]
-    }
 }

@@ -1,6 +1,19 @@
 {
   "versiones": [
     {
+      "version": "2.6",
+      "fecha": "2026-12-29",
+      "entradas": [
+        { "tipo": "NUEVO", "texto": "Dos temas de inicio: Órbita, el carrusel 3D, y Brasa, estilo consola. Elige en Configuración › Pantalla y sonido › Inicio, color y hora." },
+        { "tipo": "MEJORADO", "texto": "Biblioteca ya no está hacia abajo: con LB y RB pasas por Inicio, Biblioteca, Descubrir, Descargas y Estadísticas." },
+        { "tipo": "MEJORADO", "texto": "Biblioteca muestra todos tus juegos, primero los que jugaste hace menos." },
+        { "tipo": "MEJORADO", "texto": "El Inicio empieza con tus juegos instalados. En Filtros (Y) puedes ver todos, los favoritos o los ocultos, y AIO recuerda lo que elijas." },
+        { "tipo": "NUEVO", "texto": "Página del juego › Opciones › Ocultar del inicio. En la Biblioteca el juego sigue igual." },
+        { "tipo": "NUEVO", "texto": "Salvapantallas con películas, series, juegos y música mezclados. Elige qué sale y si cambia cada 5, 10, 15 o 20 segundos." },
+        { "tipo": "NUEVO", "texto": "De fábrica solo muestra lo tuyo. Si quieres, agrega juegos, películas, series y canciones que podrían interesarte." }
+      ]
+    },
+    {
       "version": "2.5",
       "fecha": "2026-12-29",
       "entradas": [

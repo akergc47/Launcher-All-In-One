@@ -102,8 +102,8 @@ class DescubrirYDescargasTest {
         val f = Falsa()
         probar(f) {
             estado.irASeccion(Seccion.Juegos, juegos); cuadros(20)
-            assertEquals(listOf("Recientes", "Descubrir", "Descargas", "Estadísticas"), PestanaJuegos.visibles(false).map { it.titulo })
-            assertTrue(f.pedidas.isEmpty(), "en Recientes no se le pregunta nada a la tienda")
+            assertEquals(listOf("Biblioteca", "Descubrir", "Descargas", "Estadísticas"), PestanaJuegos.visibles(false).map { it.titulo })
+            assertTrue(f.pedidas.isEmpty(), "en la Biblioteca no se le pregunta nada a la tienda")
             boton(Boton.RB); assertEquals(PestanaJuegos.Descubrir, juegos.pestana)
             hasta("los juegos") { motores.tienda.listas[CategoriaTienda.Estrenos] != null }
             boton(Boton.RB); assertEquals(PestanaJuegos.Descargas, juegos.pestana); boton(Boton.RB); assertEquals(PestanaJuegos.Estadisticas, juegos.pestana)

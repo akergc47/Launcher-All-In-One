@@ -286,11 +286,7 @@ private suspend fun escalada(ubicacion: String, ancho: Int, alto: Int, exacta: B
  * se puede bajar; si no, solo lo que ya está en el disco, en el tamaño que haya. null: no hay.
  */
 internal suspend fun cargarImagenSuelta(ubicacion: String, ancho: Int, alto: Int, radio: Float, velo: Boolean, conRed: Boolean): ImageBitmap? {
-    if (ancho <= 0 || alto <= 0) return null
-    val archivo = withContext(Dispatchers.IO) {
-        val nitido = archivoDe(direccionNitida(ubicacion, ancho, alto)).takeIf { it.isFile }
-        nitido ?: (if (conRed) archivoNitido(ubicacion, ancho, alto) else null) ?: otrosTamanos(ubicacion).firstNotNullOfOrNull { u -> archivoDe(u).takeIf { it.isFile } }
-    } ?: return null
+    val archivo = archivoSuelto(ubicacion, ancho, alto, conRed) ?: return null
     return withContext(decodificar) { runCatching {
         val original = org.jetbrains.skia.Image.makeFromEncoded(archivo.readBytes())
         val e = maxOf(ancho.toFloat() / original.width, alto.toFloat() / original.height)
@@ -310,6 +306,22 @@ internal suspend fun cargarImagenSuelta(ubicacion: String, ancho: Int, alto: Int
         }
         val lista = s.makeImageSnapshot()
         s.close()
+        lista.toComposeImageBitmap().also { lista.close() }
+    }.getOrNull() }
+}
+
+private suspend fun archivoSuelto(ubicacion: String, ancho: Int, alto: Int, conRed: Boolean): File? = if (ancho <= 0 || alto <= 0) null else withContext(Dispatchers.IO) {
+    val nitido = archivoDe(direccionNitida(ubicacion, ancho, alto)).takeIf { it.isFile }
+    nitido ?: (if (conRed) archivoNitido(ubicacion, ancho, alto) else null) ?: otrosTamanos(ubicacion).firstNotNullOfOrNull { u -> archivoDe(u).takeIf { it.isFile } }
+}
+
+/** Como [cargarImagenSuelta], pero la deja lista [preparar] (que no suelta la original): para llenar la pantalla sin agrandar una chica. */
+internal suspend fun cargarImagenPreparada(ubicacion: String, ancho: Int, alto: Int, conRed: Boolean, preparar: (org.jetbrains.skia.Image) -> org.jetbrains.skia.Image): ImageBitmap? {
+    val archivo = archivoSuelto(ubicacion, ancho, alto, conRed) ?: return null
+    return withContext(decodificar) { runCatching {
+        val original = org.jetbrains.skia.Image.makeFromEncoded(archivo.readBytes())
+        val lista = preparar(original)
+        original.close()
         lista.toComposeImageBitmap().also { lista.close() }
     }.getOrNull() }
 }

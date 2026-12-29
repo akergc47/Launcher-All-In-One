@@ -169,7 +169,7 @@ data class AvisoDeCarpeta(val carpeta: String?)
 enum class PanelFicha { Ninguno, Editar, Portadas, Partidas, Similares }
 
 /** Lo que pasa en la página de un juego (calificación, favorito, paneles y animaciones). */
-class EstadoFicha(calificacion: Int = 0, favorito: Boolean = false) {
+class EstadoFicha(calificacion: Int = 0, favorito: Boolean = false, oculto: Boolean = false) {
     /** De Configuración › Pantalla y sonido › Sonidos y animaciones (y «Animadas también en la página del juego»). */
     var animarEntrada by mutableStateOf(true)
     var chispas by mutableStateOf(true)
@@ -181,6 +181,8 @@ class EstadoFicha(calificacion: Int = 0, favorito: Boolean = false) {
     var favorito by mutableStateOf(favorito)
     /** Cambia cada vez que se marca favorito (vuelve a lanzar el corazón y sus chispas). */
     var golpesFavorito by mutableIntStateOf(0)
+    /** «Ocultar del inicio». */
+    var oculto by mutableStateOf(oculto)
     var panel by mutableStateOf(PanelFicha.Ninguno)
     /** El panel «Opciones» (X). */
     var opciones by mutableStateOf(false)

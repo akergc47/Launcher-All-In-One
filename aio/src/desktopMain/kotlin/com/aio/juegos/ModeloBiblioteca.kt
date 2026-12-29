@@ -10,10 +10,10 @@ import com.aio.datos.Tienda
 import java.util.Locale
 import kotlin.math.roundToLong
 
-/** Pestañas de Juegos (chips de arriba; LT/RT las cambian). */
+/** Pestañas de Juegos, después del Inicio (LB y RB las recorren; ver app/PestanasDeAio.kt). */
 enum class PestanaJuegos(val titulo: String) {
-    /** Lo último que jugaste. */
-    Recientes("Recientes"),
+    /** Todos tus juegos, los últimos que jugaste primero. */
+    Biblioteca("Biblioteca"),
     /** Juegos de la tienda, por categorías. */
     Descubrir("Descubrir"),
     /** Lo que se descargó y cuánto ocupa. */
@@ -66,6 +66,14 @@ data class JuegoBiblioteca(
     val portada: String? = null,
     /** Horas que faltan para terminar la historia (HowLongToBeat o tu estimado), si se sabe. */
     val faltanHoras: Double? = null,
+    /** Lo quitaste del Inicio (en la Biblioteca sigue igual). */
+    val oculto: Boolean = false,
+    /** La saga que le pusiste en «Editar datos». */
+    val saga: String? = null,
+    /** Su imagen a lo ancho, sin letras, si hay. */
+    val fondo: String? = null,
+    /** Lo que ocupa instalado, si se sabe. */
+    val tamanoBytes: Long? = null,
 ) {
     /** «2.6 h», «315 h», «Sin jugar» o «App». */
     val detalle: String get() = when {

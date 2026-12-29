@@ -59,7 +59,8 @@ internal enum class OpcionFicha(val clave: String, val titulo: String, val conA:
     Calificar("calificar", "Tu calificación", "Una más"),
     Similares("similares", "Juegos similares", "Ver"),
     Partidas("partidas", "Partidas guardadas", "Abrir"),
-    Editar("editar", "Editar datos", "Editar");
+    Editar("editar", "Editar datos", "Editar"),
+    Ocultar("ocultar", "Ocultar del inicio", "Cambiar");
 
     companion object { fun de(clave: Any?) = entries.firstOrNull { it.clave == clave } }
 }
@@ -81,6 +82,10 @@ internal fun OpcionesFicha(d: FichaDatos, estado: EstadoFicha, acciones: Accione
                 Fila(OpcionFicha.Similares, AioIconos.Capas, { estado.panel = PanelFicha.Similares }) { Flecha() }
                 Fila(OpcionFicha.Partidas, AioIconos.Sincronizar, { estado.panel = PanelFicha.Partidas }) { Flecha() }
                 Fila(OpcionFicha.Editar, AioIconos.Editar, { estado.panel = PanelFicha.Editar }) { Flecha() }
+                Fila(
+                    OpcionFicha.Ocultar, AioIconos.Inicio, { estado.oculto = !estado.oculto; acciones.alOcultar(estado.oculto) },
+                    detalle = if (estado.oculto) "Oculto: no aparece en el inicio" else "Aparece en el inicio",
+                ) { InterruptorFicha(estado.oculto) }
             }
             Spacer(Modifier.height(32.tv))
             // lo que antes llenaba media página: en renglones
@@ -99,15 +104,27 @@ internal fun OpcionesFicha(d: FichaDatos, estado: EstadoFicha, acciones: Accione
 @Composable
 private fun Flecha() = Texto("›", texto(26.tvsp, FontWeight.SemiBold, ColoresAjustes.Valor.copy(alpha = 0.7f)), sinCorte = true)
 
+/** El interruptor del diseño (48 × 28): verde encendido. */
+@Composable
+private fun InterruptorFicha(si: Boolean) {
+    Box(
+        Modifier.medida("caja", "interruptor").size(48.dp, 28.dp).clip(CircleShape).background(if (si) Color(0xFF8BD13F) else Color(0xFF3A4158)).padding(3.dp),
+        contentAlignment = if (si) Alignment.CenterEnd else Alignment.CenterStart,
+    ) { Box(Modifier.size(22.dp).clip(CircleShape).background(if (si) Color(0xFF12200A) else Color(0xFFF2F4F8))) }
+}
+
 /** Una fila de 72 de alto; enfocada, como las pistas de la banda sonora: con el fondo y el borde lilas. */
 @Composable
-private fun Fila(o: OpcionFicha, icono: ImageVector, alElegir: () -> Unit, valor: @Composable () -> Unit) {
+private fun Fila(o: OpcionFicha, icono: ImageVector, alElegir: () -> Unit, detalle: String? = null, valor: @Composable () -> Unit) {
     Row(
         Modifier.medida("caja", "opcion").filaLila(o.clave, 72, alElegir).padding(horizontal = 20.tv),
         horizontalArrangement = Arrangement.spacedBy(16.tv), verticalAlignment = Alignment.CenterVertically,
     ) {
         AioIcono(icono, if (enfocada(o.clave)) Color.White else TextoTenue, 24.tv)
-        Texto(o.titulo, texto(21.tvsp, FontWeight.Medium), Modifier.weight(1f), lineas = 1)
+        Column(Modifier.weight(1f)) {
+            Texto(o.titulo, texto(21.tvsp, FontWeight.Medium), lineas = 1)
+            detalle?.let { Texto(it, texto(16.tvsp, color = TextoTenue), Modifier.padding(top = 2.tv), lineas = 1) }
+        }
         valor()
     }
 }

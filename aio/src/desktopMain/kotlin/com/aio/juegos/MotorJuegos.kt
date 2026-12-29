@@ -151,6 +151,11 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
         juego(id)?.let { actualizar(it.copy(favorite = !it.favorite)) }
     }
 
+    /** «Ocultar del inicio». Al regresarlo también deja de estar escondido del resto de la app, si lo estaba desde antes. */
+    fun ocultarDelInicio(id: String, si: Boolean) {
+        juego(id)?.let { if (it.ocultoDelInicio != si) actualizar(it.copy(hiddenFromHome = si, hidden = si && it.hidden)) }
+    }
+
     /** Guarda lo que se cambió en Editar datos. */
     fun editar(id: String, datos: DatosEditables) {
         val antes = juego(id) ?: return
@@ -719,7 +724,14 @@ internal fun Game.aBiblioteca(horas: HorasJugadas = HorasJugadas.Combinar, amigo
     ultimaVez = lastPlayedMs,
     portada = artwork.cover?.location,
     faltanHoras = remainingHours?.takeIf { it >= 1 },
+    oculto = ocultoDelInicio,
+    saga = tags.firstOrNull { it.startsWith("saga:") }?.removePrefix("saga:")?.trim()?.takeIf { it.isNotEmpty() },
+    fondo = artwork.hero?.location,
+    tamanoBytes = sizeBytes?.takeIf { it > 0 },
 )
+
+/** No sale en el Inicio: lo quitaste de ahí o estaba escondido de toda la app desde antes. */
+internal val Game.ocultoDelInicio: Boolean get() = hiddenFromHome || hidden
 
 /** Lo que se espera al abrir AIO antes de ver las tiendas: esos segundos son para lo que se está usando. */
 private const val EsperaTiendasMs = 8_000L

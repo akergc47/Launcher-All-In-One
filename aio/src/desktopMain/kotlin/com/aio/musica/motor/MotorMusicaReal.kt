@@ -981,6 +981,24 @@ class MotorMusicaReal(
         return YouTubeMusica.mix(id).filter { it.id != c.id }
     }
 
+    override fun escuchadas(cuantas: Int): List<CancionMusica> = datos.historial.asSequence().map { it.id }.distinct().mapNotNull { cancion(it) }.take(cuantas).toList()
+
+    override fun gustadas(cuantas: Int): List<CancionMusica> = datos.meGusta.asSequence().mapNotNull { cancion(it) }.take(cuantas).toList()
+
+    /** Las parecidas que ya se buscaron para el salvapantallas y cuándo: valen [ParecidasMs]. */
+    private var parecidas = 0L to emptyList<CancionMusica>()
+
+    override suspend fun parecidasAGustadas(cuantas: Int): List<CancionMusica> {
+        if (System.currentTimeMillis() - parecidas.first in 0 until ParecidasMs) return parecidas.second.take(cuantas)
+        if (!enLinea) return emptyList()
+        val semillas = gustadas(60).shuffled().take(2)
+        val mias = datos.meGusta.toSet()
+        val l = withContext(Dispatchers.IO) { semillas.flatMap { c -> runCatching { similaresA(c) }.getOrDefault(emptyList()).take(cuantas) } }.filter { it.id !in mias }.distinctBy { it.id }.shuffled()
+        // si no contestó, se vuelve a intentar la próxima vez
+        if (l.isNotEmpty()) parecidas = System.currentTimeMillis() to l
+        return l.take(cuantas)
+    }
+
     override fun relacionadas(cancion: CancionMusica, tipo: BusquedaRelacionada): RefColeccion {
         val ref = RefColeccion(TipoColeccion.Relacionadas, "${tipo.name}:${cancion.id}", "${tipo.titulo} · ${cancion.titulo}")
         if (relacionadasListas[ref.id]?.carga == CargaMusica.Lista) return ref
@@ -1343,3 +1361,6 @@ internal fun haceCuanto(ms: Long): String = when {
     ms < 2 * 86_400_000L -> "ayer"
     else -> "hace ${ms / 86_400_000L} días"
 }
+
+/** Cuánto valen las canciones parecidas del salvapantallas antes de volver a pedirlas. */
+private const val ParecidasMs = 6 * 3_600_000L

@@ -20,7 +20,7 @@ enum class Encima { Nada, Configuracion, AnimacionInicio, Novedades }
 
 /**
  * Estado de AIO y lo que se guarda entre sesiones (aio.properties en la carpeta de datos). AIO tiene un solo aspecto
- * (el Inicio Carrusel): no hay temas ni estilos de Inicio que elegir. [persistir]: false en las pruebas (no toca la
+ * y dos temas de Inicio ([com.aio.inicio.TemaInicio], en [generales]). [persistir]: false en las pruebas (no toca la
  * carpeta de datos).
  */
 class EstadoAio(val persistir: Boolean = true) {
@@ -60,8 +60,14 @@ class EstadoAio(val persistir: Boolean = true) {
 
     /** Portada enfocada en el Inicio (con el control o el teclado). */
     var enfocadoInicio by mutableIntStateOf(0)
-    /** El Inicio Carrusel: enfoque en los botones, panel de filtros y filtros puestos (mientras AIO está abierto). */
-    val carrusel = com.aio.inicio.EstadoCarrusel()
+    /** El Inicio, en cualquiera de sus temas: enfoque en los botones, panel de filtros y filtros puestos. «Mostrar» y «Ocultos» se guardan; lo demás dura mientras AIO está abierto. */
+    val carrusel = com.aio.inicio.EstadoCarrusel(mostrar = generales.inicioMostrar).apply {
+        alCambiarMostrar = { generales.inicioMostrar = mostrar; generales.inicioOcultos = conOcultos; guardar() }
+    }
+
+    /** Si Música y Cine están en esta compilación (lo pone AppAio): a dónde lleva RB después de la última pestaña de Juegos. */
+    internal var hayMusica = false
+    internal var hayCine = false
 
     /** Dónde están los datos de AIO y los del motor de Cine (las pruebas, en una carpeta temporal). */
     internal var carpetaDatos: java.io.File = java.io.File("")
@@ -117,23 +123,6 @@ class EstadoAio(val persistir: Boolean = true) {
     /** El explorador de archivos encima de Configuración (null: ninguno). */
     internal var explorador by mutableStateOf<com.aio.juegos.EstadoExplorador?>(null)
 
-    /** El Inicio y la Biblioteca se están deslizando uno por el otro (ver DeslizarInicioYBiblioteca). */
-    var deslizando by mutableStateOf(false)
-
-    /** ↓ más allá de los botones del Inicio: la Biblioteca sube a ocupar su lugar, con el enfoque en su primer juego. */
-    fun bajarABiblioteca(juegos: com.aio.juegos.EstadoJuegos) {
-        juegos.abrirPestana(com.aio.juegos.PestanaJuegos.Recientes)
-        juegos.enfocarPrimero = true
-        deslizando = true
-        seccion = Seccion.Juegos
-    }
-
-    /** ↑ en lo más alto de la Biblioteca: vuelve el Inicio, como se dejó. */
-    fun subirAInicio() {
-        deslizando = true
-        seccion = Seccion.Inicio
-    }
-
     // ───────────── Guardado ─────────────
 
     private val archivo get() = Rutas.archivo("aio.properties")
@@ -144,6 +133,8 @@ class EstadoAio(val persistir: Boolean = true) {
         runCatching { archivo.inputStream().use { p.load(it) } }.onFailure { return }
         p.getProperty("acento")?.toLongOrNull(16)?.let { acento = Color(it.toInt()) }
         generales.leer(p)
+        carrusel.mostrar = generales.inicioMostrar
+        carrusel.conOcultos = generales.inicioOcultos
         controles.leer(p)
     }
 

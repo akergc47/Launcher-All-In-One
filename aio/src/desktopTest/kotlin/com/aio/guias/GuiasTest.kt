@@ -126,6 +126,20 @@ class GuiasTest {
         boton(Boton.B); abrir(); assertEquals(Guias.FichaCine, g.actual?.id)
     }
 
+    @Test fun laDelInicioSenalaLasPestanasYElFiltroEnLosDosTemas() {
+        for (tema in com.aio.inicio.TemaInicio.entries) probar(estado = EstadoAio(persistir = false).apply { generales.temaInicio = tema }) {
+            assertNull(g.actual)
+            estado.seccion = Seccion.Inicio; cuadros(70)
+            assertEquals(Guias.InicioJuegos, g.actual?.id, "$tema"); assertEquals("Muévete con LB y RB", g.pasoActual?.titulo)
+            cuadros(35); File(salida, "Guia_Inicio_$tema.png").writeBytes(e.render(t).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            boton(Boton.RB); assertEquals(Seccion.Inicio, estado.seccion, "mientras tanto nada más se mueve")
+            boton(Boton.A); assertEquals("Solo los instalados", g.pasoActual?.titulo)
+            assertTrue(g.anclas.getValue(Guias.AnclaFiltro).width > 60f, "el botón dice «Instalados»")
+            boton(Boton.A); assertNull(g.actual); assertTrue(g.vista(Guias.InicioJuegos))
+            boton(Boton.RB, Boton.LB); cuadros(70); assertNull(g.actual, "una sola vez")
+        }
+    }
+
     @Test fun bLaOmiteYSoloCierraLaGuia() = probar {
         abrir(serie = true); boton(Boton.B)
         assertNull(g.actual); assertTrue(cine.arriba is PantallaCine.Ficha, "la ficha sigue abierta"); assertTrue(g.vista(Guias.FichaCine))

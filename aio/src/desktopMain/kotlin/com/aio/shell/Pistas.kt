@@ -69,28 +69,26 @@ internal fun conMenuInicio(pistas: List<Pista>): List<Pista> {
     return if (b == null) propias + Pista("≡ · B", TextoMenuInicio) else propias + Pista("≡", TextoMenuInicio) + b
 }
 
-/** Pistas del Inicio con el enfoque en el carrusel, en la fila de botones del juego y en la serie por estrenarse. */
-val PistasInicio = listOf(
-    Pista("A", "Ver juego"), Pista("↓", "Jugar y más"), Pista("Y", "Filtros"),
+/** LB y RB recorren las pestañas de Juegos (Inicio, Biblioteca, Descubrir, Descargas y Estadísticas). */
+val PistaPestanas = Pista("LB · RB", "Pestañas")
+
+/**
+ * Pistas del Inicio con el enfoque en los juegos, en la fila de botones y en la serie por estrenarse. [arriba]: los botones están
+ * encima de los juegos (el tema Brasa), no debajo (Órbita). [conAviso]: hay series por estrenarse al lado de los botones.
+ */
+fun pistasInicio(arriba: Boolean) = listOf(Pista("A", "Ver juego"), Pista("X", "Más acciones"), Pista(if (arriba) "↑" else "↓", "Jugar y más"), Pista("Y", "Filtros"), PistaPestanas)
+fun pistasInicioAcciones(arriba: Boolean, conAviso: Boolean) = listOfNotNull(
+    Pista("A", "Elegir"), Pista(if (arriba) "→" else "←", "Próximos estrenos").takeIf { conAviso }, Pista(if (arriba) "↓" else "↑", "Volver a los juegos"), Pista("Y", "Filtros"), PistaPestanas,
 )
-/** En la serie por estrenarse (abajo a la izquierda, junto a los botones) y en su «Ver más». */
-val PistasInicioAviso = listOf(
-    Pista("A", "Ver la serie en Cine"), Pista("↑ ↓", "Próximos estrenos"), Pista("→", "Jugar y más"), Pista("Y", "Filtros"),
-)
-val PistasInicioVerMas = listOf(
-    Pista("A", "Abrir el calendario"), Pista("↑", "Las series"), Pista("→", "Jugar y más"), Pista("Y", "Filtros"),
-)
-val PistasInicioAcciones = listOf(
-    Pista("A", "Elegir"), Pista("↑", "Volver a los juegos"), Pista("↓", "Recientes"), Pista("Y", "Filtros"),
-)
-/** Con una serie por estrenarse a la izquierda de los botones. */
-val PistasInicioAccionesConAviso = listOf(
-    Pista("A", "Elegir"), Pista("←", "Próximos estrenos"), Pista("↑", "Volver a los juegos"), Pista("↓", "Recientes"), Pista("Y", "Filtros"),
-)
-val PistasRecientes = listOf(Pista("A", "Abrir"), Pista("X", "Jugar"), Pista("Y", "Buscar"))
-val PistasDescubrir = listOf(Pista("A", "Abrir juego"), Pista("X", "Categorías"), Pista("Y", "Buscar"))
-val PistasDescargas = listOf(Pista("A", "Abrir carpeta"), Pista("X", "Eliminar archivo"), Pista("Y", "Buscar"))
-val PistasEstadisticas = listOf(Pista("A", "Elegir"))
+fun pistasInicioAviso(arriba: Boolean) = listOf(Pista("A", "Ver la serie en Cine"), Pista("↑ ↓", "Próximos estrenos"), Pista(if (arriba) "←" else "→", "Jugar y más"), Pista("Y", "Filtros"), PistaPestanas)
+fun pistasInicioVerMas(arriba: Boolean) = listOf(Pista("A", "Abrir el calendario"), Pista("↑", "Las series"), Pista(if (arriba) "←" else "→", "Jugar y más"), Pista("Y", "Filtros"), PistaPestanas)
+/** Con el panel de filtros abierto. */
+val PistasFiltros = listOf(Pista("↑ ↓ ← →", "Moverse"), Pista("A", "Elegir"), Pista("B", "Cerrar"))
+
+val PistasBiblioteca = listOf(Pista("A", "Abrir"), Pista("X", "Jugar"), Pista("Y", "Buscar"), PistaPestanas)
+val PistasDescubrir = listOf(Pista("A", "Abrir juego"), Pista("X", "Categorías"), Pista("Y", "Buscar"), PistaPestanas)
+val PistasDescargas = listOf(Pista("A", "Abrir carpeta"), Pista("X", "Eliminar archivo"), Pista("Y", "Buscar"), PistaPestanas)
+val PistasEstadisticas = listOf(Pista("A", "Elegir"), PistaPestanas)
 
 /**
  * Las pistas de Cine (su diseño no cambia); lo demás usa [BarraBotones]. 12 px, #C9D0DD, 18 entre pistas y 6 entre botón y texto, en

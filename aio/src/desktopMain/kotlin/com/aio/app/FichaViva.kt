@@ -48,6 +48,7 @@ import com.aio.juegos.categoriasDe
 import com.aio.juegos.enPortada
 import com.aio.juegos.fichaDe
 import com.aio.juegos.motor.Game
+import com.aio.juegos.ocultoDelInicio
 import com.aio.musica.MotorMusica
 import com.aio.musica.TipoColeccion
 import com.aio.shell.Seccion
@@ -92,7 +93,8 @@ internal fun PantallaFicha(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuego
     key(g.id) {
         val ficha = remember(g.id) {
             val reducir = m.reducirAnimaciones()
-            EstadoFicha(g.userRating ?: 0, g.favorite).apply {
+            EstadoFicha(g.userRating ?: 0, g.favorite, g.ocultoDelInicio).apply {
+                if (estado.conOpciones) { opciones = true; estado.conOpciones = false }
                 animarEntrada = p.transiciones != Transiciones.Ninguna && !reducir
                 chispas = p.transiciones == Transiciones.Completas && !reducir
                 portadaAnimada = p.portadasAnimadas && !reducir
@@ -149,6 +151,7 @@ internal fun PantallaFicha(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuego
                 alJugar = { ficha.iniciando = true; motor.jugar(g.id) },
                 alCalificar = { motor.calificar(g.id, it) },
                 alFavorito = { motor.ponerFavorito(g.id, it) },
+                alOcultar = { motor.ocultarDelInicio(g.id, it) },
                 alAbrirCarpeta = { motor.abrirCarpeta(g.id) { ficha.avisoCarpeta = AvisoDeCarpeta(it?.path) } },
                 alGuardarDatos = { motor.editar(g.id, it) },
                 alAnterior = if (anterior != null) ({ pasarA(anterior, -1) }) else null,

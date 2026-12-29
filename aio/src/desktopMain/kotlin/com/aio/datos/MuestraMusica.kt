@@ -332,6 +332,8 @@ class MotorMusicaMuestra(
 
     override fun alternarMeGusta(cancion: CancionMusica) { if (!meGusta.remove(cancion.id)) meGusta.add(cancion.id) }
     override fun esMeGusta(cancionId: String) = cancionId in meGusta
+    override fun escuchadas(cuantas: Int) = canciones.take(cuantas)
+    override fun gustadas(cuantas: Int) = canciones.filter { it.id in meGusta }.take(cuantas)
     override fun alternarGuardado(ref: RefColeccion) { registro += "guardar ${ref.id}" }
     override fun crearPlaylist(nombre: String, canciones: List<CancionMusica>): String {
         val id = "p${playlists.size}"

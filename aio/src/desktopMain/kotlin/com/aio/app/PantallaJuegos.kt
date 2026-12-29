@@ -24,7 +24,7 @@ import com.aio.juegos.CampoBusqueda
 import com.aio.juegos.EstadisticasJuegos
 import com.aio.juegos.EstadoEstadisticas
 import com.aio.juegos.EstadoJuegos
-import com.aio.juegos.JuegosRecientes
+import com.aio.juegos.BibliotecaJuegos
 import com.aio.juegos.JuegoBiblioteca
 import com.aio.juegos.OrigenFicha
 import com.aio.juegos.PaginaJuegos
@@ -33,7 +33,7 @@ import com.aio.juegos.aBiblioteca
 import com.aio.juegos.enPortada
 import com.aio.juegos.esApp
 import com.aio.juegos.estadisticasDe
-import com.aio.juegos.recientes
+import com.aio.juegos.ordenDeBiblioteca
 import com.aio.juegos.tiendaDe
 import com.aio.juegos.tiendaVisible
 import com.aio.shell.BarraBotones
@@ -49,7 +49,7 @@ import com.aio.ui.texto
 val LocalFocoRaiz = staticCompositionLocalOf<FocusRequester?> { null }
 
 /**
- * Juegos: Recientes (lo que se está jugando y lo último que jugaste, con la búsqueda en todos tus juegos), Descubrir (la tienda, por categorías),
+ * Juegos: Biblioteca (todos tus juegos, lo que se está jugando y lo último que jugaste primero, con su búsqueda), Descubrir (la tienda, por categorías),
  * Descargas (lo que bajaste y cuánto ocupa) y Estadísticas.
  */
 @Composable
@@ -112,14 +112,14 @@ private fun Aviso(texto: String, color: androidx.compose.ui.graphics.Color, alCe
 }
 
 /**
- * Las pestañas de Juegos con su mapa de enfoque: LB/RB cambian de pestaña (LT/RT también, menos en Agregar juegos); X sobre una portada la abre con la animación de inicio; ↑ en lo
- * más alto regresa al Inicio; B sale de la caja de búsqueda o abre el menú lateral (de ahí se va a otra sección).
+ * Las pestañas de Juegos con su mapa de enfoque: LB/RB cambian de pestaña, del Inicio a Estadísticas, y siguen a la sección de al lado (ver PestanasDeAio.kt); LT/RT también cambian,
+ * sin salir de Juegos (en Agregar juegos, la imagen); X sobre una portada la abre con la animación de inicio; B sale de la caja de búsqueda o abre el menú lateral (de ahí se va a otra sección).
  */
 @Composable
 private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuegos, todos: List<JuegoBiblioteca>) {
     val mapa = rememberMapaEnfoque()
     val focoRaiz = LocalFocoRaiz.current
-    val enRecientes = estado.pestana == PestanaJuegos.Recientes
+    val enBiblioteca = estado.pestana == PestanaJuegos.Biblioteca
     val enAgregar = estado.pestana == PestanaJuegos.Agregar
     // con la página de un juego encima, las pestañas no reciben botones
     val enDescubrir = estado.pestana == PestanaJuegos.Descubrir
@@ -130,9 +130,10 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
     LaunchedEffect(estado.pedirBusqueda, estado.pestana) {
         if (estado.pedirBusqueda && libre) { mapa.enfocado = "buscar"; estado.pedirBusqueda = false }
     }
-    // desde el Inicio (↓ más allá de Jugar): el enfoque va al primer juego; mientras carga la biblioteca se espera un poco
-    LaunchedEffect(estado.enfocarPrimero) {
+    // al llegar a Biblioteca con LB o RB el enfoque va al primer juego; mientras carga se espera un poco
+    LaunchedEffect(estado.enfocarPrimero, estado.pestana) {
         if (!estado.enfocarPrimero) return@LaunchedEffect
+        if (!enBiblioteca) { estado.enfocarPrimero = false; return@LaunchedEffect }
         var listo = false
         repeat(60) { if (!listo && mapa.enfocado == null) { androidx.compose.runtime.withFrameNanos { }; listo = mapa.enfocarPrimero { it is String && it.startsWith("juego:") } } }
         if (!listo && mapa.enfocado == null) mapa.enfocarPrimero()
@@ -151,19 +152,17 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
     ManejarMapa(mapa, activa = libre && !explorando) { e ->
         if (e.tipo != TipoEvento.Pulsar) return@ManejarMapa false
         when (e.boton) {
-            // ↑ en lo más alto: el Inicio baja otra vez (con un toque nuevo: mantener ↑ se detiene aquí)
-            Boton.Arriba -> if (enRecientes && mapa.enfocado != null) { com.aio.ui.SonidosNavegacion.mover(); app.subirAInicio(); true } else false
-            Boton.LB, Boton.RB -> { com.aio.ui.SonidosNavegacion.mover(); estado.moverPestana(if (e.boton == Boton.LB) -1 else 1); true }
+            Boton.LB, Boton.RB -> { if (app.moverPestana(if (e.boton == Boton.LB) -1 else 1, estado, saltar = true)) com.aio.ui.SonidosNavegacion.mover(); true }
             Boton.LT, Boton.RT -> {
                 val d = if (e.boton == Boton.LT) -1 else 1
-                com.aio.ui.SonidosNavegacion.mover()
                 // Agregar juegos: portada, fondo o logo
-                if (enAgregar) estado.agregar?.ui?.moverTipo(d) else estado.moverPestana(d)
+                if (enAgregar) { com.aio.ui.SonidosNavegacion.mover(); estado.agregar?.ui?.moverTipo(d) }
+                else if (app.moverPestana(d, estado, saltar = false)) com.aio.ui.SonidosNavegacion.mover()
                 true
             }
             Boton.Y -> {
                 when {
-                    enRecientes || enDescubrir || enDescargas -> mapa.enfocado = "buscar"
+                    enBiblioteca || enDescubrir || enDescargas -> mapa.enfocado = "buscar"
                     // Agregar juegos: Y escribe el nombre del que se ve
                     enAgregar && estado.agregar?.actual != null -> { mapa.enfocado = "nombre"; runCatching { pedirNombre.requestFocus() } }
                 }
@@ -172,7 +171,7 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
             Boton.X -> {
                 val k = mapa.enfocado as? String
                 when {
-                    enRecientes && k != null && k.startsWith("juego:") -> iniciarConStart(m, estado, k.removePrefix("juego:"))
+                    enBiblioteca && k != null && k.startsWith("juego:") -> iniciarConStart(m, estado, k.removePrefix("juego:"))
                     enDescubrir -> { com.aio.ui.SonidosNavegacion.mover(); irACategorias(estado, mapa) }
                     enDescargas -> {
                         val id = k?.takeIf { it.startsWith("descarga:") || it.startsWith("eliminar:") }?.substringAfter(':')
@@ -189,9 +188,9 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
             Boton.B -> {
                 runCatching { focoRaiz?.requestFocus() }
                 when {
-                    // la edición sigue abierta: B solo regresa a los recientes
-                    enAgregar -> estado.pestana = PestanaJuegos.Recientes
-                    enRecientes && estado.busqueda.isNotEmpty() -> { estado.busqueda = ""; mapa.enfocado = "buscar" }
+                    // la edición sigue abierta: B solo regresa a la Biblioteca
+                    enAgregar -> estado.pestana = PestanaJuegos.Biblioteca
+                    enBiblioteca && estado.busqueda.isNotEmpty() -> { estado.busqueda = ""; mapa.enfocado = "buscar" }
                     enDescubrir && atrasEnDescubrir(estado, mapa) -> {}
                     enDescargas && estado.descargas.busqueda.isNotEmpty() -> { estado.descargas.busqueda = ""; mapa.enfocado = "buscar" }
                     else -> app.abrirMenuLateral()
@@ -202,17 +201,19 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
         }
     }
     CompositionLocalProvider(LocalMapaEnfoque provides mapa) {
-        PaginaJuegos(estado.pestana, alElegirPestana = { estado.pestana = it }, conAgregar = estado.agregar != null, final = when {
+        PaginaJuegos(estado.pestana, alElegirPestana = { app.irAPestana(it, estado) }, conAgregar = estado.agregar != null, final = when {
             enDescubrir -> ({ CampoBusqueda(estado.descubrir.busqueda, "Buscar juegos", { estado.descubrir.busqueda = it }, CajaDeArriba, alto = 32.dp) })
             enDescargas -> ({ CampoBusqueda(estado.descargas.busqueda, "Buscar descarga", { estado.descargas.busqueda = it }, CajaDeArriba, alto = 32.dp) })
             else -> null
         }) { mod ->
             when (estado.pestana) {
-                PestanaJuegos.Recientes -> {
+                PestanaJuegos.Biblioteca -> {
                     val motor = m.biblioteca
-                    val visibles = remember(todos, estado.busqueda, motor.abiertos) { recientes(todos, estado.busqueda, motor.abiertos) }
+                    val ordenados = remember(todos, estado.busqueda, motor.abiertos) { ordenDeBiblioteca(todos, estado.busqueda, motor.abiertos) }
+                    LaunchedEffect(estado.busqueda) { estado.puestas = com.aio.juegos.JuegosPorTanda }
+                    val visibles = remember(ordenados, estado.puestas) { ordenados.take(estado.puestas) }
                     // las que se ven sin portada se buscan antes que las demás
-                    val sinPortada = visibles.filter { it.portada == null }.map { it.id }
+                    val sinPortada = visibles.take(com.aio.juegos.JuegosPorTanda).filter { it.portada == null }.map { it.id }
                     LaunchedEffect(sinPortada) { if (sinPortada.isNotEmpty()) motor.priorizarPortadas(sinPortada) }
                     val aviso = when {
                         visibles.isNotEmpty() -> null
@@ -222,13 +223,13 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
                         else -> "No encontramos juegos en esta PC. Abre Steam, Epic u otra tienda e inicia sesión, o usa «Agregar juegos»."
                     }
                     com.aio.ui.ColumnaCss(mod) {
-                        JuegosRecientes(
-                            visibles, estado.busqueda, { estado.busqueda = it }, total = todos.size, abiertos = motor.abiertos, Modifier.pesoCss(1f),
+                        BibliotecaJuegos(
+                            visibles, estado.busqueda, { estado.busqueda = it }, total = todos.size, hallados = ordenados.size, abiertos = motor.abiertos, modifier = Modifier.pesoCss(1f),
                             conTienda = m.preferencias.iconoTienda, conAmigos = m.preferencias.amigosEnPortada, aviso = aviso,
-                            alAbrir = { estado.abrirFicha(it.id, visibles.map { j -> j.id }, OrigenFicha.Biblioteca) },
-                            alAgregar = { abrirAgregar(m, estado) },
+                            alAbrir = { estado.abrirFicha(it.id, ordenados.map { j -> j.id }, OrigenFicha.Biblioteca) },
+                            alAgregar = { abrirAgregar(m, estado) }, alPonerMas = { if (estado.puestas < ordenados.size) estado.puestas += com.aio.juegos.JuegosPorTanda },
                         )
-                        BarraBotones(com.aio.shell.PistasRecientes)
+                        BarraBotones(com.aio.shell.PistasBiblioteca)
                     }
                 }
                 PestanaJuegos.Descubrir -> PestanaDescubrir(m, estado, mapa, libre && !app.menuPrincipal, mod)
@@ -238,13 +239,13 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
                     BarraBotones(com.aio.shell.PistasEstadisticas)
                 }
                 PestanaJuegos.Agregar -> estado.agregar?.let { PestanaAgregar(app, m, estado, it, mod, pedirNombre) }
-                    ?: androidx.compose.runtime.SideEffect { estado.pestana = PestanaJuegos.Recientes }
+                    ?: androidx.compose.runtime.SideEffect { estado.pestana = PestanaJuegos.Biblioteca }
             }
         }
     }
 }
 
-/** Dónde va la caja de búsqueda de Descubrir y de Descargas: un poco abajo de las pestañas, para no quedar detrás de la canción que se asoma en esa esquina. */
+/** Dónde va la caja de búsqueda de Descubrir y de Descargas: un poco abajo del centro de la barra, para no quedar detrás de la canción que se asoma en esa esquina. */
 private val CajaDeArriba = Modifier.offset(y = 6.dp).width(230.dp)
 
 /** Estadísticas con tu biblioteca y lo que AIO midió al jugar (se recalcula al cambiar algo). */

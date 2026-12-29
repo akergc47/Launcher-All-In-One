@@ -75,13 +75,24 @@ class SalvapantallasEnLaAppTest {
         } finally { e.close(); System.gc() }
     }
 
-    @Test fun saleSoloYSeTurnan() = probar(espera = 1_200) {
-        estado.seccion = Seccion.Cine; cine.ultimoFueSerie = false; cuadros()
-        val salieron = List(3) { hasta("sale solo") { s.activo && s.tapaTodo }; val u = estado.generales.salvaUltimaPelicula; boton(Boton.B); assertFalse(s.activo); assertEquals(Seccion.Cine, estado.seccion); assertFalse(estado.menuPrincipal); u }
-        assertEquals(listOf(1, 2, 1), salieron)
+    @Test fun saleSoloYVaCambiandoSinSoltarElControl() = probar(espera = 1_200, juegos = 3) {
+        estado.seccion = Seccion.Cine; cuadros()
+        repeat(2) { hasta("sale solo") { s.activo && s.tapaTodo }; boton(Boton.B); assertFalse(s.activo); assertEquals(Seccion.Cine, estado.seccion); assertFalse(estado.menuPrincipal) }
+        // con 5 segundos por cada uno, la imagen cambia sola
+        estado.generales.salvaSegundos = 5; hasta("otra vez") { s.activo && s.tapaTodo }; cuadros(10)
+        fun huella() = e.render(t).let { i -> org.jetbrains.skia.Bitmap.makeFromImage(i).let { b -> List(24) { k -> b.getColor(120 + k * 50, 300) } } }
+        val antes = huella(); val desde = System.currentTimeMillis(); var cambio = 0L
+        while (System.currentTimeMillis() - desde < 9_000) { cuadros(1); if (cambio == 0L && huella().zip(antes).count { (x, y) -> x != y && kotlin.math.abs((x shr 16 and 255) - (y shr 16 and 255)) > 30 } > 8) cambio = System.currentTimeMillis() - desde; Thread.sleep(15) }
+        assertTrue(s.activo); assertTrue(cambio in 3_000..8_500, "cambió a los $cambio ms")
         // apagado en Configuración, ya no
-        estado.generales.salvaActivo = false; val fin = System.currentTimeMillis() + 2_000; while (System.currentTimeMillis() < fin) { cuadros(1); Thread.sleep(10) }
+        s.cerrar(); estado.generales.salvaActivo = false; val fin = System.currentTimeMillis() + 2_000; while (System.currentTimeMillis() < fin) { cuadros(1); Thread.sleep(10) }
         assertFalse(s.activo)
+    }
+
+    @Test fun conUnaCategoriaSinNadaSaleElFondoDeAio() = probar {
+        estado.generales.apply { salvaPeliculas = false; salvaSeries = false; salvaMusica = false }
+        sale(); cuadros(30); foto("Salvapantallas_App_SinNada")
+        boton(Boton.B); assertFalse(s.activo)
     }
 
     @Test fun losBotonesYLasTeclasSoloLoCierran() = probar(juegos = 4) {
@@ -146,23 +157,35 @@ class SalvapantallasEnLaAppTest {
     @Test fun conUnaDescargaSeSigueViendo() = probar(juegos = 5) {
         motores.descargas.trabajos = listOf(trabajo("a", avance = 0.62f, totalGb = 26.0, mbs = 24, creado = System.currentTimeMillis(), titulo = "Hades II · Mi fuente"))
         hasta("la notificación") { estado.descargas.hay }
-        estado.generales.apply { salvaPeliculas = false; salvaSeries = false }
+        estado.generales.apply { salvaPeliculas = false; salvaSeries = false; salvaMusica = false }
         sale(); cuadros(30); foto("Salvapantallas_ConDescarga")
         assertTrue(s.activo)
     }
 
-    @Test fun probarDesdeConfiguracionLosEnsenaTodos() = probar(juegos = 5) {
-        estado.abrirConfiguracion(PaginaAjustes.Salvapantallas, ajuste = "salvaProbar"); cuadros(40); estado.ajustes.resaltado = null
+    @Test fun desdeConfiguracionSeEligeTodoConElControl() = probar(juegos = 5) {
+        val g = estado.generales
+        fun ir(clave: String) { estado.abrirConfiguracion(PaginaAjustes.Salvapantallas, ajuste = clave); cuadros(8) }
+        fun filas() = estado.ajustes.filas.filter { it.pagina == PaginaAjustes.Salvapantallas }.map { it.clave.clave }
+        ir("salvaProbar"); cuadros(40); estado.ajustes.resaltado = null
         foto("Configuracion_Salvapantallas")
-        assertEquals(PaginaAjustes.Salvapantallas, estado.ajustes.pagina)
         val antes = donde()
-        for (n in listOf("Pelicula1", "Pelicula2", "Serie1", "Videojuegos3")) {
-            boton(Boton.A); hasta(n) { s.activo && s.tapaTodo }; cuadros(50); foto("Salvapantallas_App_$n")
-            boton(Boton.A); assertFalse(s.activo); cuadros(10); assertEquals(antes, donde())
-        }
-        estado.abrirConfiguracion(PaginaAjustes.Salvapantallas, ajuste = "salvaMinutos"); cuadros(4)
-        boton(Boton.Derecha); assertEquals(2, estado.generales.salvaMinutos)
-        estado.abrirConfiguracion(PaginaAjustes.Salvapantallas, ajuste = "salvaActivo"); cuadros(4); boton(Boton.A)
-        assertFalse(estado.generales.salvaActivo); assertEquals(listOf("salvaActivo", "salvaProbar"), estado.ajustes.filas.filter { it.pagina == PaginaAjustes.Salvapantallas }.map { it.clave.clave })
+        repeat(2) { boton(Boton.A); hasta("se ve") { s.activo && s.tapaTodo }; cuadros(50); boton(Boton.A); assertFalse(s.activo); cuadros(10); assertEquals(antes, donde()) }
+        assertEquals(listOf("salvaActivo", "salvaMinutos", "salvaSegundos", "salvaQue", "salvaProbar", "salvaInteresJuegos", "salvaInteresCine", "salvaInteresMusica"), filas())
+        ir("salvaMinutos"); boton(Boton.Derecha); assertEquals(2, g.salvaMinutos)
+        ir("salvaSegundos"); boton(Boton.Derecha); assertEquals(15, g.salvaSegundos); boton(Boton.Derecha); assertEquals(20, g.salvaSegundos)
+        ir("salvaInteresJuegos"); boton(Boton.A); assertTrue(g.salvaInteresJuegos)
+        // «Qué se muestra»: se quitan de una en una y, al quitar la última, vuelven todas con un aviso
+        ir("salvaQue"); boton(Boton.A); assertTrue(estado.ajustes.paneles.isNotEmpty()); foto("Configuracion_Salvapantallas_Que")
+        boton(Boton.A); assertEquals(CategoriaSalva.entries.toSet() - CategoriaSalva.Peliculas, g.categoriasSalva)
+        boton(Boton.Abajo); boton(Boton.A); boton(Boton.Abajo); boton(Boton.A)
+        assertEquals(setOf(CategoriaSalva.Musica), g.categoriasSalva, "solo música")
+        assertEquals(null, cine.aviso)
+        boton(Boton.Abajo); boton(Boton.A)
+        assertEquals(CategoriaSalva.entries.toSet(), g.categoriasSalva); assertTrue(cine.aviso?.contains("otra vez sale todo") == true)
+        boton(Boton.B)
+        // las de «Además de lo tuyo» solo salen si su categoría está encendida
+        g.salvaMusica = false; cuadros(4); assertFalse("salvaInteresMusica" in filas()); g.salvaMusica = true
+        ir("salvaActivo"); boton(Boton.A)
+        assertFalse(g.salvaActivo); assertEquals(listOf("salvaActivo", "salvaProbar"), filas())
     }
 }

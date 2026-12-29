@@ -147,7 +147,7 @@ class AgregarJuegosVivoTest {
         val g = motores.biblioteca.juegos.single()
         assertEquals("Celeste", g.title); assertTrue(g.exePath!!.endsWith("Celeste.exe"))
         assertTrue(listOf(g.artwork.cover, g.artwork.hero, g.artwork.logo).all { File(it!!.location).isFile }, "guardadas en la PC")
-        assertEquals(PestanaJuegos.Recientes, juegos.pestana); hasta("el aviso") { juegos.aviso?.startsWith("Listo: agregamos 1 juego") == true }
+        assertEquals(PestanaJuegos.Biblioteca, juegos.pestana); hasta("el aviso") { juegos.aviso?.startsWith("Listo: agregamos 1 juego") == true }
     }
 
     @Test fun conElControl() = probar { recorrido() }
@@ -184,7 +184,7 @@ class AgregarJuegosVivoTest {
         hasta("todas") { !ag.arte().buscando }; assertEquals(10, ag.arte().opciones.size)
         // B regresa a la Biblioteca y la edición sigue abierta
         boton(Boton.B); if (d.escribiendo || juegos.pestana == PestanaJuegos.Agregar) boton(Boton.B)
-        assertEquals(PestanaJuegos.Recientes, juegos.pestana); assertEquals("Celeste", juegos.agregar!!.actual!!.nombre)
+        assertEquals(PestanaJuegos.Biblioteca, juegos.pestana); assertEquals("Celeste", juegos.agregar!!.actual!!.nombre)
     }
 
     /** Con internet de verdad (solo «-Paio.red=true»). */

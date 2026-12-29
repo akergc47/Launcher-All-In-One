@@ -12,7 +12,7 @@ import com.aio.ui.AioIconos
 
 /** Las secciones de Configuración, en orden de uso. [descripcion]: lo que contiene, en una línea. */
 enum class GrupoAjustes(val nombre: String, val icono: () -> ImageVector, val descripcion: String) {
-    PantallaSonido("Pantalla y sonido", { AioIconos.Monitor }, "Color, letra, sonidos, video de inicio y salvapantallas"),
+    PantallaSonido("Pantalla y sonido", { AioIconos.Monitor }, "Tema de inicio, color, letra, sonidos, video de inicio y salvapantallas"),
     Controles("Control", { AioIconos.Juegos }, "Tu control, el teclado en pantalla y el puntero"),
     Juegos("Juegos", { AioIconos.Biblioteca }, "Biblioteca, tiendas, descargas y qué pasa al jugar"),
     Musica("Música", { AioIconos.Musica }, "Aspecto, sonido, descargas, letras y tu música"),
@@ -24,7 +24,7 @@ enum class GrupoAjustes(val nombre: String, val icono: () -> ImageVector, val de
 
 /** Los apartados de Configuración (menos los de Cine, que son [PaginaCine]). */
 enum class PaginaAjustes(val grupo: GrupoAjustes, val nombre: String) {
-    Aspecto(GrupoAjustes.PantallaSonido, "Color, fondo y hora"),
+    Aspecto(GrupoAjustes.PantallaSonido, "Inicio, color y hora"),
     Sonidos(GrupoAjustes.PantallaSonido, "Sonidos y animaciones"),
     VideoInicio(GrupoAjustes.PantallaSonido, "Video de inicio"),
     Salvapantallas(GrupoAjustes.PantallaSonido, "Salvapantallas"),
@@ -68,6 +68,7 @@ private fun p(pagina: PaginaAjustes, clave: String) = ClaveAjuste(pagina, clave)
 val PalabrasAjustes: Map<ClaveAjuste, String> = buildMap {
     put(p(PaginaAjustes.Aspecto, "color"), "acento tema colores morado azul verde rojo rosa")
     put(p(PaginaAjustes.Aspecto, "fondo"), "negro oled")
+    put(p(PaginaAjustes.Aspecto, "temaInicio"), "órbita brasa carrusel 3d consola estilo diseño apariencia pantalla de inicio")
     put(p(PaginaAjustes.Aspecto, "textoGrande"), "letra tamaño leer")
     put(p(PaginaAjustes.Aspecto, "formatoHora"), "reloj 12 24 horas")
     put(p(PaginaAjustes.Sonidos, "sonidosVolumen"), "sonido navegar clic silencio")
@@ -80,6 +81,11 @@ val PalabrasAjustes: Map<ClaveAjuste, String> = buildMap {
     put(p(PaginaAjustes.VideoInicio, "videoSubir"), "agregar video")
     put(p(PaginaAjustes.Salvapantallas, "salvaActivo"), "protector de pantalla screensaver inactividad reposo oled quemado")
     put(p(PaginaAjustes.Salvapantallas, "salvaMinutos"), "tiempo minutos inactividad")
+    put(p(PaginaAjustes.Salvapantallas, "salvaSegundos"), "tiempo segundos duración cambiar cada intervalo")
+    put(p(PaginaAjustes.Salvapantallas, "salvaQue"), "solo películas series juegos música mezcla")
+    put(p(PaginaAjustes.Salvapantallas, "salvaInteresJuegos"), "recomendados sugerencias descubrir")
+    put(p(PaginaAjustes.Salvapantallas, "salvaInteresCine"), "recomendadas sugerencias catálogos")
+    put(p(PaginaAjustes.Salvapantallas, "salvaInteresMusica"), "recomendadas similares mix sugerencias")
     put(p(PaginaAjustes.Salvapantallas, "salvaProbar"), "ver muestra")
     put(p(PaginaAjustes.Control, "btn:A"), "remapear botones intercambiar")
     put(p(PaginaAjustes.Control, "estiloBotones"), "xbox playstation nintendo glifos")

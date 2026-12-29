@@ -112,9 +112,9 @@ class AvisoEstrenoTest {
         probar(variasSeries(2)) {
             boton(Boton.Abajo, Boton.Izquierda, Boton.Izquierda, Boton.Arriba, Boton.Arriba)
             assertEquals(ZonaCarrusel.Juegos, estado.carrusel.zona)
-            // ↓ en la última baja a la Biblioteca, como en los botones
+            // ↓ en la última se queda ahí, como en los botones
             boton(Boton.Abajo, Boton.Izquierda, Boton.Izquierda, Boton.Abajo)
-            assertEquals(Seccion.Juegos, estado.seccion)
+            assertEquals(Seccion.Inicio, estado.seccion); assertEquals(1, estado.carrusel.aviso)
         }
     }
 

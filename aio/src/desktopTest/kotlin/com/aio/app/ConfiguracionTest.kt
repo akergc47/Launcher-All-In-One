@@ -194,8 +194,8 @@ class ConfiguracionTest {
             e.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Release, androidx.compose.ui.geometry.Offset(x, y), button = androidx.compose.ui.input.pointer.PointerButton.Primary)
             pintar()
         }
-        // «Texto grande» es la cuarta fila: su interruptor se cambia con un clic en cualquier parte de la fila
-        val y = filaEn(3)
+        // el interruptor de «Texto grande» se cambia con un clic en cualquier parte de la fila
+        val y = registro.todas().first { it.tipo == "txt" && it.valor == "Texto grande" }.let { it.y + it.alto / 2 }
         clic(400f, y)
         assertTrue(estado.generales.textoGrande)
         assertEquals("textoGrande", nav.claveEnfocada.clave)
@@ -276,7 +276,7 @@ class ConfiguracionTest {
     /** Lo que se pidió: menos cosas. Si un apartado vuelve a crecer sin querer, esta prueba lo dice. */
     @Test fun laListaEsCorta() = enConfiguracion {
         val propias = nav.filas.filter { it.pagina is PaginaAjustes }
-        assertTrue(propias.size <= 98, "${propias.size} ajustes fuera de Cine: ${propias.groupBy { it.pagina }.mapValues { it.value.size }}")
+        assertTrue(propias.size <= 100, "${propias.size} ajustes fuera de Cine: ${propias.groupBy { it.pagina }.mapValues { it.value.size }}")
         assertTrue(PaginaAjustes.entries.size + PaginaCine.entries.size <= 28)
         for ((pagina, filas) in nav.filas.groupBy { it.pagina }) if (pagina != PaginaAjustes.Claves && pagina != PaginaCine.Catalogos && pagina != PaginaCine.Complementos) assertTrue(filas.size <= 14, "$pagina: ${filas.size}")
     }

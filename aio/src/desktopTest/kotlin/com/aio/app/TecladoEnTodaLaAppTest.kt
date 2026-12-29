@@ -85,7 +85,6 @@ class TecladoEnTodaLaAppTest {
                 val antes = SonidosNavegacion.pedidos
                 tecla(k)
                 if (SonidosNavegacion.pedidos > antes) n++
-                if (estado.deslizando) cuadros(40)
             }
             return n
         }
@@ -181,6 +180,11 @@ class TecladoEnTodaLaAppTest {
         revisar("Inicio") {}
         revisar("Inicio, botones del juego") { tecla(Key.DirectionDown) }
         revisar("Inicio, panel de filtros") { tecla(Key.F) }
+        estado.generales.temaInicio = com.aio.inicio.TemaInicio.Brasa
+        revisar("Inicio Brasa") {}
+        revisar("Inicio Brasa, botones del juego") { tecla(Key.DirectionUp) }
+        revisar("Inicio Brasa, panel de filtros") { tecla(Key.F) }
+        estado.generales.temaInicio = com.aio.inicio.TemaInicio.Orbita
         revisar("Menú lateral") { estado.abrirMenuLateral() }
         revisar("Mini reproductor") { estadoMusica.abrirMini(true) }
         revisar("Mini reproductor, cola") { estadoMusica.abrirMini(true); estadoMusica.miniCola = true }
@@ -188,9 +192,9 @@ class TecladoEnTodaLaAppTest {
     }
 
     @Test fun juegos() = probar(conJuegos = true) {
-        for (p in listOf(PestanaJuegos.Recientes, PestanaJuegos.Descubrir, PestanaJuegos.Descargas, PestanaJuegos.Estadisticas))
+        for (p in listOf(PestanaJuegos.Biblioteca, PestanaJuegos.Descubrir, PestanaJuegos.Descargas, PestanaJuegos.Estadisticas))
             revisar("Juegos › $p") { estado.seccion = Seccion.Juegos; juegos.pestana = p }
-        revisar("Juegos, buscando") { estado.seccion = Seccion.Juegos; juegos.pestana = PestanaJuegos.Recientes; juegos.pedirBusqueda = true; cuadros(); tecla(Key.Enter) }
+        revisar("Juegos, buscando") { estado.seccion = Seccion.Juegos; juegos.pestana = PestanaJuegos.Biblioteca; juegos.pedirBusqueda = true; cuadros(); tecla(Key.Enter) }
         revisar("Juegos › Agregar") { estado.seccion = Seccion.Juegos; juegos.agregar = EdicionAgregar({ "" }, enLinea = false); juegos.pestana = PestanaJuegos.Agregar }
         val ids = motores.biblioteca.juegos.map { it.id }
         revisar("Página de un juego") { estado.seccion = Seccion.Juegos; juegos.abrirFicha(ids[1], ids, OrigenFicha.Biblioteca) }
@@ -300,30 +304,20 @@ class TecladoEnTodaLaAppTest {
         assertEquals(!antes, musica.ahora.sonando, "V pausa o sigue la música, como Vista")
     }
 
-    // ───────────── Inicio ↔ Biblioteca
+    // ───────────── Inicio y Biblioteca
 
-    @Test fun deLosBotonesDelInicioSeBajaALaBibliotecaYSeVuelve() = probar(conJuegos = true) {
+    @Test fun deInicioABibliotecaConRbElEnfoqueLlegaAlPrimerJuego() = probar(conJuegos = true) {
         tecla(Key.DirectionDown)
         assertEquals(ZonaCarrusel.Acciones, estado.carrusel.zona)
-        e.sendKeyEvent(KeyEvent(Key.DirectionDown, KeyEventType.KeyDown)); cuadros(4)
-        assertEquals(Seccion.Juegos, estado.seccion)
-        assertTrue(estado.deslizando, "se deslizan")
-        // mientras tanto los botones no hacen nada
-        tecla(Key.Enter)
-        assertNull(juegos.ficha)
-        cuadros(40)
-        e.sendKeyEvent(KeyEvent(Key.DirectionDown, KeyEventType.KeyUp))
-        assertFalse(estado.deslizando, "y terminan")
-        assertEquals(PestanaJuegos.Recientes, juegos.pestana)
-        cuadros(6)
+        tecla(Key.DirectionDown)
+        assertEquals(Seccion.Inicio, estado.seccion, "↓ en los botones ya no baja a la Biblioteca")
+        tecla(Key.E); cuadros(6)
+        assertEquals(Seccion.Juegos, estado.seccion); assertEquals(PestanaJuegos.Biblioteca, juegos.pestana)
         tecla(Key.Enter)
         assertNotNull(juegos.ficha, "el enfoque quedó en el primer juego")
         tecla(Key.Escape)
-        // ↑ hasta arriba: vuelve el Inicio como se dejó
-        repeat(6) { if (estado.seccion == Seccion.Juegos) tecla(Key.DirectionUp) }
+        tecla(Key.Q)
         assertEquals(Seccion.Inicio, estado.seccion)
-        cuadros(40)
-        assertFalse(estado.deslizando)
         assertEquals(ZonaCarrusel.Acciones, estado.carrusel.zona, "en los botones, donde se quedó")
         tecla(Key.DirectionUp)
         assertEquals(ZonaCarrusel.Juegos, estado.carrusel.zona)

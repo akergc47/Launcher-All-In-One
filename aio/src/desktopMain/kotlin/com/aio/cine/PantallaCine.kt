@@ -69,7 +69,7 @@ internal val ArribaContenido = 200.tv
 
 /** Lo que las pantallas de Cine comparten: el motor, el estado y el calendario. */
 internal class ContextoCine(val motor: MotorCine, val estado: EstadoCine, val calendario: CalendarioCine, val abrirAjustes: () -> Unit, val abrirClaves: () -> Unit) {
-    fun reproducir(p: PedidoReproduccion) { estado.ultimoFueSerie = p.titulo.esSerie; estado.abrir(PantallaCine.Fuentes(motor.pedirFuentes(p))) }
+    fun reproducir(p: PedidoReproduccion) = estado.abrir(PantallaCine.Fuentes(motor.pedirFuentes(p)))
 
     /** Sigue viendo donde te quedaste (o abre la ficha, si así está en Configuración › Cine › Seguir viendo). */
     fun reanudar(s: SeguirViendoCine) {

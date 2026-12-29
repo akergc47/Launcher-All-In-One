@@ -16,6 +16,14 @@ data class JuegoCarrusel(
     val id: String? = null,
     /** Lo marcaste como favorito (el corazón de los botones se ve lleno). */
     val favorito: Boolean = false,
+    /** Su imagen a lo ancho (el fondo y las tarjetas del tema Brasa). */
+    val fondo: String? = null,
+    /** Cuándo se jugó por última vez (ms) y lo que ocupa. */
+    val ultimaVez: Long? = null,
+    val tamanoBytes: Long? = null,
+    val instalado: Boolean = true,
+    /** Está oculto del Inicio: solo se ve con el filtro «Ocultos», con su etiqueta. */
+    val oculto: Boolean = false,
 )
 
 /** Cómo se ve lo elegido en un grupo de filtros: con el color principal, con ✓ o solo resaltado. */

@@ -218,7 +218,7 @@ class SalidaDeSeguridadTest {
     }
 
     @Test fun unJuegoQueYaNoEstaNoDejaLaPantallaSinBotones() = probar {
-        estado.irASeccion(Seccion.Juegos, juegos); juegos.pestana = PestanaJuegos.Recientes
+        estado.irASeccion(Seccion.Juegos, juegos); juegos.pestana = PestanaJuegos.Biblioteca
         juegos.ficha = "ya-no-esta"
         cuadros()
         assertNull(juegos.ficha)

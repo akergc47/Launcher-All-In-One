@@ -122,7 +122,7 @@ class TecladoConElDedoTest {
 
     @Test fun enCine() = probar { escribirEn("Cine", { cine.busqueda }) { estado.seccion = Seccion.Cine; cine.irA(PestanaCine.Buscar) } }
 
-    @Test fun enJuegos() = probar(juegosDePrueba = 6) { escribirEn("Juegos", { juegos.busqueda }) { estado.seccion = Seccion.Juegos; juegos.pestana = PestanaJuegos.Recientes; pintar(8); juegos.pedirBusqueda = true } }
+    @Test fun enJuegos() = probar(juegosDePrueba = 6) { escribirEn("Juegos", { juegos.busqueda }) { estado.seccion = Seccion.Juegos; juegos.pestana = PestanaJuegos.Biblioteca; pintar(8); juegos.pedirBusqueda = true } }
 
     /** El nombre con que se buscan las imágenes. */
     @Test fun enAgregarJuegos() = probar {

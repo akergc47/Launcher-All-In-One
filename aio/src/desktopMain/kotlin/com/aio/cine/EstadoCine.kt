@@ -16,8 +16,6 @@ class EstadoCine {
     /** Se abrió el reproductor desde que se abrió AIO: lo que guarda del video puede estar en uso. */
     var seReprodujo by mutableStateOf(false)
         private set
-    /** Lo último que se abrió (su ficha o su reproducción) fue una serie; null: todavía nada desde que se abrió AIO. */
-    var ultimoFueSerie: Boolean? = null
     /** Lo escrito en Buscar. */
     var busqueda by mutableStateOf("")
     /** Temporada elegida en la ficha, por título. */
@@ -81,7 +79,6 @@ class EstadoCine {
     fun abrir(p: PantallaCine) {
         if (arriba == p) return
         if (p is PantallaCine.Reproductor) { seReprodujo = true; soltarPip() }
-        if (p is PantallaCine.Ficha) ultimoFueSerie = p.tipo != "movie"
         pila.add(p)
     }
 

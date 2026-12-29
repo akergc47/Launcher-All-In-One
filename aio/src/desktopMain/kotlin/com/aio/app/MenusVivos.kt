@@ -74,14 +74,14 @@ internal fun MenuPrincipalVivo(
     val actual = remember { entradaActual(estado, juegos) }
     val entradas = buildList {
         add(EntradaPrincipal("inicio", "Inicio", { AioIconos.Inicio }) { ir(Seccion.Inicio) })
-        add(EntradaPrincipal("juegos", "Juegos", { AioIconos.Biblioteca }) { ir(Seccion.Juegos, PestanaJuegos.Recientes) })
+        add(EntradaPrincipal("juegos", "Juegos", { AioIconos.Biblioteca }) { ir(Seccion.Juegos, PestanaJuegos.Biblioteca) })
         if (hayMusica) add(EntradaPrincipal("musica", "Música", { AioIconos.Musica }) { ir(Seccion.Musica) })
         if (hayCine) add(EntradaPrincipal("cine", "Cine", { AioIconos.Cine }) { ir(Seccion.Cine) })
         add(EntradaPrincipal(
             "buscar", "Buscar", { AioIconos.Buscar },
             sub = buildList {
                 add(EntradaPrincipal("b:biblioteca", "En tu biblioteca de juegos", { AioIconos.Biblioteca }) {
-                    ir(Seccion.Juegos, PestanaJuegos.Recientes); juegos.pedirBusqueda = true
+                    ir(Seccion.Juegos, PestanaJuegos.Biblioteca); juegos.pedirBusqueda = true
                 })
                 if (alBuscarMusica != null) add(EntradaPrincipal("b:musica", "En Música", { AioIconos.Musica }) { ir(Seccion.Musica); alBuscarMusica() })
                 if (alBuscarCine != null) add(EntradaPrincipal("b:cine", "Serie o Película", { AioIconos.Cine }) { ir(Seccion.Cine); alBuscarCine() })

@@ -99,6 +99,51 @@ class CapturasTest {
         }
     }
 
+    private val barra: @Composable () -> Unit = { com.aio.juegos.BarraPestanasJuegos(null) }
+    private val ahora = 1_798_500_000_000L
+
+    /** Unos juegos con arte dibujado aquí (a lo ancho, como el de Steam) y otros sin nada, para el tema Brasa. */
+    private val conArte by lazy {
+        val m = com.aio.cine.ImagenesMuestra(salida.resolve("muestra"))
+        listOf(
+            Triple("Ceniza: Cráter de Halcyon", 0xFFE9702A, 48_200_000_000L), Triple("Luna Ámbar", 0xFF8A5A9A, null), Triple("Órbitas", 0xFF1B3A5A, null), Triple("Emblema del Alba", 0xFF8FA8FF, null),
+            Triple("Rally 26", 0xFFB01030, null), Triple("Engrane", 0xFF4A4A4A, null), Triple("Stardew Valley", 0xFF3D5A3D, null), Triple("Hades II", 0xFF7A5A2E, null),
+        ).mapIndexed { i, (n, c, tam) ->
+            com.aio.datos.JuegoCarrusel(
+                n, androidx.compose.ui.graphics.Color(c), com.aio.datos.Tienda.Steam, id = "m$i", fondo = if (i == 2) null else m.fondo("brasa$i", c.toInt()),
+                ultimaVez = ahora - (9 + i * 40) * 3_600_000L, tamanoBytes = tam, oculto = i == 4,
+            )
+        }
+    }
+
+    private fun filtrado(panel: Boolean = false) = com.aio.inicio.EstadoCarrusel(panel, com.aio.inicio.MostrarCarrusel.Instalados)
+
+    /** Captura esperando a que se lean las imágenes. */
+    private fun capturarConImagenes(nombre: String, ancho: Int = 1440, alto: Int = 810, contenido: @Composable () -> Unit) = enHiloUi {
+        val e = ImageComposeScene(ancho, alto, Density(1f)) { ConEstiloBase(contenido) }
+        try {
+            var t = 0L
+            repeat(90) { t += 16_000_000L; e.render(t).close(); Thread.sleep(8) }
+            File(salida, "$nombre.png").writeBytes(e.render(t + 16_000_000L).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        } finally { e.close() }
+    }
+
+    /** Los dos temas del Inicio con la barra de pestañas y el filtro «Instalados», como en la app. */
+    @Test fun temasDeInicio() {
+        val filtros = MuestraCarrusel.filtros.map { if (it.titulo == "Mostrar") it.copy(opciones = it.opciones + "Ocultos", elegidos = setOf("Instalados", "Ocultos")) else it }
+        capturarConImagenes("E33_Orbita") { InicioCarrusel(MuestraCarrusel.juegos, MuestraCarrusel.enfocado, filtros, estado = filtrado(), animar = false, barra = barra) }
+        capturarConImagenes("E33_Orbita_filtros") { InicioCarrusel(MuestraCarrusel.juegos, MuestraCarrusel.enfocado, filtros, estado = filtrado(true), animar = false, barra = barra) }
+        capturarConImagenes("E33_Brasa") { com.aio.inicio.InicioConsola(conArte, 0, filtros, estado = filtrado(), animar = false, barra = barra, ahora = ahora) }
+        capturarConImagenes("E33_Brasa_filtros") { com.aio.inicio.InicioConsola(conArte, 0, filtros, estado = filtrado(true), animar = false, barra = barra, ahora = ahora) }
+        capturarConImagenes("E33_Brasa_1610", alto = 900) { com.aio.inicio.InicioConsola(conArte, 0, filtros, estado = filtrado().apply { zona = com.aio.inicio.ZonaCarrusel.Acciones }, animar = false, barra = barra, ahora = ahora) }
+        // sin arte a lo ancho, a media fila
+        capturarConImagenes("E33_Brasa_sinArte") { com.aio.inicio.InicioConsola(conArte, 2, filtros, estado = filtrado(), animar = false, barra = barra, ahora = ahora) }
+        capturarConImagenes("E33_Brasa_vacio") { com.aio.inicio.InicioConsola(emptyList(), 0, filtros, estado = filtrado(), animar = false, barra = barra, ahora = ahora) }
+        for (t in com.aio.inicio.TemaInicio.entries) capturarConImagenes("E33_Ajuste_$t") {
+            MarcoEn(PaginaAjustes.Aspecto, com.aio.configuracion.apartadoAspecto(com.aio.ui.AioColores.AcentoDeFabrica, false, false, com.aio.app.FormatoHora.Sistema, "9:41", tema = t), "temaInicio")
+        }
+    }
+
     private val fuentes = apartadoFuentes(
         listOf(
             FuenteAjuste("1", "Mi fuente 1", "https://ejemplo.com/fuente-1.json", "2 431 juegos · hace 3 h"),
@@ -170,14 +215,14 @@ class CapturasTest {
         capturar("AjustesClaves__panel", 1440, 810) { MarcoEn(PaginaAjustes.Claves, apartadoClaves(claves, false), "clave:SteamGridDB", panel = true) }
     }
 
-    /** Lo que hay en Juegos mientras se rehacen sus pantallas. */
-    @Test fun juegosRecientes() {
-        val lista = com.aio.juegos.recientes(MuestraJuegos.biblioteca, "", setOf(MuestraJuegos.biblioteca[2].id))
-        capturar("JuegosRecientes", 1440, 810) {
-            PaginaJuegos(PestanaJuegos.Recientes) { m -> com.aio.juegos.JuegosRecientes(lista, "", {}, total = MuestraJuegos.biblioteca.size, abiertos = setOf(MuestraJuegos.biblioteca[2].id), modifier = m) }
+    /** La Biblioteca con la barra de pestañas nueva. */
+    @Test fun juegosBiblioteca() {
+        val lista = com.aio.juegos.ordenDeBiblioteca(MuestraJuegos.biblioteca, "", setOf(MuestraJuegos.biblioteca[2].id))
+        capturar("App_JuegosBiblioteca_muestra", 1440, 810) {
+            PaginaJuegos(PestanaJuegos.Biblioteca) { m -> com.aio.juegos.BibliotecaJuegos(lista, "", {}, total = MuestraJuegos.biblioteca.size, abiertos = setOf(MuestraJuegos.biblioteca[2].id), modifier = m) }
         }
-        capturar("JuegosRecientes__vacia", 1440, 810) {
-            PaginaJuegos(PestanaJuegos.Recientes) { m -> com.aio.juegos.JuegosRecientes(emptyList(), "zz", {}, total = 26, abiertos = emptySet(), modifier = m, aviso = "Ninguno de tus juegos se llama así.") }
+        capturar("App_JuegosBiblioteca_vacia", 1440, 810) {
+            PaginaJuegos(PestanaJuegos.Biblioteca) { m -> com.aio.juegos.BibliotecaJuegos(emptyList(), "zz", {}, total = 26, abiertos = emptySet(), modifier = m, aviso = "Ninguno de tus juegos se llama así.") }
         }
     }
 

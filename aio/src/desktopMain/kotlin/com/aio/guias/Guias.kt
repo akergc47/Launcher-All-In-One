@@ -43,8 +43,20 @@ object Guias {
     const val Conexiones = "conexiones"
     const val AnclaConexiones = "conexiones.secciones"
 
+    const val InicioJuegos = "inicio-juegos"
+    const val AnclaFiltro = "juegos.filtro"
+
     /** Todas las que hay (Configuración › Ayuda las vuelve a mostrar). */
-    val Todas = listOf(FichaCine, Conexiones)
+    val Todas = listOf(InicioJuegos, FichaCine, Conexiones)
+
+    /** La del Inicio: las pestañas de Juegos y el filtro con que empieza. */
+    fun inicioJuegos(): Guia = Guia(
+        InicioJuegos,
+        listOf(
+            PasoGuia(com.aio.juegos.AnclaPestanas, "Muévete con LB y RB", "Pasa del **Inicio** a **Biblioteca**, **Descubrir**, **Descargas** y **Estadísticas**. Para ir a **Música** o **Cine** abre el **Menú**."),
+            PasoGuia(AnclaFiltro, "Solo los instalados", "El Inicio empieza con tus juegos **instalados**. Aquí, o con **Y**, puedes ver todos, los favoritos o los que ocultaste."),
+        ),
+    )
 
     /** La del panel «Conexiones rápidas». */
     fun conexiones(): Guia = Guia(

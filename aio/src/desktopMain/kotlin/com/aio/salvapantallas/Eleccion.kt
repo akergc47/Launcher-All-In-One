@@ -1,5 +1,8 @@
 package com.aio.salvapantallas
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.aio.app.AjustesGenerales
 import com.aio.cine.EstadoBiblioteca
 import com.aio.cine.SeguirViendoCine
@@ -11,103 +14,167 @@ import com.aio.cine.calendario.TextosEstreno
 import com.aio.cine.calendario.TipoEstreno
 import com.aio.cine.calendario.avisosDeEstreno
 import com.aio.cine.calendario.diaEnMexico
+import com.aio.musica.CancionMusica
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import kotlin.random.Random
 
 /*
- * Qué salvapantallas toca y con qué. Nada de esto dibuja ni usa internet: todo sale de lo que AIO ya tiene cargado, y lo que falta
- * no se inventa (sin datos se ve un fondo de AIO con la hora).
+ * Qué muestra el salvapantallas y en qué orden. Nada de esto dibuja ni usa internet: todo sale de lo que AIO ya tiene cargado, y lo que
+ * falta no se inventa (una categoría sin nada se salta; sin ninguna, se ve un fondo de AIO con la hora).
  */
 
-/** Las categorías que se pueden apagar en Configuración › Pantalla y sonido › Salvapantallas. */
-enum class CategoriaSalva { Peliculas, Series, Videojuegos }
+/** Lo que se puede mostrar u ocultar en Configuración › Pantalla y sonido › Salvapantallas. */
+enum class CategoriaSalva(val titulo: String) { Peliculas("Películas"), Series("Series"), Videojuegos("Juegos"), Musica("Música") }
 
-/** En qué parte de AIO se dejó de usar. */
-enum class LugarSalva { Cine, Juegos, Otro }
-
-/** Una película. [antetitulo]: por qué está aquí («SEGUIR VIENDO», «DE TU LISTA», «POPULAR»). */
-data class PeliculaSalva(val clave: String, val titulo: String, val antetitulo: String, val detalle: String, val fondo: String?, val poster: String?)
+/** Algo con su arte a pantalla completa: una película, una serie o un juego. [antetitulo]: por qué está aquí («SEGUIR VIENDO», «DE TU LISTA», «PODRÍA INTERESARTE»). */
+data class PeliculaSalva(val clave: String, val titulo: String, val antetitulo: String, val detalle: String, val fondo: String?, val poster: String?) {
+    /** La más grande que hay. */
+    val imagen: String? get() = fondo ?: poster
+}
 
 /** El episodio que sigue: por estrenarse ([estreno]) o por ver ([seguir]). */
 data class SerieSalva(val titulo: String, val episodio: String?, val imagen: String?, val estreno: Estreno? = null, val seguir: SeguirViendoCine? = null)
 
-/** Un juego de la biblioteca con sus imágenes a lo ancho (capturas y su fondo). */
-data class JuegoSalva(val id: String, val nombre: String, val imagenes: List<String>)
+/** Un juego con sus [capturas] (16:9) y su [arte] a lo ancho o, si no hay, su portada. */
+data class JuegoSalva(val id: String, val nombre: String, val capturas: List<String>, val arte: String? = null, val antetitulo: String = "DE TU BIBLIOTECA", val detalle: String = "")
 
-/** Lo que se muestra. Los nombres son los de los diseños que eligió el usuario. */
+/** Una canción con su carátula. */
+data class CancionSalva(val clave: String, val titulo: String, val artista: String, val detalle: String, val antetitulo: String, val portada: String?)
+
+/** Lo que se dibuja. Los nombres son los de los diseños que eligió el usuario. */
 sealed interface EscenaSalva {
-    /** «Película 1»: pantalla completa con zoom lento. */
-    data class Pelicula1(val peliculas: List<PeliculaSalva>) : EscenaSalva
+    /** «Película 1»: pantalla completa con zoom lento. También para una serie de tu lista o un juego sin capturas. */
+    data class Pelicula1(val pelicula: PeliculaSalva) : EscenaSalva
     /** «Película 2»: muro de carteles en diagonal. */
     data class Pelicula2(val carteles: List<String>) : EscenaSalva
     /** «Serie 1»: próximo episodio. */
     data class ProximoEpisodio(val serie: SerieSalva) : EscenaSalva
     /** «Videojuegos 3»: capturas con profundidad. */
-    data class Videojuegos(val juegos: List<JuegoSalva>) : EscenaSalva
+    data class Videojuegos(val juego: JuegoSalva) : EscenaSalva
+    /** La carátula grande sobre sus colores. */
+    data class Cancion(val cancion: CancionSalva) : EscenaSalva
     /** Sin datos: el fondo de AIO con su logo y la hora. */
     data object Neutra : EscenaSalva
 }
 
-/** Lo que hay para mostrar. */
-data class DatosSalva(val peliculas: List<PeliculaSalva> = emptyList(), val serie: SerieSalva? = null, val juegos: List<JuegoSalva> = emptyList())
+/** Lo que hay para mostrar. [seriesDeLista]: las que sigues sin un episodio pendiente que anunciar. */
+data class DatosSalva(
+    val peliculas: List<PeliculaSalva> = emptyList(), val series: List<SerieSalva> = emptyList(), val seriesDeLista: List<PeliculaSalva> = emptyList(),
+    val juegos: List<JuegoSalva> = emptyList(), val canciones: List<CancionSalva> = emptyList(),
+)
+
+/** Una de las cosas que se turnan. [clave]: para no repetirla. */
+data class ElementoSalva(val clave: String, val categoria: CategoriaSalva, val escena: EscenaSalva)
 
 object ReglasSalva {
-    /** Cuántas películas se turnan en «Película 1», cuántos carteles distintos lleva el muro y con cuántos vale la pena. */
-    const val PeliculasEnTurno = 5
+    /** Cuántos carteles distintos lleva el muro y con cuántos vale la pena. */
     const val CartelesDelMuro = 24
     const val CartelesMinimos = 4
-    const val JuegosEnTurno = 8
+    /** Con menos capturas, un juego va con su arte a pantalla completa. */
+    const val CapturasMinimas = 3
+    /** Cuántas cosas de cada categoría entran, a lo más, en una vuelta: así una biblioteca de cientos de juegos no tapa lo demás. */
+    const val PorVuelta = 12
+
+    /** Todo lo que se puede mostrar de las categorías [encendidas]; lo que no tiene ninguna imagen no entra. */
+    fun elementos(d: DatosSalva, encendidas: Set<CategoriaSalva>): List<ElementoSalva> = buildList {
+        fun poner(c: CategoriaSalva, clave: String, e: EscenaSalva) { add(ElementoSalva("${c.name}:$clave", c, e)) }
+        d.peliculas.filter { it.imagen != null }.forEach { poner(CategoriaSalva.Peliculas, it.clave, EscenaSalva.Pelicula1(it)) }
+        d.peliculas.mapNotNull { it.poster }.distinct().take(CartelesDelMuro).takeIf { it.size >= CartelesMinimos }?.let { poner(CategoriaSalva.Peliculas, "muro", EscenaSalva.Pelicula2(it)) }
+        d.series.filter { it.imagen != null }.forEach { poner(CategoriaSalva.Series, "episodio:${it.titulo}", EscenaSalva.ProximoEpisodio(it)) }
+        d.seriesDeLista.filter { it.imagen != null }.forEach { poner(CategoriaSalva.Series, it.clave, EscenaSalva.Pelicula1(it)) }
+        d.juegos.forEach { j ->
+            if (j.capturas.size >= CapturasMinimas) poner(CategoriaSalva.Videojuegos, j.id, EscenaSalva.Videojuegos(j))
+            else (j.arte ?: j.capturas.firstOrNull())?.let { poner(CategoriaSalva.Videojuegos, j.id, EscenaSalva.Pelicula1(PeliculaSalva(j.id, j.nombre, j.antetitulo, j.detalle, it, null))) }
+        }
+        d.canciones.filter { it.portada != null }.forEach { poner(CategoriaSalva.Musica, it.clave, EscenaSalva.Cancion(it)) }
+    }.filter { it.categoria in encendidas }.distinctBy { it.clave }
 
     /**
-     * Las categorías en el orden en que se intentan:
-     * - en Cine, películas; si lo último que abriste ahí fue una serie, la serie y, si no sigues ninguna, películas;
-     * - en Juegos, videojuegos;
-     * - en Inicio, Configuración y lo demás, videojuegos y, sin biblioteca, películas.
-     * Las apagadas se saltan. Si con eso no queda ninguna, entran las que sí están encendidas.
+     * Una vuelta barajada: nada se repite y, mientras quede de otra, no van dos seguidas de la misma categoría. [antes]: lo último que se
+     * vio, para no empezar con eso.
      */
-    fun orden(lugar: LugarSalva, fueSerie: Boolean, encendidas: Set<CategoriaSalva>): List<CategoriaSalva> {
-        val deAqui = when (lugar) {
-            LugarSalva.Cine -> if (fueSerie) listOf(CategoriaSalva.Series, CategoriaSalva.Peliculas) else listOf(CategoriaSalva.Peliculas)
-            LugarSalva.Juegos -> listOf(CategoriaSalva.Videojuegos)
-            LugarSalva.Otro -> listOf(CategoriaSalva.Videojuegos, CategoriaSalva.Peliculas)
-        }.filter { it in encendidas }
-        return deAqui.ifEmpty { listOf(CategoriaSalva.Series, CategoriaSalva.Peliculas, CategoriaSalva.Videojuegos).filter { it in encendidas } }
+    fun vuelta(elementos: List<ElementoSalva>, azar: Random, antes: ElementoSalva? = null): List<ElementoSalva> {
+        val montones = elementos.groupBy { it.categoria }.mapValues { (_, l) -> l.shuffled(azar).take(PorVuelta).toMutableList() }
+        val salida = mutableListOf<ElementoSalva>()
+        var ultimo = antes
+        while (true) {
+            val quedan = montones.values.filter { it.isNotEmpty() }
+            if (quedan.isEmpty()) return salida
+            val otras = quedan.filter { it.first().categoria != ultimo?.categoria }.ifEmpty { quedan }
+            // al azar, con más suerte la que más tiene; y si a una le quedan más que a todas las demás juntas, esa: así no terminan todas seguidas
+            val urge = otras.firstOrNull { it.size > quedan.sumOf { q -> q.size } - it.size }
+            val m = urge ?: azar.nextInt(otras.sumOf { it.size }).let { n -> var k = n; otras.first { q -> (k < q.size).also { k -= q.size } } }
+            val i = if (salida.isEmpty() && m.size > 1 && m.first().clave == antes?.clave) 1 else 0
+            ultimo = m.removeAt(i).also { salida += it }
+        }
+    }
+}
+
+/** Los [elementos] barajados, uno tras otro y sin fin: al terminar una vuelta se baraja otra. */
+class BarajaSalva(private val elementos: List<ElementoSalva>, private val azar: Random = Random.Default) {
+    private val quedan = ArrayDeque<ElementoSalva>()
+    private var ultimo: ElementoSalva? = null
+    val cuantos: Int get() = elementos.size
+
+    fun siguiente(): ElementoSalva? {
+        if (quedan.isEmpty()) quedan += ReglasSalva.vuelta(elementos, azar, ultimo)
+        return quedan.removeFirstOrNull()?.also { ultimo = it }
+    }
+}
+
+/**
+ * Va pasando los de [baraja]: mientras se ve uno solo se prepara el que sigue, y el de antes se suelta en cuanto termina el cambio. Lo que
+ * no se puede cargar se salta.
+ */
+class TurnosSalva(private val baraja: BarajaSalva) {
+    /** Lo que se ve; null: todavía nada listo (se ve el fondo neutro). */
+    var actual by mutableStateOf<ElementoSalva?>(null)
+        private set
+
+    private suspend fun listo(cargar: suspend (ElementoSalva) -> Boolean): ElementoSalva? {
+        repeat(baraja.cuantos) { val e = baraja.siguiente() ?: return null; if (cargar(e)) return e }
+        return null
     }
 
-    /** La escena de [c]; null: no hay con qué. [ultimaPelicula]: el diseño (1 o 2) que salió la vez pasada; ahora toca el otro. */
-    fun escena(c: CategoriaSalva, d: DatosSalva, ultimaPelicula: Int): EscenaSalva? = when (c) {
-        CategoriaSalva.Videojuegos -> d.juegos.filter { it.imagenes.isNotEmpty() }.takeIf { it.isNotEmpty() }?.let { EscenaSalva.Videojuegos(it.take(JuegosEnTurno)) }
-        CategoriaSalva.Series -> d.serie?.let { EscenaSalva.ProximoEpisodio(it) }
-        CategoriaSalva.Peliculas -> {
-            val uno = d.peliculas.filter { it.fondo != null }.take(PeliculasEnTurno).takeIf { it.isNotEmpty() }?.let { EscenaSalva.Pelicula1(it) }
-            val dos = d.peliculas.mapNotNull { it.poster }.distinct().take(CartelesDelMuro).takeIf { it.size >= CartelesMinimos }?.let { EscenaSalva.Pelicula2(it) }
-            if (ultimaPelicula == 1) dos ?: uno else uno ?: dos
+    /**
+     * Corre hasta que se cancela. [cadaMs]: lo que se ve cada uno; [esperar]: a que el salvapantallas esté a la vista; [cargar]: prepara sus
+     * imágenes (false: no se pudo); [conservar]: suelta las imágenes de todos los demás.
+     */
+    suspend fun correr(cadaMs: Long, esperar: suspend () -> Unit, cargar: suspend (ElementoSalva) -> Boolean, conservar: (ElementoSalva) -> Unit) {
+        actual = listo(cargar) ?: return
+        esperar()
+        // con uno solo no hay a qué cambiar
+        if (baraja.cuantos < 2) return
+        while (true) {
+            coroutineScope {
+                val proximo = async {
+                    delay(CambioMs + 200)
+                    actual?.let(conservar)
+                    listo(cargar)
+                }
+                delay(cadaMs)
+                proximo.await()?.let { actual = it }
+            }
         }
     }
 
-    /** La primera de [orden] que tenga con qué; si ninguna, la neutra. */
-    fun elegir(orden: List<CategoriaSalva>, d: DatosSalva, ultimaPelicula: Int): EscenaSalva =
-        orden.firstNotNullOfOrNull { escena(it, d, ultimaPelicula) } ?: EscenaSalva.Neutra
-
-    /** «Probar ahora»: cada vez, la que sigue de las que tienen con qué (las dos de películas cuentan por separado). */
-    fun paraProbar(vez: Int, encendidas: Set<CategoriaSalva>, d: DatosSalva): EscenaSalva {
-        val todas = listOfNotNull(
-            escena(CategoriaSalva.Peliculas, d, 2).takeIf { CategoriaSalva.Peliculas in encendidas },
-            escena(CategoriaSalva.Peliculas, d, 1).takeIf { CategoriaSalva.Peliculas in encendidas },
-            escena(CategoriaSalva.Series, d, 0).takeIf { CategoriaSalva.Series in encendidas },
-            escena(CategoriaSalva.Videojuegos, d, 0).takeIf { CategoriaSalva.Videojuegos in encendidas },
-        ).distinct()
-        return if (todas.isEmpty()) EscenaSalva.Neutra else todas[(vez - 1).mod(todas.size)]
+    companion object {
+        /** Lo que tarda uno en dar paso al otro. */
+        const val CambioMs = 1_400L
     }
 }
 
 /** Lo que impide que se active. Cada cosa tiene su nombre para que se lea (y se pruebe) por qué. */
 data class ImpedimentosSalva(
-    /** Suena tu música, o estás en Música: no hay salvapantallas de música. */
+    /** Suena tu música, o estás en Música (ahí la pantalla ya es de lo que escuchas). */
     val musicaSonando: Boolean = false,
     val enMusica: Boolean = false,
     /** Hay una película o serie abierta (a pantalla completa o en la ventanita) o un tráiler. */
@@ -129,15 +196,39 @@ val AjustesGenerales.categoriasSalva: Set<CategoriaSalva>
         if (salvaPeliculas) add(CategoriaSalva.Peliculas)
         if (salvaSeries) add(CategoriaSalva.Series)
         if (salvaJuegos) add(CategoriaSalva.Videojuegos)
+        if (salvaMusica) add(CategoriaSalva.Musica)
     }
+
+/** Enciende o apaga [c]. Si con eso no queda ninguna, se encienden todas y devuelve true (para avisarlo). */
+fun AjustesGenerales.ponerCategoriaSalva(c: CategoriaSalva, si: Boolean): Boolean {
+    fun poner(x: CategoriaSalva, v: Boolean) = when (x) {
+        CategoriaSalva.Peliculas -> salvaPeliculas = v
+        CategoriaSalva.Series -> salvaSeries = v
+        CategoriaSalva.Videojuegos -> salvaJuegos = v
+        CategoriaSalva.Musica -> salvaMusica = v
+    }
+    poner(c, si)
+    if (categoriasSalva.isNotEmpty()) return false
+    CategoriaSalva.entries.forEach { poner(it, true) }
+    return true
+}
 
 // ───────────── De lo que ya sabe Cine ─────────────
 
-/** Tus películas (a medias, de tu lista) y después las populares de tus catálogos, sin repetir. */
-fun peliculasDe(inicio: VistaInicioCine?, biblioteca: VistaBibliotecaCine?): List<PeliculaSalva> {
-    fun TituloCine.es() = tipo == "movie"
-    val lista = biblioteca?.titulos.orEmpty().filter { it.es() && biblioteca?.estados?.get(it.clave) != EstadoBiblioteca.Abandonado }
-    val catalogos = inicio?.filas.orEmpty().flatMap { it.titulos }.filter { it.es() }
+/** Cuánto de lo que podría interesarte se agrega, a lo más, a lo tuyo. */
+private const val DeInteres = 10
+
+/** Las películas que tienes a medias y las de tu lista (sin las que ya terminaste o dejaste). Con [interes], también algunas populares de tus catálogos. */
+fun peliculasDe(inicio: VistaInicioCine?, biblioteca: VistaBibliotecaCine?, interes: Boolean = false, azar: Random = Random.Default): List<PeliculaSalva> =
+    deCine(inicio, biblioteca, interes, azar) { it.tipo == "movie" }
+
+/** Las series de tu lista, igual que [peliculasDe]; las que tienen un episodio que anunciar salen aparte ([seriesDe]). */
+fun seriesDeLista(inicio: VistaInicioCine?, biblioteca: VistaBibliotecaCine?, interes: Boolean = false, azar: Random = Random.Default): List<PeliculaSalva> =
+    deCine(inicio?.copy(seguirViendo = emptyList()), biblioteca, interes, azar) { it.esSerie }
+
+private fun deCine(inicio: VistaInicioCine?, biblioteca: VistaBibliotecaCine?, interes: Boolean, azar: Random, es: (TituloCine) -> Boolean): List<PeliculaSalva> {
+    val lista = biblioteca?.titulos.orEmpty().filter { es(it) && biblioteca?.estados?.get(it.clave).let { e -> e != EstadoBiblioteca.Abandonado && e != EstadoBiblioteca.Completado } }
+    val catalogos = inicio?.filas.orEmpty().flatMap { it.titulos }.filter(es)
     // «Seguir viendo» solo trae el nombre y las imágenes: lo demás, de donde ya se sepa
     val conocidos = (lista + catalogos).groupBy { it.clave }
     fun de(t: TituloCine, antetitulo: String, resto: String? = null): PeliculaSalva {
@@ -146,23 +237,43 @@ fun peliculasDe(inicio: VistaInicioCine?, biblioteca: VistaBibliotecaCine?): Lis
         val detalle = dato { it.generos.takeIf { g -> g.isNotEmpty() } }.orEmpty().take(2) + listOfNotNull(dato { it.anio }, dato { it.duracion }, resto)
         return PeliculaSalva(t.clave, t.nombre, antetitulo, detalle.joinToString(" · "), dato { it.fondo }, dato { x -> x.poster.takeIf { !x.apaisado } })
     }
-    val aMedias = inicio?.seguirViendo.orEmpty().filter { it.titulo.es() }.map { s -> de(s.titulo, "SEGUIR VIENDO", minutosQueFaltan(s)?.let { "Te quedan ${duracion(it)}" }) }
-    return (aMedias + lista.map { de(it, "DE TU LISTA") } + catalogos.map { de(it, "POPULAR") }).distinctBy { it.clave }
+    val aMedias = inicio?.seguirViendo.orEmpty().filter { es(it.titulo) }.map { s -> de(s.titulo, "SEGUIR VIENDO", minutosQueFaltan(s)?.let { "Te quedan ${duracion(it)}" }) }
+    val mios = (aMedias + lista.map { de(it, "DE TU LISTA") }).distinctBy { it.clave }
+    if (!interes) return mios
+    val tengo = mios.map { it.clave }.toSet() + biblioteca?.titulos.orEmpty().map { it.clave } + inicio?.vistos.orEmpty()
+    return mios + catalogos.filter { it.clave !in tengo }.distinctBy { it.clave }.shuffled(azar).take(DeInteres).map { de(it, "PODRÍA INTERESARTE") }
 }
 
-/**
- * La serie que sigues: primero la que el Inicio de AIO avisa (estrena hoy, mañana o pasado mañana); si no, el episodio que te toca en
- * Cine; y si tampoco, el siguiente estreno de tu calendario.
- */
-fun serieDe(estrenos: List<Estreno>, inicio: VistaInicioCine?, ahora: Instant): SerieSalva? {
+/** Las series que sigues con algo que anunciar: las que estrenan pronto (primero las que avisa el Inicio) y el episodio que te toca de las que estás viendo. */
+fun seriesDe(estrenos: List<Estreno>, inicio: VistaInicioCine?, ahora: Instant): List<SerieSalva> {
     fun de(e: Estreno) = SerieSalva(e.nombre, episodio(e.temporada, e.episodio, e.nombreEpisodio) ?: e.clase.titulo, e.fondo ?: e.imagen ?: e.poster, estreno = e)
-    avisosDeEstreno(estrenos, ahora).firstOrNull()?.let { return de(it.estreno) }
-    inicio?.seguirViendo.orEmpty().firstOrNull { it.titulo.esSerie }?.let { s ->
-        return SerieSalva(s.titulo.nombre, episodio(s.temporada, s.episodio, s.tituloEpisodio), s.titulo.fondo ?: s.imagen ?: s.titulo.poster, seguir = s)
-    }
     val hoy = diaEnMexico(ahora)
-    return estrenos.filter { it.tipo == TipoEstreno.Serie && it.dia >= hoy }.minByOrNull { it.dia }?.let(::de)
+    val proximos = avisosDeEstreno(estrenos, ahora).map { it.estreno } + estrenos.filter { it.tipo == TipoEstreno.Serie && it.dia >= hoy }.sortedBy { it.dia }.take(6)
+    val tocan = inicio?.seguirViendo.orEmpty().filter { it.titulo.esSerie }.map { s ->
+        SerieSalva(s.titulo.nombre, episodio(s.temporada, s.episodio, s.tituloEpisodio), s.titulo.fondo ?: s.imagen ?: s.titulo.poster, seguir = s)
+    }
+    return (proximos.map(::de) + tocan).distinctBy { it.titulo }
 }
+
+// ───────────── De lo que ya sabe Música ─────────────
+
+/** Las que te gustan y las que escuchaste, sin repetir; [parecidas]: las que podrían interesarte. */
+fun cancionesDe(gustadas: List<CancionMusica>, escuchadas: List<CancionMusica>, parecidas: List<CancionMusica>): List<CancionSalva> {
+    fun de(c: CancionMusica, antetitulo: String) = CancionSalva(c.id, c.titulo, c.artista, listOfNotNull(c.album, c.anio).joinToString(" · "), antetitulo, c.portada)
+    return (gustadas.map { de(it, "TE GUSTA") } + escuchadas.map { de(it, "LO QUE HAS ESCUCHADO") } + parecidas.take(DeInteres).map { de(it, "PARECIDA A LO QUE TE GUSTA") }).distinctBy { it.clave }
+}
+
+private val TamanoGoogle = Regex("""=w\d+-h\d+""")
+private val TamanoApple = Regex("""/\d+x\d+(bb)?(?=[^/]*$)""")
+private val TamanoDeezer = Regex("""/\d+x\d+-""")
+
+/** La misma carátula en grande: YouTube Music, Apple Music y Deezer la dan en el tamaño que se pida. null: no se sabe pedirla más grande. */
+internal fun caratulaGrande(url: String, lado: Int = 1000): String? = when {
+    "googleusercontent.com" in url || "ggpht.com" in url -> url.replace(TamanoGoogle, "=w$lado-h$lado")
+    "mzstatic.com" in url -> url.replace(TamanoApple) { "/${lado}x$lado${it.groupValues[1]}" }
+    "dzcdn.net" in url -> url.replace(TamanoDeezer, "/${lado}x$lado-")
+    else -> url
+}.takeIf { it != url }
 
 private fun episodio(t: Int?, e: Int?, nombre: String?): String? =
     if (t == null || e == null) nombre?.let { "«$it»" } else "T$t · E$e" + (nombre?.takeIf { it.isNotBlank() }?.let { " — «$it»" } ?: "")

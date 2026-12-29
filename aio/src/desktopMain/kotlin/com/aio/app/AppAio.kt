@@ -87,6 +87,7 @@ fun AppAio(
     avisos: com.aio.avisos.ServicioAvisos = remember { com.aio.avisos.ServicioAvisos() },
 ) {
     val alcance = rememberCoroutineScope()
+    remember(musica != null, cine != null) { estado.hayMusica = musica != null; estado.hayCine = cine != null }
     // Energía del menú lateral (en las pruebas, nada)
     val sistemaMenu: com.aio.menus.SistemaMenu = remember { if (estado.persistir) com.aio.menus.SistemaWindows else com.aio.menus.SinSistema }
     val foco = remember { FocusRequester() }
@@ -380,7 +381,8 @@ fun AppAio(
         ) {
             ConEstiloBase {
                 // atrás de todo: Guía, Menú (≡) solo o la tecla Inicio abren el menú lateral; B sin nada que regresar también.
-                // LB/RB ya no cambian de sección: no hacen nada (así un LB/RB por accidente no saca de Cine ni de Música).
+                // LB/RB recorren las pestañas de Juegos (PestanasDeAio.kt); en lo demás no cambian de sección (así un LB/RB por accidente no
+                // saca de Cine ni de Música).
                 ManejarEntrada { e ->
                     if (e.tipo != TipoEvento.Pulsar) return@ManejarEntrada false
                     // en el asistente y en el video de inicio, Guía y Menú no sacan de ahí
@@ -447,7 +449,7 @@ fun AppAio(
                         PildoraImagenEnImagen(alVolver = { cine?.alternarImagenEnImagen() })
                     }
                     com.aio.cine.CapaTrailerGrande(trailerGrande)
-                    com.aio.salvapantallas.CapaSalvapantallas(estado, motores, cine, estadoCine, calendario, despachador, leyendaAparte = descarga.corrido.dp)
+                    com.aio.salvapantallas.CapaSalvapantallas(estado, motores, cine, calendario, musica, despachador, leyendaAparte = descarga.corrido.dp)
                     // la descarga de un juego, encima de todo menos de las guías y de «Esto es lo nuevo»
                     DescargaDeToda(estado, motores, juegos, estadoCine, descarga)
                     com.aio.guias.CapaGuia(estado.guias)
@@ -552,22 +554,17 @@ private fun SeccionActual(
     estadoMusica: com.aio.musica.EstadoMusica,
 ) {
     when (estado.seccion) {
-        Seccion.Inicio, Seccion.Juegos -> DeslizarInicioYBiblioteca(
-            estado,
-            inicio = {
-                InicioVivo(
-                    estado, motores, juegos, calendario,
-                    // el Calendario de Cine, sin nada abierto encima
-                    alVerCalendario = { estadoCine.irA(com.aio.cine.PestanaCine.Calendario); estado.seccion = Seccion.Cine },
-                ) { x ->
-                    // la ficha de la serie en Cine, en su episodio; al regresar queda el Calendario (si no había nada abierto)
-                    if (estadoCine.pila.isEmpty()) estadoCine.pestana = com.aio.cine.PestanaCine.Calendario
-                    estadoCine.abrirFicha(com.aio.cine.calendario.tituloDe(x), x.temporada, x.episodio)
-                    estado.seccion = Seccion.Cine
-                }
-            },
-            juegos = { PantallaJuegos(estado, motores, juegos) },
-        )
+        Seccion.Inicio -> InicioVivo(
+            estado, motores, juegos, calendario,
+            // el Calendario de Cine, sin nada abierto encima
+            alVerCalendario = { estadoCine.irA(com.aio.cine.PestanaCine.Calendario); estado.seccion = Seccion.Cine },
+        ) { x ->
+            // la ficha de la serie en Cine, en su episodio; al regresar queda el Calendario (si no había nada abierto)
+            if (estadoCine.pila.isEmpty()) estadoCine.pestana = com.aio.cine.PestanaCine.Calendario
+            estadoCine.abrirFicha(com.aio.cine.calendario.tituloDe(x), x.temporada, x.episodio)
+            estado.seccion = Seccion.Cine
+        }
+        Seccion.Juegos -> PantallaJuegos(estado, motores, juegos)
         // Cine con el diseño de AIO; lo que dibuja Nuvio (el reproductor) usa la densidad de la ventana
         Seccion.Cine -> if (cine != null && calendario != null) CompositionLocalProvider(com.aio.cine.LocalDensidadVentana provides densidadOriginal) {
             // B sin nada que regresar: el menú lateral

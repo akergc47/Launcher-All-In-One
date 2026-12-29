@@ -23,9 +23,14 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import com.aio.asistente.ColoresPrincipales
 import com.aio.cine.FilaBarra
+import com.aio.inicio.TemaInicio
 import com.aio.juegos.PreferenciasJuegos
 import com.aio.juegos.Transiciones
+import com.aio.app.AjustesGenerales
 import com.aio.app.FormatoHora
+import com.aio.salvapantallas.CategoriaSalva
+import com.aio.salvapantallas.categoriasSalva
+import com.aio.salvapantallas.ponerCategoriaSalva
 import com.aio.ui.AioColores
 import com.aio.ui.AioIcono
 import com.aio.ui.AioIconos
@@ -38,7 +43,7 @@ import com.aio.video.VistaVideo
 
 /* Pantalla y sonido: color, fondo y hora; sonidos y animaciones, y video de inicio. */
 
-/** Lo que cambia «Color, fondo y hora». */
+/** Lo que cambia «Inicio, color y hora». */
 class AccionesAspecto(
     val alElegirColor: (Color) -> Unit = {},
     /** «Otro color…»: el selector de colores de Windows. */
@@ -46,15 +51,20 @@ class AccionesAspecto(
     val alElegirFondo: (negroPuro: Boolean) -> Unit = {},
     val alCambiarTextoGrande: (Boolean) -> Unit = {},
     val alCambiarFormatoHora: (FormatoHora) -> Unit = {},
+    val alElegirTema: (TemaInicio) -> Unit = {},
 )
 
-/** El color principal (los ocho del primer inicio y uno propio), el fondo, el texto grande y cómo se escribe la hora. */
-fun apartadoAspecto(acento: Color, negroPuro: Boolean, textoGrande: Boolean, formato: FormatoHora, horaAhora: String, a: AccionesAspecto = AccionesAspecto()): ContenidoPagina {
+/** El tema del Inicio, el color principal (los ocho del primer inicio y uno propio), el fondo, el texto grande y cómo se escribe la hora. */
+fun apartadoAspecto(acento: Color, negroPuro: Boolean, textoGrande: Boolean, formato: FormatoHora, horaAhora: String, a: AccionesAspecto = AccionesAspecto(), tema: TemaInicio = TemaInicio.Orbita): ContenidoPagina {
     val propio = ColoresPrincipales.none { it.first == acento }
     // el propio solo entra en la vuelta de ← → cuando está puesto: si no, pasar por ahí abriría el selector de Windows
     val colores = ColoresPrincipales.map { it.second } + if (propio) listOf("Personalizado") else emptyList()
     return ContenidoPagina(
         listOf(
+            grupo(
+                "Inicio",
+                uno("temaInicio", "Tema de inicio", "Cómo se ve el Inicio: Órbita es el carrusel 3D; Brasa, el arte del juego a pantalla completa con la fila «Volver a jugar». Cambia al momento.", TemaInicio.entries, tema, { it.titulo }, detalle = { it.detalle }, elegir = a.alElegirTema),
+            ),
             grupo(
                 "Color, fondo y hora",
                 com.aio.cine.FilaOpciones(
@@ -70,10 +80,35 @@ fun apartadoAspecto(acento: Color, negroPuro: Boolean, textoGrande: Boolean, for
         vistas = mapOf(
             "color" to { i -> VistaColor(i?.let { ColoresPrincipales.getOrNull(it)?.first } ?: LocalAioTema.current.acento) },
             "fondo" to { i -> VistaFondo((i ?: if (negroPuro) 1 else 0) == 1) },
+            "temaInicio" to { i -> VistaTemaInicio(TemaInicio.entries[i ?: tema.ordinal]) },
             "textoGrande" to { _ -> Texto("Así se leen los textos", texto(26.ns, FontWeight.SemiBold), sinCorte = true) },
             "formatoHora" to { _ -> Texto(horaAhora, titulo(54.ns), sinCorte = true) },
         ),
     )
+}
+
+/** Un dibujo chico de cada tema: solo recuadros, sin leer ninguna imagen. */
+@Composable
+private fun VistaTemaInicio(t: TemaInicio) {
+    val acento = LocalAioTema.current.acento
+    val gris = Color(0xFF39425C)
+    Canvas(Modifier.fillMaxSize().padding(16.n).clip(RoundedCornerShape(12.n)).background(Color(0xFF10131B))) {
+        fun caja(x: Float, y: Float, w: Float, h: Float, c: Color, r: Float = 0.02f) =
+            drawRoundRect(c, androidx.compose.ui.geometry.Offset(x * size.width, y * size.height), androidx.compose.ui.geometry.Size(w * size.width, h * size.height), androidx.compose.ui.geometry.CornerRadius(r * size.width))
+        if (t == TemaInicio.Orbita) {
+            for (n in 3 downTo 1) for (lado in listOf(-1, 1)) { val e = 1f - n * 0.18f; val h = 0.5f * e; val w = 0.16f * e; caja(0.5f + lado * n * 0.115f - w / 2, 0.4f - h / 2, w, h, gris.copy(alpha = 0.95f - n * 0.2f)) }
+            caja(0.41f, 0.12f, 0.18f, 0.56f, acento)
+            caja(0.4f, 0.76f, 0.2f, 0.05f, Color.White.copy(alpha = 0.85f), 0.01f)
+            caja(0.44f, 0.86f, 0.12f, 0.07f, acento, 0.01f)
+        } else {
+            val brasa = Color(0xFFF2A477)
+            drawRect(androidx.compose.ui.graphics.Brush.radialGradient(0f to Color(0xFFB8602F), 1f to Color(0xFF17111A), center = androidx.compose.ui.geometry.Offset(size.width * 0.7f, size.height * 0.35f), radius = size.width * 0.6f))
+            caja(0.06f, 0.18f, 0.3f, 0.09f, Color.White.copy(alpha = 0.9f), 0.01f)
+            caja(0.06f, 0.36f, 0.1f, 0.08f, Color.White, 0.01f); caja(0.175f, 0.36f, 0.08f, 0.08f, Color.White.copy(alpha = 0.3f), 0.01f)
+            caja(0.05f, 0.555f, 0.32f, 0.35f, brasa); caja(0.06f, 0.573f, 0.3f, 0.314f, Color(0xFF5A2E22), 0.015f)
+            for (n in 0..4) caja(0.385f + n * 0.125f, 0.665f, 0.11f, 0.222f, gris.copy(alpha = 1f - n * 0.18f), 0.012f)
+        }
+    }
 }
 
 @Composable
@@ -195,25 +230,44 @@ private fun VistaDeVideo(v: VistaVideo?) {
     }
 }
 
-/** Salvapantallas: si sale, cuándo, con qué y probarlo ahora. Aquí se explica también qué toca en cada parte de AIO. */
-internal fun apartadoSalvapantallas(g: com.aio.app.AjustesGenerales, guardar: () -> Unit, alProbar: () -> Unit) = ContenidoPagina(
-    listOf(
-        grupo(
-            "Salvapantallas",
-            si(
-                "salvaActivo", "Mostrar el salvapantallas",
-                "Sale cuando dejas de usar AIO. Cualquier botón, tecla, toque o movimiento del mouse lo cierra y regresas a donde estabas. No sale con música, una película, un juego o una ventana abierta.",
-                g.salvaActivo,
-            ) { g.salvaActivo = it; guardar() },
-            if (!g.salvaActivo) null else uno(
-                "salvaMinutos", "Tiempo de espera", "Cuánto tiempo sin usar AIO.", com.aio.app.AjustesGenerales.MinutosSalva, g.salvaMinutos,
-                { if (it == 1) "1 minuto" else "$it minutos" },
-            ) { g.salvaMinutos = it; guardar() },
-            boton("salvaProbar", "Probar el salvapantallas", "Cada vez muestra uno distinto de los que tienen algo que enseñar.", "Probar ahora", hacer = alProbar),
-            if (!g.salvaActivo) null else si("salvaPeliculas", "Con películas", "En Cine; también en el resto de AIO si no tienes juegos. Se turnan la película a pantalla completa y el muro de carteles.", g.salvaPeliculas) { g.salvaPeliculas = it; guardar() },
-            if (!g.salvaActivo) null else si("salvaSeries", "Con series", "En Cine, si lo último que abriste fue una serie: el próximo episodio de la que sigues.", g.salvaSeries) { g.salvaSeries = it; guardar() },
-            if (!g.salvaActivo) null else si("salvaJuegos", "Con videojuegos", "En Juegos, el Inicio y Configuración: capturas y fondos de los juegos de tu biblioteca.", g.salvaJuegos) { g.salvaJuegos = it; guardar() },
-            nota = "Si apagas lo que toca en una parte de AIO, sale otro de los encendidos. Sin nada que mostrar, sale el fondo de AIO con la hora. Con las animaciones reducidas (también sin cargador, si así lo elegiste) las imágenes se quedan quietas.",
-        ),
-    ),
-)
+/** Salvapantallas: si sale, cuándo, cuánto se ve cada cosa, qué se muestra, de dónde sale y probarlo ahora. [avisar]: un aviso corto. */
+internal fun apartadoSalvapantallas(g: AjustesGenerales, guardar: () -> Unit, alProbar: () -> Unit, avisar: (String) -> Unit = {}): ContenidoPagina {
+    val puestas = g.categoriasSalva
+    fun con(c: CategoriaSalva) = c in puestas
+    return ContenidoPagina(
+        listOf(
+            grupo(
+                "Salvapantallas",
+                si(
+                    "salvaActivo", "Mostrar el salvapantallas",
+                    "Sale cuando dejas de usar AIO. Cualquier botón, tecla, toque o movimiento del mouse lo cierra y regresas a donde estabas. No sale con música, una película, un juego o una ventana abierta.",
+                    g.salvaActivo,
+                ) { g.salvaActivo = it; guardar() },
+                if (!g.salvaActivo) null else uno(
+                    "salvaMinutos", "Tiempo de espera", "Cuánto tiempo sin usar AIO.", AjustesGenerales.MinutosSalva, g.salvaMinutos,
+                    { if (it == 1) "1 minuto" else "$it minutos" },
+                ) { g.salvaMinutos = it; guardar() },
+                if (!g.salvaActivo) null else uno(
+                    "salvaSegundos", "Tiempo de cada uno", "Cuánto se ve cada película, serie, juego o canción antes de pasar al siguiente.", AjustesGenerales.SegundosSalva, g.salvaSegundos, { "$it segundos" },
+                ) { g.salvaSegundos = it; guardar() },
+                if (!g.salvaActivo) null else com.aio.cine.FilaVarias(
+                    "salvaQue", "Qué se muestra", "Todo va mezclado. Deja una sola y solo sale esa; si las quitas todas, vuelven a salir todas.",
+                    CategoriaSalva.entries.map { it.titulo }, puestas.map { it.ordinal }.toSet(),
+                    if (puestas.size == CategoriaSalva.entries.size) "Todo" else if (puestas.size == 1) "Solo ${puestas.first().titulo.lowercase()}" else puestas.joinToString(", ") { it.titulo },
+                ) { i, on ->
+                    if (g.ponerCategoriaSalva(CategoriaSalva.entries[i], on)) avisar("Tiene que quedar algo que mostrar: otra vez sale todo.")
+                    guardar()
+                },
+                boton("salvaProbar", "Probar el salvapantallas", "Lo muestra ahora con lo que elegiste, en un orden distinto cada vez.", "Probar ahora", hacer = alProbar),
+                nota = "Una categoría sin nada tuyo se salta. Sin nada que mostrar, sale el fondo de AIO con la hora. Con las animaciones reducidas (también sin cargador, si así lo elegiste) las imágenes se quedan quietas.",
+            ),
+            grupo(
+                "Además de lo tuyo",
+                si("salvaInteresJuegos", "Juegos que podrían interesarte", "Agrega algunos de los que ya se cargaron en Juegos › Descubrir y no tienes. Sin esto, solo salen los de tu biblioteca.", g.salvaInteresJuegos) { g.salvaInteresJuegos = it; guardar() }.takeIf { con(CategoriaSalva.Videojuegos) },
+                si("salvaInteresCine", "Películas y series que podrían interesarte", "Agrega algunas de los catálogos de tus complementos. Sin esto, solo salen las que estás viendo o sigues.", g.salvaInteresCine) { g.salvaInteresCine = it; guardar() }
+                    .takeIf { con(CategoriaSalva.Peliculas) || con(CategoriaSalva.Series) },
+                si("salvaInteresMusica", "Canciones parecidas a las que te gustan", "Se buscan en YouTube Music a partir de tus Me gusta. Sin esto, solo salen esas y las que has escuchado.", g.salvaInteresMusica) { g.salvaInteresMusica = it; guardar() }.takeIf { con(CategoriaSalva.Musica) },
+            ).takeIf { g.salvaActivo },
+        ).filterNotNull(),
+    )
+}

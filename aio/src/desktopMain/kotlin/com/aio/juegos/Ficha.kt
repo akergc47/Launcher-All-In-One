@@ -79,6 +79,8 @@ class AccionesFicha(
     val alVerTrailer: () -> Unit = {},
     val alCalificar: (Int) -> Unit = {},
     val alFavorito: (Boolean) -> Unit = {},
+    /** «Ocultar del inicio». */
+    val alOcultar: (Boolean) -> Unit = {},
     /** «Archivos locales»: abre la carpeta del juego (y avisa con [EstadoFicha.avisoCarpeta]). */
     val alAbrirCarpeta: () -> Unit = {},
     val alGuardarDatos: (DatosEditables) -> Unit = {},
@@ -194,6 +196,8 @@ internal fun FichaJuego(
             else -> propio(e)
         }
     }
+    // se abrió ya con «Opciones» (X en el Inicio)
+    remember(mapaOpciones) { if (estado.opciones && mapaOpciones.enfocado == null) mapaOpciones.enfocado = OpcionFicha.Favorito.clave }
     // ← → en la calificación la cambian: no saltan a otro control
     remember(mapaOpciones) { mapaOpciones.permite = { _, b, _ -> b != Boton.Izquierda && b != Boton.Derecha } }
     ManejarMapa(mapaOpciones, activa = libre && estado.opciones && estado.panel == PanelFicha.Ninguno) { e ->

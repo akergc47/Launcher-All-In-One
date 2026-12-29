@@ -28,7 +28,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalTime
 
-/** Pantalla y sonido › Color, fondo y hora. «Otro color» abre el selector de colores de Windows (como en el asistente). */
+/** Pantalla y sonido › Inicio, color y hora. «Otro color» abre el selector de colores de Windows (como en el asistente). */
 @Composable
 internal fun aspectoVivo(estado: EstadoAio): ContenidoPagina {
     val g = estado.generales
@@ -42,7 +42,9 @@ internal fun aspectoVivo(estado: EstadoAio): ContenidoPagina {
             alElegirFondo = { g.negroPuro = it; estado.guardar() },
             alCambiarTextoGrande = { g.textoGrande = it; estado.guardar() },
             alCambiarFormatoHora = { g.formatoHora = it; estado.guardar() },
+            alElegirTema = { g.temaInicio = it; estado.guardar() },
         ),
+        g.temaInicio,
     )
 }
 

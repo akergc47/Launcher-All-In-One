@@ -7,8 +7,8 @@ import androidx.compose.ui.unit.dp
 import com.aio.ui.AioIconos
 
 /**
- * Secciones de AIO. No hay barra arriba ni se cambia de sección con LB/RB: se va de una a otra con el menú lateral
- * (menus/MenuPrincipal.kt), que se abre con Guía, Menú (≡), la tecla Inicio o su indicación, abajo a la derecha.
+ * Secciones de AIO. Se va de una a otra con el menú lateral (menus/MenuPrincipal.kt), que se abre con Guía, Menú (≡), la tecla
+ * Inicio o su indicación, abajo a la derecha. Inicio y Juegos se recorren además con LB y RB, como pestañas (app/PestanasDeAio.kt).
  */
 enum class Seccion(val titulo: String, val icono: () -> ImageVector) {
     Inicio("Inicio", { AioIconos.Inicio }),

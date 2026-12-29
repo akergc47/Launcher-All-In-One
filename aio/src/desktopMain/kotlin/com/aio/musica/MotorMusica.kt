@@ -161,6 +161,17 @@ interface MotorMusica {
     /** Vuelve a leer las carpetas de «En mi PC». */
     fun buscarEnPc()
 
+    // ───────────── Salvapantallas ─────────────
+
+    /** Las últimas canciones que escuchaste, sin repetir. Sale de lo guardado: no busca nada. */
+    fun escuchadas(cuantas: Int): List<CancionMusica> = emptyList()
+
+    /** Las que marcaste con me gusta, las más nuevas primero. */
+    fun gustadas(cuantas: Int): List<CancionMusica> = emptyList()
+
+    /** Canciones parecidas a las que te gustan (con el mismo mix de «Similares»). Usa internet; vacía si no hay cómo. */
+    suspend fun parecidasAGustadas(cuantas: Int): List<CancionMusica> = emptyList()
+
     // ───────────── Con el resto de AIO ─────────────
 
     /** Lo que AIO le da a Música (avisos, abrir enlaces, reglas de reproducción). Lo llama AppAio. */

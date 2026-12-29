@@ -29,7 +29,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * El menú lateral (sin barra arriba): Guía, Menú y la tecla Inicio lo abren; LB/RB ya no cambian de sección (ni de pestaña en Cine y Música); B en la raíz de una sección abre el menú;
+ * El menú lateral (sin barra arriba): Guía, Menú y la tecla Inicio lo abren; LB/RB recorren las pestañas de Juegos, del Inicio a Estadísticas (en Cine y Música no hacen nada); B en la raíz de una sección abre el menú;
  * desde el menú se va a cada parte; y su indicación, abajo a la derecha, lo abre con un clic.
  */
 class NavegacionLateralTest {
@@ -114,11 +114,47 @@ class NavegacionLateralTest {
         assertTrue(estado.menuPrincipal)
     }
 
-    @Test fun lbYRbNoCambianDeSeccionNiDePestana() = probar {
-        boton(Boton.RB); boton(Boton.LB)
-        assertEquals(Seccion.Inicio, estado.seccion, "Inicio")
-        tecla(Key.E); tecla(Key.Q)
-        assertEquals(Seccion.Inicio, estado.seccion, "con el teclado (Q/E) tampoco")
+    @Test fun lbYRbRecorrenLasPestanasDeJuegos() = probar {
+        assertEquals("Inicio", donde())
+        boton(Boton.LB)
+        assertEquals("Inicio", donde(), "antes del Inicio no hay nada")
+        val vistas = List(4) { boton(Boton.RB); donde() }
+        assertEquals(listOf("Biblioteca", "Descubrir", "Descargas", "Estadisticas"), vistas)
+        repeat(4) { boton(Boton.LB) }
+        assertEquals("Inicio", donde(), "y de regreso")
+        // con el teclado, igual
+        tecla(Key.E); assertEquals("Biblioteca", donde()); tecla(Key.Q); assertEquals("Inicio", donde())
+        // LT y RT también, pero nunca salen de Juegos
+        repeat(9) { boton(Boton.RT) }
+        assertEquals("Estadisticas", donde())
+        repeat(9) { boton(Boton.LT) }
+        assertEquals("Inicio", donde())
+        // RB después de la última pasa a la sección que sigue; mantenerlo no la recorre toda
+        repeat(4) { boton(Boton.RB) }
+        d.enviar(EventoEntrada(Boton.RB, TipoEvento.Repetir, Aparato.Control)); e.render(0)
+        assertEquals("Estadisticas", donde(), "mantener RB se detiene en la última")
+        boton(Boton.RB)
+        assertEquals(Seccion.Musica, estado.seccion)
+        // de ahí se va a donde sea con el menú
+        boton(Boton.Menu)
+        assertTrue(estado.menuPrincipal)
+        boton(Boton.B)
+    }
+
+    @Test fun enLaBarraSeEligeConUnClicYBajarYaNoAbreLaBiblioteca() = probar {
+        // los íconos: Inicio, Biblioteca, Descubrir, Descargas, Estadísticas
+        repeat(4) { boton(Boton.Abajo) }
+        assertEquals("Inicio", donde(), "↓ se queda en los botones del juego")
+        clic(660f, 38f)
+        assertEquals("Biblioteca", donde())
+        e.render(0)
+        repeat(5) { boton(Boton.Arriba) }
+        assertEquals("Biblioteca", donde(), "↑ en lo más alto tampoco se va al Inicio")
+    }
+
+    private fun Prueba.donde() = estado.pestanaActual(juegos)?.name ?: estado.seccion.name
+
+    @Test fun lbYRbNoSacanDeCineNiDeMusica() = probar {
         estado.seccion = Seccion.Cine
         e.render(0)
         val pestanaCine = cine.pestana
@@ -182,7 +218,7 @@ class NavegacionLateralTest {
         tecla(Key.Enter)
         tecla(Key.Enter)
         assertEquals(Seccion.Juegos, estado.seccion)
-        assertEquals(PestanaJuegos.Recientes, juegos.pestana)
+        assertEquals(PestanaJuegos.Biblioteca, juegos.pestana)
         e.render(0)
         assertFalse(juegos.pedirBusqueda, "Juegos tomó el pedido de búsqueda (su caja queda enfocada)")
         // Buscar › En Música
@@ -201,7 +237,7 @@ class NavegacionLateralTest {
         tecla(Key.DirectionDown)
         tecla(Key.Enter)
         assertEquals(Seccion.Juegos, estado.seccion)
-        assertEquals(PestanaJuegos.Recientes, juegos.pestana, "sin lista al lado: entra directo")
+        assertEquals(PestanaJuegos.Biblioteca, juegos.pestana, "sin lista al lado: entra directo")
         assertFalse(estado.menuPrincipal)
         // ← cierra una lista sin salir del menú
         tecla(Key.MoveHome)

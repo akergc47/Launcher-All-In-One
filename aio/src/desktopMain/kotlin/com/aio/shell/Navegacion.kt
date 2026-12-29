@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -24,6 +25,9 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -43,8 +47,8 @@ import com.aio.ui.texto
  * de abajo es [BarraBotones].
  */
 
-/** Una pestaña. [clave]: con la que se enfoca en el mapa de la pantalla (null: no se llega con la cruceta, solo con sus botones o un clic). [detalle]: un renglón chico debajo. */
-class PestanaNav(val titulo: String, val clave: String? = null, val detalle: String? = null)
+/** Una pestaña. [clave]: con la que se enfoca en el mapa de la pantalla (null: no se llega con la cruceta, solo con sus botones o un clic). [detalle]: un renglón chico debajo. [icono]: el suyo en [PestanasConIcono]. */
+class PestanaNav(val titulo: String, val clave: String? = null, val detalle: String? = null, val icono: (() -> androidx.compose.ui.graphics.vector.ImageVector)? = null)
 
 /** Alto de una fila de pestañas. */
 val AltoPestanas: Dp = 38.dp
@@ -89,6 +93,43 @@ private fun RowScope.Pestana(p: PestanaNav, si: Boolean, tamano: TextUnit, acent
     ) {
         Texto(p.titulo, texto(tamano, if (si) FontWeight.Bold else FontWeight.Medium, if (si) AioColores.Texto else AioColores.TextoSecundario), sinCorte = true)
         p.detalle?.let { Texto(it, texto(11.5.sp, color = AioColores.Apagado), Modifier.padding(top = 2.dp), lineas = 1) }
+    }
+}
+
+/** Alto de la barra de [PestanasConIcono]. */
+val AltoBarraIconos: Dp = 76.dp
+
+/**
+ * Las pestañas como íconos, al centro de una barra de [AltoBarraIconos]: la que se ve lleva una pastilla con contorno y, a los lados, los
+ * botones que las cambian. Es la barra de Juegos que eligió el usuario (diseno/lienzos-usuario). [final]: lo del extremo derecho.
+ */
+@Composable
+fun PestanasConIcono(
+    pestanas: List<PestanaNav>,
+    actual: Int,
+    alElegir: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    antes: String? = "LB",
+    despues: String? = "RB",
+    final: (@Composable () -> Unit)? = null,
+) {
+    Box(modifier.fillMaxWidth().height(AltoBarraIconos).padding(horizontal = 32.dp)) {
+        Row(Modifier.align(Alignment.Center).medida("caja", "pestanas"), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            antes?.let { GlifoBoton(it, lado = 28.dp) }
+            pestanas.forEachIndexed { i, p ->
+                val si = i == actual
+                val forma = androidx.compose.foundation.shape.CircleShape
+                Box(
+                    Modifier.medida("caja", "pestana").semantics { contentDescription = p.titulo; selected = si }
+                        .then(if (p.clave != null) Modifier.accion(p.clave, 26.dp, 3.dp) { alElegir(i) } else Modifier.clickable(remember { MutableInteractionSource() }, null) { alElegir(i) })
+                        .size(if (si) 92.dp else 46.dp, if (si) 50.dp else 46.dp).clip(forma)
+                        .then(if (si) Modifier.background(Color.Black.copy(alpha = 0.28f)).border(2.dp, AioColores.Texto, forma) else Modifier),
+                    contentAlignment = Alignment.Center,
+                ) { p.icono?.let { AioIcono(it(), if (si) AioColores.Texto else Color(0xFFC9C0C4), if (si) 29.dp else 24.dp) } }
+            }
+            despues?.let { GlifoBoton(it, lado = 28.dp) }
+        }
+        final?.let { Box(Modifier.align(Alignment.CenterEnd)) { it() } }
     }
 }
 

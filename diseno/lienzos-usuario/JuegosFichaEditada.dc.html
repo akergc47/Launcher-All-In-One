@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Juegos · Página del juego (actual)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Space+Grotesk:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#07090D}*{box-sizing:border-box}
+.pg{font-family:Inter,system-ui,sans-serif;color:#F2F4F8;position:relative;overflow:hidden;width:1440px;height:810px;background:#0A0B0F}
+.tag{display:inline-flex;align-items:center;height:26px;padding:0 10px;border:2px solid #EEF0F4;border-radius:999px;font-size:12px;font-weight:800;color:#F2F4F8}
+.pill{font:inherit;font-size:15px;font-weight:700;border:0;border-radius:999px;height:46px;padding:0 20px;background:rgba(255,255,255,.14);color:#F2F4F8;cursor:pointer;display:inline-flex;align-items:center}
+.lbl{font-size:12px;color:#C4C8D0}.val{font-size:16px;font-weight:700;margin-top:1px}
+.kb{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;font-size:12px;font-weight:800;color:#0A0B0F}
+.lg{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:#C4C8D0;text-decoration:none}
+#opt,#hid{position:absolute;opacity:0;pointer-events:none}.op{display:none}#opt:checked ~ .op{display:flex}
+.sw{position:relative;width:48px;height:28px;border-radius:999px;background:#2A3142;flex:none;transition:background .2s}.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#F2F4F8;transition:transform .2s}
+#hid:checked + .sw{background:#8BD13F}#hid:checked + .sw::after{transform:translateX(20px);background:#12200A}
+.on{display:none}#hid:checked ~ .hs .off{display:none}#hid:checked ~ .hs .on{display:inline}
+.orow{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 14px;border-radius:12px;color:#F2F4F8;cursor:pointer;font-size:15px;font-weight:600}
+.orow:hover{background:rgba(255,255,255,.08)}
+</style>
+</helmet>
+<div class="pg">
+<input type="checkbox" id="opt">
+<div class="op" style="position:absolute;left:690px;top:330px;width:360px;z-index:20;flex-direction:column;gap:2px;padding:10px;border-radius:16px;background:rgba(20,24,33,.96);border:1px solid rgba(255,255,255,.18);box-shadow:0 22px 50px rgba(0,0,0,.5)"><label class="orow" for="hid" style="flex-direction:row"><span style="display:flex;flex-direction:column;gap:3px">Ocultar del inicio<span class="hs" style="font-size:12px;font-weight:400;color:#C4C8D0"><span class="off">Aparece en el carrusel de inicio</span><span class="on">Oculto: no aparece en el inicio</span></span></span><input type="checkbox" id="hid"><span class="sw"></span></label><label class="orow" for="opt" style="justify-content:flex-end;font-size:13px;color:#C4C8D0">Cerrar</label></div>
+<div aria-hidden="true" style="position:absolute;inset:0;background:radial-gradient(ellipse 760px 640px at 88% 6%,#3A8A74 0%,rgba(46,107,90,.55) 38%,rgba(10,11,15,0) 72%),linear-gradient(90deg,#0A0B0F 0%,rgba(10,11,15,.9) 38%,rgba(10,11,15,0) 75%),linear-gradient(180deg,rgba(10,11,15,0) 55%,#0A0B0F 100%)"></div>
+<div style="position:absolute;left:63px;top:62px;right:63px">
+<h1 style="margin:0;font-family:'Space Grotesk',Inter,sans-serif;font-weight:700;font-size:64px;letter-spacing:-1px;line-height:1.1">Forza Horizon 5</h1>
+<div style="display:flex;align-items:center;gap:10px;margin-top:22px"><span class="tag">Playground Games</span><span class="tag">Xbox</span><span class="tag">PEGI 3</span><span style="font-size:15px;color:#C4C8D0;margin-left:4px">Carreras · Mundo abierto</span></div>
+<p style="margin:18px 0 0;width:700px;font-size:18px;line-height:1.45;color:#E2E5EB">Recorre México en un festival de autos sin fin. Cada carrera te da créditos, autos nuevos y eventos que ya puedes jugar con tus amigos.</p>
+<div style="display:flex;gap:11px;margin-top:23px;align-items:center">
+<button class="pill" style="background:#8BD13F;color:#12200A;padding:0 34px;outline:3px solid #fff;outline-offset:3px">Jugar</button>
+<button class="pill">Banda sonora</button><button class="pill">Archivos locales</button><button class="pill">Cambiar portada</button><label for="opt" class="pill">Opciones</label></div>
+<div style="display:grid;grid-template-columns:repeat(3,248px);row-gap:12px;margin-top:26px">
+<div><div class="lbl">Editor</div><div class="val">Xbox Game Studios</div></div><div><div class="lbl">Desarrollador</div><div class="val">Playground Games</div></div><div><div class="lbl">Lanzamiento</div><div class="val">2021</div></div>
+<div><div class="lbl">Última vez</div><div class="val">Ayer, 22:14</div></div><div><div class="lbl">Logros</div><div class="val">31 de 54</div></div><div><div class="lbl">Tamaño</div><div class="val">112 GB</div></div></div>
+<div class="lbl" style="margin-top:18px">Capturas</div>
+<div style="display:flex;gap:12px;margin-top:8px">
+<div style="width:203px;height:114px;border-radius:10px;background:linear-gradient(150deg,#1B2A33,#3A8A74 140%)"></div><div style="width:203px;height:114px;border-radius:10px;background:linear-gradient(150deg,#1B2A33,#2E5F7A 140%)"></div><div style="width:203px;height:114px;border-radius:10px;background:linear-gradient(150deg,#1B2A33,#7A5A2E 140%)"></div><div style="width:203px;height:114px;border-radius:10px;background:linear-gradient(150deg,#1B2A33,#3A8A74 140%)"></div><div style="width:203px;height:114px;border-radius:10px;background:linear-gradient(150deg,#1B2A33,#2E5F7A 140%)"></div></div>
+</div>
+<div style="position:absolute;left:0;right:0;bottom:0;height:56px;border-top:1px solid #1B2030;background:rgba(9,10,15,.92);display:flex;align-items:center;justify-content:flex-end;gap:26px;padding:0 50px">
+<span class="lg"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" fill="#F2F4F8"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" opacity=".95"/><circle cx="12" cy="12" r="2" fill="#0A0B0F"/></svg>Moverse</span>
+<span class="lg"><i class="kb" style="background:#3FCF8E">A</i>Jugar / abrir</span>
+<span class="lg"><i class="kb" style="background:#6E9BE0">X</i>Opciones</span>
+<span class="lg"><i style="display:inline-flex;width:38px;height:24px;border-radius:7px;background:#2A3142;align-items:center;justify-content:center;font-style:normal;color:#F2F4F8;font-weight:800">≡</i>Menú inicio</span>
+<a class="lg" href="Main.dc.html" style="color:#F2F4F8"><i class="kb" style="background:#E5666B">B</i>Biblioteca</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":810}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

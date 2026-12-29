@@ -15,6 +15,7 @@ internal fun carruselReal(visibles: List<JuegoBiblioteca>): List<JuegoCarrusel> 
     visibles.map { j ->
         JuegoCarrusel(
             j.nombre, j.color, j.tienda, portada = j.portada, id = j.id, favorito = j.favorito,
+            fondo = j.fondo, ultimaVez = j.ultimaVez, tamanoBytes = j.tamanoBytes, instalado = j.instalado, oculto = j.oculto,
             generos = com.aio.juegos.Categoria.entries.filter { it in j.categorias }.take(3).joinToString(" · ") { it.titulo },
         )
     }

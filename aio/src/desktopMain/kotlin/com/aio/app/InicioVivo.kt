@@ -18,6 +18,8 @@ import com.aio.entrada.rememberMapaEnfoque
 import com.aio.inicio.AccionCarrusel
 import com.aio.inicio.AccionesCarrusel
 import com.aio.inicio.InicioCarrusel
+import com.aio.inicio.InicioConsola
+import com.aio.inicio.TemaInicio
 import com.aio.inicio.VerMasAvisos
 import com.aio.inicio.ZonaCarrusel
 import com.aio.juegos.EstadoJuegos
@@ -40,11 +42,11 @@ private const val PasoMinimoRuedaMs = 70L
 internal var relojCarruselMs: () -> Long = { System.nanoTime() / 1_000_000L }
 
 /**
- * El Inicio (el Carrusel) con lo de verdad. Con el control o el teclado: ←→ mueven el enfoque entre los juegos (con su
- * sonido); ↓ baja a los botones del juego enfocado (filtro, Jugar, Detalles, favorito), otro ↓ a la Biblioteca
- * (DeslizarInicioYBiblioteca) y ↑ regresa; A ve el juego o usa
- * el botón; Y abre el panel de filtros; B en los botones regresa al carrusel y en el carrusel abre el menú lateral (lo
- * hace la app). Si una serie de tu calendario estrena en dos días o menos, ← desde los botones va a ella: A abre su ficha en Cine; ↑ ↓ pasan de una a otra y, con más de dos, a «Ver más» (el Calendario). Con el panel abierto, la cruceta y A recorren sus chips, y B, Y o «Aplicar» lo cierran.
+ * El Inicio con lo de verdad, en el tema elegido ([TemaInicio]): los dos comparten los juegos, los filtros, el enfoque y los botones, y solo cambia
+ * cómo se dibujan. Con el control o el teclado: ←→ mueven el enfoque entre los juegos (con su sonido); en Órbita ↓ baja a los botones del
+ * juego enfocado (filtro, Jugar, Detalles, favorito) y ↑ regresa, y en Brasa, que los tiene arriba, al revés; LB/RB pasan a las otras
+ * pestañas de Juegos; A ve el juego o usa el botón; X abre su página con sus opciones; Y abre el panel de filtros; B en los botones regresa al carrusel y en el carrusel abre el menú lateral (lo
+ * hace la app). Si una serie de tu calendario estrena en dos días o menos, desde la orilla de los botones se va a ella (← en Órbita, → en Brasa): A abre su ficha en Cine; ↑ ↓ pasan de una a otra y, con más de dos, a «Ver más» (el Calendario). Con el panel abierto, la cruceta y A recorren sus chips, y B, Y o «Aplicar» lo cierran.
  */
 @Composable
 internal fun InicioVivo(
@@ -53,16 +55,18 @@ internal fun InicioVivo(
 ) {
     val motor = motores.biblioteca
     val c = estado.carrusel
-    // como en la Biblioteca: sin ocultos ni juegos de tiendas apagadas, con las horas de Configuración › Juegos
+    val tema = estado.generales.temaInicio
+    val brasa = tema == TemaInicio.Brasa
+    // como en la Biblioteca: sin juegos de tiendas apagadas, con las horas de Configuración › Juegos. Los ocultos los quita el filtro
     val p = motor.preferencias
     val todos = remember(motor.juegos, p?.tiendasApagadas, p?.appsComoJuegos, p?.horas) {
-        motor.juegos.filter { !it.hidden && (p?.tiendaVisible(it) ?: true) }.map { it.aBiblioteca(p?.horas ?: com.aio.juegos.HorasJugadas.Combinar) }
+        motor.juegos.filter { p?.tiendaVisible(it) ?: true }.map { it.aBiblioteca(p?.horas ?: com.aio.juegos.HorasJugadas.Combinar) }
     }
     val reales = todos.isNotEmpty()
-    val visibles = remember(todos, c.mostrar, c.tiendas, c.generos, c.horas, c.orden) { c.aplicar(todos) }
+    val visibles = remember(todos, c.clave) { c.aplicar(todos) }
     // sin juegos todavía, los de muestra (como en la ilustración); los filtros solo cambian tu biblioteca
     val carrusel = remember(visibles, reales) { if (reales) carruselReal(visibles) else MuestraCarrusel.juegos }
-    val grupos = remember(todos, c.mostrar, c.tiendas, c.generos, c.horas, c.orden) { c.grupos(todos) }
+    val grupos = remember(todos, c.clave) { c.grupos(todos) }
     val total = carrusel.size
     val f = estado.enfocadoInicio.coerceIn(0, (total - 1).coerceAtLeast(0))
     // al cambiar la lista (filtros, orden o un juego que abriste) el enfoque se queda en el mismo juego si sigue ahí
@@ -88,7 +92,7 @@ internal fun InicioVivo(
         enfocar(estado.enfocadoInicio.coerceIn(0, (total - 1).coerceAtLeast(0)) + d)
     }
     val enfocadoJuego = carrusel.getOrNull(f)
-    fun detalles() { enfocadoJuego?.id?.let { juegos.abrirFicha(it, carrusel.mapNotNull { j -> j.id }, OrigenFicha.Carrusel) } }
+    fun detalles(opciones: Boolean = false) { enfocadoJuego?.id?.let { juegos.abrirFicha(it, carrusel.mapNotNull { j -> j.id }, OrigenFicha.Carrusel, opciones) } }
     // al pasar de juego en su página (LB / RB), el carrusel de atrás sigue al juego que se ve
     LaunchedEffect(juegos.ficha) {
         val id = juegos.ficha ?: return@LaunchedEffect
@@ -125,18 +129,24 @@ internal fun InicioVivo(
     ManejarEntrada(activo = !c.panelAbierto) { e ->
         if (!e.baja) return@ManejarEntrada false
         val pulsar = e.tipo == TipoEvento.Pulsar
-        val acciones = AccionCarrusel.entries
+        val acciones = tema.acciones
+        // hacia dónde quedan los botones desde los juegos, y las series por estrenarse desde los botones
+        val aBotones = if (brasa) Boton.Arriba else Boton.Abajo
+        val aSeries = if (brasa) 1 else -1
+        // sin juegos a la vista solo queda el filtro
+        fun aLosBotones() { c.zona = ZonaCarrusel.Acciones; c.accion = if (total > 0) AccionCarrusel.Jugar else AccionCarrusel.Filtro; SonidosNavegacion.mover() }
+        fun aJuegos() { c.zona = ZonaCarrusel.Juegos; SonidosNavegacion.mover() }
         when (e.boton) {
             Boton.Izquierda, Boton.Derecha -> {
                 val d = if (e.boton == Boton.Izquierda) -1 else 1
                 if (c.zona == ZonaCarrusel.Juegos) mover(d, !pulsar)
                 else if (c.zona == ZonaCarrusel.Acciones) {
-                    val i = (c.accion.ordinal + d).coerceIn(0, acciones.lastIndex)
+                    val i = (acciones.indexOf(c.accion).coerceAtLeast(0) + d).coerceIn(0, acciones.lastIndex)
                     if (acciones[i] != c.accion) { c.accion = acciones[i]; SonidosNavegacion.mover() }
-                    // a la izquierda del primer botón están las series por estrenarse
-                    else if (d < 0 && aviso != null) { c.zona = ZonaCarrusel.Aviso; c.aviso = aviso.avisos.lastIndex; SonidosNavegacion.mover() }
+                    // más allá de la orilla de los botones están las series por estrenarse
+                    else if (d == aSeries && aviso != null) { c.zona = ZonaCarrusel.Aviso; c.aviso = aviso.avisos.lastIndex; SonidosNavegacion.mover() }
                 } else if (aviso != null) {
-                    if (d > 0) { c.zona = ZonaCarrusel.Acciones; c.accion = AccionCarrusel.Filtro; SonidosNavegacion.mover() }
+                    if (d != aSeries) { c.zona = ZonaCarrusel.Acciones; c.accion = AccionCarrusel.Filtro; SonidosNavegacion.mover() }
                 }
                 true
             }
@@ -144,14 +154,14 @@ internal fun InicioVivo(
                 // las series van una debajo de otra y, al final, «Ver más»
                 val siguiente = if (c.zona != ZonaCarrusel.Aviso || aviso == null || c.aviso == VerMasAvisos) null else if (c.aviso < aviso.avisos.lastIndex) c.aviso + 1 else VerMasAvisos.takeIf { aviso.hayMas }
                 if (siguiente != null) { c.aviso = siguiente; SonidosNavegacion.mover() }
-                // más abajo de los botones está la Biblioteca (solo con un toque nuevo: mantener ↓ se detiene en Jugar)
-                else if (c.zona != ZonaCarrusel.Juegos && pulsar) { SonidosNavegacion.mover(); estado.bajarABiblioteca(juegos) }
-                else if (c.zona == ZonaCarrusel.Juegos && total > 0) { c.zona = ZonaCarrusel.Acciones; c.accion = AccionCarrusel.Jugar; SonidosNavegacion.mover() }
+                else if (c.zona == ZonaCarrusel.Juegos) { if (aBotones == Boton.Abajo) aLosBotones() }
+                else if (brasa) aJuegos()
                 true
             }
             Boton.Arriba -> {
                 if (c.zona == ZonaCarrusel.Aviso && c.aviso > 0) { c.aviso = if (c.aviso == VerMasAvisos) aviso?.avisos?.lastIndex ?: 0 else c.aviso - 1; SonidosNavegacion.mover() }
-                else if (c.zona != ZonaCarrusel.Juegos) { c.zona = ZonaCarrusel.Juegos; SonidosNavegacion.mover() }
+                else if (c.zona == ZonaCarrusel.Juegos) { if (aBotones == Boton.Arriba) aLosBotones() }
+                else if (!brasa) aJuegos()
                 true
             }
             Boton.A -> {
@@ -161,7 +171,13 @@ internal fun InicioVivo(
                 }
                 true
             }
+            Boton.X -> { if (pulsar && enfocadoJuego?.id != null) { SonidosNavegacion.elegir(); detalles(opciones = true) }; true }
             Boton.Y -> { if (pulsar) abrirPanel(); true }
+            Boton.LB, Boton.RB, Boton.LT, Boton.RT -> {
+                val d = if (e.boton == Boton.LB || e.boton == Boton.LT) -1 else 1
+                if (pulsar && estado.moverPestana(d, juegos, saltar = e.boton == Boton.LB || e.boton == Boton.RB)) SonidosNavegacion.mover()
+                true
+            }
             Boton.B -> {
                 // en los botones y en el estreno, B regresa al carrusel; en el carrusel pasa a la app (abre el menú lateral)
                 if (c.zona == ZonaCarrusel.Juegos) return@ManejarEntrada false
@@ -171,10 +187,12 @@ internal fun InicioVivo(
             else -> false
         }
     }
+    // si el tema no tiene el botón donde estaba el enfoque (el corazón, en Brasa)
+    LaunchedEffect(tema) { if (c.accion !in tema.acciones) c.accion = AccionCarrusel.Jugar }
     val acciones = remember(carrusel, f, total, grupos) {
         AccionesCarrusel(
             alEnfocar = { i -> c.zona = ZonaCarrusel.Juegos; enfocar(i) },
-            alDetalles = ::detalles,
+            alDetalles = { detalles() },
             alJugar = ::jugar,
             alFavorito = ::favorito,
             alFiltro = { usar(AccionCarrusel.Filtro) },
@@ -185,8 +203,15 @@ internal fun InicioVivo(
         )
     }
     CompositionLocalProvider(LocalMapaEnfoque provides mapaPanel) {
-        InicioCarrusel(carrusel, f, grupos, estado = c, acciones = acciones, animar = true, aviso = aviso)
+        val barra: @Composable () -> Unit = {
+            com.aio.juegos.BarraPestanasJuegos(null, alElegir = { estado.irAPestana(it, juegos) }, conAgregar = juegos.agregar != null)
+        }
+        when (tema) {
+            TemaInicio.Orbita -> InicioCarrusel(carrusel, f, grupos, estado = c, acciones = acciones, animar = true, aviso = aviso, barra = barra)
+            TemaInicio.Brasa -> InicioConsola(carrusel, f, grupos, estado = c, acciones = acciones, animar = true, aviso = aviso, barra = barra)
+        }
     }
+    com.aio.guias.PedirGuia(remember { com.aio.guias.Guias.inicioJuegos() }, lista = !juegos.conPagina && !estado.menuPrincipal && !estado.novedades.ventana && !c.panelAbierto)
 }
 
 /**

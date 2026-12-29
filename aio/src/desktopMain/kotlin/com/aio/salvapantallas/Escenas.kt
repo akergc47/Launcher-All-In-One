@@ -20,14 +20,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +51,11 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aio.ui.AlinearCss
+import com.aio.ui.Encuadre
+import com.aio.ui.cargarImagenPreparada
+import com.aio.ui.caratula
+import com.aio.ui.imagenDePantalla
+import com.aio.ui.imagenDifuminada
 import com.aio.ui.ColumnaCss
 import com.aio.ui.LocalAioTema
 import com.aio.ui.Texto
@@ -74,7 +75,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /*
- * Los cuatro salvapantallas que eligió el usuario (Película 1, Película 2, Serie 1 y Videojuegos 3) y el neutro. Todo lo que se mueve
+ * Los cuatro salvapantallas que eligió el usuario (Película 1, Película 2, Serie 1 y Videojuegos 3), el de música y el neutro. Todo lo que se mueve
  * es una capa que solo cambia de lugar o de tamaño: nada se vuelve a componer ni a preparar por cuadro, y las imágenes ya vienen a su
  * medida, con sus esquinas y su sombra puestas. Los textos y la hora se corren despacio unos puntos para no marcar la pantalla.
  *
@@ -112,67 +113,86 @@ class RelojSalva(ms: Long = 0L) {
     private companion object { const val DescansoMs = 22L }
 }
 
-/** Las imágenes del salvapantallas: se sueltan todas al cerrarlo. */
+/** Las imágenes del salvapantallas: solo las de lo que se ve y las de lo que sigue. Se sueltan todas al cerrarlo. */
 @Stable
 class ImagenesSalva {
     private val listas = mutableStateMapOf<String, ImageBitmap>()
 
     operator fun get(p: PedidoImagen?): ImageBitmap? = p?.let { listas[it.clave] }
-    val hay: Boolean get() = listas.isNotEmpty()
+    val cuantas: Int get() = listas.size
 
-    /** Lee [pedidos], en orden y de tres en tres. Los que ya están no se repiten. */
-    suspend fun cargar(pedidos: List<PedidoImagen>, conRed: Boolean) = coroutineScope {
-        val turno = Semaphore(3)
-        for (p in pedidos.distinctBy { it.clave }) if (p.clave !in listas) launch {
-            turno.withPermit { cargarImagenSuelta(p.ubicacion, p.ancho, p.alto, p.radio, p.velo, conRed)?.let { listas[p.clave] = it } }
+    /** Lee [pedidos], en orden y de tres en tres. Los que ya están no se repiten. true: está la primera, que es la principal. */
+    suspend fun cargar(pedidos: List<PedidoImagen>, conRed: Boolean): Boolean {
+        coroutineScope {
+            val turno = Semaphore(3)
+            for (p in pedidos.distinctBy { it.clave }) if (p.clave !in listas) launch { turno.withPermit { leer(p, conRed)?.let { listas[p.clave] = it } } }
         }
+        return pedidos.firstOrNull()?.let { it.clave in listas } == true
     }
+
+    private suspend fun leer(p: PedidoImagen, conRed: Boolean): ImageBitmap? = when (p.modo) {
+        ModoImagen.Justa -> cargarImagenSuelta(p.ubicacion, p.ancho, p.alto, p.radio, p.velo, conRed)
+        ModoImagen.Pantalla -> cargarImagenPreparada(p.ubicacion, p.ancho, p.alto, conRed) { imagenDePantalla(it, p.ancho, p.alto, Encuadre.Centrada) }
+        ModoImagen.Colores -> cargarImagenPreparada(p.ubicacion, p.ancho, p.alto, conRed) { imagenDifuminada(it, p.ancho, p.alto) }
+        // la grande, si la tienda de música la da; si no, la que ya se conoce
+        ModoImagen.Caratula -> listOfNotNull(caratulaGrande(p.ubicacion), p.ubicacion).firstNotNullOfOrNull { u -> cargarImagenPreparada(u, p.ancho, p.alto, conRed) { caratula(it, p.ancho, p.radio) } }
+    }
+
+    /** Suelta todas menos las de [pedidos]. */
+    fun conservar(pedidos: List<PedidoImagen>) { val si = pedidos.map { it.clave }.toSet(); listas.keys.toList().forEach { if (it !in si) listas.remove(it) } }
 }
 
-data class PedidoImagen(val ubicacion: String, val ancho: Int, val alto: Int, val radio: Float, val velo: Boolean) {
-    val clave: String get() = "$ubicacion@${ancho}x$alto@$radio"
+/** Cómo se prepara una imagen: recortada a su medida; llenando la pantalla sin agrandar una chica; solo sus colores; o una carátula cuadrada. */
+enum class ModoImagen { Justa, Pantalla, Colores, Caratula }
+
+data class PedidoImagen(val ubicacion: String, val ancho: Int, val alto: Int, val radio: Float, val velo: Boolean, val modo: ModoImagen = ModoImagen.Justa) {
+    val clave: String get() = "$ubicacion@${ancho}x$alto@$radio@$modo"
 }
 
 /** Los tamaños de cada imagen en una ventana de [anchoPx] × [altoPx] con [escala] píxeles por punto del diseño. */
 class MedidasSalva(val anchoPx: Int, val altoPx: Int, val escala: Float) {
     private fun pedido(u: String, w: Int, h: Int, r: Int) = PedidoImagen(u, (w * 0.75f * escala).roundToInt(), (h * 0.75f * escala).roundToInt(), r * 0.75f * escala, r > 0)
-    /** De fondo basta con 1920 de ancho: va detrás de un velo, y a 2560 pesaría casi el doble. */
-    fun pantalla(u: String): PedidoImagen { val k = minOf(1f, 1920f / anchoPx); return PedidoImagen(u, (anchoPx * k).roundToInt(), (altoPx * k).roundToInt(), 0f, false) }
+    /** Del tamaño de la pantalla, hasta 2560 de ancho (la Legion Go): en una 4K, más ya no se nota detrás del velo y pesaría el doble. */
+    private fun entera(u: String, modo: ModoImagen): PedidoImagen { val k = minOf(1f, 2560f / anchoPx); return PedidoImagen(u, (anchoPx * k).roundToInt(), (altoPx * k).roundToInt(), 0f, false, modo) }
+    fun pantalla(u: String) = entera(u, ModoImagen.Pantalla)
+    fun colores(u: String) = entera(u, ModoImagen.Colores)
+    fun caratula(u: String) = pedido(u, LadoCaratula, LadoCaratula, 26).copy(velo = false, modo = ModoImagen.Caratula)
     fun cartel(u: String) = pedido(u, 300, 450, 14)
     fun captura(u: String) = pedido(u, 520, 292, 18)
     fun grande(u: String) = pedido(u, 1100, 619, 22)
 
     /** Lo que necesita [e], lo más importante primero. */
     fun de(e: EscenaSalva): List<PedidoImagen> = when (e) {
-        is EscenaSalva.Pelicula1 -> e.peliculas.mapNotNull { it.fondo }.map(::pantalla)
+        is EscenaSalva.Pelicula1 -> listOfNotNull(e.pelicula.imagen).map(::pantalla)
         is EscenaSalva.Pelicula2 -> e.carteles.map(::cartel)
         is EscenaSalva.ProximoEpisodio -> listOfNotNull(e.serie.imagen).map(::pantalla)
-        is EscenaSalva.Videojuegos -> { val g = e.juegos.map { grande(it.imagenes.first()) }; g.take(1) + capturasDe(e.juegos).map(::captura) + g.drop(1) }
+        is EscenaSalva.Videojuegos -> listOf(grande(e.juego.capturas.first())) + e.juego.capturas.map(::captura)
+        is EscenaSalva.Cancion -> e.cancion.portada?.let { listOf(caratula(it), colores(it)) }.orEmpty()
         EscenaSalva.Neutra -> emptyList()
     }
 }
 
-/** Las capturas de las tres filas, sin dos seguidas del mismo juego: primero una de cada uno, luego la segunda… */
-internal fun capturasDe(juegos: List<JuegoSalva>): List<String> {
-    val l = juegos.map { it.imagenes }
-    return (0 until (l.maxOfOrNull { it.size } ?: 0)).flatMap { i -> l.mapNotNull { it.getOrNull(i) } }.distinct().take(CapturasDistintas)
-}
-
-private const val CapturasDistintas = 16
+/** El lado de la carátula en el diseño (1920 × 1080). */
+private const val LadoCaratula = 620
 
 /** La hora y la fecha como se escriben, y el instante (para lo que falta de un estreno). */
 data class HoraSalva(val hora: String, val fecha: String, val ahora: Instant, val en24: Boolean)
 
-/** [turno]: cuál de las películas o de los juegos va; [vivas]: false, todo quieto. [leyendaAparte]: cuánto se corre la indicación para no tapar la notificación de descarga. */
+/** [e], con un fundido al cambiar por otra. [vivas]: false, todo quieto. [leyendaAparte]: cuánto se corre la indicación para no tapar la notificación de descarga. */
 @Composable
-internal fun DibujoSalvapantallas(e: EscenaSalva, imagenes: ImagenesSalva, medidas: MedidasSalva, reloj: RelojSalva, hora: HoraSalva, turno: Int, vivas: Boolean, conControl: Boolean, leyendaAparte: Dp = 0.dp) {
+internal fun DibujoSalvapantallas(e: EscenaSalva, imagenes: ImagenesSalva, medidas: MedidasSalva, reloj: RelojSalva, hora: HoraSalva, vivas: Boolean, conControl: Boolean, leyendaAparte: Dp = 0.dp) {
     Box(Modifier.fillMaxSize().background(Fondo).clipToBounds()) {
-        when (e) {
-            is EscenaSalva.Pelicula1 -> Pelicula1(e, imagenes, medidas, reloj, hora, turno, vivas)
-            is EscenaSalva.Pelicula2 -> Pelicula2(e, imagenes, medidas, reloj, hora)
-            is EscenaSalva.ProximoEpisodio -> ProximoEpisodio(e.serie, imagenes, medidas, reloj, hora)
-            is EscenaSalva.Videojuegos -> Videojuegos(e, imagenes, medidas, reloj, hora, turno, vivas)
-            EscenaSalva.Neutra -> Neutra(reloj, hora)
+        Crossfade(e, Modifier.fillMaxSize(), tween(if (vivas) TurnosSalva.CambioMs.toInt() else 0), "turno") { x ->
+            Box(Modifier.fillMaxSize().background(Fondo)) {
+                when (x) {
+                    is EscenaSalva.Pelicula1 -> Pelicula1(x.pelicula, imagenes, medidas, reloj, hora)
+                    is EscenaSalva.Pelicula2 -> Pelicula2(x, imagenes, medidas, reloj, hora)
+                    is EscenaSalva.ProximoEpisodio -> ProximoEpisodio(x.serie, imagenes, medidas, reloj, hora)
+                    is EscenaSalva.Videojuegos -> Videojuegos(x.juego, imagenes, medidas, reloj, hora)
+                    is EscenaSalva.Cancion -> Cancion(x.cancion, imagenes, medidas, reloj, hora)
+                    EscenaSalva.Neutra -> Neutra(reloj, hora)
+                }
+            }
         }
         // el diseño decía además «A Continuar»: el primer botón solo cierra, así que no se promete
         Row(
@@ -203,9 +223,6 @@ private fun Modifier.zoomLento(r: RelojSalva): Modifier = graphicsLayer {
     scaleY = scaleX
 }
 
-@Composable
-private fun <T> Relevo(valor: T, vivas: Boolean, contenido: @Composable (T) -> Unit) = Crossfade(valor, Modifier, tween(if (vivas) 1_400 else 0), "relevo") { contenido(it) }
-
 /** Lo que se ve mientras no hay imagen: el degradado morado del diseño. */
 private fun Modifier.degradado(): Modifier = drawBehind {
     drawRect(Brush.radialGradient(listOf(Color(0xFF6D4AFF), Color(0xFF1B1140)), Offset(size.width * 0.85f, size.height * 0.1f), size.width * 0.75f), alpha = 0.55f)
@@ -215,23 +232,18 @@ private fun Modifier.degradado(): Modifier = drawBehind {
 private fun Imagen(i: ImageBitmap?, modifier: Modifier) = Box(modifier.drawBehind { if (i != null) drawImage(i, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.Low) })
 
 @Composable
-private fun Pelicula1(e: EscenaSalva.Pelicula1, imagenes: ImagenesSalva, m: MedidasSalva, reloj: RelojSalva, hora: HoraSalva, turno: Int, vivas: Boolean) {
-    // solo se turnan las que ya tienen su imagen
-    val listas = e.peliculas.filter { p -> imagenes[p.fondo?.let(m::pantalla)] != null }
-    val p = if (listas.isEmpty()) e.peliculas.first() else listas[turno.mod(listas.size)]
-    Relevo(p, vivas) { x -> Imagen(imagenes[x.fondo?.let(m::pantalla)], Modifier.fillMaxSize().then(if (listas.isEmpty()) Modifier.degradado() else Modifier).zoomLento(reloj)) }
+private fun Pelicula1(p: PeliculaSalva, imagenes: ImagenesSalva, m: MedidasSalva, reloj: RelojSalva, hora: HoraSalva) {
+    val i = imagenes[p.imagen?.let(m::pantalla)]
+    Imagen(i, Modifier.fillMaxSize().then(if (i == null) Modifier.degradado() else Modifier).zoomLento(reloj))
     Box(Modifier.fillMaxSize().velo(0f to Color.Black.copy(alpha = 0.1f), 1f to Color.Black.copy(alpha = 0.85f), vertical = true))
     Box(Modifier.fillMaxWidth().height(110.px).background(Color.Black))
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) { Box(Modifier.fillMaxWidth().height(110.px).background(Color.Black)) }
     Box(Modifier.fillMaxSize().seCorre(reloj, 0), contentAlignment = Alignment.BottomStart) {
-        Relevo(p, vivas) { x ->
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
-                ColumnaCss(Modifier.padding(start = 96.px, bottom = 190.px).widthIn(max = 1300.px), alinear = AlinearCss.Inicio) {
-                    Texto(x.antetitulo, texto(22.pxs, color = Gris, espaciado = 6.pxs), sinCorte = true)
-                    Texto(x.titulo, titulo(104.pxs).copy(lineHeight = 104.pxs), Modifier.padding(top = 14.px), lineas = 2)
-                    if (x.detalle.isNotEmpty()) Texto(x.detalle, texto(26.pxs, color = Claro), Modifier.padding(top = 18.px), lineas = 1)
-                }
-            }
+        // con una vertical a la derecha, el nombre se queda en su lado
+        ColumnaCss(Modifier.padding(start = 96.px, bottom = 190.px).widthIn(max = if (p.fondo == null) 860.px else 1300.px), alinear = AlinearCss.Inicio) {
+            Texto(p.antetitulo, texto(22.pxs, color = Gris, espaciado = 6.pxs), sinCorte = true)
+            Texto(p.titulo, titulo(104.pxs).copy(lineHeight = 104.pxs), Modifier.padding(top = 14.px), lineas = 2)
+            if (p.detalle.isNotEmpty()) Texto(p.detalle, texto(26.pxs, color = Claro), Modifier.padding(top = 18.px), lineas = 1)
         }
     }
     // con una sombra: arriba la imagen puede ser clara
@@ -349,12 +361,41 @@ private fun ProximoEpisodio(s: SerieSalva, imagenes: ImagenesSalva, m: MedidasSa
     }
 }
 
+/** La carátula a la izquierda, a su tamaño, sobre sus propios colores; a la derecha, la canción y la hora. */
 @Composable
-private fun Videojuegos(e: EscenaSalva.Videojuegos, imagenes: ImagenesSalva, m: MedidasSalva, reloj: RelojSalva, hora: HoraSalva, turno: Int, vivas: Boolean) {
-    val capturas = remember(e) { capturasDe(e.juegos) }
-    fun grande(j: JuegoSalva) = m.grande(j.imagenes.first())
-    val listos = e.juegos.filter { imagenes[grande(it)] != null }
-    val j = if (listos.isEmpty()) e.juegos.first() else listos[turno.mod(listos.size)]
+private fun Cancion(c: CancionSalva, imagenes: ImagenesSalva, m: MedidasSalva, reloj: RelojSalva, hora: HoraSalva) {
+    val fondo = imagenes[c.portada?.let(m::colores)]
+    val portada = imagenes[c.portada?.let(m::caratula)]
+    Imagen(fondo, Modifier.fillMaxSize().then(if (fondo == null) Modifier.degradado() else Modifier))
+    Row(Modifier.fillMaxSize().padding(horizontal = 150.px).seCorre(reloj, 3), horizontalArrangement = Arrangement.spacedBy(90.px), verticalAlignment = Alignment.CenterVertically) {
+        val sombra = remember { sombraHorneada() }
+        // una chica no se agranda: queda al centro de su lugar
+        Box(Modifier.size(LadoCaratula.px), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.size(if (portada == null) LadoCaratula.px else with(androidx.compose.ui.platform.LocalDensity.current) { portada.width.toDp() }).drawBehind {
+                    val x = size.width * 0.09f
+                    drawImage(sombra, dstOffset = IntOffset(-x.roundToInt(), (size.width * 0.02f - x).roundToInt()), dstSize = IntSize((size.width + 2 * x).roundToInt(), (size.height + 2 * x).roundToInt()), filterQuality = FilterQuality.Low)
+                    if (portada != null) drawImage(portada) else drawRoundRect(Color(0xFF232A3C), cornerRadius = CornerRadius(26.px.toPx()))
+                },
+            )
+        }
+        ColumnaCss(Modifier.weight(1f), alinear = AlinearCss.Inicio) {
+            Texto(c.antetitulo, texto(22.pxs, color = Gris, espaciado = 6.pxs), sinCorte = true)
+            Texto(c.titulo, titulo(80.pxs).copy(lineHeight = 86.pxs), Modifier.padding(top = 18.px), lineas = 2)
+            Texto(c.artista, texto(36.pxs, FontWeight.SemiBold, Claro), Modifier.padding(top = 14.px), lineas = 1)
+            if (c.detalle.isNotEmpty()) Texto(c.detalle, texto(26.pxs, color = Gris), Modifier.padding(top = 10.px), lineas = 1)
+            Row(Modifier.padding(top = 56.px), horizontalArrangement = Arrangement.spacedBy(20.px), verticalAlignment = Alignment.CenterVertically) {
+                Texto(hora.hora, titulo(46.pxs, color = Color.White).copy(lineHeight = 46.pxs), sinCorte = true)
+                Texto(hora.fecha, texto(22.pxs, color = Gris), sinCorte = true)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Videojuegos(j: JuegoSalva, imagenes: ImagenesSalva, m: MedidasSalva, reloj: RelojSalva, hora: HoraSalva) {
+    val capturas = j.capturas
+    val grande = imagenes[m.grande(capturas.first())]
     BoxWithConstraints(
         Modifier.fillMaxSize().drawBehind { drawRect(Brush.radialGradient(0f to Color(0xFF1B1840), 0.75f to Color(0xFF07080D), center = Offset(size.width / 2, size.height * 0.4f), radius = size.width * 0.6f)) },
     ) {
@@ -373,15 +414,15 @@ private fun Videojuegos(e: EscenaSalva.Videojuegos, imagenes: ImagenesSalva, m: 
                     val x = 100.px.toPx()
                     drawImage(sombra, dstOffset = IntOffset(-x.roundToInt(), (20.px.toPx() - x).roundToInt()), dstSize = IntSize((size.width + 2 * x).roundToInt(), (size.height + 2 * x).roundToInt()), filterQuality = FilterQuality.Low)
                 })
-                Relevo(j, vivas) { x -> Imagen(imagenes[grande(x)], Modifier.fillMaxSize().then(if (listos.isEmpty()) Modifier.clip(RoundedCornerShape(22.px)).degradado() else Modifier)) }
+                Imagen(grande, Modifier.fillMaxSize().then(if (grande == null) Modifier.clip(RoundedCornerShape(22.px)).degradado() else Modifier))
             }
         }
         // el nombre cruza el borde de abajo de la captura, como en el diseño
         Box(Modifier.fillMaxSize().padding(top = 100.px + 99.px), contentAlignment = Alignment.Center) {
             Box(Modifier.offset(y = 310.px).seCorre(reloj, 3)) {
-                Relevo(j, vivas) { x ->
+                run {
                     Texto(
-                        x.nombre, titulo(54.pxs).copy(textAlign = TextAlign.Center, shadow = Shadow(Color.Black.copy(alpha = 0.85f), Offset(0f, 3f), 18f)),
+                        j.nombre, titulo(54.pxs).copy(textAlign = TextAlign.Center, shadow = Shadow(Color.Black.copy(alpha = 0.85f), Offset(0f, 3f), 18f)),
                         Modifier.width(1300.px), lineas = 1,
                     )
                 }
@@ -422,19 +463,4 @@ private fun BoxScope.Neutra(reloj: RelojSalva, hora: HoraSalva) {
         Texto(hora.hora, titulo(84.pxs, color = Color.White).copy(lineHeight = 84.pxs), Modifier.padding(top = 44.px), sinCorte = true)
         Texto(hora.fecha, texto(26.pxs, color = Gris), Modifier.padding(top = 6.px), sinCorte = true)
     }
-}
-
-/** Cada cuánto cambia la película o el juego. */
-private const val TurnoPeliculaMs = 40_000L
-private const val TurnoJuegoMs = 14_000L
-
-/** Cuál va. Empieza en la primera y cambia sola mientras se vea. */
-@Composable
-internal fun rememberTurno(e: EscenaSalva): Int {
-    var n by remember(e) { mutableIntStateOf(0) }
-    LaunchedEffect(e) {
-        val cada = when (e) { is EscenaSalva.Pelicula1 -> TurnoPeliculaMs; is EscenaSalva.Videojuegos -> TurnoJuegoMs; else -> return@LaunchedEffect }
-        while (true) { delay(cada); n++ }
-    }
-    return n
 }

@@ -123,6 +123,11 @@ internal class MotorTienda(private val carpeta: Path, private val proveedor: Pro
         Guardada(o.getLong("ms"), (0 until a.length()).map { JuegoTienda.fromJson(a.getJSONObject(it)) })
     }.getOrNull()
 
+    /** Lo que Descubrir ya tenía guardado en el disco, de cualquier categoría y sin preguntarle nada a la tienda. No cambia lo que se ve en Descubrir. */
+    suspend fun guardados(): List<JuegoTienda> = withContext(Dispatchers.IO) {
+        CategoriaTienda.entries.flatMap { c -> (synchronized(guardadas) { guardadas[c] } ?: leer(c))?.juegos.orEmpty() }.distinctBy { it.appId }.filter { ClasificarTienda.visible(it, hoy()) }
+    }
+
     /** Los juegos que se llaman parecido a [texto]; null: no hubo cómo preguntar. */
     suspend fun buscar(texto: String): List<JuegoTienda>? = withContext(Dispatchers.IO) {
         val hoy = hoy()

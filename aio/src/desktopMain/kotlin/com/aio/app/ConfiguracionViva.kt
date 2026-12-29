@@ -134,7 +134,7 @@ private fun apartadoVivo(
             runCatching { java.awt.Desktop.getDesktop().open(motores.carpetaSonidos.toFile()) }
         }
         PaginaAjustes.VideoInicio -> videoInicioVivo(estado, estado.ajustes.visto(p), rutaLibmpv, probarVideo)
-        PaginaAjustes.Salvapantallas -> com.aio.configuracion.apartadoSalvapantallas(estado.generales, estado::guardar) { estado.salvapantallas.probar() }
+        PaginaAjustes.Salvapantallas -> com.aio.configuracion.apartadoSalvapantallas(estado.generales, estado::guardar, { estado.salvapantallas.probar() }) { estadoCine.aviso = it }
         PaginaAjustes.Control -> controlVivo(estado, cine?.admiteImagenEnImagen == true)
         PaginaAjustes.Teclado -> tecladoVivo(estado)
         PaginaAjustes.Biblioteca -> com.aio.configuracion.apartadoBiblioteca(

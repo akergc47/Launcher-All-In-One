@@ -89,7 +89,7 @@ class MenusTest {
             repeat(40) { boton(Boton.Abajo) }
             boton(Boton.A)
             assertFalse(estado.menuPrincipal)
-            assertEquals(Seccion.Juegos, estado.seccion); assertEquals(PestanaJuegos.Recientes, juegos.pestana, "A lleva a donde pasó")
+            assertEquals(Seccion.Juegos, estado.seccion); assertEquals(PestanaJuegos.Biblioteca, juegos.pestana, "A lleva a donde pasó")
             // X las borra sin salir del menú; se está en Juegos: Notificaciones queda tres abajo
             boton(Boton.Menu); repeat(3) { boton(Boton.Abajo) }; boton(Boton.A); boton(Boton.X)
             assertTrue(avisos.historial.isEmpty() && estado.menuPrincipal)
@@ -118,7 +118,7 @@ class MenusTest {
             tecla(e, Key.Enter)
             assertFalse(estado.menuPrincipal)
             assertEquals(Seccion.Juegos, estado.seccion, "Juegos")
-            assertEquals(PestanaJuegos.Recientes, juegos.pestana)
+            assertEquals(PestanaJuegos.Biblioteca, juegos.pestana)
             // Energía › Suspender pide confirmación; B la cancela sin cerrar el menú
             tecla(e, Key.MoveHome)
             repeat(10) { tecla(e, Key.DirectionDown) }

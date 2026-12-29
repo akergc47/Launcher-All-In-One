@@ -25,6 +25,11 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import com.aio.entrada.verticalConDedo
+import com.aio.guias.anclaGuia
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -64,11 +69,6 @@ import com.aio.datos.JuegoCarrusel
 import com.aio.entrada.LocalMapaEnfoque
 import com.aio.entrada.accion
 import com.aio.shell.AltoQuitado
-import com.aio.shell.PistasInicio
-import com.aio.shell.PistasInicioAcciones
-import com.aio.shell.PistasInicioAviso
-import com.aio.shell.PistasInicioAccionesConAviso
-import com.aio.shell.PistasInicioVerMas
 import com.aio.ui.AioColores
 import com.aio.ui.AioIcono
 import com.aio.ui.AioIconos
@@ -158,6 +158,8 @@ fun InicioCarrusel(
     comoIlustracion: Boolean = false,
     /** Las series que están por estrenarse (abajo a la izquierda); null: no hay nada que avisar. */
     aviso: AvisoInicio? = null,
+    /** La barra de pestañas de Juegos, arriba (null: sin ella, en las capturas sueltas). */
+    barra: (@Composable () -> Unit)? = null,
 ) {
     // la posición del carrusel (en portadas): sigue al enfocado con un resorte, sin saltos aunque cambie a medio camino
     val posicion = remember { Animatable(enfocado.toFloat()) }
@@ -178,7 +180,8 @@ fun InicioCarrusel(
     BoxWithConstraints(modifier.fillMaxSize()) {
         val ancho = maxWidth
         // la ilustración mide 810 de alto; sin la barra de arriba todo sube 50 y, si sobra alto, el bloque se centra
-        val quitado = if (comoIlustracion) 0.dp else AltoQuitado
+        // (con la barra de pestañas sube menos: las portadas quedan debajo de ella)
+        val quitado = if (comoIlustracion) 0.dp else if (barra != null) 14.dp else AltoQuitado
         val dy = if (comoIlustracion) 0.dp else ((maxHeight.value - 810f) / 2f).coerceAtLeast(0f).dp - quitado
         val lugarCarrusel = Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, arriba = 115.dp + dy, alto = 560.dp)
         run {
@@ -186,7 +189,7 @@ fun InicioCarrusel(
                 FondoCarrusel()
                 Carrusel(
                     juegos, enfocado, ancho.value, posicion, corrimiento,
-                    lugarCarrusel.arrastrable(arrastreCarrusel(dedo, posicion, juegos.lastIndex, acciones.alEnfocar)).onPointerEvent(PointerEventType.Scroll) { ev ->
+                    lugarCarrusel.arrastrable(arrastreCarrusel(dedo, posicion, juegos.lastIndex, alEnfocar = acciones.alEnfocar)).onPointerEvent(PointerEventType.Scroll) { ev ->
                         // en Windows el arrastre del dedo también llega como vueltas de la rueda
                         if (Toque.reciente(150)) return@onPointerEvent
                         val d = ev.changes.firstOrNull()?.scrollDelta ?: return@onPointerEvent
@@ -196,9 +199,7 @@ fun InicioCarrusel(
                     acciones,
                 )
                 if (juegos.isEmpty()) {
-                    CajaCss(Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, arriba = 330.dp + dy), alineacion = Alignment.Center) {
-                        Texto("Ningún juego coincide con estos filtros.", texto(16.sp, color = AioColores.TextoSecundario), sinCorte = true)
-                    }
+                    CajaCss(Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, arriba = 330.dp + dy), alineacion = Alignment.Center) { SinJuegos(estado) }
                 }
                 val conAvisos = aviso != null && !estado.panelAbierto
                 // las portadas de la izquierda se apagan detrás de las series
@@ -210,12 +211,9 @@ fun InicioCarrusel(
                     juegos.getOrNull(enfocado), estado, acciones, corrimiento,
                     Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, arriba = 616.dp + dy), if (conAvisos) (ancho - FinAvisos - MargenAvisos).coerceAtLeast(320.dp) else null,
                 )
+                barra?.let { Box(Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, arriba = 0.dp)) { it() } }
                 BarraBotones(
-                    when (estado.zona) {
-                        ZonaCarrusel.Acciones -> if (aviso != null) PistasInicioAccionesConAviso else PistasInicioAcciones
-                        ZonaCarrusel.Aviso -> if (estado.aviso == VerMasAvisos) PistasInicioVerMas else PistasInicioAviso
-                        ZonaCarrusel.Juegos -> PistasInicio
-                    },
+                    pistasDe(estado, arriba = false, conAviso = aviso != null),
                     Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, abajo = 0.dp),
                 )
                 // con el panel de filtros los botones se corren hacia ahí
@@ -224,7 +222,8 @@ fun InicioCarrusel(
                 )
                 PanelFiltros(
                     filtros, estado.panelAbierto, acciones,
-                    Modifier.absolutoCss(derecha = 32.dp, arriba = if (comoIlustracion) 66.dp else 24.dp, ancho = 340.dp),
+                    Modifier.absolutoCss(derecha = 32.dp, arriba = if (comoIlustracion) 66.dp else if (barra != null) ArribaPanel else 24.dp, ancho = 340.dp),
+                    altoMaximo = maxHeight - ArribaPanel - com.aio.shell.AltoBarraBotones - 8.dp,
                 )
             }
         }
@@ -232,7 +231,7 @@ fun InicioCarrusel(
 }
 
 /** Lo que el dedo le está haciendo al carrusel. */
-private class DedoCarrusel {
+internal class DedoCarrusel {
     /** Lo arrastra o sigue con su inercia. */
     var moviendo = false
     /** El juego al que llevó el enfoque. */
@@ -246,9 +245,14 @@ private const val PasoPortadas = 105f
 
 /** El carrusel con el dedo (o el ratón apretado): las portadas lo siguen, el enfoque va con la del centro y al soltarlo sigue con su inercia hasta una portada. */
 @Composable
-private fun arrastreCarrusel(dedo: DedoCarrusel, posicion: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>, ultimo: Int, alEnfocar: (Int) -> Unit): Arrastre {
+internal fun arrastreCarrusel(
+    dedo: DedoCarrusel, posicion: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>, ultimo: Int,
+    /** Cuánto (dp) separa a una de la siguiente. */
+    paso: Float = PasoPortadas,
+    alEnfocar: (Int) -> Unit,
+): Arrastre {
     val alcance = rememberCoroutineScope()
-    val pasoPx by rememberUpdatedState(PasoPortadas * androidx.compose.ui.platform.LocalDensity.current.density)
+    val pasoPx by rememberUpdatedState(paso * androidx.compose.ui.platform.LocalDensity.current.density)
     val fin by rememberUpdatedState(ultimo)
     val enfocar by rememberUpdatedState(alEnfocar)
     return remember(dedo, posicion) {
@@ -420,6 +424,7 @@ private fun PortadaCarrusel(j: JuegoCarrusel, indice: Int, pos: State<Float>, en
                     Texto(j.nombre, texto(13.sp, FontWeight.Bold, Color.White, interlineado = 15.6.sp))
                 }
             }
+            if (j.oculto) EtiquetaOculto(Modifier.absolutoCss(izquierda = 6.dp, arriba = 6.dp))
             CajaCss(Modifier.fillMaxSize().padding(6.dp), alineacion = Alignment.TopEnd) {
                 Insignia(j.tienda.insignia, j.tienda.color)
             }
@@ -463,10 +468,8 @@ private fun FichaCarrusel(j: JuegoCarrusel?, estado: EstadoCarrusel, acciones: A
             }
         }
         FilaCss(Modifier.padding(top = 10.dp), separacion = 10.dp) {
-            BotonIcono(
-                AioIconos.Filtro,
-                Modifier.anillo(AccionCarrusel.Filtro, 12.dp).tocar(AccionCarrusel.Filtro, acciones.alFiltro),
-                color = AioColores.Texto,
+            BotonFiltro(
+                estado, Modifier.anillo(AccionCarrusel.Filtro, 12.dp).tocar(AccionCarrusel.Filtro, acciones.alFiltro),
                 fondo = if (estado.panelAbierto || estado.hayFiltros) acento.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.12f),
             )
             Boton(
@@ -490,17 +493,53 @@ private fun FichaCarrusel(j: JuegoCarrusel?, estado: EstadoCarrusel, acciones: A
     }
 }
 
+/** Las indicaciones de abajo según dónde está el enfoque. [arriba]: los botones del juego están encima de la fila (Brasa). */
+internal fun pistasDe(estado: EstadoCarrusel, arriba: Boolean, conAviso: Boolean): List<com.aio.shell.Pista> = when {
+    estado.panelAbierto -> com.aio.shell.PistasFiltros
+    estado.zona == ZonaCarrusel.Acciones -> com.aio.shell.pistasInicioAcciones(arriba, conAviso)
+    estado.zona == ZonaCarrusel.Aviso -> if (estado.aviso == VerMasAvisos) com.aio.shell.pistasInicioVerMas(arriba) else com.aio.shell.pistasInicioAviso(arriba)
+    else -> com.aio.shell.pistasInicio(arriba)
+}
+
+/** Dónde empieza el panel de filtros: debajo de la barra de pestañas. */
+internal val ArribaPanel = 80.dp
+
+/** El botón de filtro: con algo puesto dice qué («Instalados», «Steam +1»), para que se note que no se ven todos. */
+@Composable
+internal fun BotonFiltro(estado: EstadoCarrusel, modifier: Modifier, fondo: Color, forma: RoundedCornerShape = RoundedCornerShape(12.dp), alto: Dp = 40.dp) {
+    val m = modifier.anclaGuia(com.aio.guias.Guias.AnclaFiltro)
+    val resumen = estado.resumenFiltros
+    if (resumen == null) { Box(m.medida("caja", "ib").size(alto).clip(forma).background(fondo), contentAlignment = Alignment.Center) { AioIcono(AioIconos.Filtro, AioColores.Texto, 20.dp) }; return }
+    Boton(m.height(alto), fondo = fondo, forma = forma, relleno = PaddingValues(horizontal = 13.dp)) {
+        AioIcono(AioIconos.Filtro, AioColores.Texto, 20.dp)
+        Texto(resumen, texto(14.sp, FontWeight.SemiBold), sinCorte = true)
+    }
+}
+
+/** Lo que se dice cuando los filtros no dejan ningún juego. */
+@Composable
+internal fun SinJuegos(estado: EstadoCarrusel) = Texto(
+    if (estado.filtrosPuestos == listOf(MostrarCarrusel.Instalados.titulo)) "No tienes juegos instalados. En Filtros puedes ver todos." else "Ningún juego coincide con estos filtros.",
+    texto(16.sp, color = AioColores.TextoSecundario), sinCorte = true,
+)
+
+/** La etiqueta de un juego que ocultaste del Inicio (solo se ve con el filtro «Ocultos»). */
+@Composable
+internal fun EtiquetaOculto(modifier: Modifier = Modifier) = Box(modifier.clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.72f)).padding(horizontal = 8.dp, vertical = 3.dp)) {
+    Texto("Oculto", texto(11.sp, FontWeight.Bold, AioColores.TextoSecundario), sinCorte = true)
+}
+
 /**
  * Panel de filtros (plano, 340 de ancho, radio 18, relleno 16, separación 14): escondido hasta que se pulsa el botón de
  * filtro; sin vidrio ni animación (aparece y desaparece). Los chips se eligen con la cruceta y A o con clic (el carrusel
  * de atrás cambia al momento); abajo, «Quitar filtros» y «Aplicar», que lo cierra (B también).
  */
 @Composable
-private fun PanelFiltros(grupos: List<GrupoFiltro>, abierto: Boolean, acciones: AccionesCarrusel, modifier: Modifier) {
+internal fun PanelFiltros(grupos: List<GrupoFiltro>, abierto: Boolean, acciones: AccionesCarrusel, modifier: Modifier, /** Si no cabe, se desplaza. */ altoMaximo: Dp = Dp.Infinity) {
     if (!abierto) return
     val mapa = LocalMapaEnfoque.current
     CajaCss(modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xFF141821))) {
-        ColumnaCss(Modifier.fillMaxWidth().padding(16.dp), separacion = 14.dp) {
+        ColumnaCss(Modifier.fillMaxWidth().then(if (altoMaximo == Dp.Infinity) Modifier else Modifier.heightIn(max = altoMaximo).verticalConDedo(rememberScrollState())).padding(16.dp), separacion = 14.dp) {
             grupos.forEach { g ->
                 ColumnaCss(separacion = 8.dp) {
                     Texto(g.titulo.uppercase(), texto(11.sp, FontWeight.Bold, AioColores.Apagado, espaciado = 0.6.sp), sinCorte = true)

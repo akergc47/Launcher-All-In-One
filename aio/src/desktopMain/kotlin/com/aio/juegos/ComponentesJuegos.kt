@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aio.entrada.accion
+import com.aio.guias.anclaGuia
 import com.aio.ui.AioColores
 import com.aio.ui.Avatar
 import com.aio.ui.Boton
@@ -73,51 +74,35 @@ fun ChipJuegos(
     }
 }
 
+/** Con lo que la guía de primera vez señala la barra de pestañas. */
+internal const val AnclaPestanas = "juegos.pestanas"
+
 /**
- * La barra de pestañas de Juegos completa: su margen de arriba y su fila de chips sobre el fondo liso. La usan
- * Biblioteca, Descubrir, Descargas, Estadísticas y la página de descarga, así que son iguales en todas.
+ * La barra de pestañas de Juegos, la misma en el Inicio y en las demás: Inicio (null en [activa]), Biblioteca, Descubrir, Descargas y
+ * Estadísticas. «Agregar juegos» sale al final mientras hay una edición abierta ([conAgregar]). [final]: lo del extremo derecho.
  */
 @Composable
 fun BarraPestanasJuegos(
-    activa: PestanaJuegos,
+    activa: PestanaJuegos?,
     modifier: Modifier = Modifier,
-    alElegir: (PestanaJuegos) -> Unit = {},
+    alElegir: (PestanaJuegos?) -> Unit = {},
     conAgregar: Boolean = false,
-    conGlifos: Boolean = true,
     final: (@Composable () -> Unit)? = null,
 ) {
-    ColumnaCss(modifier.fillMaxWidth().background(AioColores.Fondo)) {
-        Spacer(Modifier.height(com.aio.shell.MargenSuperior))
-        PestanasJuegos(activa, alElegir = alElegir, conAgregar = conAgregar, conGlifos = conGlifos, final = final)
-    }
+    val visibles = listOf<PestanaJuegos?>(null) + PestanaJuegos.visibles(conAgregar)
+    com.aio.shell.PestanasConIcono(
+        visibles.map { p -> com.aio.shell.PestanaNav(p?.titulo ?: "Inicio", "pestana:${p?.name ?: "Inicio"}", icono = { iconoDe(p) }) }, visibles.indexOf(activa), { alElegir(visibles[it]) },
+        modifier.anclaGuia(AnclaPestanas), final = final,
+    )
 }
 
-/**
- * Fila de pestañas de Juegos (relleno 0 32 4). Con [conGlifos] lleva los botones que las cambian
- * (LB a la izquierda, RB a la derecha); [final] va empujado al extremo derecho (en la página de un juego: pasar al
- * juego anterior y al siguiente).
- */
-@Composable
-fun PestanasJuegos(
-    activa: PestanaJuegos,
-    modifier: Modifier = Modifier,
-    alElegir: (PestanaJuegos) -> Unit = {},
-    /** «Agregar juegos» aparece al final mientras hay una edición abierta (se queda hasta Guardar o Cancelar). */
-    conAgregar: Boolean = false,
-    conGlifos: Boolean = true,
-    final: (@Composable () -> Unit)? = null,
-) {
-    FilaCss(modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, bottom = 4.dp), separacion = 8.dp, envolver = true) {
-        val visibles = PestanaJuegos.visibles(conAgregar)
-        com.aio.shell.PestanasSeccion(
-            visibles.map { com.aio.shell.PestanaNav(it.titulo, "pestana:${it.name}") }, visibles.indexOf(activa), { alElegir(visibles[it]) },
-            antes = "LB".takeIf { conGlifos }, despues = "RB".takeIf { conGlifos },
-        )
-        if (final != null) {
-            Spacer(Modifier.pesoCss())
-            final()
-        }
-    }
+private fun iconoDe(p: PestanaJuegos?) = when (p) {
+    null -> com.aio.ui.IconosNavegacion.Inicio
+    PestanaJuegos.Biblioteca -> com.aio.ui.IconosNavegacion.Biblioteca
+    PestanaJuegos.Descubrir -> com.aio.ui.IconosNavegacion.Descubrir
+    PestanaJuegos.Descargas -> com.aio.ui.IconosNavegacion.Descargas
+    PestanaJuegos.Estadisticas -> com.aio.ui.IconosNavegacion.Estadisticas
+    PestanaJuegos.Agregar -> com.aio.ui.AioIconos.Mas
 }
 
 /** Degradado de 135° que se mueve en la portada enfocada sin imagen («.anim-cov»): el color y uno un poco más cálido. */

@@ -48,7 +48,7 @@ internal fun cerrarAgregar(estado: EstadoJuegos) {
     estado.agregar?.cerrar()
     estado.agregar = null
     estado.lossless = false
-    if (estado.pestana == PestanaJuegos.Agregar) estado.pestana = PestanaJuegos.Recientes
+    if (estado.pestana == PestanaJuegos.Agregar) estado.pestana = PestanaJuegos.Biblioteca
 }
 
 /** La pestaña «Agregar juegos» con su edición: ejecutables, nombre e imágenes, y Agregar o Cancelar. */

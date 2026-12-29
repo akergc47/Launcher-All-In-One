@@ -180,13 +180,47 @@ class CarruselTest {
         c.alternar(GruposCarrusel.Horas, "Menos de 10 h")
         assertEquals(setOf("a", "b", "d"), c.aplicar(biblioteca).map { it.id }.toSet())
         assertTrue(c.hayFiltros)
+        assertEquals("Más de 50 h +1", c.resumenFiltros)
         c.quitarFiltros()
-        assertFalse(c.hayFiltros)
+        assertFalse(c.hayFiltros); assertEquals(null, c.resumenFiltros)
         assertEquals(4, c.aplicar(biblioteca).size)
-        // el panel solo ofrece las tiendas y los géneros que hay (y no ofrece «Saga»: no se sabe)
+        // el panel solo ofrece las tiendas y los géneros que hay (y no ofrece «Saga» si no le pusiste a ninguno)
         val g = c.grupos(biblioteca).associate { it.titulo to it.opciones }
         assertEquals(listOf("Steam", "Xbox", "GOG"), g[GruposCarrusel.Tienda])
         assertEquals(listOf("Shooter", "Carreras", "RPG", "Mundo abierto"), g[GruposCarrusel.Genero])
         assertFalse(g.keys.any { it.contains("Saga") })
+        val conSaga = biblioteca + juego("e", "Forza Motorsport", Tienda.Xbox, 10).copy(saga = "Forza")
+        assertEquals(listOf("Forza"), c.grupos(conSaga).first { it.titulo == GruposCarrusel.Saga }.opciones)
+        c.alternar(GruposCarrusel.Saga, "Forza")
+        assertEquals(listOf("e"), c.aplicar(conSaga).map { it.id })
+    }
+
+    @Test fun losOcultosSoloSalenConSuFiltroYSeSumanALoDemas() {
+        val lista = biblioteca + juego("o", "Oculto instalado", Tienda.Steam, 5).copy(oculto = true) + juego("p", "Oculto sin instalar", Tienda.Epic, 5, instalado = false).copy(oculto = true)
+        val c = EstadoCarrusel(mostrar = MostrarCarrusel.Instalados)
+        fun ids() = c.aplicar(lista).map { it.id }.toSet()
+        assertEquals(setOf("a", "b", "d"), ids())
+        val mostrar = c.grupos(lista).first()
+        assertEquals(listOf("Todos", "Instalados", "Favoritos", "Ocultos"), mostrar.opciones); assertEquals(setOf("Instalados"), mostrar.elegidos)
+        assertFalse(c.grupos(lista).first { it.titulo == GruposCarrusel.Tienda }.opciones.contains("Epic"), "los ocultos no agregan opciones")
+        c.alternar(GruposCarrusel.Mostrar, "Ocultos")
+        assertEquals(setOf("a", "b", "d", "o", "p"), ids(), "se suman, también el que no está instalado")
+        assertEquals("Instalados +1", c.resumenFiltros)
+        c.alternar(GruposCarrusel.Mostrar, "Todos"); assertEquals(6, ids().size)
+        c.alternar(GruposCarrusel.Mostrar, "Ocultos"); assertEquals(setOf("a", "b", "c", "d"), ids(), "Todos no incluye los ocultos")
+    }
+
+    @Test fun elFiltroEmpiezaEnInstaladosYSeRecuerdaLoQueSeElige() {
+        val nuevo = com.aio.app.AjustesGenerales().apply { leer(java.util.Properties()) }
+        assertEquals(MostrarCarrusel.Instalados, nuevo.inicioMostrar); assertFalse(nuevo.inicioOcultos); assertEquals(TemaInicio.Orbita, nuevo.temaInicio)
+        val estado = EstadoAio(persistir = false)
+        assertEquals(MostrarCarrusel.Instalados, estado.carrusel.mostrar)
+        estado.carrusel.alternar(GruposCarrusel.Mostrar, "Favoritos"); estado.carrusel.alternar(GruposCarrusel.Mostrar, "Ocultos")
+        estado.generales.temaInicio = TemaInicio.Brasa
+        val p = java.util.Properties().also(estado.generales::escribir)
+        val otra = com.aio.app.AjustesGenerales().apply { leer(p) }
+        assertEquals(MostrarCarrusel.Favoritos, otra.inicioMostrar); assertTrue(otra.inicioOcultos); assertEquals(TemaInicio.Brasa, otra.temaInicio)
+        estado.carrusel.quitarFiltros()
+        assertEquals(MostrarCarrusel.Todos, estado.generales.inicioMostrar, "quitarlos también se recuerda"); assertFalse(estado.generales.inicioOcultos)
     }
 }

@@ -211,6 +211,8 @@ internal data class Game(
     val animatedCheckedMs: Long? = null,
     /** AIO activa Lossless Scaling (envía su atajo) al abrir el juego. */
     val losslessOnLaunch: Boolean = false,
+    /** «Ocultar del inicio»: no sale en el Inicio (salvo con el filtro «Ocultos»); en la Biblioteca sigue igual, a diferencia de [hidden]. */
+    val hiddenFromHome: Boolean = false,
 ) {
     /** Total time played: the store's figure or Aio's own, whichever is bigger, so nothing is counted twice. */
     val playtimeMinutes: Long get() = maxOf(trackedMinutes, importedMinutes)
@@ -289,6 +291,7 @@ internal data class Game(
         putOpt("ratingsCheckedMs", ratingsCheckedMs)
         putOpt("animatedCheckedMs", animatedCheckedMs)
         if (losslessOnLaunch) put("losslessOnLaunch", true)
+        if (hiddenFromHome) put("hiddenFromHome", true)
     }
 
     companion object {
@@ -365,6 +368,7 @@ internal data class Game(
                 ratingsCheckedMs = obj.optLongOrNull("ratingsCheckedMs"),
                 animatedCheckedMs = obj.optLongOrNull("animatedCheckedMs"),
                 losslessOnLaunch = obj.optBoolean("losslessOnLaunch", false),
+                hiddenFromHome = obj.optBoolean("hiddenFromHome", false),
             )
         }
     }

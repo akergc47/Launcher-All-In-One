@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Inicio de Juegos</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:Inter,system-ui,'Segoe UI',sans-serif}
+@keyframes ring{0%,100%{box-shadow:0 0 0 3px #f2a477,0 0 26px rgba(242,164,119,.45)}50%{box-shadow:0 0 0 3px #ffc9a3,0 0 38px rgba(242,164,119,.7)}}
+@keyframes drift{0%,100%{transform:scale(1.04) translateX(0)}50%{transform:scale(1.08) translateX(-10px)}}
+@keyframes rise{from{opacity:.0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.a1,.a2,.a3{animation:none!important}}
+.a1{animation:ring 2.6s ease-in-out infinite}
+.a2{animation:drift 18s ease-in-out infinite}
+.a3{animation:rise .6s ease-out both}
+@keyframes grow{from{transform:scale(1)}to{transform:scale(1.25)}}
+.nv{transition:transform .4s cubic-bezier(.2,.8,.2,1),box-shadow .4s ease;transform-origin:center}
+.nv.on{transform:scale(1.25);animation:grow .5s cubic-bezier(.2,.8,.2,1) both;box-shadow:0 0 18px rgba(255,255,255,.25)}
+@media (prefers-reduced-motion: reduce){.nv{transition:none}.nv.on{animation:none}}
+#flt{display:none}.fp{display:none}#flt:checked ~ .fp{display:flex}
+.fc{font:inherit;font-size:13px;font-weight:600;border:1.5px solid rgba(255,255,255,.22);border-radius:9px;padding:6px 12px;background:rgba(255,255,255,.1);color:#e9e4e6;white-space:nowrap;cursor:pointer}
+.fc.on{background:#fff;color:#111;border-color:#fff}
+.fl{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#cdbfc2}
+</style>
+</helmet>
+<div style="position:relative;width:1280px;height:720px;overflow:hidden;background:#0d0b0e;color:#fff">
+<input type="checkbox" id="flt" aria-label="Filtros">
+
+  <!-- fondo del último juego -->
+  <div class="a2" style="position:absolute;inset:-20px;background:radial-gradient(ellipse 60% 70% at 66% 38%,#ffb347 0%,#e9702a 22%,#8c3a2c 45%,#2b1a24 72%,#0d0b0e 100%)"></div>
+  <div style="position:absolute;left:760px;top:100px;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle at 40% 40%,#3a1c1a,#120a0c 70%);box-shadow:0 0 60px 20px rgba(255,170,80,.55)"></div>
+  <div style="position:absolute;left:1000px;top:150px;width:200px;height:160px;background:linear-gradient(160deg,#4a2a2a,#1b1013);clip-path:polygon(10% 0,90% 8%,100% 40%,70% 100%,50% 70%,20% 90%,0 40%);opacity:.9"></div>
+  <div style="position:absolute;left:560px;top:70px;width:250px;height:420px;background:linear-gradient(180deg,#2c2a2b,#0f0d0f);clip-path:polygon(35% 0,70% 6%,86% 30%,100% 62%,92% 100%,10% 100%,0 66%,14% 28%)"></div>
+  <div style="position:absolute;left:640px;top:105px;width:90px;height:80px;border-radius:44px 44px 36px 36px;background:#3a3436;box-shadow:inset -10px -8px 20px rgba(0,0,0,.6)"></div>
+  <div style="position:absolute;inset:0;background:linear-gradient(90deg,rgba(13,11,14,.85) 0%,rgba(13,11,14,.35) 40%,rgba(13,11,14,0) 62%),linear-gradient(0deg,rgba(13,11,14,.95) 0%,rgba(13,11,14,.55) 26%,rgba(13,11,14,0) 52%)"></div>
+
+  <!-- barra superior (la de Cine) -->
+  <div style="position:absolute;left:0;right:0;top:0;height:64px;padding:0 32px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:18px;box-sizing:border-box">
+    <div></div>
+    <div style="display:flex;align-items:center;gap:6px;justify-content:center"><div style="padding:3px 9px;border:1.5px solid #fff;border-radius:8px;font-size:12px;font-weight:700;background:rgba(0,0,0,.25)">LB</div><div style="width:4px"></div><div class="nv on" style="display:flex;align-items:center;gap:8px;height:36px;box-sizing:border-box;width:56px;justify-content:center;border-radius:999px;border:2px solid #fff;font-size:14px;font-weight:600" aria-label="Inicio"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></div><div aria-label="Descubrir" style="width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#C9D0DD" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg></div>
+      <div aria-label="Descargas" style="width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#C9D0DD" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 11l5 5 5-5M4 20h16"/></svg></div>
+      <div aria-label="Estadísticas" style="width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#C9D0DD" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></div><div style="width:4px"></div><div style="padding:3px 9px;border:1.5px solid #fff;border-radius:8px;font-size:12px;font-weight:700;background:rgba(0,0,0,.25)">RB</div></div>
+    <div style="display:none;align-items:center;gap:4px;justify-self:end"><div aria-label="Buscar" style="width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C9D0DD" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></div><div aria-label="Notificaciones" style="width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C9D0DD" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></div><div aria-label="Configuración" style="width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C9D0DD" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></div>
+            <div style="width:34px;height:34px;border-radius:50%;background:#2A3142;display:flex;align-items:center;justify-content:center;margin-left:2px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></div></div>
+  </div>
+
+  <!-- datos del juego -->
+  <div class="a3" style="position:absolute;left:64px;top:150px;width:520px">
+    <div style="font-size:12px;font-weight:700;letter-spacing:.04em;color:#e9e4e6">Steam</div>
+    <div style="margin-top:10px;font-size:46px;line-height:.95;font-weight:800;letter-spacing:.02em;text-transform:uppercase;text-shadow:0 4px 24px rgba(0,0,0,.6)">Ceniza<br><span style="font-size:22px;font-weight:600;letter-spacing:.14em">Cráter de Halcyon</span></div>
+    <div style="margin-top:22px;font-size:14px;color:#eadfe0">Última vez hace 9 horas · 48,2 GB en el dispositivo</div>
+    <div style="margin-top:16px;display:flex;gap:10px">
+      <div style="min-width:112px;height:42px;border-radius:9px;background:#fff;color:#111;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="#111" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg>Jugar</div>
+      <a href="Biblioteca.dc.html" aria-label="Ver página del juego" style="min-width:112px;height:42px;border-radius:9px;background:rgba(255,255,255,.18);font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center;border:1.5px solid rgba(255,255,255,.3);color:#fff;text-decoration:none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></a>
+      <label for="flt" aria-label="Filtros" title="Filtros" style="width:42px;height:42px;border-radius:9px;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;border:1.5px solid rgba(255,255,255,.3);cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg></label>
+    </div>
+  </div>
+
+  <!-- volver a jugar -->
+  <div style="position:absolute;left:64px;top:424px;font-size:15px;font-weight:700">Volver a jugar</div>
+
+  <div class="a1" style="position:absolute;left:64px;top:458px;width:440px;height:200px;border-radius:12px;overflow:hidden;background:radial-gradient(ellipse 70% 90% at 70% 40%,#ffb347,#c8562a 40%,#2b1a24 85%)">
+    <div style="position:absolute;left:230px;top:20px;width:110px;height:190px;background:linear-gradient(180deg,#3a3637,#0f0d0f);clip-path:polygon(30% 0,70% 6%,90% 34%,100% 70%,90% 100%,6% 100%,0 66%,12% 28%)"></div>
+    <div style="position:absolute;inset:0;background:linear-gradient(90deg,rgba(13,11,14,.7),rgba(13,11,14,0) 70%)"></div>
+    <div style="position:absolute;left:22px;bottom:20px;font-size:28px;line-height:.95;font-weight:800;letter-spacing:.03em;text-transform:uppercase;text-shadow:0 3px 14px rgba(0,0,0,.7)">Ceniza<br><span style="font-size:12px;font-weight:600;letter-spacing:.14em">Cráter de Halcyon</span></div>
+  </div>
+
+  <div style="position:absolute;left:0;top:0;width:1280px;height:720px;pointer-events:none;-webkit-mask-image:linear-gradient(90deg,#000 0,#000 66%,rgba(0,0,0,.55) 82%,transparent 100%);mask-image:linear-gradient(90deg,#000 0,#000 66%,rgba(0,0,0,.55) 82%,transparent 100%)">
+  <div style="position:absolute;left:522px;top:521px;width:150px;height:137px;border-radius:10px;overflow:hidden;background:linear-gradient(160deg,#e6c27a,#8a5a9a 60%,#2a1b3a)">
+    <div style="position:absolute;left:35px;top:20px;width:80px;height:80px;border-radius:50%;border:5px solid rgba(255,255,255,.7)"></div>
+    <div style="position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:13px;font-weight:700;letter-spacing:.08em">LUNA ÁMBAR</div></div>
+  <div style="position:absolute;left:686px;top:521px;width:150px;height:137px;border-radius:10px;overflow:hidden;background:linear-gradient(180deg,#1b3a5a,#0b1a2a 70%,#0a0f18)">
+    <div style="position:absolute;left:55px;top:26px;width:44px;height:44px;border-radius:50%;background:radial-gradient(circle,#ffd27a,#d6772a);box-shadow:0 0 24px rgba(255,170,70,.7)"></div>
+    <div style="position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:15px;font-weight:800;letter-spacing:.1em">ÓRBITAS</div></div>
+  <div style="position:absolute;left:850px;top:521px;width:150px;height:137px;border-radius:10px;overflow:hidden;background:linear-gradient(160deg,#f1f1ff,#8fa8ff 45%,#d95a7a)">
+    <div style="position:absolute;left:30px;top:18px;width:90px;height:70px;background:rgba(255,255,255,.35);clip-path:polygon(50% 0,100% 100%,0 100%)"></div>
+    <div style="position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:12px;font-weight:800;color:#2a1b3a;letter-spacing:.06em">EMBLEMA DEL ALBA</div></div>
+  <div style="position:absolute;left:1014px;top:521px;width:150px;height:137px;border-radius:10px;overflow:hidden;background:linear-gradient(170deg,#ff4d4d,#b01030 55%,#2a0a14)">
+    <div style="position:absolute;left:-10px;top:50px;width:190px;height:26px;background:#fff;transform:rotate(-14deg);opacity:.9"></div>
+    <div style="position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:16px;font-weight:800;letter-spacing:.1em">RALLY 26</div></div>
+  <div style="position:absolute;left:1178px;top:521px;width:150px;height:137px;border-radius:10px;overflow:hidden;background:linear-gradient(170deg,#6a6a6a,#2a2a2a 60%,#101010)">
+    <div style="position:absolute;left:0;right:0;bottom:10px;padding-left:14px;font-size:14px;font-weight:800;letter-spacing:.1em">ENGRANE</div></div>
+
+  </div>
+
+  <!-- filtros (mismo submenú del carrusel) -->
+  <div class="fp" style="position:absolute;right:32px;top:72px;width:330px;z-index:30;flex-direction:column;gap:14px;padding:16px;border-radius:14px;background:rgba(20,15,19,.88);border:1.5px solid rgba(255,255,255,.22);box-shadow:0 20px 50px rgba(0,0,0,.5)">
+<div style="display:flex;align-items:center;justify-content:space-between"><span style="font-size:15px;font-weight:700">Filtros</span><label for="flt" style="font-size:13px;color:#cdbfc2;cursor:pointer">Cerrar</label></div>
+<div style="display:flex;flex-direction:column;gap:8px"><span class="fl">Mostrar</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="fc on">Todos</button><button class="fc">Instalados</button><button class="fc">Favoritos</button></div></div><div style="display:flex;flex-direction:column;gap:8px"><span class="fl">Tienda o plataforma</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="fc on">Steam</button><button class="fc on">Xbox</button><button class="fc">Epic</button><button class="fc">EA</button><button class="fc">GOG</button></div></div><div style="display:flex;flex-direction:column;gap:8px"><span class="fl">Género</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="fc on">Acción</button><button class="fc">Terror</button><button class="fc">Carreras</button><button class="fc">RPG</button></div></div><div style="display:flex;flex-direction:column;gap:8px"><span class="fl">Saga</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="fc">Forza</button><button class="fc">The Witcher</button><button class="fc">Red Dead</button></div></div><div style="display:flex;flex-direction:column;gap:8px"><span class="fl">Horas jugadas</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="fc">Menos de 10 h</button><button class="fc">10 a 50 h</button><button class="fc">Más de 50 h</button></div></div><div style="display:flex;flex-direction:column;gap:8px"><span class="fl">Ordenar por</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="fc on">Recientes</button><button class="fc">A–Z</button><button class="fc">Z–A</button><button class="fc">Más jugados</button></div></div>
+  </div>
+  <!-- leyenda inferior (la de Cine) -->
+  <div style="position:absolute;left:32px;right:32px;bottom:12px;height:30px;display:flex;align-items:center;justify-content:flex-end;gap:22px;font-size:13px;font-weight:600;color:#C9D0DD">
+    <div style="display:flex;align-items:center;gap:8px"><div style="min-width:22px;height:22px;padding:0 5px;box-sizing:border-box;border-radius:11px;border:1.5px solid #C9D0DD;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800">A</div>Abrir</div><div style="display:flex;align-items:center;gap:8px"><div style="min-width:22px;height:22px;padding:0 5px;box-sizing:border-box;border-radius:11px;border:1.5px solid #C9D0DD;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800">X</div>Más acciones</div><div style="display:flex;align-items:center;gap:8px"><div style="min-width:22px;height:22px;padding:0 5px;box-sizing:border-box;border-radius:11px;border:1.5px solid #C9D0DD;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800">LT</div>/ RT Pestañas de Juegos</div><div style="display:flex;align-items:center;gap:8px"><div style="min-width:22px;height:22px;padding:0 5px;box-sizing:border-box;border-radius:11px;border:1.5px solid #C9D0DD;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800">LB</div>/ RB Secciones de AIO</div><div style="display:flex;align-items:center;gap:8px"><div style="min-width:22px;height:22px;padding:0 5px;box-sizing:border-box;border-radius:11px;border:1.5px solid #C9D0DD;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800">Y</div>Filtros</div><div style="display:flex;align-items:center;gap:8px"><div style="min-width:22px;height:22px;padding:0 5px;box-sizing:border-box;border-radius:11px;border:1.5px solid #C9D0DD;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800">B</div>Atrás</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
