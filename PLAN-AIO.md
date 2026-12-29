@@ -31,6 +31,8 @@ Extra: en Música, «Liberar espacio» también borra solo las letras.
 
 **Inicio y salvapantallas (29 de diciembre de 2026, etapa 33).** Los lienzos que editó el usuario están en `diseno/lienzos-usuario/` y mandan sobre las ilustraciones. El Inicio tiene dos temas con los mismos datos y filtros: Órbita (`InicioCarrusel`) y Brasa (`InicioConsola`). Inicio, Biblioteca, Descubrir, Descargas y Estadísticas son una sola fila de pestañas que se recorre con LB y RB (`app/PestanasDeAio.kt`). El salvapantallas mezcla películas, series, juegos y música (`salvapantallas/Eleccion.kt`).
 
+**Buscar en Cine (29 de diciembre de 2026, etapa 34).** Manda `diseno/lienzos-usuario/CineBuscarPropuesta.dc.html` sobre la ilustración `CineBuscar`: teclado, recientes y filtros a la izquierda y los resultados siempre a la vista a la derecha (`cine/BuscarCine.kt`, `cine/FiltrosBuscar.kt`). X pasa de un lado al otro, Y lleva a los filtros y Vista abre «Más opciones». Las dos columnas usan `zona`, `par` y `centros` de `FilaFoco`. El género y la calificación se leen de cada título solo al filtrar (`MotorCine.conDatos`), porque la búsqueda de los complementos no los trae.
+
 ## Cómo se garantiza que la app sea igual a las ilustraciones
 
 1. **Referencias medidas.** `diseno/referencias/` tiene la captura de cada pantalla a 1440 px de ancho (y de cada estado interactivo). `diseno/medidas/` tiene, por pantalla, cada elemento con su posición, tamaño, color, fondo, degradado, redondeo, sombra, letra (familia, tamaño, peso, interlineado, espaciado), opacidad, transformación, desenfoque y animación. Se construye con esos números, no a ojo.

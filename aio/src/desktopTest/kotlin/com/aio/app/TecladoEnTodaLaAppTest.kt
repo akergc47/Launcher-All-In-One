@@ -222,7 +222,9 @@ class TecladoEnTodaLaAppTest {
         // (el motor de muestra no trae sugerencias: esa página solo tiene su mensaje)
         for (x in pantallas) revisar("Cine › $x", conMovimiento = x != PantallaCine.Sugerencias) { estado.seccion = Seccion.Cine; cine.abrir(x) }
         revisar("Cine › menú de un título") { estado.seccion = Seccion.Cine; cine.pestana = PestanaCine.Inicio; cuadros(); tecla(Key.DirectionDown); tecla(Key.X) }
-        revisar("Cine › Buscar, escribiendo") { estado.seccion = Seccion.Cine; cine.pestana = PestanaCine.Buscar; cuadros(); tecla(Key.F) }
+        revisar("Cine › Buscar, escribiendo") { estado.seccion = Seccion.Cine; cine.pestana = PestanaCine.Buscar; cuadros(); cine.enfoque(PestanaCine.Buscar).enfocar("caja", 0); tecla(Key.Enter) }
+        revisar("Cine › Buscar, con resultados") { estado.seccion = Seccion.Cine; cine.pestana = PestanaCine.Buscar; cine.busqueda = "dune"; cuadros(); tecla(Key.X) }
+        cine.busqueda = ""
     }
 
     @Test fun musicaTarjetas() = probar(EstiloMusica.Tarjetas) { musica(EstiloMusica.Tarjetas) }

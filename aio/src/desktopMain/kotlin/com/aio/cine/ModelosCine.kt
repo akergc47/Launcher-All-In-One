@@ -132,6 +132,9 @@ data class VistaBuscarCine(
     val personas: List<PersonaCine> = emptyList(),
 )
 
+/** Lo encontrado con los datos que usan los filtros. [leyendo]: todavía faltan los de algunos. */
+data class DatosResultados(val titulos: List<TituloCine>, val leyendo: Boolean = false)
+
 /** Descubrir (debajo de Buscar cuando no se ha escrito nada): un catálogo de tus complementos con sus filtros. */
 data class VistaDescubrirCine(
     val carga: EstadoCarga,

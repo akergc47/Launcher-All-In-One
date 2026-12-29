@@ -1,5 +1,7 @@
 # Buscar con el teclado de AIO
 
+> Reemplazada en la etapa 34 por `diseno/lienzos-usuario/CineBuscarPropuesta.dc.html`; así quedó: `diseno/referencias/CineBuscarVacio.png`, `CineBuscarResultados.png` y `CineBuscarFiltros.png`. Lo de abajo es de la ilustración anterior.
+
 - Archivo de la ilustración: `CineBuscar.dc.html` · página «Cine (Nuvio)» · 1440×900
 - Referencia: `diseno/referencias/CineBuscar.png`
 - Medidas de cada elemento: `diseno/medidas/CineBuscar.json`

@@ -51,11 +51,13 @@ class RatonYTecladoCineTest {
     }
 
     @Test fun lasLetrasDeBuscarConElRaton() = conCine(preparar = { it.pestana = PestanaCine.Buscar }) {
-        // la «d» del renglón
-        clic(354, 195)
+        // la «d»
+        clic(157, 317)
         assertEquals("d", estado.busqueda)
         // un clic en la caja pasa a escribir con el teclado físico; B (Esc) la suelta sin borrar
-        clic(300, 142)
+        clic(300, 150)
+        assertEquals(FilasBuscar.Caja, foco.fila)
+        assertTrue(d.escribiendo)
         boton(Boton.B)
         assertEquals("d", estado.busqueda, "Esc deja la caja y no borra")
         assertEquals(0, salidas)

@@ -203,6 +203,8 @@ internal fun TiraCine(
     /** El dedo dejó la fila en este elemento (sin esto, no se arrastra). */
     alArrastrar: ((Int) -> Unit)? = null,
     clave: (Int) -> Any = { it },
+    /** Lo que se ve de ancho: la fila no se corre más de lo que hace falta para llegar a su final (null: lo enfocado siempre va en el margen). */
+    anchoVisto: Dp? = null,
     elemento: @Composable (i: Int, progreso: State<Float>) -> Unit,
 ) {
     SideEffect { MedidorCine.filas++ }
@@ -213,14 +215,18 @@ internal fun TiraCine(
     val inicio = remember(anchos, separacion) {
         FloatArray(anchos.size + 1).also { a -> anchos.forEachIndexed { i, w -> a[i + 1] = a[i] + w.value + separacion.value } }
     }
+    // hasta dónde se corre para enseñar cada una
+    val metas = remember(inicio, anchoVisto) {
+        if (anchoVisto == null) inicio else (inicio.last() - separacion.value - anchoVisto.value).coerceAtLeast(0f).let { tope -> FloatArray(inicio.size) { inicio[it].coerceAtMost(tope) } }
+    }
     val i = indice.coerceIn(0, max(0, anchos.lastIndex))
-    val corrida = remember { Animatable(inicio[i]) }
+    val corrida = remember { Animatable(metas[i]) }
     // el dedo (o su inercia) la está moviendo: no regresa a la enfocada hasta que termine
     var suelta by remember { mutableStateOf(false) }
     var apoyado by remember { mutableStateOf(false) }
-    LaunchedEffect(i, inicio) { if (!apoyado && corrida.targetValue != inicio[i]) corrida.animateTo(inicio[i], MovimientoCine.Fila) }
+    LaunchedEffect(i, metas) { if (!apoyado && corrida.targetValue != metas[i]) corrida.animateTo(metas[i], MovimientoCine.Fila) }
     val alcance = rememberCoroutineScope()
-    val inicioAhora by rememberUpdatedState(inicio)
+    val inicioAhora by rememberUpdatedState(metas)
     val indiceAhora by rememberUpdatedState(i)
     val dejar by rememberUpdatedState(alArrastrar)
     val arrastre = remember {

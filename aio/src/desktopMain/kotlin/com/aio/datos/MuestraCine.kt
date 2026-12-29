@@ -134,6 +134,20 @@ object MuestraCine {
         ),
     )
 
+    /** Los géneros y la calificación de lo que sale al buscar «dune». */
+    fun conDatos(t: TituloCine): TituloCine {
+        val (generos, nota) = when (t.nombre) {
+            "Dune" -> listOf("Ciencia ficción", "Aventura") to "8.0"
+            "Dune (1984)" -> listOf("Ciencia ficción") to "6.3"
+            "Dunkerque" -> listOf("Guerra", "Drama") to "7.8"
+            "Duna de Jodorowsky" -> listOf("Documental") to "8.0"
+            "Dune: Prophecy" -> listOf("Ciencia ficción", "Drama") to "7.3"
+            "Frank Herbert's Dune", "Children of Dune" -> listOf("Ciencia ficción", "Aventura") to "7.0"
+            else -> return t
+        }
+        return t.copy(generos = generos, calificacion = nota)
+    }
+
     val recientes = listOf("arcane", "studio ghibli", "tom hanks", "severance")
 
     /** Treinta títulos; Arcane, The Last of Us y Severance, «Viendo». */
@@ -298,6 +312,12 @@ class MotorCineMuestra(
     private val biblioteca = mutableSetOf(MuestraCine.tlou.id)
     @Composable override fun vistaInicio() = androidx.compose.runtime.remember(inicio) { inicio.copy(seguirViendo = inicio.seguirViendo.map(vestir::seguir), filas = inicio.filas.map(vestir::fila)) }
     @Composable override fun vistaBuscar(texto: String) = androidx.compose.runtime.remember(texto, recientes) { MuestraCine.buscar(texto).let { v -> v.copy(filas = v.filas.map(vestir::fila), personas = v.personas.map(vestir::persona), recientes = recientes) } }
+    /** Como los complementos de verdad: al buscar no vienen los géneros ni la calificación; llegan al leerlos. */
+    @Composable override fun conDatos(titulos: List<TituloCine>, leer: Boolean) = androidx.compose.runtime.remember(titulos, leer) {
+        if (leer) pedidos += "datos:${titulos.size}"
+        com.aio.cine.DatosResultados(if (leer) titulos.map(MuestraCine::conDatos) else titulos)
+    }
+    @Composable override fun detalle(titulo: TituloCine) = androidx.compose.runtime.remember(titulo) { MuestraCine.conDatos(titulo).let { if (it.nombre == "Dune") it.copy(duracion = "155 min", descripcion = "Paul Atreides viaja al planeta más peligroso del universo para asegurar el futuro de su familia y de su gente.") else it } }
     @Composable override fun vistaDescubrir() = androidx.compose.runtime.remember(genero) { MuestraCine.descubrir.copy(titulos = MuestraCine.descubrir.titulos.map(vestir::titulo), genero = genero) }
     @Composable override fun vistaBiblioteca() = androidx.compose.runtime.remember { MuestraCine.biblioteca.copy(titulos = MuestraCine.biblioteca.titulos.map(vestir::titulo)) }
     @Composable override fun vistaPersona(persona: PersonaCine) = androidx.compose.runtime.remember(persona) { vestir.pagina(MuestraCine.persona(persona)).copy(foto = vestir.persona(persona).foto) }

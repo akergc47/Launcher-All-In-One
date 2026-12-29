@@ -173,17 +173,21 @@ class CineTest {
         val e = ImageComposeScene(1440, 810, Density(1f)) { AppAio(cine = MotorCineMuestra(), abrirEnlace = {}, estado = estado, estadoCine = cine, despachador = d) }
         try {
             repeat(3) { e.render(0) }
+            val foco = cine.enfoque(PestanaCine.Buscar)
             tecla(e, Key.F); repeat(3) { e.render(0) }
-            assertTrue(d.escribiendo, "F (Y) pasa a la caja")
-            val letra = cine.enfoque(PestanaCine.Buscar).indice(FilasBuscar.Letras)
+            assertEquals(FilasBuscar.Filtros, FilasBuscar.de(foco.fila), "F (Y) va a los filtros"); assertFalse(d.escribiendo)
+            tecla(e, Key.Escape)
+            // la caja está arriba de los números
+            tecla(e, Key.DirectionUp); tecla(e, Key.DirectionUp); tecla(e, Key.Enter); repeat(3) { e.render(0) }
+            assertTrue(d.escribiendo, "Enter en la caja: a escribir")
             tecla(e, Key.E); tecla(e, Key.Q); tecla(e, Key.X)
-            assertEquals(letra, cine.enfoque(PestanaCine.Buscar).indice(FilasBuscar.Letras), "ahí la E y la Q son letras")
+            assertEquals(FilasBuscar.Caja, foco.fila, "ahí la E, la Q y la X son letras")
             assertEquals("dune", cine.busqueda, "y la X no borra")
             tecla(e, Key.Escape); repeat(2) { e.render(0) }
             assertFalse(d.escribiendo)
             assertEquals("dune", cine.busqueda, "Esc deja la caja sin borrar")
-            tecla(e, Key.DirectionRight); tecla(e, Key.Enter)
-            assertEquals("duneb", cine.busqueda, "y las flechas vuelven al renglón de letras")
+            tecla(e, Key.DirectionDown); tecla(e, Key.Enter)
+            assertEquals("dune1", cine.busqueda, "y las flechas vuelven a las teclas")
             assertFalse(estado.menuPrincipal)
         } finally { e.close() }
     }

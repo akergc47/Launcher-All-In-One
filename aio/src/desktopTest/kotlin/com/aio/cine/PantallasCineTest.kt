@@ -247,67 +247,163 @@ class PantallasCineTest {
 
     // ───────────── Buscar ─────────────
 
-    @Test fun seEscribeConElRenglonDeLetras() = conCine(preparar = { it.pestana = PestanaCine.Buscar }) {
-        assertEquals("${FilasBuscar.Letras}:2", donde, "empieza en la «a»")
+    private val q = "${FilasBuscar.Letras}:1:0"
+    private fun enBuscar(busqueda: String = "", cuerpo: EscenaCine.() -> Unit) = conCine(preparar = { it.pestana = PestanaCine.Buscar; it.busqueda = busqueda }) { cuadros(3); cuerpo() }
+
+    @Test fun seEscribeConElTecladoDeLaIzquierda() = enBuscar {
+        assertEquals(q, donde, "empieza en la «q»")
         boton(Boton.A, Boton.Derecha, Boton.A)
-        assertEquals("ab", estado.busqueda)
-        boton(Boton.RB, Boton.A)
-        assertEquals("abg", estado.busqueda, "RB salta cinco letras")
-        boton(Boton.X)
-        assertEquals("ab", estado.busqueda, "X borra")
+        assertEquals("qw", estado.busqueda)
+        // ↑↓ van a la tecla que queda más cerca: de la «w» al 2 y, bajando, de la «s» a la «x»
+        boton(Boton.Arriba, Boton.A)
+        assertEquals("qw2", estado.busqueda)
+        boton(Boton.Abajo, Boton.Abajo, Boton.Abajo, Boton.A)
+        assertEquals("qw2x", estado.busqueda)
+        boton(Boton.Abajo, Boton.A)
+        assertEquals("qw2x ", estado.busqueda, "debajo, el espacio")
+        boton(Boton.Derecha, Boton.A, Boton.A)
+        assertEquals("qw2", estado.busqueda, "y borrar")
         boton(Boton.B)
         assertEquals("", estado.busqueda, "B limpia")
         assertEquals(0, salidas)
-        // los números, con el espacio y borrar
-        boton(Boton.LB, Boton.LB, Boton.A)
-        assertEquals("${FilasBuscar.Letras}:0", donde)
-        boton(Boton.Derecha, Boton.Derecha, Boton.A)
-        assertEquals("1", estado.busqueda)
-        boton(Boton.B, Boton.B)
+        boton(Boton.B)
         assertEquals(1, salidas, "B sin nada escrito abre el menú lateral")
+        // la «ñ» está al final de su renglón
+        assertEquals("ñ", TeclasBuscar[2].last())
     }
 
-    @Test fun losResultadosLasPersonasYLosFiltros() = conCine(preparar = { it.pestana = PestanaCine.Buscar; it.busqueda = "dune" }) {
-        cuadros(3)
-        boton(Boton.Abajo)
-        assertEquals("${FilasBuscar.Filtros}:0", donde)
-        boton(Boton.Abajo)
-        assertEquals(FilasBuscar.Personas, foco.fila)
+    @Test fun buscarLlevaALosResultadosAunqueTarden() = enBuscar {
+        listOf(2 to 2, 1 to 6, 3 to 5, 1 to 2).forEach { (r, i) -> foco.enfocar("${FilasBuscar.Letras}:$r", i); boton(Boton.A) }
+        assertEquals("dune", estado.busqueda)
+        foco.enfocar("${FilasBuscar.Letras}:4", 2); boton(Boton.A); esperar(100)
+        assertEquals("${FilasBuscar.Mejor}:0", donde)
+        assertTrue("guardar:dune" in motor.pedidos)
+    }
+
+    @Test fun loEscritoSeBuscaAlDejarDeEscribir() = enBuscar {
+        MedidorCine.reiniciar()
+        "dune".forEach { estado.busqueda += it; cuadros(2) }
+        assertEquals(0, MedidorCine.tarjetas, "escribir no vuelve a componer los pósteres")
+        assertTrue(foco.filas.any { it.clave == FilasBuscar.Descubrir }, "mientras tanto sigue Descubrir")
+        esperar(500)
+        assertTrue(foco.filas.any { it.clave == FilasBuscar.Mejor }, "${foco.filas.map { it.clave }}")
+    }
+
+    @Test fun xYLasOrillasPasanDeUnaColumnaALaOtra() = enBuscar("dune") {
+        boton(Boton.X)
+        assertEquals("${FilasBuscar.Mejor}:0", donde, "a lo primero que se puede abrir")
+        boton(Boton.X)
+        assertEquals(q, donde, "y de regreso a la tecla en la que estabas")
+        // → desde la orilla del teclado; ← desde la orilla de los resultados
+        foco.enfocar("${FilasBuscar.Letras}:2", 8)
+        boton(Boton.Derecha); assertEquals("${FilasBuscar.Letras}:2:9", donde)
+        boton(Boton.Derecha); assertEquals("${FilasBuscar.Mejor}:0", donde)
+        boton(Boton.Abajo, Boton.Derecha); assertEquals("${FilasBuscar.Peliculas}:1", donde)
+        boton(Boton.Izquierda, Boton.Izquierda); assertEquals("${FilasBuscar.Letras}:2:9", donde)
+        boton(Boton.X); assertEquals("${FilasBuscar.Peliculas}:0", donde, "y a los resultados, a la fila en la que estabas")
+        // B de los resultados al teclado, sin borrar
+        boton(Boton.B); assertEquals("${FilasBuscar.Letras}:2:9", donde); assertEquals("dune", estado.busqueda)
+        // manteniendo → no se cruza sin querer
+        d.enviar(com.aio.entrada.EventoEntrada(Boton.Derecha, com.aio.entrada.TipoEvento.Repetir, com.aio.entrada.Aparato.Control)); cuadros(2)
+        assertEquals("${FilasBuscar.Letras}:2:9", donde)
+        // ↑↓ no se salen de su columna
+        repeat(12) { boton(Boton.Abajo) }
+        assertEquals(FilasBuscar.Filtros, FilasBuscar.de(foco.fila))
+        repeat(12) { boton(Boton.Arriba) }
+        assertEquals(FilaPestanas, foco.fila)
+    }
+
+    @Test fun elMejorResultadoLasPersonasYLasFilas() = enBuscar("dune") {
+        boton(Boton.X, Boton.Derecha)
+        assertEquals("${FilasBuscar.Mejor}:1", donde)
+        val antes = motor.pedidos.size
+        boton(Boton.A)
+        assertTrue(motor.pedidos.drop(antes).single().startsWith("biblioteca:"), "+ Biblioteca")
+        boton(Boton.Derecha); assertEquals("${FilasBuscar.Personas}:0", donde, "las personas van al lado")
         boton(Boton.A)
         assertEquals("Denis Villeneuve", (estado.arriba as? PantallaCine.Persona)?.persona?.nombre)
         assertTrue("guardar:dune" in motor.pedidos, "lo buscado queda en las recientes")
-        boton(Boton.B, Boton.Abajo)
-        assertEquals(FilasBuscar.Resultados, foco.fila)
+        boton(Boton.B, Boton.Izquierda); assertEquals("${FilasBuscar.Mejor}:1", donde)
+        boton(Boton.Izquierda, Boton.A)
+        assertEquals("Dune", (estado.arriba as? PantallaCine.Ficha)?.titulo?.nombre, "Ver ahora abre la ficha")
+        boton(Boton.B, Boton.Abajo); assertEquals("${FilasBuscar.Peliculas}:0", donde)
         boton(Boton.A)
-        assertTrue(estado.arriba is PantallaCine.Ficha)
-        boton(Boton.B)
-        // solo películas
-        hasta(FilasBuscar.Filtros, Boton.Arriba)
-        boton(Boton.Derecha, Boton.A)
-        assertFalse(foco.filas.any { it.clave == FilasBuscar.Personas })
-        boton(Boton.B)
-        assertEquals(FilasBuscar.Letras, foco.fila)
+        assertEquals("Dune: Parte Dos", (estado.arriba as? PantallaCine.Ficha)?.titulo?.nombre, "el mejor no se repite en la fila")
+        boton(Boton.B, Boton.Abajo); assertEquals("${FilasBuscar.Series}:0", donde)
+        boton(Boton.Vista, Boton.B); assertNull(estado.arriba, "Vista abre las opciones del título")
+        boton(Boton.Arriba, Boton.Arriba); assertEquals(FilasBuscar.Mejor, foco.fila, "se sube al mejor resultado, no a las personas")
+        // las pestañas de lo encontrado
+        boton(Boton.Arriba); assertEquals("${FilasBuscar.Tipos}:0", donde)
+        boton(Boton.Derecha, Boton.A, Boton.Abajo)
+        assertEquals(FilasBuscar.Resultados, foco.fila); assertEquals(5, foco.filas.single { it.clave == FilasBuscar.Resultados }.cantidad)
+        hasta(FilasBuscar.Tipos, Boton.Arriba)
+        boton(Boton.Derecha, Boton.Derecha, Boton.A, Boton.Abajo)
+        assertEquals(FilasBuscar.Personas, foco.fila)
     }
 
-    @Test fun lasRecientesYDescubrir() = conCine(preparar = { it.pestana = PestanaCine.Buscar }) {
-        boton(Boton.Abajo)
-        assertEquals(FilasBuscar.Recientes, foco.fila)
-        hasta(FilasBuscar.DescubrirFiltros, Boton.Abajo)
-        boton(Boton.Derecha, Boton.Derecha, Boton.A)
+    @Test fun losFiltrosDeLosResultados() = enBuscar("dune") {
+        assertTrue(motor.pedidos.none { it.startsWith("datos:") }, "los datos de cada título no se leen hasta que hacen falta")
+        boton(Boton.Y)
+        assertEquals("${FilasBuscar.Filtros}:0:0", donde)
+        assertTrue(motor.pedidos.any { it.startsWith("datos:") })
+        // el año: el segundo de la lista (el primero es «Todos»)
+        boton(Boton.A, Boton.Abajo, Boton.A)
+        assertEquals(2024, estado.buscar.anio)
+        estado.buscar.quitar(); cuadros(2)
+        foco.enfocar("${FilasBuscar.Filtros}:0", 1)
+        boton(Boton.A, Boton.Abajo, Boton.Abajo, Boton.A)
+        assertEquals("Ciencia ficción", estado.buscar.genero)
+        val c = foco.filas.last { it.clave.startsWith(FilasBuscar.Filtros) }
+        assertEquals(1, foco.filas.single { it.clave == FilasBuscar.Series }.cantidad.coerceAtMost(1))
+        // «Quitar filtros» es el último
+        foco.enfocar(c.clave, c.cantidad - 1); boton(Boton.A)
+        assertFalse(estado.buscar.hayFiltros)
+        // ninguno pasa: se dice, y se puede volver a los filtros
+        estado.buscar.minimo = 9; estado.buscar.tipo = FiltroBuscar.Peliculas; cuadros(3)
+        assertFalse(foco.filas.any { it.clave == FilasBuscar.Resultados })
+        boton(Boton.X, Boton.Y); assertEquals(FilasBuscar.Filtros, FilasBuscar.de(foco.fila))
+        // se quedan al abrir una ficha y volver
+        estado.abrirFicha(MuestraCine.dune); cuadros(2); boton(Boton.B)
+        assertEquals(9, estado.buscar.minimo)
+    }
+
+    @Test fun loQueFiltraCadaFiltro() {
+        fun t(n: String, anio: String?, nota: String?, vararg g: String) = TituloCine(n, "movie", n, anio = anio, calificacion = nota, generos = g.toList())
+        val l = listOf(t("a", "2021", "8.0", "Drama"), t("b", "2019–2023", "6,9", "Drama", "Terror"), t("c", null, null))
+        val f = FiltrosBuscar()
+        fun quedan() = f.aplicar(l).joinToString("") { it.id }
+        assertEquals("abc", quedan())
+        f.anio = 2019; assertEquals("b", quedan(), "la serie, por el año en que empezó")
+        f.quitar(); f.minimo = 7; assertEquals("a", quedan(), "sin calificación no pasa")
+        f.minimo = 6; f.genero = "Terror"; assertEquals("b", quedan())
+        f.quitar(); assertEquals("abc", quedan())
+        // el mejor: el que se llama igual, aunque su catálogo no lo ponga primero
+        fun m(n: String, tipo: String, anio: String) = TituloCine("$n$anio", tipo, n, anio = anio)
+        assertEquals("Arcane2021", mejorResultado("arcane", listOf(m("Arcane Sorcerer", "movie", "1996"), m("Arcane", "movie", "2010"), m("Arcane", "series", "2021")))?.id)
+        assertEquals("Shōgun2024", mejorResultado("shogun", listOf(m("Shōgun", "series", "2024"), m("Shogun Assassin", "movie", "1980")))?.id, "sin acentos")
+        assertNull(mejorResultado("x", emptyList()))
+    }
+
+    @Test fun lasRecientesYDescubrir() = enBuscar {
+        hasta(FilasBuscar.renglon(FilasBuscar.Recientes, 0), Boton.Abajo)
+        hasta(FilasBuscar.renglon(FilasBuscar.Filtros, 0), Boton.Abajo)
+        // sin nada escrito, los filtros son los del catálogo
+        foco.enfocar(foco.fila!!, 2); boton(Boton.A)
         boton(Boton.Abajo, Boton.A)
         assertTrue("descubrirGenero:Acción" in motor.pedidos, "el chip abre su menú: ${motor.pedidos}")
-        boton(Boton.Abajo)
+        boton(Boton.X)
         assertEquals(FilasBuscar.Descubrir, foco.fila)
         boton(Boton.Abajo, Boton.Abajo); cuadros(3)
         assertTrue("masDescubrir" in motor.pedidos || !MuestraCine.descubrir.hayMas)
         boton(Boton.A)
         assertTrue(estado.arriba is PantallaCine.Ficha)
-        boton(Boton.B)
-        hasta(FilasBuscar.Recientes, Boton.Arriba)
-        repeat(MuestraCine.recientes.size) { boton(Boton.Derecha) }
-        boton(Boton.A)
+        boton(Boton.B, Boton.B)
+        assertEquals(FilasBuscar.Letras, FilasBuscar.de(foco.fila), "B: al teclado")
+        hasta(FilasBuscar.renglon(FilasBuscar.Recientes, 0), Boton.Abajo)
+        val ultimo = foco.filas.last { it.clave.startsWith(FilasBuscar.Recientes) }
+        foco.enfocar(ultimo.clave, ultimo.cantidad - 1); boton(Boton.A)
         assertTrue("borrarBusquedas" in motor.pedidos)
-        assertFalse(foco.filas.any { it.clave == FilasBuscar.Recientes })
+        assertFalse(foco.filas.any { it.clave.startsWith(FilasBuscar.Recientes) })
     }
 
     // ───────────── Biblioteca ─────────────

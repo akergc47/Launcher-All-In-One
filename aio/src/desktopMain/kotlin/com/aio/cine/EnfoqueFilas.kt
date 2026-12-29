@@ -18,8 +18,15 @@ import com.aio.ui.SonidosNavegacion
  * Una fila de la pantalla: su [clave] y cuántos elementos se enfocan. Con [columnas], es una rejilla que se recorre también
  * hacia arriba y hacia abajo. [entrada]: a cuál se llega la primera vez; con [siempreEntrada], cada vez que se llega de otra
  * fila (las pestañas y las temporadas: se entra a la elegida).
+ *
+ * Para una pantalla con dos columnas (Buscar): [zona] es la columna de la fila (0: es de todas, como las pestañas) y ↑↓ no salen de
+ * ella; las filas con el mismo [par] van una al lado de la otra (de izquierda a derecha) y ←→ pasan entre ellas; [centros], dónde está
+ * cada elemento a lo ancho (0 a 1): entre dos filas que los tienen, ↑↓ van al que queda más cerca, como en un teclado.
  */
-data class FilaFoco(val clave: String, val cantidad: Int, val columnas: Int = 0, val entrada: Int = 0, val siempreEntrada: Boolean = false)
+data class FilaFoco(
+    val clave: String, val cantidad: Int, val columnas: Int = 0, val entrada: Int = 0, val siempreEntrada: Boolean = false,
+    val zona: Int = 0, val par: String? = null, val centros: List<Float>? = null,
+)
 
 /**
  * El enfoque de las pantallas de Cine, como en la app de Apple TV: filas una debajo de otra, cada una recuerda en qué
@@ -36,6 +43,10 @@ class EnfoqueFilas {
     /** Lo último lo enfocó el ratón al pasar encima: la pantalla no se desplaza (si no, se movería debajo del puntero). */
     var porRaton by mutableStateOf(false)
         private set
+
+    /** La columna en la que se está (la última, si el enfoque está en una fila que es de todas) y la última fila de cada una. */
+    private var zona = 0
+    private val filaDeZona = HashMap<Int, String>()
 
     /** Ya se movió el enfoque (con el control, el ratón o desde otra pantalla): lo que cargue después no lo quita de ahí. */
     private var tocado = false
@@ -58,9 +69,12 @@ class EnfoqueFilas {
         val actual = fila
         if (actual != null && utiles.any { it.clave == actual }) return
         if (utiles.isEmpty()) { fila = null; return }
-        val lugar = if (actual == null) -1 else antes.indexOfFirst { it.clave == actual }
+        // en su misma columna, si la hay
+        val z = antes.firstOrNull { it.clave == actual }?.zona ?: 0
+        val hermanas = utiles.filter { it.zona == z }.ifEmpty { utiles }
+        val lugar = if (actual == null) -1 else (if (hermanas === utiles) antes else antes.filter { it.zona == z }).indexOfFirst { it.clave == actual }
         fila = when {
-            lugar >= 0 -> utiles[lugar.coerceAtMost(utiles.lastIndex)].clave
+            lugar >= 0 -> hermanas[lugar.coerceAtMost(hermanas.lastIndex)].clave
             else -> utiles.firstOrNull { it.clave == inicial }?.clave ?: utiles.first().clave
         }
     }
@@ -70,7 +84,35 @@ class EnfoqueFilas {
         fila = clave
         indices[clave] = i
         porRaton = raton
+        filas.firstOrNull { it.clave == clave }?.zona?.takeIf { it > 0 }?.let { zona = it; filaDeZona[it] = clave }
     }
+
+    /** En qué columna está el enfoque (0: en una fila que es de todas, como las pestañas). */
+    val zonaDeAhora: Int get() = filas.firstOrNull { it.clave == fila }?.zona ?: 0
+
+    /** Pasa a la columna [z], a donde te quedaste en ella (o a [preferida], o a su primera fila); false si no tiene nada. */
+    fun cruzar(z: Int, preferida: String? = null): Boolean {
+        val suyas = filas.filter { it.zona == z }
+        val f = suyas.firstOrNull { it.clave == filaDeZona[z] } ?: suyas.firstOrNull { it.clave == preferida } ?: suyas.firstOrNull() ?: return false
+        enfocar(f.clave, (if (f.siempreEntrada) f.entrada else indice(f.clave)).coerceIn(0, f.cantidad - 1))
+        return true
+    }
+
+    /** La columna [z] cambió por completo (otra búsqueda): se vuelve a entrar por su principio. [claves]: sus filas, que empiezan de cero. */
+    fun olvidarZona(z: Int, claves: List<String>) { if (zonaDeAhora != z) { filaDeZona.remove(z); claves.forEach { indices.remove(it) } } }
+
+    /** La fila que sigue de la [n] hacia [d] (1 abajo, −1 arriba) en su columna; de las que van una al lado de la otra, la primera. */
+    private fun vecina(n: Int, d: Int): FilaFoco? {
+        val f = filas[n]
+        val z = if (f.zona > 0) f.zona else zona
+        fun sirve(g: FilaFoco) = (f.par == null || g.par != f.par) && (g.zona == 0 || z == 0 || g.zona == z)
+        val lado = if (d > 0) filas.subList(n + 1, filas.size) else filas.subList(0, n).asReversed()
+        val g = lado.firstOrNull(::sirve) ?: return null
+        return if (g.par == null) g else filas.first { it.par == g.par }
+    }
+
+    /** La fila de al lado de [f] (las del mismo par). */
+    private fun alLado(f: FilaFoco, d: Int): FilaFoco? = f.par?.let { p -> filas.filter { it.par == p }.let { l -> l.getOrNull(l.indexOf(f) + d) } }
 
     /**
      * El dedo dejó la fila [clave] en el elemento [i]: si era la enfocada, el enfoque va con ella; si no, solo se recuerda. La página
@@ -95,23 +137,30 @@ class EnfoqueFilas {
         val i = indice(f.clave).coerceIn(0, f.cantidad - 1)
         val c = f.columnas
         when (b) {
-            Boton.Izquierda -> { if (if (c > 0) i % c == 0 else i == 0) return false; enfocar(f.clave, i - 1) }
-            Boton.Derecha -> { if (i + 1 >= f.cantidad || (c > 0 && (i + 1) % c == 0)) return false; enfocar(f.clave, i + 1) }
+            Boton.Izquierda -> {
+                if (if (c > 0) i % c == 0 else i == 0) { val g = alLado(f, -1) ?: return false; enfocar(g.clave, indice(g.clave).coerceIn(0, g.cantidad - 1)) }
+                else enfocar(f.clave, i - 1)
+            }
+            Boton.Derecha -> {
+                if (i + 1 >= f.cantidad || (c > 0 && (i + 1) % c == 0)) { val g = alLado(f, 1) ?: return false; enfocar(g.clave, indice(g.clave).coerceIn(0, g.cantidad - 1)) }
+                else enfocar(f.clave, i + 1)
+            }
             Boton.Abajo -> {
                 // en la rejilla: la fila de abajo (la última puede tener menos: al último)
                 if (c > 0 && i / c < (f.cantidad - 1) / c) enfocar(f.clave, (i + c).coerceAtMost(f.cantidad - 1))
-                else { val g = filas.getOrNull(n + 1) ?: return false; entrar(g, desdeArriba = true) }
+                else { val g = vecina(n, 1) ?: return false; entrar(g, desdeArriba = true, f.centros?.getOrNull(i)) }
             }
             Boton.Arriba -> {
                 if (c > 0 && i >= c) enfocar(f.clave, i - c)
-                else { val g = filas.getOrNull(n - 1) ?: return false; entrar(g, desdeArriba = false) }
+                else { val g = vecina(n, -1) ?: return false; entrar(g, desdeArriba = false, f.centros?.getOrNull(i)) }
             }
             else -> return false
         }
         return true
     }
 
-    private fun entrar(g: FilaFoco, desdeArriba: Boolean) {
+    private fun entrar(g: FilaFoco, desdeArriba: Boolean, centro: Float?) {
+        if (centro != null && g.centros != null) { enfocar(g.clave, g.centros.indices.minBy { kotlin.math.abs(g.centros[it] - centro) }.coerceIn(0, g.cantidad - 1)); return }
         val guardado = if (g.siempreEntrada) g.entrada else indices[g.clave] ?: g.entrada
         val i = guardado.coerceIn(0, g.cantidad - 1)
         // a una rejilla se entra por la orilla de donde se viene, en la columna donde te quedaste

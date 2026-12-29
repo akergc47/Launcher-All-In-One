@@ -66,9 +66,9 @@ class TecladoConElDedoTest {
         fun letra(c: Char) = "qwertyuiop´".indexOf(c).let { lugar(1, it, 11) }
 
         /** Abre la pantalla con [abrir], halla su campo con el control (Y), lo cierra y comprueba que con el dedo se puede escribir en él. */
-        fun escribirEn(nombre: String, leer: () -> String, abrir: () -> Unit) {
+        fun escribirEn(nombre: String, leer: () -> String, conY: Boolean = true, abrir: () -> Unit) {
             abrir(); pintar(40)
-            if (!t.abierto) boton(Boton.Y)
+            if (!t.abierto && conY) boton(Boton.Y)
             if (!t.abierto) boton(Boton.A) // en la Biblioteca la caja queda enfocada y A la abre
             pintar(30)
             val zona = assertNotNull(t.objetivo?.zona, "$nombre: con el control se abre el teclado")
@@ -120,7 +120,7 @@ class TecladoConElDedoTest {
 
     @Test fun enMusica() = probar { escribirEn("Música", { musica.busqueda }) { estado.seccion = Seccion.Musica } }
 
-    @Test fun enCine() = probar { escribirEn("Cine", { cine.busqueda }) { estado.seccion = Seccion.Cine; cine.irA(PestanaCine.Buscar) } }
+    @Test fun enCine() = probar { escribirEn("Cine", { cine.busqueda }, conY = false) { estado.seccion = Seccion.Cine; cine.irA(PestanaCine.Buscar); pintar(8); cine.enfoque(PestanaCine.Buscar).enfocar("caja", 0) } }
 
     @Test fun enJuegos() = probar(juegosDePrueba = 6) { escribirEn("Juegos", { juegos.busqueda }) { estado.seccion = Seccion.Juegos; juegos.pestana = PestanaJuegos.Biblioteca; pintar(8); juegos.pedirBusqueda = true } }
 

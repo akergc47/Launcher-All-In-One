@@ -140,6 +140,15 @@ class GuiasTest {
         }
     }
 
+    @Test fun laDeBuscarSenalaElTecladoYLosFiltros() = probar {
+        cine.pestana = com.aio.cine.PestanaCine.Buscar; cuadros(70)
+        assertEquals(Guias.AnclaTeclado, g.pasoActual?.ancla)
+        cuadros(35); File(salida, "Guia_CineBuscar.png").writeBytes(e.render(t).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        boton(Boton.A); assertEquals(Guias.AnclaFiltrosCine, g.pasoActual?.ancla)
+        boton(Boton.A); assertNull(g.actual); assertTrue(g.vista(Guias.BuscarCine))
+        assertEquals("", cine.busqueda, "A en la guía no escribe")
+    }
+
     @Test fun bLaOmiteYSoloCierraLaGuia() = probar {
         abrir(serie = true); boton(Boton.B)
         assertNull(g.actual); assertTrue(cine.arriba is PantallaCine.Ficha, "la ficha sigue abierta"); assertTrue(g.vista(Guias.FichaCine))

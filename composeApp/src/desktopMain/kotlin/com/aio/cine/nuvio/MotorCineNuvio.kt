@@ -6,6 +6,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.aio.cine.AvisoPadresCine
 import com.aio.cine.CarpetaCine
 import com.aio.cine.ColeccionCine
@@ -87,7 +88,9 @@ import com.nuvio.app.features.watchprogress.ContinueWatchingSortMode
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.watchprogress.nextUpDismissKey
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
 /**
@@ -216,6 +219,42 @@ class MotorCineNuvio : MotorCine {
                 personas = personas,
             )
         }
+    }
+
+    /** Lo leído de cada título para los filtros de Buscar (sin sus episodios ni su reparto). Los últimos 600. */
+    private val datosLeidos = object : LinkedHashMap<String, TituloCine>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, TituloCine>) = size > 600
+    }
+
+    /** Seis a la vez y fuera de la interfaz; lo leído se enseña cada tanto y no de uno en uno. */
+    @Composable
+    override fun conDatos(titulos: List<TituloCine>, leer: Boolean): com.aio.cine.DatosResultados {
+        fun completos() = titulos.map { t -> datosLeidos[t.clave]?.let { d -> t.copy(anio = t.anio ?: d.anio, generos = t.generos.ifEmpty { d.generos }, calificacion = t.calificacion ?: d.calificacion) } ?: t }
+        var datos by remember(titulos) { androidx.compose.runtime.mutableStateOf(com.aio.cine.DatosResultados(titulos)) }
+        LaunchedEffect(titulos, leer) {
+            if (!leer) return@LaunchedEffect
+            val faltan = titulos.filter { (it.generos.isEmpty() || it.calificacion == null) && it.clave !in datosLeidos }
+            datos = com.aio.cine.DatosResultados(completos(), leyendo = faltan.isNotEmpty())
+            if (faltan.isEmpty()) return@LaunchedEffect
+            val turnos = kotlinx.coroutines.sync.Semaphore(6)
+            var nuevos = 0
+            kotlinx.coroutines.coroutineScope {
+                faltan.forEach { t ->
+                    launch {
+                        turnos.acquire()
+                        val d = try {
+                            withContext(Dispatchers.IO) {
+                                try { MetaDetailsRepository.fetch(t.tipo, t.id, cacheResult = false)?.aTitulo() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+                            }
+                        } finally { turnos.release() }
+                        if (d != null) datosLeidos[t.clave] = d.copy(descripcion = null, calificaciones = emptyList())
+                        if (++nuevos % 8 == 0) datos = com.aio.cine.DatosResultados(completos(), leyendo = true)
+                    }
+                }
+            }
+            datos = com.aio.cine.DatosResultados(completos())
+        }
+        return datos
     }
 
     @Composable

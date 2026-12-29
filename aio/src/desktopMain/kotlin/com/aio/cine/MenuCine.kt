@@ -42,7 +42,7 @@ import com.aio.ui.conGrosor
 internal class OpcionMenu(val texto: String, val icono: ImageVector? = null, val elegida: Boolean = false, val roja: Boolean = false, val hacer: () -> Unit)
 
 /** Un menú de Cine: los de los filtros y el de «más opciones» (X) de un título. */
-internal class OpcionesMenu(val titulo: String?, val opciones: List<OpcionMenu>, val detalle: String? = null)
+internal class OpcionesMenu(val titulo: String?, val opciones: List<OpcionMenu>, val detalle: String? = null, /** Con la misma, es el mismo menú aunque le lleguen más opciones. */ val clave: Any? = null)
 
 /**
  * El menú, encima de la pantalla (que se oscurece): una lista de vidrio; la opción enfocada es blanca, como en tvOS. Empieza
@@ -50,7 +50,7 @@ internal class OpcionesMenu(val titulo: String?, val opciones: List<OpcionMenu>,
  */
 @Composable
 internal fun MenuCine(m: OpcionesMenu, alCerrar: () -> Unit) {
-    val foco = remember(m) { EnfoqueFilas().apply { recordar("menu", m.opciones.indexOfFirst { it.elegida }.coerceAtLeast(0)) } }
+    val foco = remember(m.clave ?: m) { EnfoqueFilas().apply { recordar("menu", m.opciones.indexOfFirst { it.elegida }.coerceAtLeast(0)) } }
     PonerFilas(foco, remember(m) { listOf(FilaFoco("menu", m.opciones.size, columnas = 1)) })
     fun usar(i: Int) { alCerrar(); m.opciones.getOrNull(i)?.hacer?.invoke() }
     ManejarFilas(foco, alElegir = { _, i -> usar(i) }) { e ->
@@ -59,6 +59,12 @@ internal fun MenuCine(m: OpcionesMenu, alCerrar: () -> Unit) {
         e.boton != Boton.Guia && e.boton != Boton.Menu
     }
     val i = foco.indice("menu")
+    // si llegan más opciones con el menú abierto, el enfoque sigue en la misma
+    val nombres = m.opciones.map { it.texto }
+    val antes = remember(m.clave ?: m) { arrayOf(nombres) }
+    androidx.compose.runtime.SideEffect {
+        if (antes[0] != nombres) { nombres.indexOf(antes[0].getOrNull(foco.indice("menu"))).takeIf { it >= 0 }?.let { foco.recordar("menu", it) }; antes[0] = nombres }
+    }
     val lista = rememberScrollState()
     val d = LocalDensity.current
     LaunchedEffect(i) { if (!foco.porRaton) lista.animateScrollTo(with(d) { (66.tv * (i - 4).coerceAtLeast(0)).roundToPx() }) }

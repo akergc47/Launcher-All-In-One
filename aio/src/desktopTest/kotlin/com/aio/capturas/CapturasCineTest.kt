@@ -70,8 +70,12 @@ class CapturasCineTest {
     @Test fun compania() = capturar("CineCompania", preparar = { it.abrir(PantallaCine.Compania(MuestraCine.ficha.cadenas.first())) })
     @Test fun carpeta() = capturar("CineCarpeta", preparar = { it.abrir(PantallaCine.Carpeta("plataformas", "max")) })
     @Test fun buscar() = capturar("CineBuscar", preparar = { it.pestana = PestanaCine.Buscar })
-    @Test fun descubrir() = capturar("CineDescubrir", preparar = { it.pestana = PestanaCine.Buscar }) { foco.enfocar(FilasBuscar.Descubrir, 9) }
-    @Test fun buscarResultados() = capturar("CineBuscarResultados", preparar = { it.pestana = PestanaCine.Buscar; it.busqueda = "dune" }) { cuadros(2); foco.enfocar(FilasBuscar.Filtros, 0) }
+    @Test fun descubrir() = capturar("CineDescubrir", preparar = { it.pestana = PestanaCine.Buscar }) { foco.enfocar(FilasBuscar.Descubrir, 8) }
+    @Test fun buscarResultados() = capturar("CineBuscarResultados", preparar = { it.pestana = PestanaCine.Buscar; it.busqueda = "dune" }) { cuadros(2); foco.enfocar(FilasBuscar.Mejor, 0) }
+    @Test fun buscarFilas() = capturar("CineBuscarFilas", preparar = { it.pestana = PestanaCine.Buscar; it.busqueda = "dune" }) { cuadros(2); foco.enfocar(FilasBuscar.Series, 1) }
+    @Test fun buscarPersonas() = capturar("CineBuscarPersonas", preparar = { it.pestana = PestanaCine.Buscar; it.busqueda = "dune"; it.buscar.tipo = com.aio.cine.FiltroBuscar.Personas }) { cuadros(2); foco.enfocar(FilasBuscar.Personas, 1) }
+    @Test fun buscarFiltros() = capturar("CineBuscarFiltros", preparar = { it.pestana = PestanaCine.Buscar; it.busqueda = "dune"; it.buscar.minimo = 7 }) { cuadros(2); boton(com.aio.entrada.Boton.Y, com.aio.entrada.Boton.Derecha, com.aio.entrada.Boton.A) }
+    @Test fun buscarFiltrado() = capturar("CineBuscarFiltrado", preparar = { it.pestana = PestanaCine.Buscar; it.busqueda = "dune"; it.buscar.minimo = 7; it.buscar.tipo = com.aio.cine.FiltroBuscar.Peliculas }) { cuadros(2); boton(com.aio.entrada.Boton.Y) }
     @Test fun biblioteca() = capturar("CineBiblioteca", preparar = { it.pestana = PestanaCine.Biblioteca }) { foco.enfocar(foco.filas.last().clave, 9) }
     @Test fun calendarioMes() = capturar("CineCalendario", preparar = { it.pestana = PestanaCine.Calendario })
     @Test fun calendarioDiaAbierto() = capturar("CineCalendarioDia", 4200, { it.pestana = PestanaCine.Calendario; it.calendario.dia = java.time.LocalDate.parse("2026-12-25") }) { foco.recordar(FilasCalendario.Mes, 24) }

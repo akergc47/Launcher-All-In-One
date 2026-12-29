@@ -40,6 +40,10 @@ object Guias {
     const val AnclaRapidos = "cine-ficha.rapidos"
     const val AnclaReproducir = "cine-ficha.reproducir"
 
+    const val BuscarCine = "cine-buscar"
+    const val AnclaTeclado = "cine-buscar.teclado"
+    const val AnclaFiltrosCine = "cine-buscar.filtros"
+
     const val Conexiones = "conexiones"
     const val AnclaConexiones = "conexiones.secciones"
 
@@ -47,7 +51,7 @@ object Guias {
     const val AnclaFiltro = "juegos.filtro"
 
     /** Todas las que hay (Configuración › Ayuda las vuelve a mostrar). */
-    val Todas = listOf(InicioJuegos, FichaCine, Conexiones)
+    val Todas = listOf(InicioJuegos, BuscarCine, FichaCine, Conexiones)
 
     /** La del Inicio: las pestañas de Juegos y el filtro con que empieza. */
     fun inicioJuegos(): Guia = Guia(
@@ -55,6 +59,15 @@ object Guias {
         listOf(
             PasoGuia(com.aio.juegos.AnclaPestanas, "Muévete con LB y RB", "Pasa del **Inicio** a **Biblioteca**, **Descubrir**, **Descargas** y **Estadísticas**. Para ir a **Música** o **Cine** abre el **Menú**."),
             PasoGuia(AnclaFiltro, "Solo los instalados", "El Inicio empieza con tus juegos **instalados**. Aquí, o con **Y**, puedes ver todos, los favoritos o los que ocultaste."),
+        ),
+    )
+
+    /** La de Buscar en Cine: el teclado a un lado de los resultados, y los filtros. */
+    fun buscarCine(): Guia = Guia(
+        BuscarCine,
+        listOf(
+            PasoGuia(AnclaTeclado, "Escribe aquí", "Los resultados salen al lado mientras escribes. Pasa del teclado a los resultados con **X**, o con **→** desde la orilla. Para usar tu teclado, sube a la caja y presiona **A**."),
+            PasoGuia(AnclaFiltrosCine, "Filtros", "Con **Y** llegas aquí. Mientras buscas, elige **año**, **género** y **calificación**; sin nada escrito, qué catálogo se ve."),
         ),
     )
 

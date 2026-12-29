@@ -28,6 +28,8 @@ class EstadoCine {
     var moviendo by mutableStateOf<MovimientoComplemento?>(null)
     /** Filtros y orden de la Biblioteca (se quedan al cambiar de pestaña). */
     val biblioteca = FiltrosBiblioteca()
+    /** Lo elegido en Buscar: qué se ve y los filtros (se quedan al abrir una ficha y volver). */
+    val buscar = FiltrosBuscar()
     /** Todo, Series o Películas en el Calendario, y el mes y el día en que está. */
     val calendario = EstadoCalendario()
 

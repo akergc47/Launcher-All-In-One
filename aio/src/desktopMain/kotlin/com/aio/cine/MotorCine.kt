@@ -33,6 +33,12 @@ interface MotorCine {
     /** Busca [texto] en los catálogos de búsqueda de tus complementos (vacío: nada) y las personas que coinciden. */
     @Composable fun vistaBuscar(texto: String): VistaBuscarCine
 
+    /**
+     * [titulos] con su año, sus géneros y su calificación, para los filtros de Buscar: al buscar, los complementos suelen dar solo el
+     * nombre y el póster. Lo que falta se lee solo si se pide ([leer]), sin estorbar a la interfaz.
+     */
+    @Composable fun conDatos(titulos: List<TituloCine>, leer: Boolean): DatosResultados = DatosResultados(titulos)
+
     /** Descubrir: los catálogos de tus complementos con sus filtros. */
     @Composable fun vistaDescubrir(): VistaDescubrirCine
 
