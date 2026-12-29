@@ -48,7 +48,7 @@ class LugaresAio(val datos: File, val juegos: File = File(datos, "Juegos"), val 
             QueOcupa.Capturas -> img(ClaseImagen.Captura) + de(File(datos, "miniaturas-video"), File(datos, "cine-trailers.json"))
             // «portadas-pc» sale de tus archivos y solo se rehace al volver a buscarlos: se queda
             QueOcupa.Musica -> img(ClaseImagen.Musica) + de(File(musica, "cache"), File(musica, "recomendaciones.json")).filterNot { it.toPath().startsWith(File(musica, "cache/portadas-pc").toPath()) }
-            QueOcupa.Datos -> de(File(manifiestos, "fichas"), File(manifiestos, "consolas"), File(manifiestos, "descubrir-steam.json"), File(manifiestos, "descubrir-precios.json"), File(manifiestos, "arte-buscado.json"))
+            QueOcupa.Datos -> de(File(manifiestos, "fichas"), File(manifiestos, "tienda"), File(manifiestos, "consolas"), File(manifiestos, "descubrir-steam.json"), File(manifiestos, "descubrir-precios.json"), File(manifiestos, "arte-buscado.json"))
             QueOcupa.Peliculas -> nuvio("nuvio-engine", "subtitles", "audiosync")
             QueOcupa.Otras -> imagenes.listFiles()?.filter { f -> f.isFile && !f.name.startsWith("mini_") && ClaseImagen.entries.none { it != ClaseImagen.Otra && f.name.startsWith(it.prefijo) } }.orEmpty()
             QueOcupa.Registros -> de(File(juegos, "Registros")) + nuvio("sentry")

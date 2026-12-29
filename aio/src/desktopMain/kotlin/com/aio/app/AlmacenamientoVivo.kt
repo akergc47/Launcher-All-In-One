@@ -32,10 +32,14 @@ import java.nio.file.Paths
 /** Lo borrado desde que se abrió AIO (se dice en Almacenamiento). */
 private var liberadoEnTotal = 0L
 
+/** Donde AIO guarda lo suyo (partidas, portadas, ajustes…): ahí no hay descargas que buscar ni que borrar. */
+internal fun MotoresJuegos.carpetasPropias(): List<java.nio.file.Path> =
+    biblioteca.carpetas.let { c -> c.all.map { it.second } - c.downloads + c.root.resolve("Videos de inicio") + c.root.resolve("Sonidos") + c.root.resolve("Descargas/Fuentes") }
+
 /** Los instaladores que quedaron de las descargas de juegos. Lee el disco: en IO. */
 internal fun MotoresJuegos.instaladoresBajados(): List<InstaladorBajado> {
     val j = biblioteca.juegos
-    val propias = biblioteca.carpetas.let { c -> c.all.map { it.second } - c.downloads + c.root.resolve("Videos de inicio") + c.root.resolve("Sonidos") + c.root.resolve("Descargas/Fuentes") }
+    val propias = carpetasPropias()
     return InstaladoresBajados.buscar(
         File(descargas.carpetaJuegos),
         descargas.trabajos.map { d -> DescargaHecha(d.folder, d.files, descargas.nombreJuego(d.title), d.installer, enCurso = d.state.active || d.state == DownloadState.QUEUED || d.state == DownloadState.PAUSED) },
@@ -114,7 +118,7 @@ internal fun carpetasVivas(estado: EstadoAio, motores: MotoresJuegos, musica: co
         acciones = AccionesEspacio(
             alBorrar = { l ->
                 val si = l.filter { noAhora(it, actualizador?.estado, estadoCine.seReprodujo) == null }
-                if (QueOcupa.Datos in si) motores.descubrir.olvidarConsultado()
+                if (QueOcupa.Datos in si) { motores.descubrir.olvidarConsultado(); motores.tienda.olvidar() }
                 borrar({ if (QueOcupa.Actualizaciones in si) actualizador?.seBorro() }) {
                     val n = si.sumOf { lugares.borrar(it) }
                     if (QueOcupa.Datos in si) motores.biblioteca.arteConsolas.olvidar()

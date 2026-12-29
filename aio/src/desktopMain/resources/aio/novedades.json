@@ -1,6 +1,17 @@
 {
   "versiones": [
     {
+      "version": "2.4",
+      "fecha": "2026-12-28",
+      "entradas": [
+        { "tipo": "NUEVO", "texto": "Juegos › Descubrir: estrenos de los últimos 12 meses, indies, ligeros, Triple A, FPS, estrategia, RPG y carreras." },
+        { "tipo": "NUEVO", "texto": "Cada juego abre su página con precio, reseñas, requisitos, capturas y tráiler. B te regresa a donde ibas." },
+        { "tipo": "NUEVO", "texto": "Descubrir usa la tienda de Steam y guarda lo último: sin internet, ves lo que ya se había cargado." },
+        { "tipo": "NUEVO", "texto": "Juegos › Descargas: cuánto ocupa lo que bajaste, por tipo, con los más pesados primero y tu historial." },
+        { "tipo": "NUEVO", "texto": "Borra desde ahí lo que ya no uses. Siempre pregunta antes, y para una carpeta instalada pide confirmar dos veces." }
+      ]
+    },
+    {
       "version": "2.3",
       "fecha": "2026-12-28",
       "entradas": [

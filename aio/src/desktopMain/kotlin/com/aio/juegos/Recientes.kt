@@ -21,16 +21,13 @@ import com.aio.entrada.LocalMapaEnfoque
 import com.aio.entrada.accion
 import com.aio.entrada.verticalConDedo
 import com.aio.ui.AioColores
-import com.aio.ui.AioIcono
 import com.aio.ui.AioIconos
 import com.aio.ui.Boton
 import com.aio.ui.ColumnaCss
 import com.aio.ui.FilaCss
-import com.aio.ui.LocalAioTema
 import com.aio.ui.RejillaCss
 import com.aio.ui.Texto
 import com.aio.ui.flexCss
-import com.aio.ui.pesoCss
 import com.aio.ui.texto
 import com.aio.ui.titulo
 
@@ -53,7 +50,7 @@ internal fun recientes(todos: List<JuegoBiblioteca>, busqueda: String, abiertos:
 }
 
 /**
- * Lo que queda en Juegos mientras se rehacen sus pantallas: buscar entre todos tus juegos, agregar uno y las portadas de [visibles]
+ * Recientes: buscar entre todos tus juegos, agregar uno y las portadas de [visibles]
  * ([recientes]). No anima nada y compone solo esas portadas.
  */
 @Composable
@@ -76,7 +73,6 @@ internal fun JuegosRecientes(
         modifier.fillMaxWidth().verticalConDedo(rememberScrollState()).padding(start = 32.dp, end = 32.dp, top = 6.dp, bottom = 32.dp),
         separacion = 16.dp,
     ) {
-        AvisoRehaciendo()
         FilaCss(separacion = 10.dp) {
             CampoBusqueda(busqueda, "Buscar en tus juegos", alBuscar, Modifier.width(340.dp))
             com.aio.shell.BotonPlano("Agregar juegos", Modifier.accion("agregarApp", 8.dp, alElegir = alAgregar), icono = AioIconos.Mas, alto = 36.dp)
@@ -105,20 +101,5 @@ private fun CeldaReciente(j: JuegoBiblioteca, tamano: TamanoPortadas, abierto: B
             j, tamano, enfocada, Modifier.accion(clave, 12.dp, anillo = false) { alAbrir(j) }, conTienda = conTienda, conAmigos = conAmigos,
         )
         if (abierto) Texto("Jugando ahora", texto(12.sp, FontWeight.Bold, AioColores.Verde), sinCorte = true)
-    }
-}
-
-@Composable
-private fun AvisoRehaciendo() {
-    val forma = RoundedCornerShape(14.dp)
-    FilaCss(
-        Modifier.fillMaxWidth().clip(forma).background(AioColores.Tarjeta).border(1.dp, AioColores.BordeTarjeta, forma).padding(horizontal = 18.dp, vertical = 14.dp),
-        separacion = 14.dp,
-    ) {
-        AioIcono(AioIconos.Info, LocalAioTema.current.acento, 22.dp)
-        ColumnaCss(Modifier.pesoCss(1f), separacion = 2.dp) {
-            Texto("Estamos rehaciendo la biblioteca", texto(15.sp, FontWeight.Bold))
-            Texto("Biblioteca, Descubrir y Descargas volverán más rápidas. Tus juegos, horas y portadas siguen guardados.", texto(13.sp, color = AioColores.TextoSecundario))
-        }
     }
 }

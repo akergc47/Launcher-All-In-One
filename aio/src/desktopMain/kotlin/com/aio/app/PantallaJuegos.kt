@@ -1,7 +1,9 @@
 package com.aio.app
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -18,6 +20,7 @@ import com.aio.entrada.LocalMapaEnfoque
 import com.aio.entrada.ManejarMapa
 import com.aio.entrada.TipoEvento
 import com.aio.entrada.rememberMapaEnfoque
+import com.aio.juegos.CampoBusqueda
 import com.aio.juegos.EstadisticasJuegos
 import com.aio.juegos.EstadoEstadisticas
 import com.aio.juegos.EstadoJuegos
@@ -46,8 +49,8 @@ import com.aio.ui.texto
 val LocalFocoRaiz = staticCompositionLocalOf<FocusRequester?> { null }
 
 /**
- * Juegos, mientras se rehacen Biblioteca, Descubrir y Descargas: lo que se está jugando y lo último que jugaste, con la búsqueda en todos
- * tus juegos, y Estadísticas. La biblioteca (tiendas, portadas, horas) y la cola de descargas siguen en sus motores.
+ * Juegos: Recientes (lo que se está jugando y lo último que jugaste, con la búsqueda en todos tus juegos), Descubrir (la tienda, por categorías),
+ * Descargas (lo que bajaste y cuánto ocupa) y Estadísticas.
  */
 @Composable
 internal fun PantallaJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJuegos) {
@@ -80,6 +83,8 @@ internal fun CapasDeJuegos(
     val perdida = m.biblioteca.cargado && ((estado.ficha != null && m.biblioteca.juego(estado.ficha) == null) || (estado.iniciandoConStart != null && m.biblioteca.juego(estado.iniciandoConStart) == null))
     if (afuera || perdida) androidx.compose.runtime.SideEffect { estado.cerrarPaginas() }
     if (!afuera) m.biblioteca.juego(estado.ficha)?.let { g -> PantallaFicha(app, m, estado, g, musica, estadoMusica, abrirEnlace) }
+    if (!afuera) estado.tienda?.takeIf { estado.ficha == null }?.let { j -> PantallaFichaTienda(app, m, estado, j, musica, estadoMusica, abrirEnlace) }
+    if (app.seccion == Seccion.Juegos && estado.pestana == PestanaJuegos.Descargas) PreguntaBorrarViva(m, estado)
     estado.agregar?.takeIf { estado.lossless && !afuera }?.let { e -> PantallaLossless(m, estado, e) }
     if (app.seccion == Seccion.Juegos && estado.pestana == PestanaJuegos.Agregar) estado.agregar?.let { ExploradorDeAgregar(it) }
     if (!afuera) m.biblioteca.juego(estado.iniciandoConStart)?.let { g ->
@@ -117,7 +122,10 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
     val enRecientes = estado.pestana == PestanaJuegos.Recientes
     val enAgregar = estado.pestana == PestanaJuegos.Agregar
     // con la página de un juego encima, las pestañas no reciben botones
-    val libre = estado.ficha == null && !estado.lossless && estado.iniciandoConStart == null
+    val enDescubrir = estado.pestana == PestanaJuegos.Descubrir
+    val enDescargas = estado.pestana == PestanaJuegos.Descargas
+    val preguntando = enDescargas && estado.descargas.porBorrar != null
+    val libre = !estado.conPagina && !preguntando && !estado.lossless && estado.iniciandoConStart == null
     // Buscar desde el menú lateral: el enfoque va a la caja de búsqueda (A escribe)
     LaunchedEffect(estado.pedirBusqueda, estado.pestana) {
         if (estado.pedirBusqueda && libre) { mapa.enfocado = "buscar"; estado.pedirBusqueda = false }
@@ -155,7 +163,7 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
             }
             Boton.Y -> {
                 when {
-                    enRecientes -> mapa.enfocado = "buscar"
+                    enRecientes || enDescubrir || enDescargas -> mapa.enfocado = "buscar"
                     // Agregar juegos: Y escribe el nombre del que se ve
                     enAgregar && estado.agregar?.actual != null -> { mapa.enfocado = "nombre"; runCatching { pedirNombre.requestFocus() } }
                 }
@@ -165,6 +173,13 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
                 val k = mapa.enfocado as? String
                 when {
                     enRecientes && k != null && k.startsWith("juego:") -> iniciarConStart(m, estado, k.removePrefix("juego:"))
+                    enDescubrir -> { com.aio.ui.SonidosNavegacion.mover(); irACategorias(estado, mapa) }
+                    enDescargas -> {
+                        val id = k?.takeIf { it.startsWith("descarga:") || it.startsWith("eliminar:") }?.substringAfter(':')
+                        val d = estado.descargas.visibles().firstOrNull { it.id == id } ?: return@ManejarMapa false
+                        com.aio.ui.SonidosNavegacion.elegir()
+                        estado.descargas.preguntar(d)
+                    }
                     // Agregar juegos: X busca otras 10 imágenes
                     enAgregar -> { com.aio.ui.SonidosNavegacion.elegir(); estado.agregar?.otrasImagenes() }
                     else -> return@ManejarMapa false
@@ -177,6 +192,8 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
                     // la edición sigue abierta: B solo regresa a los recientes
                     enAgregar -> estado.pestana = PestanaJuegos.Recientes
                     enRecientes && estado.busqueda.isNotEmpty() -> { estado.busqueda = ""; mapa.enfocado = "buscar" }
+                    enDescubrir && atrasEnDescubrir(estado, mapa) -> {}
+                    enDescargas && estado.descargas.busqueda.isNotEmpty() -> { estado.descargas.busqueda = ""; mapa.enfocado = "buscar" }
                     else -> app.abrirMenuLateral()
                 }
                 true
@@ -185,7 +202,11 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
         }
     }
     CompositionLocalProvider(LocalMapaEnfoque provides mapa) {
-        PaginaJuegos(estado.pestana, alElegirPestana = { estado.pestana = it }, conAgregar = estado.agregar != null) { mod ->
+        PaginaJuegos(estado.pestana, alElegirPestana = { estado.pestana = it }, conAgregar = estado.agregar != null, final = when {
+            enDescubrir -> ({ CampoBusqueda(estado.descubrir.busqueda, "Buscar juegos", { estado.descubrir.busqueda = it }, CajaDeArriba, alto = 32.dp) })
+            enDescargas -> ({ CampoBusqueda(estado.descargas.busqueda, "Buscar descarga", { estado.descargas.busqueda = it }, CajaDeArriba, alto = 32.dp) })
+            else -> null
+        }) { mod ->
             when (estado.pestana) {
                 PestanaJuegos.Recientes -> {
                     val motor = m.biblioteca
@@ -210,6 +231,8 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
                         BarraBotones(com.aio.shell.PistasRecientes)
                     }
                 }
+                PestanaJuegos.Descubrir -> PestanaDescubrir(m, estado, mapa, libre && !app.menuPrincipal, mod)
+                PestanaJuegos.Descargas -> PestanaDescargas(m, estado, mapa, libre && !app.menuPrincipal, mod)
                 PestanaJuegos.Estadisticas -> com.aio.ui.ColumnaCss(mod) {
                     PestanaEstadisticas(m, estado.estadisticas, Modifier.pesoCss(1f))
                     BarraBotones(com.aio.shell.PistasEstadisticas)
@@ -220,6 +243,9 @@ private fun PestanasDeJuegos(app: EstadoAio, m: MotoresJuegos, estado: EstadoJue
         }
     }
 }
+
+/** Dónde va la caja de búsqueda de Descubrir y de Descargas: un poco abajo de las pestañas, para no quedar detrás de la canción que se asoma en esa esquina. */
+private val CajaDeArriba = Modifier.offset(y = 6.dp).width(230.dp)
 
 /** Estadísticas con tu biblioteca y lo que AIO midió al jugar (se recalcula al cambiar algo). */
 @Composable

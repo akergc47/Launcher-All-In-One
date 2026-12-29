@@ -86,6 +86,8 @@ internal object LecturaArte {
     fun portadaSteam(assets: JSONObject?): String? = assets?.let { deSteam(it, "library_capsule", "hero_capsule", "header", "main_capsule") }
     fun fondoSteam(assets: JSONObject?): String? = assets?.let { deSteam(it, "library_hero", "main_capsule", "header") }
 
+    fun capsulaSteam(assets: JSONObject?): String? = assets?.let { deSteam(it, "main_capsule", "header") }
+
     /** GetItems: el arte y las capturas de una app. */
     fun steam(json: JSONObject): ArteDeTienda? {
         val x = json.optJSONObject("response")?.optJSONArray("store_items")?.optJSONObject(0) ?: return null

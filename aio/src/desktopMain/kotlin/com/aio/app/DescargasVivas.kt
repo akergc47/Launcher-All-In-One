@@ -171,8 +171,7 @@ internal fun BoxScope.DescargaDeToda(estado: EstadoAio, motores: MotoresJuegos, 
         estado.descargas, sitio,
         AccionesAviso(
             alPausar = dl::pausar, alReanudar = dl::reanudar,
-            // la pantalla de Descargas se está rehaciendo: se abre la carpeta donde se guarda
-            alVerDescargas = { (dl.trabajos.firstOrNull { !it.state.finished } ?: dl.trabajos.maxByOrNull { it.finishedMs ?: 0L })?.let { dl.abrirCarpeta(it.id) } },
+            alVerDescargas = { estado.irASeccion(Seccion.Juegos, juegos); juegos.abrirPestana(com.aio.juegos.PestanaJuegos.Descargas) },
         ),
         motores.preferencias.avisoDescargaAtajo.pista, ayuda && !estado.descargas.oculta && estado.descargas.celebrando == null,
     )

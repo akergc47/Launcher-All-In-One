@@ -25,8 +25,8 @@ internal class BuscadorTrailerJuego(private val m: MotoresJuegos, private val al
     suspend fun buscar(clave: String): TrailerHallado? {
         if (!m.fichaEnLinea) return null
         val md = m.descubrir
-        val nombre = md.datos[clave]?.nombre?.takeIf { it.isNotBlank() } ?: md.juego(clave)?.nombre ?: return null
-        val anio = md.datos[clave]?.let { it.lanzamiento?.year ?: it.anio }
+        val nombre = md.datos[clave]?.nombre?.takeIf { it.isNotBlank() } ?: md.juego(clave)?.nombre ?: md.nombresSueltos[clave]?.first ?: return null
+        val anio = md.datos[clave]?.let { it.lanzamiento?.year ?: it.anio } ?: md.nombresSueltos[clave]?.second
         // en el alcance de la app: lo que se pidió termina (y queda guardado) aunque ya se haya pasado a otra portada
         val steam = alcance.async(Dispatchers.IO) { deSteam[clave] ?: runCatching { md.trailerDe(clave) }.getOrNull()?.let { TrailerHallado(TrailerCorto(it.url)) }?.also { deSteam[clave] = it } }
         // si ya se está buscando (la portada aún no se abría), se espera esa misma búsqueda

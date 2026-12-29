@@ -415,7 +415,7 @@ fun AppAio(
                     when (estado.encima) {
                         Encima.Nada -> CajaCss(Modifier.fillMaxSize()) {
                             // con la página de un juego, el menú lateral o un tráiler grande encima, lo de atrás no se mueve
-                            val tapada = remember(juegos, trailerGrande) { { juegos.ficha != null || juegos.iniciandoConStart != null || estado.menuPrincipal || trailerGrande.abierto } }
+                            val tapada = remember(juegos, trailerGrande) { { juegos.conPagina || juegos.iniciandoConStart != null || estado.menuPrincipal || trailerGrande.abierto } }
                             CompositionLocalProvider(com.aio.ui.LocalTapada provides tapada) {
                                 SeccionActual(estado, motores, juegos, cine, estadoCine, calendario, sistema.hora, densidadOriginal, abrirEnlace, musica, estadoMusica)
                             }

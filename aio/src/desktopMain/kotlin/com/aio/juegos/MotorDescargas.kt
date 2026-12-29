@@ -281,6 +281,9 @@ internal class MotorDescargas(private val raiz: Path, almacen: KeyValueStore) {
             .replace(Regex("""(?i)\s*[-–—:]?\s*(actualizaci[oó]n|update|parche|patch|hotfix)\b.*$"""), "").trim()
             .ifEmpty { titulo.substringBeforeLast(" · ") }
 
+    /** El nombre de la carpeta que se le hace a la descarga [titulo]. */
+    fun carpetaDe(titulo: String): String = nombreCarpeta(nombreJuego(titulo))
+
     private fun nombreCarpeta(titulo: String): String =
         titulo.replace(Regex("""[\\/:*?"<>|]"""), "").replace(Regex("""\s+"""), " ").trim().trimEnd('.').ifEmpty { "Juego" }.take(80)
 

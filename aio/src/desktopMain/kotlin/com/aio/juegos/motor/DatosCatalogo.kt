@@ -311,6 +311,24 @@ internal object FuentesDatos {
         }
     }
 
+    /** Los juegos de la tienda con alguna de [etiquetas] (vacío: todos), los más populares primero. Sin cuenta ni clave. */
+    fun populares(etiquetas: List<Int>, desde: Int, cuantos: Int): List<JuegoTienda> {
+        turno("steam-buscar")
+        return LecturaTienda.juegos(Http.getJson("https://api.steampowered.com/IStoreQueryService/Query/v1/?" + Http.query(mapOf("input_json" to LecturaTienda.consulta(etiquetas, desde, cuantos).toString()))))
+    }
+
+    /** Los juegos de la tienda que se llaman parecido a [texto]. */
+    fun buscarJuegos(texto: String, cuantos: Int): List<JuegoTienda> {
+        turno("steam-buscar")
+        return LecturaTienda.juegos(Http.getJson("https://api.steampowered.com/IStoreQueryService/SearchSuggestions/v1/?" + Http.query(mapOf("input_json" to LecturaTienda.busqueda(texto, cuantos).toString()))))
+    }
+
+    /** Los requisitos mínimos de un juego (uno cada 1.6 s: es el ritmo que aguanta esa página). */
+    fun requisitos(appId: String): RequisitosJuego? {
+        turno("steam")
+        return LecturaTienda.requisitos(Http.getJson("https://store.steampowered.com/api/appdetails?" + Http.query(mapOf("appids" to appId, "cc" to "mx", "l" to "spanish", "filters" to "basic"))), appId, System.currentTimeMillis())
+    }
+
     fun buscarEnSteam(nombre: String): Pair<String, String>? = buscarCoincidencia(nombre)?.let { it.id to it.nombre }
 
     /**

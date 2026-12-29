@@ -21,10 +21,12 @@ fun PaginaJuegos(
     alElegirPestana: (PestanaJuegos) -> Unit = {},
     /** Con una edición abierta, la pestaña «Agregar juegos» al final. */
     conAgregar: Boolean = false,
+    /** Al final de la fila de pestañas (la caja de búsqueda). */
+    final: (@Composable () -> Unit)? = null,
     contenido: @Composable (Modifier) -> Unit,
 ) {
     ColumnaCss(modifier.fillMaxSize().background(AioColores.Fondo).clipToBounds()) {
-        BarraPestanasJuegos(pestana, alElegir = alElegirPestana, conAgregar = conAgregar)
+        BarraPestanasJuegos(pestana, alElegir = alElegirPestana, conAgregar = conAgregar, final = final)
         contenido(Modifier.pesoCss(1f).fillMaxWidth())
     }
 }

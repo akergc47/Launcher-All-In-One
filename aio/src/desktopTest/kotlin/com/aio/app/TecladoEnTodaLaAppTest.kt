@@ -188,7 +188,7 @@ class TecladoEnTodaLaAppTest {
     }
 
     @Test fun juegos() = probar(conJuegos = true) {
-        for (p in listOf(PestanaJuegos.Recientes, PestanaJuegos.Estadisticas))
+        for (p in listOf(PestanaJuegos.Recientes, PestanaJuegos.Descubrir, PestanaJuegos.Descargas, PestanaJuegos.Estadisticas))
             revisar("Juegos › $p") { estado.seccion = Seccion.Juegos; juegos.pestana = p }
         revisar("Juegos, buscando") { estado.seccion = Seccion.Juegos; juegos.pestana = PestanaJuegos.Recientes; juegos.pedirBusqueda = true; cuadros(); tecla(Key.Enter) }
         revisar("Juegos › Agregar") { estado.seccion = Seccion.Juegos; juegos.agregar = EdicionAgregar({ "" }, enLinea = false); juegos.pestana = PestanaJuegos.Agregar }

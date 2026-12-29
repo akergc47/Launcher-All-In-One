@@ -88,6 +88,8 @@ val PistasInicioAccionesConAviso = listOf(
     Pista("A", "Elegir"), Pista("←", "Próximos estrenos"), Pista("↑", "Volver a los juegos"), Pista("↓", "Recientes"), Pista("Y", "Filtros"),
 )
 val PistasRecientes = listOf(Pista("A", "Abrir"), Pista("X", "Jugar"), Pista("Y", "Buscar"))
+val PistasDescubrir = listOf(Pista("A", "Abrir juego"), Pista("X", "Categorías"), Pista("Y", "Buscar"))
+val PistasDescargas = listOf(Pista("A", "Abrir carpeta"), Pista("X", "Eliminar archivo"), Pista("Y", "Buscar"))
 val PistasEstadisticas = listOf(Pista("A", "Elegir"))
 
 /**

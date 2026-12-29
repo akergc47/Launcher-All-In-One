@@ -318,7 +318,7 @@ internal fun hacerConPista(o: OpcionPista, b: com.aio.juegos.BandaHallada, i: In
 
 /** La banda sonora: se busca la primera vez que se abre y se recuerda mientras AIO esté abierto. */
 @Composable
-private fun rememberBanda(m: MotoresJuegos, g: Game, ficha: EstadoFicha, musica: MotorMusica?): BandaViva {
+internal fun rememberBanda(m: MotoresJuegos, g: Game, ficha: EstadoFicha, musica: MotorMusica?): BandaViva {
     var intento by remember { mutableIntStateOf(0) }
     var sinRed by remember { mutableStateOf(false) }
     LaunchedEffect(ficha.musica, intento) {

@@ -428,6 +428,9 @@ internal class MotorDescubrir(
         true
     }
 
+    /** Nombre y año de los juegos de la tienda cuya página se abrió (no están en el catálogo de tus fuentes): con ellos se busca su tráiler. */
+    internal val nombresSueltos = java.util.concurrent.ConcurrentHashMap<String, Pair<String, Int?>>()
+
     /** El tráiler de Steam de un juego, con lo guardado de su página si ya está. Bloquea: en IO. */
     fun trailerDe(clave: String): TrailerJuego? = fichas[clave]?.takeIf { it.steamMs > 0 }?.trailer ?: trailer(clave)
 

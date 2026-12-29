@@ -187,12 +187,9 @@ class DescargasEnLaAppTest {
         for (n in listOf("Hades II", "Forza Horizon 5", "Stardew Valley", "Sea of Thieves", "No se pudo descargar")) assertTrue(dice(n), n)
         assertFalse(registro.todas().any { "Ana" in it.valor || ".rar" in it.valor }, "nada de archivos ni carpetas")
         captura("App_Descarga_VariasLista")
-        // «Abrir carpeta»: la de la que está bajando (la pantalla de Descargas se está rehaciendo)
-        val abiertas = mutableListOf<String>()
-        motores.descargas.abridor = { abiertas += it.toString(); com.aio.juegos.ResultadoAbrir.Abierto }
-        val seccion = estado.seccion
+        // «Ver descargas» lleva a su pestaña en Juegos
         val l = lista()!!; clic(l.x + 60, l.y + l.alto - 28); cuadros(60)
-        assertEquals(seccion, estado.seccion, "sin salir de donde estabas"); assertNull(lista())
+        assertEquals(com.aio.shell.Seccion.Juegos, estado.seccion); assertEquals(com.aio.juegos.PestanaJuegos.Descargas, juegos.pestana); assertNull(lista())
     }
 
     @Test fun alTerminarSuenaSeCelebraYSeVa() = probar {

@@ -74,6 +74,9 @@ import com.aio.ui.titulo
 class AccionesFicha(
     val alCerrar: () -> Unit = {},
     val alJugar: () -> Unit = {},
+    /** De un juego que no está en tu biblioteca: su página en la tienda y su tráiler a pantalla completa. */
+    val alVerEnTienda: () -> Unit = {},
+    val alVerTrailer: () -> Unit = {},
     val alCalificar: (Int) -> Unit = {},
     val alFavorito: (Boolean) -> Unit = {},
     /** «Archivos locales»: abre la carpeta del juego (y avisa con [EstadoFicha.avisoCarpeta]). */
@@ -105,8 +108,11 @@ class AccionesFicha(
 private val BotonesGlobales = setOf(Boton.Menu, Boton.Guia, Boton.Vista, Boton.L3, Boton.R3)
 
 /** Los botones de la página, en su orden (el primero, Jugar, es el verde). */
-internal enum class BotonFicha(val clave: String, val titulo: String) {
-    Jugar("jugar", "Jugar"), Musica("musica", "Banda sonora"), Carpeta("carpeta", "Archivos locales"), Portada("portada", "Cambiar portada"), Opciones("opciones", "Opciones")
+enum class BotonFicha(val clave: String, val titulo: String) {
+    Jugar("jugar", "Jugar"), Musica("musica", "Banda sonora"), Carpeta("carpeta", "Archivos locales"), Portada("portada", "Cambiar portada"), Opciones("opciones", "Opciones"),
+    Tienda("tienda", "Ver en Steam"), Trailer("trailer", "Ver tráiler");
+
+    companion object { val DeBiblioteca = listOf(Jugar, Musica, Carpeta, Portada, Opciones) }
 }
 
 internal val FocoLila = Color(0xFF2A3150)
@@ -138,7 +144,7 @@ internal fun pistasFicha(estado: EstadoFicha, enfocada: Any?, d: FichaDatos): Li
             if (estado.opciones) listOfNotNull(
                 Pista("↑ ↓", "Moverse"), Pista("← →", "Estrellas").takeIf { k == OpcionFicha.Calificar.clave }, Pista("A", OpcionFicha.de(k)?.conA ?: "Elegir"), Pista("B", "Cerrar"),
             )
-            else listOf(PistaMoverse, Pista("A", "Jugar / abrir"), Pista("X", "Opciones"), menu, Pista("B", d.regresaA))
+            else listOfNotNull(PistaMoverse, Pista("A", if (BotonFicha.Jugar in d.botones) "Jugar / abrir" else "Elegir"), Pista("X", "Opciones").takeIf { BotonFicha.Opciones in d.botones }, menu, Pista("B", d.regresaA))
     }
 }
 
@@ -180,7 +186,7 @@ internal fun FichaJuego(
         if (e.tipo != TipoEvento.Pulsar) return@ManejarMapa propio(e)
         when (e.boton) {
             Boton.B -> { acciones.alCerrar(); true }
-            Boton.X -> { SonidosNavegacion.elegir(); abrirOpciones(); true }
+            Boton.X -> { if (BotonFicha.Opciones in d.botones) { SonidosNavegacion.elegir(); abrirOpciones() }; true }
             Boton.LB -> { acciones.alAnterior?.invoke(); true }
             Boton.RB -> { acciones.alSiguiente?.invoke(); true }
             // RT: jugar (lo hace la app, con la animación de inicio)
@@ -238,7 +244,7 @@ internal fun FichaJuego(
         true
     }
     // al abrir, el enfoque ya está en Jugar (o donde lo deje la app al pasar de juego)
-    LaunchedEffect(mapaPagina) { withFrameNanos { }; withFrameNanos { }; withFrameNanos { }; if (mapaPagina.enfocado == null) mapaPagina.enfocado = BotonFicha.Jugar.clave }
+    LaunchedEffect(mapaPagina) { withFrameNanos { }; withFrameNanos { }; withFrameNanos { }; if (mapaPagina.enfocado == null) mapaPagina.enfocado = d.botones.first().clave }
     // sin control ni teclado (capturas de revisión) no hay enfoque
     val conEnfoque = LocalDespachador.current != null
     val quieto = estado.transiciones == Transiciones.Ninguna
@@ -313,8 +319,8 @@ private fun PaginaU(d: FichaDatos, estado: EstadoFicha, acciones: AccionesFicha,
         // en Steam son una o dos frases: casi siempre caben en dos renglones (su lugar se aparta: lo de abajo no salta al llegar)
         d.descripcion?.let { Texto(it, texto(23.tvsp, color = Color(0xFFE6E9F0), interlineado = 34.tvsp), Modifier.padding(top = 24.tv).heightIn(min = 69.tv).widthIn(max = 900.tv), lineas = 4) }
         Row(Modifier.padding(top = 28.tv), horizontalArrangement = Arrangement.spacedBy(14.tv)) {
-            BotonFicha.entries.forEach { b ->
-                val jugar = b == BotonFicha.Jugar
+            d.botones.forEach { b ->
+                val jugar = b == d.botones.first()
                 BotonGrande(
                     b.titulo, if (jugar) TonoBoton.Verde else TonoBoton.Vidrio, false,
                     Modifier.medida("caja", b.clave).accionConFoco(b.clave, 30) {
@@ -324,6 +330,8 @@ private fun PaginaU(d: FichaDatos, estado: EstadoFicha, acciones: AccionesFicha,
                             BotonFicha.Carpeta -> acciones.alAbrirCarpeta()
                             BotonFicha.Portada -> { estado.tipoArte = TipoImagen.Portada; estado.panel = PanelFicha.Portadas }
                             BotonFicha.Opciones -> abrirOpciones()
+                            BotonFicha.Tienda -> acciones.alVerEnTienda()
+                            BotonFicha.Trailer -> acciones.alVerTrailer()
                         }
                     },
                     relleno = if (jugar) 44 else 26, puntos = if (jugar) 22 else 20,

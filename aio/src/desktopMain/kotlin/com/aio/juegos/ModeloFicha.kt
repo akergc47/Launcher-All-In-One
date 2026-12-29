@@ -145,6 +145,8 @@ data class FichaDatos(
     val regresaA: String = "Biblioteca",
     /** «Steam · la música se pausa sola». */
     val notaInicio: String = "",
+    /** Los botones de la página, en su orden. Los de un juego de la tienda son otros: no hay nada que jugar ni que editar. */
+    val botones: List<BotonFicha> = BotonFicha.DeBiblioteca,
 )
 
 /** Horas aproximadas: «~48 h». */

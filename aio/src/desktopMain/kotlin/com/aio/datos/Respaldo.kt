@@ -26,7 +26,7 @@ object Respaldo {
     const val ANTES_DE_IMPORTAR = "antes-de-importar.zip"
 
     /** Carpetas (relativas a los datos) que no entran: se rehacen solas. */
-    private val excluidas = listOf("Juegos/Manifiestos/imagenes", "musica/cache", "miniaturas-video", "actualizacion", "Juegos/Videos de inicio")
+    private val excluidas = listOf("Juegos/Manifiestos/imagenes", "Juegos/Manifiestos/tienda", "musica/cache", "miniaturas-video", "actualizacion", "Juegos/Videos de inicio")
     private val excluidosPorNombre = setOf(PENDIENTE, ANTES_DE_IMPORTAR, "aio.lock", ConfiguracionPendiente.PENDIENTE, ConfiguracionPendiente.COPIA, ConfiguracionPendiente.RESULTADO)
 
     private fun entra(relativa: String): Boolean {

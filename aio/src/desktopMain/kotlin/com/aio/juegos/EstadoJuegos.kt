@@ -5,7 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /** De dónde se abrió la página de un juego: su lista es la que recorren LB y RB. */
-enum class OrigenFicha { Biblioteca, Carrusel }
+enum class OrigenFicha { Biblioteca, Carrusel, Descubrir }
 
 /** Estado de la sección Juegos mientras AIO está abierto. Juegos abre directo en sus pestañas. */
 class EstadoJuegos {
@@ -13,6 +13,12 @@ class EstadoJuegos {
     /** Lo escrito en «Buscar en tus juegos». */
     var busqueda by mutableStateOf("")
     val estadisticas = EstadoEstadisticas()
+    internal val descubrir = EstadoTienda()
+    internal val descargas = EstadoDescargas()
+    /** El juego de la tienda (que no está en tu biblioteca) cuya página está abierta. */
+    internal var tienda by mutableStateOf<com.aio.juegos.motor.JuegoTienda?>(null)
+    /** Hay una página abierta encima de las pestañas. */
+    val conPagina: Boolean get() = ficha != null || tienda != null
     /** La edición abierta de «Agregar juegos» (null: no hay; la pestaña no se ve). */
     internal var agregar by mutableStateOf<EdicionAgregar?>(null)
     /** El juego que se está abriendo con Start: su animación de inicio se ve encima (null: ninguno). */
@@ -22,7 +28,7 @@ class EstadoJuegos {
     /** La página del juego abierta (id), encima de lo demás. */
     var ficha by mutableStateOf<String?>(null)
     /** Cierra lo que Juegos pone encima de todo: la página de un juego (con sus paneles), Lossless Scaling y la animación al abrir uno. */
-    fun cerrarPaginas() { ficha = null; lossless = false; iniciandoConStart = null }
+    fun cerrarPaginas() { ficha = null; tienda = null; lossless = false; iniciandoConStart = null }
 
     /** Se regresa a la página de este juego con su banda sonora abierta (B en el álbum que se vio desde ahí). */
     var volverABanda: String? = null

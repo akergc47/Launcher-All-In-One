@@ -304,7 +304,7 @@ private fun Lista(e: EstadoAvisoDescargas, acciones: AccionesAviso, pistaAtajo: 
             }
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.clip(RoundedCornerShape(10.dp)).clicSuelto { e.desplegar(false); acciones.alVerDescargas() }.background(Color.White.copy(alpha = 0.1f)).padding(horizontal = 14.dp, vertical = 11.dp)) {
-                    Texto("Abrir carpeta", texto(12.5.sp, FontWeight.Bold, Color.White), sinCorte = true)
+                    Texto("Ver descargas", texto(12.5.sp, FontWeight.Bold, Color.White), sinCorte = true)
                 }
                 if (pistaAtajo != null) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     BotonesDe(pistaAtajo); Texto(e.queHaceElAtajo, texto(12.sp, color = AioColores.TextoSecundario), sinCorte = true)
