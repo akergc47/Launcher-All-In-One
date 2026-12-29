@@ -200,6 +200,7 @@ class MiniVolumenYCirculoTest {
         val ventana = Rectangle(0, 0, 2560, 1600)
         assertEquals(0f, corridoPorVentanita(null, ventana))
         assertEquals(504f * 1440 / 2560, corridoPorVentanita(Rectangle(2056, 1306, 480, 270), ventana), 0.01f)
+        assertEquals(504f * 2000 / 2560, corridoPorVentanita(Rectangle(2056, 1306, 480, 270), ventana, 2000f), 0.01f, "con la interfaz más chica caben más dp")
         assertEquals(0f, corridoPorVentanita(Rectangle(24, 24, 480, 270), ventana), "en otra esquina no estorba")
         // en otro monitor
         assertEquals(0f, corridoPorVentanita(Rectangle(4000, 1300, 480, 270), ventana))

@@ -41,10 +41,11 @@ internal fun aspectoVivo(estado: EstadoAio): ContenidoPagina {
             },
             alElegirFondo = { g.negroPuro = it; estado.guardar() },
             alCambiarTextoGrande = { g.textoGrande = it; estado.guardar() },
+            alCambiarTamano = { g.tamanoInterfaz = it; estado.guardar() },
             alCambiarFormatoHora = { g.formatoHora = it; estado.guardar() },
             alElegirTema = { g.temaInicio = it; estado.guardar() },
         ),
-        g.temaInicio,
+        g.temaInicio, g.tamanoInterfaz,
     )
 }
 

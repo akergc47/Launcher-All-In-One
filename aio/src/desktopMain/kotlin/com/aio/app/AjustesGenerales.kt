@@ -15,6 +15,17 @@ enum class FormatoHora(val titulo: String) {
 }
 
 /**
+ * «Tamaño de la interfaz» (Configuración › Pantalla y sonido › Inicio, color y hora). [factor]: por cuánto se multiplica la escala de
+ * AIO (null: lo decide el escalado de Windows, ver [factorDeInterfaz]).
+ */
+enum class TamanoInterfaz(val titulo: String, val detalle: String, val factor: Float?) {
+    Automatico("Automático", "Según el escalado de Windows de esta pantalla", null),
+    Normal("Normal", "El más grande, para pantallas chicas como la de la Legion Go", 1f),
+    Compacto("Compacto", "Todo un 15 % más chico", 0.85f),
+    MuyCompacto("Muy compacto", "Todo un 28 % más chico, para monitores y TV grandes", 0.72f),
+}
+
+/**
  * Los ajustes de Configuración que son de AIO entero (no de Juegos, Música ni Cine) y el aviso de que ya se
  * hizo el primer inicio. Se guardan en aio.properties junto al resto del estado de AIO.
  */
@@ -29,6 +40,7 @@ class AjustesGenerales {
         set(v) { AioColores.negroPuro = v }
     /** «Texto grande»: las letras de toda AIO un 15 % más grandes. */
     var textoGrande by mutableStateOf(false)
+    var tamanoInterfaz by mutableStateOf(TamanoInterfaz.Automatico)
     var formatoHora by mutableStateOf(FormatoHora.Sistema)
     /** Configuración › Cine › Tráileres y avisos: el póster enfocado se abre en su fondo a los 3 s (de fábrica, sí). */
     var cineVistaPrevia by mutableStateOf(true)
@@ -80,6 +92,7 @@ class AjustesGenerales {
         carpetaPrincipal = p.getProperty("carpetaPrincipal")?.takeIf { it.isNotBlank() }
         negroPuro = p.getProperty("negroPuro")?.toBooleanStrictOrNull() ?: false
         textoGrande = p.getProperty("textoGrande")?.toBooleanStrictOrNull() ?: false
+        tamanoInterfaz = TamanoInterfaz.entries.find { it.name == p.getProperty("tamanoInterfaz") } ?: TamanoInterfaz.Automatico
         formatoHora = FormatoHora.entries.find { it.name == p.getProperty("formatoHora") } ?: FormatoHora.Sistema
         cineVistaPrevia = p.getProperty("cine.vistaPrevia")?.toBooleanStrictOrNull() ?: true
         cineAvisoEstreno = p.getProperty("cine.avisoEstreno")?.toBooleanStrictOrNull() ?: true
@@ -117,6 +130,7 @@ class AjustesGenerales {
         carpetaPrincipal?.let { p.setProperty("carpetaPrincipal", it) }
         p.setProperty("negroPuro", negroPuro.toString())
         p.setProperty("textoGrande", textoGrande.toString())
+        p.setProperty("tamanoInterfaz", tamanoInterfaz.name)
         p.setProperty("formatoHora", formatoHora.name)
         p.setProperty("cine.vistaPrevia", cineVistaPrevia.toString())
         p.setProperty("cine.avisoEstreno", cineAvisoEstreno.toString())

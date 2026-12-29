@@ -12,7 +12,7 @@ import com.aio.ui.AioIconos
 
 /** Las secciones de Configuración, en orden de uso. [descripcion]: lo que contiene, en una línea. */
 enum class GrupoAjustes(val nombre: String, val icono: () -> ImageVector, val descripcion: String) {
-    PantallaSonido("Pantalla y sonido", { AioIconos.Monitor }, "Tema de inicio, color, letra, sonidos, video de inicio y salvapantallas"),
+    PantallaSonido("Pantalla y sonido", { AioIconos.Monitor }, "Tema de inicio, color, tamaño, letra, sonidos, video de inicio y salvapantallas"),
     Controles("Control", { AioIconos.Juegos }, "Tu control, el teclado en pantalla y el puntero"),
     Juegos("Juegos", { AioIconos.Biblioteca }, "Biblioteca, tiendas, descargas y qué pasa al jugar"),
     Musica("Música", { AioIconos.Musica }, "Aspecto, sonido, descargas, letras y tu música"),
@@ -70,6 +70,7 @@ val PalabrasAjustes: Map<ClaveAjuste, String> = buildMap {
     put(p(PaginaAjustes.Aspecto, "fondo"), "negro oled")
     put(p(PaginaAjustes.Aspecto, "temaInicio"), "órbita brasa carrusel 3d consola estilo diseño apariencia pantalla de inicio")
     put(p(PaginaAjustes.Aspecto, "textoGrande"), "letra tamaño leer")
+    put(p(PaginaAjustes.Aspecto, "tamanoInterfaz"), "escala zoom botones grandes chicos compacto monitor tv resolución dpi")
     put(p(PaginaAjustes.Aspecto, "formatoHora"), "reloj 12 24 horas")
     put(p(PaginaAjustes.Sonidos, "sonidosVolumen"), "sonido navegar clic silencio")
     put(p(PaginaAjustes.Sonidos, "misSonidos"), "carpeta wav ogg")

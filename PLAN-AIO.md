@@ -33,6 +33,8 @@ Extra: en Música, «Liberar espacio» también borra solo las letras.
 
 **Buscar en Cine (29 de diciembre de 2026, etapa 34).** Manda `diseno/lienzos-usuario/CineBuscarPropuesta.dc.html` sobre la ilustración `CineBuscar`: teclado, recientes y filtros a la izquierda y los resultados siempre a la vista a la derecha (`cine/BuscarCine.kt`, `cine/FiltrosBuscar.kt`). X pasa de un lado al otro, Y lleva a los filtros y Vista abre «Más opciones». Las dos columnas usan `zona`, `par` y `centros` de `FilaFoco`. El género y la calificación se leen de cada título solo al filtrar (`MotorCine.conDatos`), porque la búsqueda de los complementos no los trae.
 
+**Tamaño de la interfaz (29 de diciembre de 2026, etapa 35).** AIO se sigue dibujando a 1440 × 810 dp y escalando a la ventana, pero la escala se multiplica por un factor (`factorDeInterfaz` en `app/AppAio.kt`): Normal 1, Compacto 0.85, Muy compacto 0.72 y Automático según el escalado de Windows (150 % o más, 1; entre 110 y 150 %, 0.92; hasta 110 %, 0.82). Con menos de 1 el lienzo mide más de 1440 × 810 dp: ninguna pantalla debe suponer ese tamaño, sino medir el espacio que tiene. El salvapantallas usa siempre la escala normal. En las pruebas Automático equivale a Normal, salvo con `EstadoAio.escaladoDePrueba`.
+
 ## Cómo se garantiza que la app sea igual a las ilustraciones
 
 1. **Referencias medidas.** `diseno/referencias/` tiene la captura de cada pantalla a 1440 px de ancho (y de cada estado interactivo). `diseno/medidas/` tiene, por pantalla, cada elemento con su posición, tamaño, color, fondo, degradado, redondeo, sombra, letra (familia, tamaño, peso, interlineado, espaciado), opacidad, transformación, desenfoque y animación. Se construye con esos números, no a ojo.

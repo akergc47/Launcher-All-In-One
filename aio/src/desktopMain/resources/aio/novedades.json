@@ -1,6 +1,14 @@
 {
   "versiones": [
     {
+      "version": "2.8",
+      "fecha": "2026-12-29",
+      "entradas": [
+        { "tipo": "MEJORADO", "texto": "En monitores con Windows al 100 o 125 %, los botones y todo lo demás se ven más chicos. En la Legion Go no cambia." },
+        { "tipo": "NUEVO", "texto": "Configuración › Pantalla y sonido › Tamaño de la interfaz: Automático, Normal, Compacto o Muy compacto." }
+      ]
+    },
+    {
       "version": "2.7",
       "fecha": "2026-12-29",
       "entradas": [

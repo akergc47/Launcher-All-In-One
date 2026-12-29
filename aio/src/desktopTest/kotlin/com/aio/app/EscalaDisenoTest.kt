@@ -27,5 +27,34 @@ class EscalaDisenoTest {
     @Test fun nuncaSeReduceMasDeLaMitad() {
         assertTrue(escalaDeDiseno(100f, 100f) >= 0.5f)
         assertTrue(escalaDeDiseno(0f, 0f) >= 0.5f)
+        assertEquals(0.5f, escalaDeDiseno(960f, 540f, 0.72f), "tampoco con la interfaz compacta")
+    }
+
+    @Test fun elTamanoDeLaInterfazMultiplicaLaEscala() {
+        assertEquals(1920f / 1440f * 0.82f, escalaDeDiseno(1920f, 1080f, 0.82f), 0.0001f)
+    }
+
+    @Test fun enAutomaticoMandaElEscaladoDeWindows() {
+        fun auto(e: Float) = factorDeInterfaz(TamanoInterfaz.Automatico, e)
+        for (e in listOf(1.5f, 1.75f, 2f, 3f)) assertEquals(1f, auto(e), "$e: la Legion Go no cambia")
+        for (e in listOf(1.11f, 1.25f, 1.49f)) assertEquals(0.92f, auto(e), "$e")
+        for (e in listOf(1f, 1.1f)) assertEquals(0.82f, auto(e), "$e")
+    }
+
+    @Test fun losDemasTamanosNoDependenDelEscalado() {
+        for (e in listOf(1f, 1.25f, 2f)) {
+            assertEquals(1f, factorDeInterfaz(TamanoInterfaz.Normal, e))
+            assertEquals(0.85f, factorDeInterfaz(TamanoInterfaz.Compacto, e))
+            assertEquals(0.72f, factorDeInterfaz(TamanoInterfaz.MuyCompacto, e))
+        }
+    }
+
+    @Test fun elTamanoSeGuardaYSinElEsAutomatico() {
+        val p = java.util.Properties()
+        AjustesGenerales().apply { tamanoInterfaz = TamanoInterfaz.MuyCompacto }.escribir(p)
+        assertEquals(TamanoInterfaz.MuyCompacto, AjustesGenerales().apply { leer(p) }.tamanoInterfaz)
+        p.setProperty("tamanoInterfaz", "Gigante")
+        assertEquals(TamanoInterfaz.Automatico, AjustesGenerales().apply { leer(p) }.tamanoInterfaz)
+        assertEquals(TamanoInterfaz.Automatico, AjustesGenerales().apply { leer(java.util.Properties()) }.tamanoInterfaz)
     }
 }

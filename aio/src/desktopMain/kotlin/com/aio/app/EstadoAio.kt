@@ -55,6 +55,10 @@ class EstadoAio(val persistir: Boolean = true) {
     internal var esperaSalvaDePrueba: Long? = null
     internal val esperaSalvaMs: Long? get() = if (!generales.salvaActivo) null else esperaSalvaDePrueba ?: if (persistir) generales.salvaMinutos * 60_000L else null
 
+    /** El escalado de Windows para «Tamaño de la interfaz» en Automático. En las pruebas siempre se ve Normal, a menos que pongan el suyo. */
+    internal var escaladoDePrueba: Float? = null
+    internal fun factorInterfaz(escalado: Float): Float = factorDeInterfaz(generales.tamanoInterfaz, escaladoDePrueba ?: if (persistir) escalado else 2f)
+
     /** Abre la pantalla Novedades: con verla quedan leídas. */
     fun abrirNovedades() { novedades.cerrarVentana(); novedades.marcarLeidas(); encima = Encima.Novedades }
 

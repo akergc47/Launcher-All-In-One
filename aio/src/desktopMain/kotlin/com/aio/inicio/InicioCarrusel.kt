@@ -183,6 +183,8 @@ fun InicioCarrusel(
         // (con la barra de pestañas sube menos: las portadas quedan debajo de ella)
         val quitado = if (comoIlustracion) 0.dp else if (barra != null) 14.dp else AltoQuitado
         val dy = if (comoIlustracion) 0.dp else ((maxHeight.value - 810f) / 2f).coerceAtLeast(0f).dp - quitado
+        // lo que sobra de alto a cada lado de la ilustración: el velo de las orillas también lo cubre, para que no se le vea el corte
+        val sobra = if (comoIlustracion) 0f else ((maxHeight.value - 810f) / 2f).coerceAtLeast(0f)
         val lugarCarrusel = Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, arriba = 115.dp + dy, alto = 560.dp)
         run {
             CajaCss(Modifier.fillMaxSize()) {
@@ -196,7 +198,7 @@ fun InicioCarrusel(
                         val paso = if (abs(d.y) >= abs(d.x)) d.y else d.x
                         if (paso != 0f) acciones.alRueda(if (paso > 0) 1 else -1)
                     },
-                    acciones,
+                    acciones, sobra,
                 )
                 if (juegos.isEmpty()) {
                     CajaCss(Modifier.absolutoCss(izquierda = 0.dp, derecha = 0.dp, arriba = 330.dp + dy), alineacion = Alignment.Center) { SinJuegos(estado) }
@@ -310,6 +312,8 @@ private fun Carrusel(
     corrimiento: Animatable<Float, *>,
     modifier: Modifier,
     acciones: AccionesCarrusel? = null,
+    /** Cuántos dp más, arriba y abajo, cubre el velo de las orillas. */
+    sobra: Float = 0f,
 ) {
     SideEffect { MedidorCarrusel.composiciones++ }
     val pos = posicion.asState()
@@ -350,7 +354,8 @@ private fun Carrusel(
         val anchoPortada = (240 * densidad.density).roundToInt()
         val altoPortada = (340 * densidad.density).roundToInt()
         val portadas = medibles.dropLast(1).map { it.measure(Constraints.fixed(anchoPortada, altoPortada)) }
-        val velo = medibles.last().measure(Constraints.fixed(restr.maxWidth, restr.maxHeight))
+        val sobraPx = (sobra * densidad.density).roundToInt()
+        val velo = medibles.last().measure(Constraints.fixed(restr.maxWidth, restr.maxHeight + 2 * sobraPx))
         layout(restr.maxWidth, restr.maxHeight) {
             // la posición se lee aquí: al animarse solo se vuelven a colocar (no a componer)
             val p = pos.value
@@ -364,7 +369,7 @@ private fun Carrusel(
                 pl.place(x.roundToInt(), arriba, z)
             }
             // con las series a la izquierda, las orillas son las de lo que queda
-            velo.place((corre.value.coerceAtLeast(0f) * densidad.density).roundToInt(), 0, 7f)
+            velo.place((corre.value.coerceAtLeast(0f) * densidad.density).roundToInt(), -sobraPx, 7f)
         }
     }
 }

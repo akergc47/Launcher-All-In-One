@@ -446,7 +446,7 @@ internal fun MenuOpcionesMusica(motor: MotorMusica, estado: EstadoMusica, m: Men
         }
     }
     val titulo = c?.let { "${it.titulo} · ${it.artista}" } ?: (m.objetivo as? ObjetivoMenu.Lista)?.tarjeta?.titulo ?: ""
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (barra) 0.25f else 0.4f)).clicSuelto { estado.menu = null }) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (barra) 0.25f else 0.4f)).clicSuelto { estado.menu = null }) {
         val contenido: @Composable () -> Unit = {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Lista(if (barra) 300.dp else 320.dp) {
@@ -471,7 +471,7 @@ internal fun MenuOpcionesMusica(motor: MotorMusica, estado: EstadoMusica, m: Men
             }
         }
         val a = m.ancla
-        if (a != null) Box(Modifier.offset(a.x.coerceAtMost(1440f - 620f).dp, a.y.coerceAtMost(810f - 460f).coerceAtLeast(20f).dp).clicSuelto { }) { contenido() }
+        if (a != null) Box(Modifier.offset(a.x.coerceAtMost(maxWidth.value - 620f).dp, a.y.coerceAtMost(maxHeight.value - 460f).coerceAtLeast(20f).dp).clicSuelto { }) { contenido() }
         else Box(Modifier.align(Alignment.Center).clicSuelto { }) { contenido() }
     }
 }

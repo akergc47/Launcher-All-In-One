@@ -28,6 +28,7 @@ import com.aio.juegos.PreferenciasJuegos
 import com.aio.juegos.Transiciones
 import com.aio.app.AjustesGenerales
 import com.aio.app.FormatoHora
+import com.aio.app.TamanoInterfaz
 import com.aio.salvapantallas.CategoriaSalva
 import com.aio.salvapantallas.categoriasSalva
 import com.aio.salvapantallas.ponerCategoriaSalva
@@ -50,12 +51,13 @@ class AccionesAspecto(
     val alElegirColorPropio: () -> Unit = {},
     val alElegirFondo: (negroPuro: Boolean) -> Unit = {},
     val alCambiarTextoGrande: (Boolean) -> Unit = {},
+    val alCambiarTamano: (TamanoInterfaz) -> Unit = {},
     val alCambiarFormatoHora: (FormatoHora) -> Unit = {},
     val alElegirTema: (TemaInicio) -> Unit = {},
 )
 
-/** El tema del Inicio, el color principal (los ocho del primer inicio y uno propio), el fondo, el texto grande y cómo se escribe la hora. */
-fun apartadoAspecto(acento: Color, negroPuro: Boolean, textoGrande: Boolean, formato: FormatoHora, horaAhora: String, a: AccionesAspecto = AccionesAspecto(), tema: TemaInicio = TemaInicio.Orbita): ContenidoPagina {
+/** El tema del Inicio, el color principal (los ocho del primer inicio y uno propio), el fondo, el tamaño de la interfaz, el texto grande y cómo se escribe la hora. */
+fun apartadoAspecto(acento: Color, negroPuro: Boolean, textoGrande: Boolean, formato: FormatoHora, horaAhora: String, a: AccionesAspecto = AccionesAspecto(), tema: TemaInicio = TemaInicio.Orbita, tamano: TamanoInterfaz = TamanoInterfaz.Automatico): ContenidoPagina {
     val propio = ColoresPrincipales.none { it.first == acento }
     // el propio solo entra en la vuelta de ← → cuando está puesto: si no, pasar por ahí abriría el selector de Windows
     val colores = ColoresPrincipales.map { it.second } + if (propio) listOf("Personalizado") else emptyList()
@@ -73,6 +75,7 @@ fun apartadoAspecto(acento: Color, negroPuro: Boolean, textoGrande: Boolean, for
                 ) { i -> ColoresPrincipales.getOrNull(i)?.let { a.alElegirColor(it.first) } },
                 boton("color:propio", "Otro color", "Abre el selector de colores de Windows para usar el que quieras.", "Elegir…", hacer = a.alElegirColorPropio),
                 uno("fondo", "Fondo", "El fondo de toda AIO.", listOf(false, true), negroPuro, { if (it) "Negro puro" else "Oscuro" }, detalle = { if (it) "Ideal para pantallas OLED" else "Gris muy oscuro" }, elegir = a.alElegirFondo),
+                uno("tamanoInterfaz", "Tamaño de la interfaz", "Botones, portadas y letras de toda AIO. Automático los hace más chicos en un monitor con Windows al 100 o 125 %. Cambia al momento.", TamanoInterfaz.entries, tamano, { it.titulo }, detalle = { it.detalle }, elegir = a.alCambiarTamano),
                 si("textoGrande", "Texto grande", "Las letras de toda AIO, un 15 % más grandes.", textoGrande, cambiar = a.alCambiarTextoGrande),
                 uno("formatoHora", "Formato de hora", "La hora del menú lateral. Ahora se ve «$horaAhora».", FormatoHora.entries, formato, { it.titulo }, elegir = a.alCambiarFormatoHora),
             ),

@@ -48,7 +48,7 @@ import com.aio.ui.LocalAioTema
 import com.aio.ui.Texto
 import com.aio.ui.texto
 
-/** Tamaño de las ilustraciones (1440 × 810 dp): AIO se escala para que ese tamaño quepa entero en la ventana. */
+/** Tamaño de las ilustraciones (1440 × 810 dp): AIO se escala para que ese tamaño quepa entero en la ventana (o más, con [factorDeInterfaz]). */
 private const val AnchoDiseno = 1440f
 private const val AltoDiseno = 810f
 
@@ -57,9 +57,20 @@ private const val AltoDiseno = 810f
  * (1440 × 810 dp) sigue cabiendo entera. En pantallas 16:9 y 16:10 (la Legion Go es 2560 × 1600) manda el ancho y en
  * las más anchas (21:9) manda el alto, así nunca se recorta nada; el resto del alto o del ancho es espacio extra
  * para el contenido. No depende del escalado de Windows (100 a 200 %): se parte de los píxeles reales de la ventana.
+ * [factor]: «Tamaño de la interfaz»; con menos de 1 todo se ve más chico y cabe más.
  */
-internal fun escalaDeDiseno(anchoPx: Float, altoPx: Float): Float =
-    minOf(anchoPx / AnchoDiseno, altoPx / AltoDiseno).coerceAtLeast(0.5f)
+internal fun escalaDeDiseno(anchoPx: Float, altoPx: Float, factor: Float = 1f): Float =
+    (minOf(anchoPx / AnchoDiseno, altoPx / AltoDiseno) * factor).coerceAtLeast(0.5f)
+
+/**
+ * Por cuánto se multiplica la escala con [tamano]. En Automático lo dice [escalado], el de Windows en esa pantalla: con 150 % o más
+ * (la Legion Go, casi todas las laptops) no cambia nada; en un monitor al 125 % se ve un poco más chico, y al 100 %, más.
+ */
+internal fun factorDeInterfaz(tamano: TamanoInterfaz, escalado: Float): Float = tamano.factor ?: when {
+    escalado >= 1.5f -> 1f
+    escalado > 1.1f -> 0.92f
+    else -> 0.82f
+}
 
 /**
  * AIO: las secciones (Inicio, Juegos, Música, Cine) y Configuración, con control (XInput), teclado y mouse. [cine] es el motor de Cine (Nuvio por dentro; null: Cine no está disponible).
@@ -343,18 +354,17 @@ fun AppAio(
             .esconderPunteroQuieto()
             .tecladoDeAio(despachador, foco, teclado, cedido = viendo),
     ) {
-        // AIO se dibuja a 1440 × 810 dp y se escala a los píxeles reales de la ventana (sea cual sea el escalado de Windows)
-        val escala = Density(
-            escalaDeDiseno(with(densidadOriginal) { maxWidth.toPx() }, with(densidadOriginal) { maxHeight.toPx() }),
-            if (estado.generales.textoGrande) 1.15f else 1f,
-        )
+        // AIO se dibuja a 1440 × 810 dp y se escala a los píxeles reales de la ventana (sea cual sea el escalado de Windows),
+        // por el «Tamaño de la interfaz»
+        val (anchoPx, altoPx) = with(densidadOriginal) { maxWidth.toPx() to maxHeight.toPx() }
+        val letra = if (estado.generales.textoGrande) 1.15f else 1f
+        val escala = Density(escalaDeDiseno(anchoPx, altoPx, estado.factorInterfaz(densidadOriginal.density)), letra)
+        val escalaNormal = Density(escalaDeDiseno(anchoPx, altoPx), letra)
         val sinLeer = avisos.sinLeer > 0
         val familia = control.familiaDeBotones()
         androidx.compose.runtime.SideEffect { com.aio.ui.GlifosBotones.actual = familia }
         val menuInicio = remember(sinLeer) { com.aio.shell.MenuInicio(sinLeer) { estado.abrirMenuLateral() } }
-        val descarga = with(densidadOriginal) {
-            rememberDescargasEnPantalla(estado, motores, juegos, estadoCine, estadoMusica, cine, teclado, maxWidth.toPx(), maxHeight.toPx(), escala.density, bloqueado = reproduccion != null)
-        }
+        val descarga = rememberDescargasEnPantalla(estado, motores, juegos, estadoCine, estadoMusica, cine, teclado, anchoPx, altoPx, escala.density, bloqueado = reproduccion != null)
         CompositionLocalProvider(
             LocalDensity provides escala,
             com.aio.shell.LocalExtraLeyendas provides descarga.leyendas,
@@ -449,7 +459,10 @@ fun AppAio(
                         PildoraImagenEnImagen(alVolver = { cine?.alternarImagenEnImagen() })
                     }
                     com.aio.cine.CapaTrailerGrande(trailerGrande)
-                    com.aio.salvapantallas.CapaSalvapantallas(estado, motores, cine, calendario, musica, despachador, leyendaAparte = descarga.corrido.dp)
+                    // el salvapantallas llena la pantalla con cualquier «Tamaño de la interfaz»
+                    CompositionLocalProvider(LocalDensity provides escalaNormal) {
+                        com.aio.salvapantallas.CapaSalvapantallas(estado, motores, cine, calendario, musica, despachador, leyendaAparte = (descarga.corrido * escala.density / escalaNormal.density).dp)
+                    }
                     // la descarga de un juego, encima de todo menos de las guías y de «Esto es lo nuevo»
                     DescargaDeToda(estado, motores, juegos, estadoCine, descarga)
                     com.aio.guias.CapaGuia(estado.guias)
@@ -457,7 +470,7 @@ fun AppAio(
                         com.aio.novedades.VentanaNovedades(v, alVerTodas = { estado.abrirNovedades() }, alCerrar = { estado.novedades.cerrarVentana() })
                     }
                     // el círculo de lo que se está manteniendo (L3, R3, M, P…)
-                    com.aio.entrada.CapaMantener(despachador.mantenedor) { (corridoPorVentanita(cine?.ventanita, ventanaAio()?.bounds) + descarga.corrido).dp }
+                    com.aio.entrada.CapaMantener(despachador.mantenedor) { (corridoPorVentanita(cine?.ventanita, ventanaAio()?.bounds, anchoPx / escala.density) + descarga.corrido).dp }
                     }
                 }
                 // el teclado en pantalla, encima de todo lo de AIO
@@ -524,13 +537,13 @@ internal fun seAsomaElMini(estado: EstadoAio, estadoMusica: com.aio.musica.Estad
 
 /**
  * Cuánto (en dp del diseño) hay que correr a la izquierda el círculo de «mantener» para que la película en imagen en imagen
- * ([ventanita], en el monitor) no lo tape; 0 si no está en esa esquina de la [ventana] de AIO.
+ * ([ventanita], en el monitor) no lo tape; 0 si no está en esa esquina de la [ventana] de AIO. [ancho]: el de AIO en dp.
  */
-internal fun corridoPorVentanita(ventanita: java.awt.Rectangle?, ventana: java.awt.Rectangle?): Float {
+internal fun corridoPorVentanita(ventanita: java.awt.Rectangle?, ventana: java.awt.Rectangle?, ancho: Float = AnchoDiseno): Float {
     if (ventanita == null || ventana == null || ventana.width <= 0) return 0f
     val esquina = java.awt.Rectangle(ventana.x + ventana.width * 7 / 8, ventana.y + ventana.height * 7 / 8, ventana.width / 8, ventana.height / 8)
     if (!esquina.intersects(ventanita)) return 0f
-    return (ventana.x + ventana.width - ventanita.x).coerceIn(0, ventana.width) * AnchoDiseno / ventana.width
+    return (ventana.x + ventana.width - ventanita.x).coerceIn(0, ventana.width) * ancho / ventana.width
 }
 
 /** El calendario de Cine con lo que guarda AIO (en las pruebas, sin guardar nada). */
