@@ -1407,7 +1407,10 @@ compose.desktop {
             // Without these the JVM sizes the heap from the machine's RAM (about
             // 1 GB initial and a quarter of RAM as maximum) and G1 keeps hundreds
             // of MB committed for a live set of roughly 100 MB.
-            "-Xms256m",
+            // AIO: starts with 128 MB but may shrink to 32: with a single -Xms256m that memory stayed taken for good, also in the tray
+            // while a game runs, for a live set of about 30 MB.
+            "-XX:InitialHeapSize=128m",
+            "-XX:MinHeapSize=32m",
             "-Xmx2g",
             "-XX:MinHeapFreeRatio=15",
             "-XX:MaxHeapFreeRatio=50",

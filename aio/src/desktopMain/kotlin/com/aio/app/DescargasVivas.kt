@@ -63,7 +63,7 @@ internal fun SeguirDescargas(estado: EstadoAio, motores: MotoresJuegos, despacha
     LaunchedEffect(lista) {
         if (lista == null) return@LaunchedEffect
         // detrás de un juego o de otra ventana no se vería: espera a que regreses
-        while (!despachador.paraAio()) delay(500)
+        while (!despachador.paraAio()) { com.aio.sistema.Jugando.esperar(); delay(500) }
         delay(estado.celebracionMs)
         aviso.terminarCelebracion()
     }

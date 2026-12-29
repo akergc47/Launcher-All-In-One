@@ -93,6 +93,7 @@ class PreferenciasJuegos internal constructor(private val almacen: KeyValueStore
 
     // ── Mientras juegas
     var minimizarAlJugar by si("aio_minimizar_al_jugar", true)
+    var pausarMusicaAlJugar by si("aio_pausar_musica_al_jugar", true)
     var volverAlSalir by si("aio_volver_al_salir", true)
     /** El atajo que AIO manda a Lossless Scaling (el mismo clave «ls_hotkey» de los ajustes del motor). */
     var atajoLossless by texto("ls_hotkey", "ctrl+alt+s") { com.aio.juegos.motor.HotkeySender.parse(it) != null }

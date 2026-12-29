@@ -7,7 +7,7 @@ import androidx.compose.runtime.setValue
 /*
  * Reglas de reproducción (PLAN-AIO.md):
  * - Al abrir una película o serie, la música se pausa y guarda su lugar.
- * - Al abrir un juego se cierra la película o serie; la música sigue.
+ * - Al abrir un juego se cierra la película o serie; la música se pausa si así se pide en Mientras juegas (lo hace ModoJuego).
  * - El tráiler de un juego (con sonido) pausa la música y la película en imagen en imagen; al salir de él siguen solas.
  * - Si Cine está en imagen en imagen y pones música, Cine se pausa; al pausar la música, Cine sigue solo.
  */
@@ -87,7 +87,7 @@ class ReglasReproduccion {
         while (registro.size > 50) registro.removeFirst()
     }
 
-    /** Se abrió un juego (desde AIO o desde otra tienda): se cierra la película o serie; la música sigue. */
+    /** Se abrió un juego (desde AIO o desde otra tienda): se cierra la película o serie. La música es de ModoJuego. */
     fun alAbrirJuego() {
         val c = cine ?: return
         if (c.reproduciendo) {

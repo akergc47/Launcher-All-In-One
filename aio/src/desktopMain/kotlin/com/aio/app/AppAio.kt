@@ -231,44 +231,57 @@ fun AppAio(
         kotlinx.coroutines.delay(6_000)
         withContext(Dispatchers.IO) { com.aio.sistema.RegistroDeArranque.guardar(com.aio.datos.Rutas.archivo("arranques.json")) }
     }
-    // «Mientras juegas»: AIO se minimiza al abrir un juego desde AIO y vuelve al cerrarse el último.
+    // «Mientras juegas» (ModoJuego): al abrirse un juego AIO se detiene y se va a la bandeja; al cerrarse el último, vuelve.
     // Reglas de reproducción: al abrir un juego (desde AIO o desde otra tienda) se cierra la película o serie.
+    val modoJuego = remember(motores) {
+        val acciones = estado.accionesModoJuegoDePrueba ?: if (!estado.persistir) SinModoJuego else AccionesModoJuegoReales(
+            alcance, motores, cine, alSalir = { alCerrarAio?.invoke() },
+            cerrarCapas = {
+                estado.menuPrincipal = false; juegos.iniciandoConStart = null
+                trailerGrande.cerrar(); trailersJuegos.soltarSonido(); teclado.cerrar(true)
+            },
+        )
+        val p = motores.preferencias
+        ModoJuego(
+            alcance, acciones,
+            AjustesModoJuego({ p.minimizarAlJugar && !estado.asistente && (estado.persistir || estado.accionesModoJuegoDePrueba != null) }, { p.pausarMusicaAlJugar }, { p.volverAlSalir }, { estado.generales.prioridadBajaEnJuego }),
+            musica = { reglas.musica }, alFrente = { com.aio.menus.PrimerPlano.esDeAio() },
+        )
+    }
     DisposableEffect(motores) {
-        var minimizadoPorJuego = false
-        motores.biblioteca.alAbrirJuego = { desdeAio ->
-            alcance.launch { reglas.alAbrirJuego() }
-            // la memoria y el procesador son del juego
-            com.aio.sistema.Jugando.si = true
-            if (estado.persistir) alcance.launch(Dispatchers.Default) { com.aio.ui.PresupuestoImagenes.soltarTodo(); cine?.soltarMemoria(); System.gc() }
-            // «Prioridad baja de AIO» (Configuración › Juegos › Mientras juegas)
-            if (estado.persistir && estado.generales.prioridadBajaEnJuego) com.aio.sistema.PrioridadProceso.poner(true)
-            if (estado.persistir && desdeAio && motores.preferencias.minimizarAlJugar) ventanaAio()?.let { v ->
-                v.extendedState = v.extendedState or java.awt.Frame.ICONIFIED
-                minimizadoPorJuego = true
-            }
-        }
-        motores.biblioteca.alCerrarJuego = { ninguno ->
-            if (ninguno) com.aio.sistema.Jugando.si = false
-            if (estado.persistir && ninguno && estado.generales.prioridadBajaEnJuego) com.aio.sistema.PrioridadProceso.poner(false)
-            if (estado.persistir && ninguno && minimizadoPorJuego) {
-                minimizadoPorJuego = false
-                if (motores.preferencias.volverAlSalir) ventanaAio()?.let { v ->
-                    v.extendedState = v.extendedState and java.awt.Frame.ICONIFIED.inv()
-                    v.toFront()
-                    runCatching { com.aio.juegos.motor.SystemActions.focusAwtWindow(v) }
-                }
-            }
-        }
+        val b = motores.biblioteca
+        b.alAbrirJuego = { j -> alcance.launch { reglas.alAbrirJuego(); modoJuego.alAbrir(j) } }
+        b.alCerrarJuego = { id -> alcance.launch { modoJuego.alCerrar(id) } }
+        b.alVolverAlJuego = { id -> modoJuego.volverAlJuego(id) }
         onDispose {
-            motores.biblioteca.alAbrirJuego = {}
-            motores.biblioteca.alCerrarJuego = {}
+            b.alAbrirJuego = {}; b.alCerrarJuego = {}; b.alVolverAlJuego = {}
+            modoJuego.soltar()
         }
+    }
+    // de vuelta de un juego la pantalla se arma otra vez: el teclado y el control vuelven a ser suyos
+    LaunchedEffect(modoJuego.enPausa) {
+        if (modoJuego.enPausa) return@LaunchedEffect
+        com.aio.ui.Reposo.usar()
+        repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+        runCatching { foco.requestFocus() }
+        if (modoJuego.veces > 0 && !estado.guias.vista(com.aio.guias.Guias.ModoJuego)) {
+            estado.guias.marcarVista(com.aio.guias.Guias.ModoJuego)
+            avisos.mandar("AIO se apartó mientras jugabas", "Se detuvo y se fue a la bandeja para dejarle la PC al juego. Se cambia en Configuración › Juegos › Mientras juegas.")
+        }
+    }
+    // lo decorativo descansa si nadie toca AIO
+    if (estado.persistir) LaunchedEffect(Unit) { com.aio.ui.Reposo.vigilar() }
+    // al cambiar de sección, lo de la otra que hace más que no se ve deja la memoria (se vuelve a leer del disco)
+    LaunchedEffect(estado.seccion) {
+        if (!estado.persistir) return@LaunchedEffect
+        kotlinx.coroutines.delay(20_000)
+        withContext(Dispatchers.Default) { com.aio.ui.PresupuestoImagenes.recortar(com.aio.ui.PresupuestoImagenes.tope / 2) }
     }
     // el calendario de Cine se pone al día solo, aunque no entres a Cine: el Inicio avisa lo que está por estrenarse
     LaunchedEffect(calendario) {
         if (!estado.persistir || calendario == null) return@LaunchedEffect
         kotlinx.coroutines.delay(15_000)
-        while (true) { calendario.actualizarSiHaceFalta(horas = 6); kotlinx.coroutines.delay(20 * 60_000) }
+        while (true) { com.aio.sistema.Jugando.esperar(); calendario.actualizarSiHaceFalta(horas = 6); kotlinx.coroutines.delay(20 * 60_000) }
     }
     // Cine no trabaja al abrir AIO: empieza al entrar (o en Configuración, que muestra lo suyo) y, si no, después de unos segundos
     val usoCine = when {
@@ -295,6 +308,7 @@ fun AppAio(
     var sinCargador by remember { mutableStateOf(false) }
     val sistema by produceState(EstadoSistema(null, com.aio.sistema.Hora.texto(formatoHora, java.time.LocalTime.now())), formatoHora) {
         while (true) {
+            com.aio.sistema.Jugando.esperar()
             val (bateria, ahorrar, pocas) = withContext(Dispatchers.IO) {
                 val ahorrar = estado.persistir && motores.reducirAnimaciones()
                 Triple(com.aio.juegos.motor.SystemActions.stats().batteryPercent, ahorrar, ahorrar || (estado.persistir && !com.aio.sistema.EfectosWindows.animaciones()))
@@ -320,6 +334,7 @@ fun AppAio(
         val v = com.aio.video.VideoMpv(rutaLibmpv)
         if (v.disponible) reproduccion = ReproduccionVideo(archivo, v) else v.cerrar()
     }
+    if (modoJuego.enPausa && reproduccion != null) androidx.compose.runtime.SideEffect { reproduccion = null }
     // L3 y R3 (y M y P) mantenidos: la música y la imagen en imagen
     AtajosMantenidos(estado, despachador, musica, estadoMusica, cine, estadoCine, avisos, bloqueado = { reproduccion != null || trailerGrande.abierto })
     ConectarDescargas(estado, motores, juegos, despachador, cine, estadoCine, bloqueado = { reproduccion != null || trailerGrande.abierto })
@@ -415,6 +430,8 @@ fun AppAio(
                 }
                 val enVideo = reproduccion
                 when {
+                    // en la bandeja por un juego: nada en pantalla, ni en la memoria. Lo que estaba abierto lo recuerdan los estados
+                    modoJuego.enPausa -> Unit
                     // el video de inicio va encima de todo; al terminar, AIO sigue donde estaba
                     enVideo != null -> VideoInicioVivo(
                         enVideo.video, enVideo.archivo, estado.generales.videoVolumen,

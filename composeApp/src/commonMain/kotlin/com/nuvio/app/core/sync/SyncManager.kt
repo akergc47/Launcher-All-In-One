@@ -522,6 +522,9 @@ object SyncManager {
         }
     }
 
+    /** AIO: el perfil que se sincroniza cada tanto (null: ninguno). Se detiene mientras hay un juego abierto. */
+    fun perfilQueSeSincroniza(): Int? = periodicNuvioSyncProfileId?.takeIf { periodicNuvioSyncPullJob?.isActive == true }
+
     fun startPeriodicNuvioSyncPull(profileId: Int) {
         val authState = AuthRepository.state.value
         if (authState !is AuthState.Authenticated || authState.isAnonymous) {

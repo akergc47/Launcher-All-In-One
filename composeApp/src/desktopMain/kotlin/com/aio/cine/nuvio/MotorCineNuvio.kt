@@ -115,6 +115,27 @@ class MotorCineNuvio : MotorCine {
         }
     }
 
+    /** Lo que se estaba bajando en Cine cuando empezó el juego: solo eso sigue al terminar. */
+    private var descargasApartadas: List<String> = emptyList()
+    private var sincronizaba: Int? = null
+
+    override fun apartarse(si: Boolean) {
+        if (!ArranqueCine.empezado) return
+        runCatching {
+            if (si) {
+                descargasApartadas = DownloadsRepository.uiState.value.items.filter { it.status == DownloadStatus.Downloading }.map { it.id }
+                descargasApartadas.forEach(DownloadsRepository::pauseDownload)
+                sincronizaba = com.nuvio.app.core.sync.SyncManager.perfilQueSeSincroniza()
+                com.nuvio.app.core.sync.SyncManager.stopPeriodicNuvioSyncPull()
+            } else {
+                descargasApartadas.forEach(DownloadsRepository::resumeDownload)
+                descargasApartadas = emptyList()
+                sincronizaba?.let { com.nuvio.app.core.sync.SyncManager.startPeriodicNuvioSyncPull(it) }
+                sincronizaba = null
+            }
+        }
+    }
+
     override fun soltarMemoria() {
         if (ArranqueCine.empezado) runCatching { coil3.SingletonImageLoader.get(coil3.PlatformContext.INSTANCE).memoryCache?.clear() }
     }

@@ -221,7 +221,25 @@ internal class MotorDescargas(private val raiz: Path, almacen: KeyValueStore) {
 
     // ---- por dentro ----
 
-    private fun alCambiar(j: DownloadJob) {
+    /** Hay un juego abierto y AIO está en la bandeja: nada se baja. */
+    private var enJuego = false
+    private val apartadas = HashSet<String>()
+
+    /**
+     * Mientras juegas ([si]) lo que se baja vuelve a la cola y nada empieza; al terminar sigue donde iba. Quedan «En cola», no «En pausa»: si
+     * AIO se cierra antes, también siguen solas al volver a abrirla. Lo que ya se está extrayendo termina (a la mitad no sirve).
+     */
+    fun apartarse(si: Boolean) {
+        if (enJuego == si) return
+        enJuego = si
+        if (si) trabajos.filter { it.state == DownloadState.DOWNLOADING || it.state == DownloadState.RESOLVING || it.state == DownloadState.IN_SERVICE }
+            .forEach { if (motor.isRunning(it.id)) { apartadas += it.id; motor.pause(it.id) } }
+        else planificar()
+    }
+
+    private fun alCambiar(cambio: DownloadJob) {
+        val j = if (cambio.state == DownloadState.PAUSED && apartadas.remove(cambio.id)) cambio.copy(state = DownloadState.QUEUED) else cambio
+        if (j.state.finished) apartadas.remove(j.id)
         val antes = trabajos.firstOrNull { it.id == j.id }
         trabajos = trabajos.map { if (it.id == j.id) j else it }
         if (j.state == DownloadState.DONE && antes != null && antes.state != DownloadState.DONE) alTerminar?.invoke(j)
@@ -235,6 +253,7 @@ internal class MotorDescargas(private val raiz: Path, almacen: KeyValueStore) {
      * se vuelve a intentar en un momento.
      */
     private fun planificar() {
+        if (enJuego) return
         val corriendo = trabajos.count { motor.isRunning(it.id) && !it.state.finished && it.state != DownloadState.PAUSED && it.state != DownloadState.QUEUED }
         var lugar = ajustes.maxConcurrent - corriendo
         var reintentar = false

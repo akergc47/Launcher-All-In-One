@@ -121,6 +121,7 @@ class ReproductorMpv(
     private fun comando(vararg args: String) {
         val c = ctx ?: return
         lib?.mpv_command(c, arrayOf(*args, null))
+        lib?.mpv_wakeup(c)
     }
 
     /** libmpv pesa 115 MB: no se carga por un ajuste, solo al sonar la primera canción ([abrir]). */
@@ -128,6 +129,7 @@ class ReproductorMpv(
     private fun poner(nombre: String, valor: String) {
         val c = ctx ?: run { pendientes[nombre] = valor; return }
         lib?.mpv_set_property_string(c, nombre, valor)
+        lib?.mpv_wakeup(c)
     }
 
     private fun leer(l: LibMpvAudio, c: Pointer, nombre: String): String? {
@@ -178,12 +180,15 @@ class ReproductorMpv(
 
     private fun bucle(l: LibMpvAudio, c: Pointer) {
         var ultimoAviso = 0L
+        var quieto = false
         while (vivo) {
-            val ev = l.mpv_wait_event(c, 0.25)
+            // sonando, el avance se lee cuatro veces por segundo; en pausa o sin nada, duerme hasta que se le pida algo (cada orden lo despierta)
+            val ev = l.mpv_wait_event(c, if (cargado && !quieto) 0.25 else 30.0)
             when (ev.getInt(0)) {
                 1 -> return // SHUTDOWN
                 8 -> { // FILE_LOADED
                     cargado = true
+                    quieto = false
                     // «start» solo vale para la canción que se abrió con él
                     if (inicioPendiente > 0) { inicioPendiente = 0; l.mpv_set_property_string(c, "start", "none") }
                 }
@@ -199,11 +204,13 @@ class ReproductorMpv(
                 }
             }
             val ahora = System.currentTimeMillis()
-            if (cargado && ahora - ultimoAviso >= 240) {
+            if (cargado && (quieto || ahora - ultimoAviso >= 240)) {
                 ultimoAviso = ahora
                 val pos = leer(l, c, "time-pos")?.toDoubleOrNull()
                 val dur = leer(l, c, "duration")?.toDoubleOrNull()
                 val pausa = leer(l, c, "pause") == "yes"
+                // (la pausa por falta de datos o al buscar un lugar no cuenta: esa termina sola)
+                quieto = pausa
                 val espera = leer(l, c, "paused-for-cache") == "yes" || leer(l, c, "seeking") == "yes"
                 oyente?.alAvanzar(((pos ?: 0.0) * 1000).toLong(), ((dur ?: 0.0) * 1000).toLong(), pausa, espera)
             }

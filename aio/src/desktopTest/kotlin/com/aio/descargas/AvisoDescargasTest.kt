@@ -195,4 +195,36 @@ class AvisoDescargasTest {
             assertTrue(vistos.size >= 3 && vistos == vistos.sorted(), "avanzó de verdad: $vistos")
         } finally { SwingUtilities.invokeAndWait { dl.detener() }; servidor.stop(0) }
     }
+
+    /** Al abrirse un juego lo que se baja vuelve a la cola y nada empieza; al cerrarse, sigue donde iba. */
+    @Test fun seApartaMientrasJuegasYSigueDondeIba() {
+        val datos = ByteArray(3 * 1_048_576) { (it % 251).toByte() }
+        val desdes = java.util.concurrent.CopyOnWriteArrayList<Int>()
+        val servidor = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        servidor.createContext("/") { x ->
+            val desde = x.requestHeaders.getFirst("Range")?.removePrefix("bytes=")?.substringBefore('-')?.toIntOrNull() ?: 0
+            desdes += desde
+            x.responseHeaders.add("Content-Type", "application/octet-stream")
+            if (desde > 0) x.responseHeaders.add("Content-Range", "bytes $desde-${datos.size - 1}/${datos.size}")
+            x.sendResponseHeaders(if (desde > 0) 206 else 200, (datos.size - desde).toLong())
+            runCatching { x.responseBody.use { s -> for (i in desde until datos.size step 65_536) { s.write(datos, i, minOf(65_536, datos.size - i)); s.flush(); Thread.sleep(30) } } }
+        }
+        servidor.executor = java.util.concurrent.Executors.newCachedThreadPool(); servidor.start()
+        val dl = MotorDescargas(Files.createTempDirectory("aio-descarga"), MemoryStore())
+        dl.ajustes.folder = Files.createTempDirectory("aio-descarga-juegos").toString()
+        fun ui(f: () -> Unit) = SwingUtilities.invokeAndWait(f)
+        fun hasta(que: String, si: () -> Boolean) { val fin = System.currentTimeMillis() + 20_000; while (!si()) { check(System.currentTimeMillis() < fin) { "$que: ${dl.trabajos.map { it.state to it.message }}" }; Thread.sleep(20) } }
+        try {
+            ui { dl.iniciar(); dl.agregar("Hades II", null, null, "http://127.0.0.1:${servidor.address.port}/hades.bin", primero = true) }
+            hasta("empieza") { dl.trabajos.single().let { it.state == DownloadState.DOWNLOADING && it.progress > 0.1f } }
+            ui { dl.apartarse(true) }
+            hasta("se aparta") { dl.trabajos.single().state == DownloadState.QUEUED }
+            Thread.sleep(700); assertEquals(DownloadState.QUEUED, dl.trabajos.single().state, "no empieza sola mientras juegas")
+            ui { dl.agregar("Otra", null, null, "http://127.0.0.1:${servidor.address.port}/otra.bin", primero = false) }
+            Thread.sleep(200); assertTrue(dl.trabajos.all { it.state == DownloadState.QUEUED }); assertEquals(1, desdes.size)
+            ui { dl.apartarse(false) }
+            hasta("terminan") { dl.trabajos.all { it.state == DownloadState.DONE } }
+            assertTrue(desdes[1] > 0 || desdes[2] > 0, "sigue donde iba: $desdes")
+        } finally { ui { dl.detener() }; servidor.stop(0) }
+    }
 }

@@ -69,6 +69,7 @@ internal class ColaArte(
 
     private suspend fun trabajar() {
         while (true) {
+            com.aio.sistema.Jugando.esperar()
             val g = siguiente() ?: return
             try {
                 val r = buscar(g)

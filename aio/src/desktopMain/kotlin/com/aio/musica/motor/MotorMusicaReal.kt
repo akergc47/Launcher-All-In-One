@@ -1053,6 +1053,7 @@ class MotorMusicaReal(
 
     private suspend fun trabajarDescargas() {
         for (c in canalDescargas) {
+            com.aio.sistema.Jugando.esperar()
             if (cancelarDescargas.get()) { descargas.remove(c.id); continue }
             if (!enLinea) { descargas[c.id] = EstadoDescarga.Error; continue }
             descargas[c.id] = EstadoDescarga.Bajando

@@ -85,6 +85,7 @@ class EstadoSalvapantallas(private val reloj: () -> Long = { System.nanoTime() /
         actividad()
         while (true) {
             if (activo || prueba) snapshotFlow { !activo && !prueba }.first { it }
+            com.aio.sistema.Jugando.esperar()
             val falta = paso(esperaMs, bloqueado)
             // nunca sin descanso, pase lo que pase con el reloj
             if (!activo) delay(falta.coerceAtLeast(20))
@@ -100,6 +101,7 @@ class EstadoSalvapantallas(private val reloj: () -> Long = { System.nanoTime() /
     }
 
     fun cerrar() {
+        com.aio.ui.Reposo.usar()
         tapaTodo = false
         fase = FaseSalva.Quieto
         prueba = false
@@ -121,18 +123,21 @@ class EstadoSalvapantallas(private val reloj: () -> Long = { System.nanoTime() /
     private var donde: Offset? = null
     private var apoyo: Offset? = null
 
+    /** Alguien la usó de verdad. */
+    private fun usada() { com.aio.ui.Reposo.usar(); actividad() }
+
     /** Un botón, antes que nadie. true: no pasa. Soltar el que ya venía presionado («Probar ahora») no lo cierra. */
     fun boton(e: EventoEntrada): Boolean {
         val b = e.aparato to e.boton
         return when (e.tipo) {
-            TipoEvento.Pulsar -> if (activo) { botonesTragados += b; cerrar(); true } else { botonesTragados -= b; actividad(); false }
-            TipoEvento.Repetir -> if (activo || b in botonesTragados) true else { actividad(); false }
-            TipoEvento.Soltar -> { if (!activo) actividad(); botonesTragados.remove(b) }
+            TipoEvento.Pulsar -> if (activo) { botonesTragados += b; cerrar(); true } else { botonesTragados -= b; usada(); false }
+            TipoEvento.Repetir -> if (activo || b in botonesTragados) true else { usada(); false }
+            TipoEvento.Soltar -> { if (!activo) usada(); botonesTragados.remove(b) }
         }
     }
 
     /** La palanca derecha (que no es un botón) se inclinó. */
-    fun palanca() { if (activo) cerrar() else actividad() }
+    fun palanca() { if (activo) cerrar() else usada() }
 
     /** Una tecla cualquiera, sea o no de AIO, antes que nadie. true: no pasa. */
     fun tecla(ev: KeyEvent): Boolean {
@@ -143,10 +148,10 @@ class EstadoSalvapantallas(private val reloj: () -> Long = { System.nanoTime() /
                 when {
                     activo -> { if (nueva) { teclasTragadas += k; cerrar() }; true }
                     k in teclasTragadas -> true
-                    else -> { actividad(); false }
+                    else -> { usada(); false }
                 }
             }
-            KeyEventType.KeyUp -> { teclasAbajo -= k; if (!activo) actividad(); teclasTragadas.remove(k) }
+            KeyEventType.KeyUp -> { teclasAbajo -= k; if (!activo) usada(); teclasTragadas.remove(k) }
             // la letra que escribe la tecla que lo cerró
             else -> activo || teclasTragadas.isNotEmpty()
         }
@@ -166,13 +171,13 @@ class EstadoSalvapantallas(private val reloj: () -> Long = { System.nanoTime() /
         return when (ev.type) {
             PointerEventType.Press -> {
                 donde = p
-                if (activo) { punteroTragado = true; cerrar(); true } else { apoyo = p; actividad(); false }
+                if (activo) { punteroTragado = true; cerrar(); true } else { apoyo = p; usada(); false }
             }
             PointerEventType.Scroll -> when {
                 activo -> { ruedaHasta = reloj() + RuedaMs; cerrar(); true }
                 // las vueltas que ya venían (un panel táctil manda muchas)
                 reloj() < ruedaHasta -> true
-                else -> { actividad(); false }
+                else -> { usada(); false }
             }
             PointerEventType.Move -> {
                 donde = p
@@ -180,9 +185,9 @@ class EstadoSalvapantallas(private val reloj: () -> Long = { System.nanoTime() /
                 // un ratón apoyado tiembla, y Compose repite su lugar cuando la pantalla cambia debajo
                 if (!Toque.es(ev) && (p - desde).getDistance() <= RatonDeVerdad.Umbral) false
                 else if (activo) { cerrar(); true }
-                else { apoyo = p; actividad(); false }
+                else { apoyo = p; usada(); false }
             }
-            PointerEventType.Release -> { if (!activo) actividad(); false }
+            PointerEventType.Release -> { if (!activo) usada(); false }
             else -> false
         }
     }

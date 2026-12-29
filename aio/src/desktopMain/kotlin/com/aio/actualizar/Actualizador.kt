@@ -83,6 +83,7 @@ class Actualizador(
             withContext(hilo) { runCatching { revisarLoPendiente() }.getOrNull() }?.let { estado = it }
             delay(esperaMs)
             while (true) {
+                com.aio.sistema.Jugando.esperar()
                 if (automatico() && !ocupado() && trabajo?.isActive != true && estado !is EstadoActualizacion.Lista && estado !is EstadoActualizacion.Reiniciando) { buscar(bajar = true); trabajo?.join() }
                 delay(if (ocupado()) 10 * 60_000L else 6 * 3_600_000L)
             }

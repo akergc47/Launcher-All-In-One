@@ -413,7 +413,7 @@ fun ImagenPortada(ubicacion: String, modifier: Modifier = Modifier, animada: Boo
         val tiempos = codec.framesInfo.map { it.duration.coerceAtLeast(20) }
         var i = 0
         while (true) {
-            if (tapada()) androidx.compose.runtime.snapshotFlow { tapada() }.first { !it }
+            if (Reposo.si || tapada()) androidx.compose.runtime.snapshotFlow { Reposo.si || tapada() }.first { !it }
             val bmp = withContext(Dispatchers.Default) {
                 runCatching {
                     org.jetbrains.skia.Bitmap().also { b ->

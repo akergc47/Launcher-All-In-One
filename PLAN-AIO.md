@@ -24,7 +24,7 @@ Extra: en Música, «Liberar espacio» también borra solo las letras.
 **Páginas de Configuración sin ilustración (diciembre de 2026).** Se hacen con las mismas filas que las páginas dibujadas y solo con ajustes que ya funcionan:
 - General › Carpetas y almacenamiento: abrir cada carpeta, límite de la caché de portadas (100 MB a 2 GB) y Liberar espacio (las portadas elegidas nunca se borran).
 - Juegos › Tiendas y cuentas: las tiendas como en el paso 5 del primer inicio; una apagada no se busca y sus juegos se esconden. Buscar al iniciar, «Agregar mis apps como juegos» (programas instalados que parecen juegos) y Buscar ahora. Claves de Steam y SteamGridDB.
-- Juegos › Rendimiento en juego: minimizar AIO al abrir un juego desde AIO, volver al cerrar el último, y el atajo de Lossless Scaling (se presiona la combinación; Esc cancela, Retroceso vuelve a Ctrl+Alt+S).
+- Juegos › Mientras juegas: AIO se detiene y va a la bandeja al abrir un juego, vuelve al cerrar el último, y el atajo de Lossless Scaling (se presiona la combinación; Esc cancela, Retroceso vuelve a Ctrl+Alt+S).
 - Juegos › Estadísticas y calificaciones: contar horas, calificaciones de la comunidad (Steam y GOG en segundo plano; OpenCritic con clave al abrir cada juego) y cuánto dura cada juego (HowLongToBeat).
 
 **Amigos de Steam (diciembre de 2026).** Con la clave de Steam Web API y la cuenta que abrió Steam en la PC: la lista de amigos y quién está en línea (cada 10 minutos), y la biblioteca de cada amigo con sus horas (cada 12 horas, hasta 100 amigos; solo los que la tienen pública). Se ven en las portadas de la Biblioteca y de Descubrir, en «Amigos que lo tienen» de la página del juego y en el Inicio Panel (amigos en línea y quién juega lo que vas a continuar). «Tu semana» del Panel sale de tus sesiones. Epic, EA y Xbox no tienen una forma pública de ver amigos.
@@ -36,6 +36,13 @@ Extra: en Música, «Liberar espacio» también borra solo las letras.
 **Tamaño de la interfaz (29 de diciembre de 2026, etapa 35).** AIO se sigue dibujando a 1440 × 810 dp y escalando a la ventana, pero la escala se multiplica por un factor (`factorDeInterfaz` en `app/AppAio.kt`): Normal 1, Compacto 0.85, Muy compacto 0.72 y Automático según el escalado de Windows (150 % o más, 1; entre 110 y 150 %, 0.92; hasta 110 %, 0.82). Con menos de 1 el lienzo mide más de 1440 × 810 dp: ninguna pantalla debe suponer ese tamaño, sino medir el espacio que tiene. El salvapantallas usa siempre la escala normal. En las pruebas Automático equivale a Normal, salvo con `EstadoAio.escaladoDePrueba`.
 
 **Resaltado que se desliza (29 de diciembre de 2026, etapa 36).** Las barras de pestañas usan `FilaDePestanas` e `IndicadorPestanas` (`shell/IndicadorPestanas.kt`): el acomodo cambia de una vez y solo se anima el dibujo (240 ms), sin componer ni medir en cada cuadro. No se anima al entrar a una pantalla, solo al cambiar, y con `LocalAnimacionesVivas` en false queda en su lugar de una vez. El Inicio y Juegos son pantallas distintas y comparten su indicador con `LocalIndicadorJuegos`, que pone `SeccionActual`. Si las pestañas no caben, la fila se corre para dejar a la vista la elegida. Una barra nueva debe usar estas piezas.
+
+**Juego en curso (29 de diciembre de 2026, etapa 37).** `app/ModoJuego.kt` decide cuándo AIO se aparta y cuándo vuelve; lo que le hace a la PC está en `AccionesModoJuego` (las pruebas ponen una falsa). Al abrirse un juego: se cierra Cine, se pausa la música (ajuste), la pantalla deja de componerse, la ventana se minimiza y se quita de la barra de tareas, sale el ícono de la bandeja y se suelta la memoria. Reglas para lo que se agregue:
+- Todo lo que se repita solo (un `while` con `delay`, una lista que se baja de una en una) llama a `Jugando.esperar()` en cada vuelta.
+- Lo que una pantalla deba recordar al volver de un juego va en su estado (`EstadoAio`, `EstadoJuegos`…), no en un `remember`: la pantalla se arma otra vez.
+- Un adorno que no para usa `cicloInfinito`, que se detiene solo tapado, sin animaciones o tras un minuto sin tocar AIO (`Reposo`).
+- No cuentan como juego los programas propios abiertos fuera de AIO ni lo que ya corría al abrirla: AIO no volvería nunca.
+- La música ya no «sigue» al abrir un juego: se pausa y sigue al volver, salvo que se apague en Mientras juegas.
 
 ## Cómo se garantiza que la app sea igual a las ilustraciones
 
@@ -90,7 +97,7 @@ Solo motores, revisados y adaptados; nada de su interfaz:
 ## Reglas de reproducción
 
 - Al abrir una película o serie, la música se pausa y guarda su lugar.
-- Al abrir un juego se cierra la película o serie; la música sigue.
+- Al abrir un juego se cierra la película o serie y se pausa la música (que sigue al volver; se puede apagar en Mientras juegas).
 - Si Cine está en imagen en imagen y pones música, Cine se pausa; al pausar la música, Cine sigue solo.
 - La música de fondo de cada juego se pausa cuando escuchas música, ves Cine, o abres un juego; tu música siempre tiene prioridad.
 

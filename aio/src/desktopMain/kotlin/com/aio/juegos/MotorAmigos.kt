@@ -84,6 +84,7 @@ internal class MotorAmigos(private val carpeta: Path, private val cada: Long = 1
                 if (forzar || ahora - bibliotecasMs > cada) {
                     val nuevo = HashMap<String, MutableList<AmigoTiene>>()
                     for (a in lista.take(MaxAmigos)) {
+                        com.aio.sistema.Jugando.esperar()
                         val juegos = runCatching { juegosDe(clave, a.id) }.getOrNull() ?: continue
                         juegos.forEach { (app, min) -> nuevo.getOrPut(app) { ArrayList() } += AmigoTiene(a.id, min) }
                         delay(150)
@@ -108,6 +109,7 @@ internal class MotorAmigos(private val carpeta: Path, private val cada: Long = 1
         alcance.launch {
             delay(20_000)
             while (true) {
+                com.aio.sistema.Jugando.esperar()
                 val c = runCatching(clave).getOrDefault("")
                 if (c.isNotBlank()) withContext(Dispatchers.Main) { actualizar(c) }
                 delay(10 * 60_000L)

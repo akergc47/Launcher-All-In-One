@@ -63,6 +63,25 @@ internal object GameProcesses {
         return false
     }
 
+    /** What [pid] started, directly or not. */
+    fun descendants(pid: Long): List<RunningProcess> = runCatching {
+        ProcessHandle.of(pid).map { h -> h.descendants().use { s -> s.toList() } }.orElse(emptyList())
+            .mapNotNull { h -> h.info().command().orElse(null)?.let { RunningProcess(h.pid(), it) } }
+    }.getOrDefault(emptyList())
+
+    private val notGames = setOf(
+        "steam.exe", "steamwebhelper.exe", "steamservice.exe", "gameoverlayui.exe", "gameoverlayui64.exe", "epicgameslauncher.exe", "epicwebhelper.exe", "eosoverlayrenderer-win64-shipping.exe",
+        "galaxyclient.exe", "upc.exe", "uplaywebcore.exe", "ubisoftconnect.exe", "eadesktop.exe", "ealauncher.exe", "origin.exe", "battle.net.exe", "agent.exe",
+        "chrome.exe", "msedge.exe", "msedgewebview2.exe", "firefox.exe", "opera.exe", "brave.exe", "discord.exe", "losslessscaling.exe",
+        "crashhandler.exe", "crashpad_handler.exe", "unitycrashhandler64.exe", "unitycrashhandler32.exe", "crashreportclient.exe",
+    )
+
+    /** A process a launcher started that can be the game itself: not a store, a browser, a crash reporter nor something of Windows. */
+    fun canBeGame(process: RunningProcess): Boolean {
+        val command = normalize(process.command)
+        return command.substringAfterLast('\\') !in notGames && !command.startsWith(normalize(WinEnv.winDir.toString()) + "\\")
+    }
+
     fun running(game: Game, processes: List<RunningProcess> = snapshot()): List<RunningProcess> = processes.filter { matches(game, it) }
 }
 
@@ -177,8 +196,28 @@ internal class PlaytimeMonitor(
     private val onSessionStart: (Game) -> Unit,
     private val onSessionEnd: (Game, PlaySession) -> Unit,
     private val pollMs: Long = 4_000L,
+    /** The processes started by a process, directly or not (tests use their own). */
+    private val childrenOf: (Long) -> List<RunningProcess> = GameProcesses::descendants,
 ) {
-    private data class Active(val gameId: String, val startMs: Long, var lastSeenMs: Long, var pids: Set<Long>)
+    private class Active(val gameId: String, val startMs: Long, var lastSeenMs: Long, @Volatile var pids: Set<Long>) {
+        /** What its launcher started while it was opening, wherever its .exe is: the game may be one of them. */
+        val children = LinkedHashSet<RunningProcess>()
+    }
+
+    /** Games that were already running the first time the monitor looked. */
+    @Volatile var runningBefore: Set<String> = emptySet()
+        private set
+    private var looked = false
+
+    /** Released when a process of a game ends: the monitor finds out at once, without looking every little while. */
+    private val wake = java.util.concurrent.Semaphore(0)
+    private val watched = HashSet<Long>()
+
+    private fun watchEnd() {
+        val pids = active.values.flatMap { it.pids }.toSet()
+        watched.retainAll(pids)
+        for (pid in pids) if (watched.add(pid)) runCatching { ProcessHandle.of(pid).ifPresent { h -> h.onExit().thenRun { wake.release() } } }
+    }
 
     private val active = ConcurrentHashMap<String, Active>()
     private val running = AtomicBoolean(false)
@@ -228,8 +267,17 @@ internal class PlaytimeMonitor(
                 tick(processes = GameProcesses.snapshot(known))
             }
             val fast = expectedGameId != null && System.currentTimeMillis() < expectedUntilMs
+            watchEnd()
+            val wait = when {
+                fast -> 1_500L
+                // AIO is in the tray and the game goes on: its end wakes this up by itself
+                com.aio.sistema.Jugando.pausa.value && stillPlaying() -> maxOf(pollMs, PLAYING_POLL_MS)
+                // its processes are gone: is it over, or is the launcher handing over?
+                active.isNotEmpty() && !stillPlaying() -> minOf(pollMs, 2_000L)
+                else -> pollMs
+            }
             try {
-                Thread.sleep(if (fast) 1_500L else pollMs)
+                if (wake.tryAcquire(wait, java.util.concurrent.TimeUnit.MILLISECONDS)) wake.drainPermits()
             } catch (_: InterruptedException) {
                 return
             }
@@ -246,6 +294,17 @@ internal class PlaytimeMonitor(
             val pids = processes.filter { GameProcesses.matches(game, it) }.map { it.pid }.toSet()
             if (pids.isNotEmpty()) seen[game.id] = pids
         }
+        if (!looked) { looked = true; runningBefore = seen.keys.toSet() }
+        // a launcher that starts the game from another folder and closes: what it started keeps the session going
+        for (a in active.values) {
+            val mine = seen[a.gameId]
+            if (mine != null) {
+                if (now - a.startMs < HAND_OFF_MS) mine.forEach { pid -> a.children += childrenOf(pid).filter(GameProcesses::canBeGame) }
+            } else if (a.children.isNotEmpty()) {
+                val alive = a.children.filter { it in processes }
+                if (alive.isNotEmpty()) seen[a.gameId] = alive.map { it.pid }.toSet()
+            }
+        }
         val byId = candidates.associateBy { it.id }
         for ((id, pids) in seen) {
             val current = active[id]
@@ -258,13 +317,19 @@ internal class PlaytimeMonitor(
                 current.pids = pids
             }
         }
-        // A game is over when none of its processes has been seen for a little while (launch hand-offs).
+        // A game is over when none of its processes has been seen for a little while (longer right after opening it: launch hand-offs).
         active.values.toList().forEach { a ->
-            if (a.gameId !in seen && now - a.lastSeenMs > 6_000L) {
+            if (a.gameId !in seen && now - a.lastSeenMs > if (a.lastSeenMs - a.startMs < HAND_OFF_MS) 12_000L else 6_000L) {
                 active.remove(a.gameId)
                 val game = byId[a.gameId] ?: games().firstOrNull { it.id == a.gameId } ?: return@forEach
                 onSessionEnd(game, PlaySession(a.gameId, a.startMs, a.lastSeenMs))
             }
         }
+    }
+
+    private companion object {
+        /** How long after a game opens its launcher may still hand over to another process. */
+        const val HAND_OFF_MS = 3 * 60_000L
+        const val PLAYING_POLL_MS = 15_000L
     }
 }

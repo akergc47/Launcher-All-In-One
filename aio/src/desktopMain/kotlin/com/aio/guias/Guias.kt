@@ -37,6 +37,8 @@ object Guias {
     const val FichaCine = "cine-ficha"
     /** La primera descarga: una línea junto a la notificación, sin oscurecer ni esperar un botón (no debe estorbar). */
     const val AvisoDescarga = "aviso-descarga"
+    /** La primera vez que AIO vuelve de un juego: una notificación que dice qué pasó y dónde se cambia. */
+    const val ModoJuego = "modo-juego"
     const val AnclaRapidos = "cine-ficha.rapidos"
     const val AnclaReproducir = "cine-ficha.reproducir"
 

@@ -588,6 +588,7 @@ internal class MotorDescubrir(
     private suspend fun trabajar() {
         var sinGuardar = 0
         while (alcance.isActive) {
+            com.aio.sistema.Jugando.esperar()
             if (procesarUno()) {
                 if (++sinGuardar >= 10) { guardarDatos(); sinGuardar = 0 }
             } else {

@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import com.aio.sistema.Jugando
 import com.aio.configuracion.AlmacenClaves
 import com.aio.configuracion.ServicioClave
 import com.aio.datos.Rutas
@@ -201,6 +202,7 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
             suspend fun paso(origen: GameSource, nombre: String, bloque: () -> ScanResult) {
                 // «Tiendas»: una tienda apagada no se busca (sus juegos se quedan, pero no se ven)
                 if (origen.name in apagadas) return
+                Jugando.esperar()
                 withContext(Dispatchers.Main) { estadoBusqueda = "Buscando en $nombre…" }
                 val r = runCatching(bloque).getOrElse { ScanResult(origen, emptyList(), false, "$nombre: ${it.message}") }
                 resultados += r
@@ -258,6 +260,7 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
                 if (clave.isBlank()) return@launch
                 val sgdb = SteamGridDb(clave)
                 for (g in pendientes) {
+                    Jugando.esperar()
                     val animada = try {
                         val id = g.steamAppId?.let { sgdb.gameIdForSteamApp(it) }
                             ?: sgdb.search(g.title).firstOrNull { HowLongToBeat.similarity(it.name, g.title) >= 0.8 }?.id
@@ -301,6 +304,7 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
         alcance.launch {
             try {
                 for (g in pendientes) {
+                    Jugando.esperar()
                     val nuevo = calificacionesDe(g) ?: break // sin internet: se intenta en la próxima búsqueda
                     withContext(Dispatchers.Main) { juego(g.id)?.let { actualizar(it.conCalificaciones(nuevo)) } }
                     delay(300)
@@ -482,10 +486,12 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
     fun jugar(id: String) {
         val g = juego(id) ?: return
         if (g.id in abiertos) {
+            alVolverAlJuego(g.id)
             alcance.launch { SystemActions.focusProcessWindow(monitor.pidsOf(g.id)) }
             return
         }
         abriendo = g.id
+        lanzado = g.id to System.currentTimeMillis()
         alcance.launch {
             val r = GameLauncher.launch(g)
             withContext(Dispatchers.Main) {
@@ -525,13 +531,15 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
     var preferencias: PreferenciasJuegos? = null
 
     /**
-     * Al aparecer el proceso de un juego (para minimizar AIO, según «Mientras juegas»). [desdeAio]: se abrió con
-     * Jugar en AIO (no desde otra tienda).
+     * Al aparecer el proceso de un juego (para que AIO se aparte, según «Mientras juegas»).
      */
-    var alAbrirJuego: (desdeAio: Boolean) -> Unit = {}
+    var alAbrirJuego: (com.aio.app.JuegoAbierto) -> Unit = {}
 
-    /** Al cerrarse un juego; [ninguno]: ya no queda ningún juego abierto (para volver a AIO). */
-    var alCerrarJuego: (ninguno: Boolean) -> Unit = {}
+    /** «Jugar» en un juego que ya está abierto. */
+    var alVolverAlJuego: (id: String) -> Unit = {}
+
+    /** Al cerrarse un juego (para volver a AIO). */
+    var alCerrarJuego: (id: String) -> Unit = {}
 
     /** El atajo que AIO envía a Lossless Scaling («ctrl+alt+s»; lo pone Configuración). */
     var atajoLossless: () -> String = { "ctrl+alt+s" }
@@ -559,11 +567,14 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
         }
     }
 
+    /** El último que se abrió con Jugar y cuándo: una tienda puede tardar minutos (actualizarlo, iniciar sesión) en abrirlo de verdad. */
+    private var lanzado: Pair<String, Long>? = null
+
     private fun alEmpezar(g: Game) {
         abiertos = abiertos + g.id
-        val desdeAio = abriendo == g.id
+        val desdeAio = abriendo == g.id || lanzado?.let { (id, ms) -> id == g.id && System.currentTimeMillis() - ms < 10 * 60_000L } == true
         if (abriendo == g.id) abriendo = null
-        alAbrirJuego(desdeAio)
+        alAbrirJuego(com.aio.app.JuegoAbierto(g.id, desdeAio, esJuego = !g.esApp, yaEstaba = g.id in monitor.runningBefore && !desdeAio))
         val actual = juego(g.id) ?: return
         if (actual.losslessOnLaunch) activarLossless(actual)
         val estado = if (actual.status == CompletionStatus.NOT_PLAYED || actual.status == CompletionStatus.PLAN_TO_PLAY) CompletionStatus.PLAYING else actual.status
@@ -572,8 +583,9 @@ internal class MotorJuegos(raiz: Path = Rutas.datos.toPath().resolve("Juegos")) 
 
     private fun alTerminar(g: Game, s: PlaySession) {
         abiertos = abiertos - g.id
+        // antes que nada: aunque ya no esté en la biblioteca, AIO tiene que volver
+        alCerrarJuego(g.id)
         val actual = juego(g.id) ?: return
-        alCerrarJuego(abiertos.isEmpty())
         // «Contar horas al jugar desde AIO» apagado: la sesión no se guarda
         if (s.minutes >= 1 && preferencias?.contarHoras != false) {
             sesiones = sesiones + s

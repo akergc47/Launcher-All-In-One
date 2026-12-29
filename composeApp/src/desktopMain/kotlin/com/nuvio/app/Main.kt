@@ -59,6 +59,8 @@ fun main(args: Array<String>) {
     // AIO: antes que nada lea ajustes, se espera a la AIO anterior (reinicio) y se pone lo que se pidió importar
     com.aio.sistema.Reinicio.esperar(args)
     runCatching { com.aio.datos.Rutas.datos }
+    // si ya hay una AIO en la bandeja (se está jugando), se muestra esa y esta se cierra
+    if (com.aio.sistema.AvisoDeRegreso.mostrarLaQueYaEsta()) com.aio.sistema.AvisoDeRegreso.terminar()
     // On Linux, initialize GTK BEFORE AWT/Compose/Skia to prevent GdkDisplayManager
     // type registration conflict (Skiko partially loads GDK without full GTK init).
     if (System.getProperty("os.name", "").lowercase().contains("linux")) {
@@ -154,6 +156,8 @@ fun main(args: Array<String>) {
                 var firma = pantallaPrincipal()
                 while (true) {
                     delay(2_000)
+                    // en la bandeja por un juego: el monitor se revisa al volver
+                    com.aio.sistema.Jugando.esperar()
                     val ahora = pantallaPrincipal() ?: continue
                     if (ahora == firma) continue
                     // minimizada (por ejemplo, mientras corre un juego): se reacomoda al volver

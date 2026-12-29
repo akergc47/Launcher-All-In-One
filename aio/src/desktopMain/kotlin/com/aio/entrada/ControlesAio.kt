@@ -236,6 +236,14 @@ class ControlesAio(
         var ultimoPuntero = System.nanoTime()
         var ultimaPalanca = 0L
         while (kotlinx.coroutines.currentCoroutineContext().isActive) {
+            // con AIO en la bandeja por un juego no se lee nada y los aparatos quedan sueltos, todos para el juego
+            if (com.aio.sistema.Jugando.pausa.value) {
+                hid.detener()
+                try { com.aio.sistema.Jugando.esperar() } finally { ultimoBarrido = 0L }
+                hid.iniciar()
+                // que aparezcan antes de contar cuántos hay: si no, avisaría que se desconectaron
+                delay(600)
+            }
             val ahoraMs = System.currentTimeMillis()
             // los lugares sin control XInput se revisan cada 2 s (cada medio segundo si no hay ningún control)
             val revisarTodos = ahoraMs - ultimoBarrido >= (if (conectados.none { it } && hid.fuentes().isEmpty()) 500 else 2000)

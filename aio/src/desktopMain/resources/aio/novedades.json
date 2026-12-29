@@ -1,6 +1,17 @@
 {
   "versiones": [
     {
+      "version": "3.0",
+      "fecha": "2026-12-29",
+      "entradas": [
+        { "tipo": "NUEVO", "texto": "Al abrir un juego, AIO se detiene por completo y se va a la bandeja, junto al reloj. Al cerrar el juego, vuelve sola donde estaba." },
+        { "tipo": "NUEVO", "texto": "También se aparta si abres el juego desde Steam, Epic u otra tienda, en cuanto dejas de usar AIO." },
+        { "tipo": "NUEVO", "texto": "Configuración › Juegos › Mientras juegas: elige si AIO se aparta, si se pausa la música y si vuelve sola o con un clic en su ícono." },
+        { "tipo": "MEJORADO", "texto": "Mientras juegas se detienen las descargas y siguen donde iban al volver." },
+        { "tipo": "MEJORADO", "texto": "AIO ocupa menos memoria, y lo decorativo deja de moverse si nadie la usa durante un minuto." }
+      ]
+    },
+    {
       "version": "2.9",
       "fecha": "2026-12-29",
       "entradas": [

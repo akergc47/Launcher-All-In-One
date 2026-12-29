@@ -85,10 +85,12 @@ fun apartadoAlJugar(
 ) = ContenidoPagina(
     listOf(
         grupo(
-            "Al abrir un juego desde AIO",
-            si("minimizar", "Minimizar AIO al jugar", "Deja el procesador y la tarjeta de video al juego.", p.minimizarAlJugar) { p.minimizarAlJugar = it },
-            si("volver", "Volver a AIO al cerrar el juego", "Cuando ya no queda ningún juego abierto.", p.volverAlSalir) { p.volverAlSalir = it },
-            si("prioridadBaja", "Prioridad baja de AIO", "Mientras hay un juego abierto, Windows le da el procesador primero al juego.", prioridadBaja, cambiar = a.alCambiarPrioridad),
+            "Al abrir un juego",
+            si("minimizar", "Minimizar a la bandeja y pausar AIO", "AIO se detiene por completo, también sus descargas, y le deja la memoria y el procesador al juego.", p.minimizarAlJugar) { p.minimizarAlJugar = it },
+            si("pausarMusica", "Pausar la música", "Sigue sola al volver a AIO.", p.pausarMusicaAlJugar, activa = p.minimizarAlJugar) { p.pausarMusicaAlJugar = it },
+            si("volver", "Volver a AIO al cerrar el juego", "Apagado, AIO se queda en la bandeja, junto al reloj, hasta que hagas clic en su ícono.", p.volverAlSalir, activa = p.minimizarAlJugar) { p.volverAlSalir = it },
+            // con AIO en la bandeja la prioridad siempre es baja
+            if (p.minimizarAlJugar) null else si("prioridadBaja", "Prioridad baja de AIO", "Mientras hay un juego abierto, Windows le da el procesador primero al juego.", prioridadBaja, cambiar = a.alCambiarPrioridad),
         ),
         grupo(
             "Lossless Scaling",

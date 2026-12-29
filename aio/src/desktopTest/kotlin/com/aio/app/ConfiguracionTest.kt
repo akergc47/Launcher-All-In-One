@@ -265,7 +265,7 @@ class ConfiguracionTest {
         val hay = nav.filas.map { it.clave }.toSet()
         assertEquals(nav.filas.size, hay.size)
         // los que dependen de un control conectado, de un interruptor o de estar en Windows
-        val aVeces = setOf("probarBotones", "videoSubir", "videoAleatorio", "videoMensaje", "actualizarSola")
+        val aVeces = setOf("probarBotones", "videoSubir", "videoAleatorio", "videoMensaje", "actualizarSola", "prioridadBaja")
         val faltan = PalabrasAjustes.keys.filter { it !in hay && it.clave !in aVeces }
         assertTrue(faltan.isEmpty(), "palabras de ajustes que no existen: $faltan")
         val propias = nav.filas.filter { it.pagina is PaginaAjustes }

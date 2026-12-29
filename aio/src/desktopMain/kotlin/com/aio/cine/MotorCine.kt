@@ -23,6 +23,9 @@ interface MotorCine {
     /** Pone a andar lo de Cine si aún no lo estaba (al abrir AIO no trabaja). En el hilo de la interfaz; repetirlo no cuesta. */
     fun preparar(uso: UsoCine) {}
 
+    /** Con un juego abierto ([si]) detiene sus descargas y su sincronización; al terminar, siguen. */
+    fun apartarse(si: Boolean) {}
+
     /** Al abrir un juego: suelta las imágenes que guarda en la memoria (se vuelven a leer del disco). */
     fun soltarMemoria() {}
 

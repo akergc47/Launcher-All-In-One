@@ -51,6 +51,31 @@ val LocalAnimacionesVivas = staticCompositionLocalOf { true }
 internal object AnimacionesTapadas { var si by mutableStateOf(false) }
 
 /**
+ * Nadie ha tocado AIO en un rato: lo decorativo que no para (el borde naranja, el aro de una guía) se queda quieto hasta que alguien la use.
+ * Es lo que hacía que una pantalla sin tocar gastara lo mismo que en movimiento.
+ */
+internal object Reposo {
+    const val EsperaMs = 60_000L
+    var si by mutableStateOf(false)
+        private set
+    @Volatile private var ultimo = System.nanoTime() / 1_000_000L
+
+    /** Se usó AIO (tecla, botón, puntero). Solo anota la hora. */
+    fun usar() { ultimo = System.nanoTime() / 1_000_000L; if (si) si = false }
+
+    /** El único temporizador: despierta una vez por minuto mientras se usa y ninguna cuando ya reposa. */
+    suspend fun vigilar(esperaMs: Long = EsperaMs) {
+        try {
+            while (true) {
+                val quieto = System.nanoTime() / 1_000_000L - ultimo
+                if (quieto < esperaMs) kotlinx.coroutines.delay(esperaMs - quieto)
+                else { si = true; androidx.compose.runtime.snapshotFlow { si }.first { !it } }
+            }
+        } finally { si = false }
+    }
+}
+
+/**
  * ¿Algo cubre esta pantalla (la página de un juego, el menú lateral, un tráiler grande)? Sus animaciones que no paran esperan a quedar
  * otra vez a la vista. Es un estado que se consulta fuera de la composición: cambiarlo no compone nada.
  */
@@ -72,7 +97,7 @@ fun cicloInfinito(duracionMs: Int, quieto: Float = 0f): State<Float> {
         if (!vivas) { avance.floatValue = quieto; return@LaunchedEffect }
         var inicio = -1L
         while (true) {
-            if (AnimacionesTapadas.si || tapada()) androidx.compose.runtime.snapshotFlow { AnimacionesTapadas.si || tapada() }.first { !it }
+            if (AnimacionesTapadas.si || Reposo.si || tapada()) androidx.compose.runtime.snapshotFlow { AnimacionesTapadas.si || Reposo.si || tapada() }.first { !it }
             withInfiniteAnimationFrameNanos { t ->
                 if (inicio < 0) inicio = t
                 avance.floatValue = ((t - inicio) / 1_000_000L % duracionMs) / duracionMs.toFloat()
