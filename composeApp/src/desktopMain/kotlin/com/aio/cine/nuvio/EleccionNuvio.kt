@@ -138,6 +138,8 @@ internal object EleccionNuvio {
         if (TmdbSettingsStorage.loadEnabled() == null) TmdbSettingsRepository.setEnabled(true)
         if (MdbListSettingsStorage.loadEnabled() == null) MdbListSettingsRepository.setEnabled(true)
         if (P2pSettingsRepository.isVisible && P2pSettingsStorage.loadP2pEnabled() == null) P2pSettingsRepository.setP2pEnabled(true)
+        // sin subida: se descarga pero no se comparte (solo si nunca se eligió)
+        if (P2pSettingsRepository.isVisible && P2pSettingsStorage.loadEnableUpload() == null) P2pSettingsRepository.setEnableUpload(false)
     }
 
     private var eraForzados = false

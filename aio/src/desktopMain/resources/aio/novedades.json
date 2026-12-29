@@ -1,6 +1,13 @@
 {
   "versiones": [
     {
+      "version": "2.5",
+      "fecha": "2026-12-29",
+      "entradas": [
+        { "tipo": "MEJORADO", "texto": "Los torrents (P2P) vienen sin subida: se descarga pero no se comparte. Si ya habías elegido otra cosa, se respeta." }
+      ]
+    },
+    {
       "version": "2.4",
       "fecha": "2026-12-28",
       "entradas": [
