@@ -1,6 +1,11 @@
 package com.aio.musica
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,7 +76,13 @@ internal fun reproduccionQuieta(motor: MotorMusica): VistaReproduccion {
 @Composable
 internal fun Reproduciendo(motor: MotorMusica, estado: EstadoMusica) {
     val p = LocalPaleta.current
-    val mapa = remember { MapaEnfoque() }
+    val mapa = remember {
+        MapaEnfoque().apply {
+            // a los renglones de la letra (a la derecha de los controles) se entra con →, o desde sus ajustes de abajo; así
+            // ↑/↓ en los controles no saltan a un renglón que quedó fuera de la vista
+            permite = { desde, b, hacia -> !hacia.toString().startsWith(ClaveLinea) || desde.toString().startsWith("letra:") || b == Boton.Derecha }
+        }
+    }
     val pasos = remember { HashMap<String, (Int) -> Unit>() }
     val objetivos = remember { HashMap<Any, ObjetivoMenu>() }
     val despachador = LocalDespachador.current
@@ -261,7 +272,10 @@ private fun LetrasTarjetas(motor: MotorMusica, estado: EstadoMusica) {
                 v.cancion == null -> AvisoLetras("No suena nada.")
                 l == null -> AvisoLetras(if (v.carga == CargaMusica.Cargando) "Buscando la letra…" else v.mensaje ?: "No se encontró la letra de esta canción.")
                 l.lineas.isEmpty() -> AvisoLetras("Esta canción no tiene letra.")
-                else -> LetrasDesplazables(v, l, a, tamano = 34f, colorActual = Color.White, colorOtras = Color.White.copy(alpha = 0.38f), desenfocar = true)
+                else -> LetrasDesplazables(
+                    v, l, a, tamano = 34f, colorActual = Color.White, colorOtras = Color.White.copy(alpha = 0.38f), desenfocar = true,
+                    alElegirLinea = { i -> irALinea(motor, l, i) },
+                )
             }
         }
         AjustesLetras(motor, estado, v)
@@ -338,36 +352,67 @@ private fun AvisoLetras(texto: String) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Texto(texto, tm(18, FontWeight.SemiBold, Color.White.copy(alpha = 0.7f))) }
 }
 
+/** La clave en el mapa de enfoque de un renglón elegible de la letra (más su número). */
+private const val ClaveLinea = "letra:linea:"
+
 /**
  * Las líneas de la letra, que se desplazan solas para dejar la actual a un tercio del alto. [colorActual] la que se canta;
  * [colorOtras] las demás (o las que vienen, si [colorCantadas] no es null); [desenfocar]: las lejanas se desenfocan un
  * poco. Con tiempos por palabra, la actual se va llenando palabra por palabra.
+ *
+ * Si la letra está sincronizada y hay [alElegirLinea], cada renglón se puede elegir (clic, o la cruceta y A) para llevar la
+ * canción a donde empieza. Mientras la cruceta recorre los renglones, la letra deja de seguir a la canción; al elegir uno
+ * (o al salir de la letra) vuelve a seguirla.
  */
 @Composable
 internal fun LetrasDesplazables(
     v: VistaLetrasMusica, l: LetraMusica, a: AjustesMusica, tamano: Float, colorActual: Color, colorOtras: Color,
     colorCantadas: Color? = null, desenfocar: Boolean = false, modifier: Modifier = Modifier,
+    alElegirLinea: ((Int) -> Unit)? = null,
 ) {
     val tam = tamano * (1f + 0.1f * a.tamanoLetras)
     val scroll = rememberScrollState()
     val tops = remember(l) { HashMap<Int, Pair<Float, Int>>() }
     var alto by remember { mutableStateOf(0) }
-    LaunchedEffect(v.lineaActual, alto, tam) {
+    val mapa = LocalMapaEnfoque.current
+    // ¿la cruceta anda por los renglones? (el clic no enfoca, así que con el ratón la letra siempre sigue a la canción)
+    val explorando by remember(mapa) { derivedStateOf { mapa?.enfocado?.toString()?.startsWith(ClaveLinea) == true } }
+    var elegida by remember { mutableStateOf<Any?>(null) }
+    val siguiendo = !explorando || mapa?.enfocado == elegida
+    LaunchedEffect(v.lineaActual, alto, tam, siguiendo) {
+        if (!siguiendo) return@LaunchedEffect
         val t = tops[v.lineaActual.coerceAtLeast(0)] ?: return@LaunchedEffect
         scroll.animateScrollTo((t.first + t.second / 2f - alto / 3f).toInt().coerceAtLeast(0))
     }
+    val elegibles = alElegirLinea != null && l.sincronizada
     Box(modifier.fillMaxSize().onSizeChanged { alto = it.height }.verticalConDedo(scroll)) {
         Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), verticalArrangement = Arrangement.spacedBy((tam * 0.55f).dp)) {
             l.lineas.forEachIndexed { i, ln ->
                 val d = i - v.lineaActual
                 val actual = !l.sincronizada || d == 0
+                val elegir = alElegirLinea?.takeIf { elegibles && ln.inicioMs != null }
+                val encima = remember { MutableInteractionSource() }
+                // con el ratón encima, el renglón se aclara y deja de estar borroso: así se ve que se puede elegir
+                val raton by encima.collectIsHoveredAsState()
+                val sobre = elegir != null && raton
                 val color = when {
                     actual -> colorActual
+                    sobre -> colorActual.copy(alpha = 0.85f)
                     colorCantadas != null && d < 0 -> colorCantadas
                     else -> colorOtras
                 }
-                val desenfoque = if (desenfocar && l.sincronizada && d != 0) minOf(2.5f, 0.6f * kotlin.math.abs(d)) else 0f
-                Column(Modifier.fillMaxWidth().onGloballyPositioned { tops[i] = it.positionInParent().y to it.size.height }) {
+                val desenfoque = if (desenfocar && l.sincronizada && d != 0 && !sobre) minOf(2.5f, 0.6f * kotlin.math.abs(d)) else 0f
+                Column(
+                    Modifier.fillMaxWidth().onGloballyPositioned { tops[i] = it.positionInParent().y to it.size.height }
+                        .let { m ->
+                            if (elegir == null) m
+                            else {
+                                val clave = ClaveLinea + i
+                                m.accion(clave, 10.dp, separacion = 0.dp) { elegida = clave; elegir(i) }
+                                    .hoverable(encima).pointerHoverIcon(PointerIcon.Hand)
+                            }
+                        },
+                ) {
                     Box(Modifier.let { if (desenfoque > 0.05f) it.blur(desenfoque.dp) else it }) {
                         if (l.sincronizada && d == 0 && ln.palabras.isNotEmpty()) {
                             val siguiente = l.lineas.getOrNull(i + 1)?.inicioMs
@@ -390,6 +435,16 @@ internal fun LetrasDesplazables(
             Spacer(Modifier.height(240.dp))
         }
     }
+}
+
+/**
+ * Lleva la canción a donde empieza el renglón [i] de [l] (con el ajuste de sincronía de la canción) y, si estaba en pausa o
+ * detenida, la hace sonar desde ahí.
+ */
+internal fun irALinea(motor: MotorMusica, l: LetraMusica, i: Int) {
+    val inicio = l.lineas.getOrNull(i)?.inicioMs ?: return
+    motor.irA((inicio + l.desfaseMs).coerceAtLeast(0))
+    if (!motor.ahora.sonando) motor.reanudar()
 }
 
 /** Los ajustes de la letra que suena: sincronía, tamaño, traducción y buscarla otra vez. */
@@ -451,7 +506,10 @@ internal fun LetrasBarra(motor: MotorMusica, estado: EstadoMusica) {
                 c == null -> AvisoLetras("No suena nada.")
                 l == null -> AvisoLetras(if (v.carga == CargaMusica.Cargando) "Buscando la letra…" else v.mensaje ?: "No se encontró la letra de esta canción.")
                 l.lineas.isEmpty() -> AvisoLetras("Esta canción no tiene letra.")
-                else -> LetrasDesplazables(v, l, a, tamano = 30f, colorActual = Color.White, colorOtras = Color.Black.copy(alpha = 0.72f), colorCantadas = Color.White.copy(alpha = 0.7f))
+                else -> LetrasDesplazables(
+                    v, l, a, tamano = 30f, colorActual = Color.White, colorOtras = Color.Black.copy(alpha = 0.72f), colorCantadas = Color.White.copy(alpha = 0.7f),
+                    alElegirLinea = { i -> irALinea(motor, l, i) },
+                )
             }
         }
         AjustesLetras(motor, estado, v, claro = false)
