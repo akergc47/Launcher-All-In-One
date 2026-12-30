@@ -277,6 +277,43 @@ class ArrastreTest {
         assertEquals(1, estado.enfocadoInicio)
     }
 
+    @Test fun deslizarDesdeLaOrillaIzquierdaAbreElMenuDeInicio() = conInicio {
+        val antes = estado.enfocadoInicio
+        d.bajar(12f, 400f); d.mover(160f, pasos = 12); d.levantar(); d.cuadros(30)
+        assertTrue(estado.menuPrincipal, "desde la orilla, hacia la derecha: el menú")
+        assertEquals(antes, estado.enfocadoInicio, "el carrusel de abajo no se movió")
+        assertNull(juegos.ficha, "ni se abrió un juego")
+    }
+
+    @Test fun lejosDeLaOrillaODeOtroLadoNoAbreElMenu() = conInicio {
+        // en medio de la pantalla, el carrusel sigue siendo del dedo
+        d.bajar(500f, 400f); d.mover(160f, pasos = 12); d.levantar(); d.cuadros(30)
+        assertFalse(estado.menuPrincipal)
+        // desde la orilla pero hacia abajo, o hacia la izquierda: tampoco
+        d.bajar(12f, 300f); d.mover(10f, 200f, pasos = 12); d.levantar(); d.cuadros(30)
+        assertFalse(estado.menuPrincipal)
+        d.bajar(40f, 300f); d.mover(-30f, pasos = 6); d.levantar(); d.cuadros(30)
+        assertFalse(estado.menuPrincipal)
+        // un movimiento corto no alcanza
+        d.bajar(12f, 400f); d.mover(30f, pasos = 6); d.levantar(); d.cuadros(30)
+        assertFalse(estado.menuPrincipal)
+    }
+
+    @Test fun conElRatonNoAbreElMenu() = enHiloUi {
+        val estado = EstadoAio(persistir = false)
+        val e = ImageComposeScene(1440, 810, Density(1f)) { AppAio(cine = MotorCineMuestra(), abrirEnlace = {}, estado = estado, juegos = EstadoJuegos(), despachador = Despachador()) }
+        try {
+            Dedo(e, raton = true).apply { cuadros(5); bajar(12f, 400f); mover(160f, pasos = 12); levantar(); cuadros(30) }
+            assertFalse(estado.menuPrincipal)
+        } finally { e.close() }
+    }
+
+    @Test fun enCineTambienAbreElMenu() = conInicio {
+        estado.seccion = com.aio.shell.Seccion.Cine; d.cuadros(30)
+        d.bajar(12f, 400f); d.mover(160f, pasos = 12); d.levantar(); d.cuadros(30)
+        assertTrue(estado.menuPrincipal)
+    }
+
     @Test fun lasListasDeSiempreTambienTienenInercia() = enHiloUi {
         var y = 0; var toques by mutableIntStateOf(0)
         val e = ImageComposeScene(400, 400, Density(1f)) {

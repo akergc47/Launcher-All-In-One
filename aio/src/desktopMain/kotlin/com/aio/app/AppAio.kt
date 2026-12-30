@@ -32,6 +32,7 @@ import com.aio.entrada.LocalMapaEnfoque
 import com.aio.entrada.ManejarEntrada
 import com.aio.entrada.ManejarMapa
 import com.aio.entrada.TipoEvento
+import com.aio.entrada.deslizarDesdeLaOrilla
 import com.aio.entrada.esconderPunteroQuieto
 import com.aio.entrada.rememberMapaEnfoque
 import com.aio.juegos.EstadoJuegos
@@ -366,6 +367,8 @@ fun AppAio(
         Modifier.fillMaxSize().background(AioColores.Fondo)
             .vigilarInactividad(estado.salvapantallas)
             .avisarSiUsaTecladoORaton(despachador, teclado)
+            // con el dedo: desde la orilla izquierda hacia la derecha abre el menú de inicio (donde el botón del menú lo abriría)
+            .deslizarDesdeLaOrilla(AnchoDiseno, puede = { despachador.menuAbierto() == false }, abrir = { despachador.alternarMenu() })
             .esconderPunteroQuieto()
             .tecladoDeAio(despachador, foco, teclado, cedido = viendo),
     ) {
