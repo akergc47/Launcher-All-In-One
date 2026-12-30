@@ -136,7 +136,11 @@ internal fun tt(p: PaletaMusica, tam: Int, peso: FontWeight = FontWeight.Bold, c
 
 // ───────────── Portada ─────────────
 
-/** La portada de una canción, un álbum, una playlist o un artista: su imagen, o un recuadro de su color con una nota. */
+/**
+ * La portada de una canción, un álbum, una playlist o un artista: su imagen, o un recuadro de su color con una nota. Se baja del
+ * tamaño en que se dibuja (YouTube Music da cada carátula en el que se pida) y se lee ya reducida a sus píxeles: nítida junto a
+ * la letra, y en las listas no ocupa en memoria más que su cuadrito.
+ */
 @Composable
 internal fun PortadaMusica(imagen: String?, id: String, color: Long?, tamano: Dp, radio: Dp, modifier: Modifier = Modifier, redonda: Boolean = false) {
     val forma = if (redonda) CircleShape else RoundedCornerShape(radio)
@@ -146,7 +150,7 @@ internal fun PortadaMusica(imagen: String?, id: String, color: Long?, tamano: Dp
             .background(Brush.linearGradient(listOf(base, oscurecerMusica(base)), Offset.Zero, Offset(tamano.value * 2, tamano.value * 2))),
         contentAlignment = Alignment.Center,
     ) {
-        if (imagen != null) com.aio.ui.ImagenPortada(imagen, Modifier.fillMaxSize())
+        if (imagen != null) com.aio.ui.ImagenPortadaEscalada(imagen, tamano, tamano, Modifier.fillMaxSize())
         else AioIcono(if (redonda) AioIconos.Usuario else AioIconos.Musica, Color.White.copy(alpha = 0.35f), tamano * 0.32f)
     }
 }

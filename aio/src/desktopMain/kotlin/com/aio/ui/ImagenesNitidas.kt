@@ -25,8 +25,43 @@ private val Metahub = Regex("""^https?://(images|live)\.metahub\.space/(poster|b
 /** Los anchos de TMDB (los hace de cualquier imagen); el que sigue es «original». */
 private val AnchosTmdb = listOf(92, 154, 185, 300, 342, 500, 780, 1280)
 
+/**
+ * Las carátulas de YouTube Music (googleusercontent y ggpht): Google las da del tamaño que se pida, cambiando «=w120-h120» o
+ * «=s120». La búsqueda las trae de 60 o 120 px, y a 340 px (la portada junto a la letra) se veían borrosas.
+ */
+private val Google = Regex("""^(https?://[a-z0-9.-]*(?:googleusercontent|ggpht)\.com/[^=?#]+)=(?:w(\d+)-h(\d+)|s(\d+))([^?#]*)$""", RegexOption.IGNORE_CASE)
+
+/** Los lados que se piden a Google: pocos, para que una misma carátula no se baje en muchos tamaños. */
+private val LadosGoogle = listOf(120, 226, 544, 720, 1080)
+
+/**
+ * Las miniaturas de los videos de YouTube (canciones que vienen de una playlist o un mix). «hqdefault» y «sddefault» son 4:3 con
+ * barras negras: recortadas en cuadro dejan bordes negros y la parte útil queda chica. Sin barras: «mqdefault» (320 × 180) y
+ * «hq720» (1280 × 720).
+ */
+private val YtImg = Regex("""^https?://i\d?\.ytimg\.com/vi(?:_webp)?/([A-Za-z0-9_-]{11})/(default|mqdefault|hqdefault|sddefault|maxresdefault|hq720)\.(?:jpg|webp)(?:\?.*)?$""", RegexOption.IGNORE_CASE)
+
 /** ¿Es de las que tienen varios tamaños?. */
-internal fun esDeVariosTamanos(url: String): Boolean = Tmdb.matches(url) || Metahub.matches(url)
+internal fun esDeVariosTamanos(url: String): Boolean = Tmdb.matches(url) || Metahub.matches(url) || Google.matches(url) || YtImg.matches(url)
+
+/** El lado de Google que llena [lado] píxeles (un 3 % de menos no se nota). */
+private fun ladoGoogle(lado: Int): Int = LadosGoogle.firstOrNull { it >= lado * 0.97f } ?: LadosGoogle.last()
+
+/** La carátula de Google con su lado mayor en [lado] (con su forma si no es cuadrada). */
+private fun google(m: MatchResult, lado: Int): String {
+    val base = m.groupValues[1]
+    val resto = m.groupValues[5]
+    val w = m.groupValues[2].toIntOrNull()
+    val h = m.groupValues[3].toIntOrNull()
+    if (w == null || h == null || w == h) return if (w == null) "$base=s$lado$resto" else "$base=w$lado-h$lado$resto"
+    val f = lado.toFloat() / max(w, h)
+    return "$base=w${(w * f).roundToInt()}-h${(h * f).roundToInt()}$resto"
+}
+
+/** ¿Caja casi cuadrada? (las portadas de Música). */
+private fun cuadrada(ancho: Int, alto: Int) = max(ancho, alto) <= minOf(ancho, alto) * 1.2f
+
+private fun ytimg(id: String, nombre: String) = "https://i.ytimg.com/vi/$id/$nombre.jpg"
 
 /**
  * El ancho que debe tener la imagen para llenar [ancho] × [alto] píxeles sin agrandarla. En una caja vertical se espera un
@@ -59,6 +94,11 @@ internal fun direccionNitida(url: String, ancho: Int, alto: Int): String {
         }
         return "https://$servidor.metahub.space/$clase/$elegido/$id/img"
     }
+    Google.matchEntire(url)?.let { m -> return google(m, ladoGoogle(max(ancho, alto))) }
+    // solo en cajas cuadradas: en las apaisadas (tráileres de Cine) la de siempre ya sirve
+    if (cuadrada(ancho, alto)) YtImg.matchEntire(url)?.let { m ->
+        return ytimg(m.groupValues[1], if (max(ancho, alto) * 0.97f <= 180) "mqdefault" else "hq720")
+    }
     return url
 }
 
@@ -66,6 +106,8 @@ internal fun direccionNitida(url: String, ancho: Int, alto: Int): String {
 internal fun otrosTamanos(url: String): List<String> {
     Tmdb.matchEntire(url)?.let { m -> val ruta = m.groupValues[2]; return (listOf("original") + AnchosTmdb.reversed().map { "w$it" }).map { "https://image.tmdb.org/t/p/$it/$ruta" } }
     Metahub.matchEntire(url)?.let { m -> val (servidor, clase, _, id) = m.destructured; return listOf("large", "medium", "small").map { "https://$servidor.metahub.space/$clase/$it/$id/img" } }
+    Google.matchEntire(url)?.let { m -> return LadosGoogle.reversed().map { google(m, it) } + url }
+    YtImg.matchEntire(url)?.let { m -> return listOf(ytimg(m.groupValues[1], "hq720"), ytimg(m.groupValues[1], "mqdefault"), url) }
     return listOf(url)
 }
 
@@ -82,6 +124,9 @@ internal fun direccionMini(url: String, ancho: Int, alto: Int): String? {
         val (servidor, clase, tamano, id) = m.destructured
         return if (tamano == "small" || clase == "logo") null else "https://$servidor.metahub.space/$clase/small/$id/img"
     }
+    // la de 120 px (la de las listas, casi siempre ya en el disco) mientras baja la grande
+    Google.matchEntire(nitida)?.let { m -> return if (ladoGoogle(max(ancho, alto)) >= 544) google(m, 120) else null }
+    YtImg.matchEntire(nitida)?.let { m -> return if (m.groupValues[2] == "hq720") ytimg(m.groupValues[1], "mqdefault") else null }
     return null
 }
 

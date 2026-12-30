@@ -119,8 +119,22 @@ object ArchivosMusica {
         if (!parte.renameTo(destino)) parte.copyTo(destino, overwrite = true).also { parte.delete() }
     }
 
-    /** Baja (o lee) una imagen y la guarda como WebP de hasta [lado] px; false si no se pudo. */
-    fun guardarPortadaWebp(origen: String, destino: File, lado: Int = 600): Boolean = runCatching {
+    /**
+     * Baja (o lee) una imagen y la guarda como WebP de hasta [lado] px; false si no se pudo. Se pide del tamaño que se guarda
+     * (la que traía la búsqueda era de 120 px y así se quedaba la portada de las canciones descargadas); si ese no existe, la
+     * que se tenía.
+     */
+    fun guardarPortadaWebp(origen: String, destino: File, lado: Int = 600): Boolean {
+        val grande = com.aio.ui.direccionNitida(origen, lado, lado)
+        return (grande != origen && guardarUna(grande, destino, lado)) || guardarUna(origen, destino, lado)
+    }
+
+    /** El lado mayor de la imagen guardada en [f] (solo lee su encabezado); 0 si no se puede. */
+    fun ladoDe(f: File): Int = runCatching {
+        org.jetbrains.skia.Codec.makeFromData(org.jetbrains.skia.Data.makeFromBytes(f.readBytes())).use { maxOf(it.imageInfo.width, it.imageInfo.height) }
+    }.getOrDefault(0)
+
+    private fun guardarUna(origen: String, destino: File, lado: Int): Boolean = runCatching {
         val bytes = if (origen.startsWith("http", true)) {
             val r = cliente.send(HttpRequest.newBuilder(URI(origen)).timeout(Duration.ofSeconds(20)).GET().build(), HttpResponse.BodyHandlers.ofByteArray())
             if (r.statusCode() !in 200..299) return@runCatching false
@@ -143,7 +157,10 @@ object ArchivosMusica {
         )
         val datos = sup.makeImageSnapshot().encodeToData(org.jetbrains.skia.EncodedImageFormat.WEBP, 80) ?: return@runCatching false
         destino.parentFile?.mkdirs()
-        destino.writeBytes(datos.bytes)
+        // primero a un archivo aparte: si ya había portada, nunca queda a medias mientras se lee
+        val parte = File(destino.path + ".part")
+        parte.writeBytes(datos.bytes)
+        java.nio.file.Files.move(parte.toPath(), destino.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
         true
     }.getOrDefault(false)
 

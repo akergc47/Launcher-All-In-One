@@ -177,6 +177,10 @@ internal class UltimasImagenes(private val maximo: Int, private val maxBytes: Lo
     @Synchronized fun pesoTotal(): Long = bytes
     @Synchronized fun cuantas(): Int = mapa.size
     @Synchronized fun usoDeLaMasVieja(): Long = mapa.values.firstOrNull()?.uso ?: Long.MAX_VALUE
+    @Synchronized fun quitarSi(si: (String) -> Boolean) {
+        val i = mapa.entries.iterator()
+        while (i.hasNext()) { val e = i.next(); if (si(e.key)) { bytes -= peso(e.value.imagen); i.remove() } }
+    }
     @Synchronized fun soltarLaMasVieja() { val i = mapa.entries.iterator(); if (i.hasNext()) { bytes -= peso(i.next().value.imagen); i.remove() } }
 
     @Synchronized operator fun get(clave: String): ImageBitmap? = mapa[clave]?.let { it.uso = PresupuestoImagenes.uso(); it.imagen }
@@ -197,6 +201,20 @@ private val cacheEscaladas = UltimasImagenes(200, 96L * 1024 * 1024)
 
 /** Suelta las imágenes de la memoria y olvida las que fallaron (al borrar las guardadas en Configuración). */
 internal fun olvidarImagenes() { cacheImagenes.vaciar(); cacheEscaladas.vaciar(); fallidas.vaciar(); Miniaturas.vaciarMemoria() }
+
+/**
+ * Cambia cuando un archivo de imagen del disco se reemplazó por uno mejor (una portada de Música que se guardó chica): las que lo
+ * muestran lo vuelven a leer. Las de internet no lo miran.
+ */
+internal var versionArchivos by mutableStateOf(0)
+    private set
+
+/** Olvida lo leído de [archivo] (que acaba de cambiar) y hace que se vuelva a leer donde se vea. */
+internal fun olvidarArchivo(archivo: String) {
+    cacheImagenes.quitarSi { it == archivo }
+    cacheEscaladas.quitarSi { it.startsWith("$archivo@") }
+    versionArchivos++
+}
 
 /** Vuelve a intentar con [cargar] una imagen de internet mientras se siga viendo: a los 21 s, 42 s, 84 s y 168 s. */
 internal suspend fun insistir(ubicacion: String, cargar: suspend () -> Boolean) {
@@ -372,8 +390,9 @@ fun ImagenPortadaEscalada(
     val densidad = androidx.compose.ui.platform.LocalDensity.current
     val w = with(densidad) { ancho.roundToPx() }
     val h = with(densidad) { alto.roundToPx() }
-    var imagen by remember(ubicacion, w, h) { mutableStateOf(imagenEscaladaEnCache(ubicacion, w, h)) }
-    LaunchedEffect(ubicacion, w, h, cargar) {
+    val version = if (esRemota(ubicacion)) 0 else versionArchivos
+    var imagen by remember(ubicacion, w, h, version) { mutableStateOf(imagenEscaladaEnCache(ubicacion, w, h)) }
+    LaunchedEffect(ubicacion, w, h, cargar, version) {
         if (imagen != null || !cargar) return@LaunchedEffect
         cargarImagenRapida(ubicacion, w, h)?.let { imagen = it }
         // la primera vez, la chica (pocos KB) mientras baja la nítida

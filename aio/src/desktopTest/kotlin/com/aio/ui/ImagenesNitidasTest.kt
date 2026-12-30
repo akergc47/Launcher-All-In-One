@@ -33,6 +33,24 @@ class ImagenesNitidasTest {
         assertEquals(m("background", "medium"), direccionNitida(m("background", "small"), 1920, 1080))
     }
 
+    @Test fun caratulasDeYouTubeMusicSegunLosPixeles() {
+        val g = "https://lh3.googleusercontent.com/abc=w120-h120-l90-rj"
+        assertEquals("https://lh3.googleusercontent.com/abc=w544-h544-l90-rj", direccionNitida(g, 340, 340), "la portada junto a la letra en 1080p")
+        assertEquals("https://lh3.googleusercontent.com/abc=w720-h720-l90-rj", direccionNitida(g, 570, 570), "la grande en 1600p")
+        assertEquals("https://lh3.googleusercontent.com/abc=w120-h120-l90-rj", direccionNitida("https://lh3.googleusercontent.com/abc=w544-h544-l90-rj", 60, 60), "en una fila, la chica")
+        assertEquals("https://yt3.ggpht.com/xyz=s226-c-k-c0x00ffffff-no-rj", direccionNitida("https://yt3.ggpht.com/xyz=s88-c-k-c0x00ffffff-no-rj", 220, 220), "el artista")
+        assertEquals("https://lh3.googleusercontent.com/abc=w120-h120-l90-rj", direccionMini(g, 340, 340), "la de las listas mientras baja")
+        assertNull(direccionMini(g, 150, 150), "ya es chica")
+    }
+
+    @Test fun miniaturasDeVideoEnCuadroSinBarras() {
+        val v = "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg?sqp=-oaymwEj&rs=AOn4CL"
+        assertEquals("https://i.ytimg.com/vi/dQw4w9WgXcQ/hq720.jpg", direccionNitida(v, 340, 340))
+        assertEquals("https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg", direccionNitida(v, 60, 60))
+        assertEquals(v, direccionNitida(v, 480, 270), "en cajas apaisadas (tráileres de Cine) no cambia")
+        assertEquals("https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg", direccionMini(v, 340, 340))
+    }
+
     @Test fun lasDemasNoCambian() {
         val u = "https://ejemplo.com/poster.jpg"
         assertEquals(u, direccionNitida(u, 210, 315)); assertNull(direccionMini(u, 210, 315))

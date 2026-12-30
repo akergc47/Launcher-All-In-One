@@ -306,9 +306,30 @@ class MotorMusicaReal(
             }
             if (generacion.get() != gen) return@launch
             reproductor.abrir(fuente.first, fuente.second, inicioMs)
+            alcance.launch { repararPortada(c) }
             recordar(c) { g -> g.copy(reproducciones = g.reproducciones + 1, ultimaEscucha = System.currentTimeMillis()) }
             cambiar { d -> d.copy(historial = (listOf(Escucha(c.id, System.currentTimeMillis())) + d.historial).take(1000)) }
             cargarLetra(c)
+        }
+    }
+
+    /** Las portadas guardadas que ya se revisaron (una vez por sesión cada una). */
+    private val portadasRevisadas = ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * Las canciones bajadas antes guardaron la portada de 120 px de la búsqueda, que en grande se ve borrosa: al sonar se cambia
+     * una sola vez por la de 600 px. Solo lee el encabezado de la guardada; sin internet no hace nada.
+     */
+    private fun repararPortada(c: CancionMusica) {
+        if (!enLinea) return
+        val g = datos.canciones[c.id] ?: return
+        val ruta = g.portadaArchivo ?: return
+        val remota = g.cancion.portada?.takeIf { it.startsWith("http", true) } ?: return
+        if (!portadasRevisadas.add(ruta)) return
+        val f = File(ruta)
+        if (!f.isFile || ArchivosMusica.ladoDe(f) >= 400) return
+        if (ArchivosMusica.guardarPortadaWebp(remota, f) && ArchivosMusica.ladoDe(f) >= 400) {
+            alcance.launch(Dispatchers.Main) { com.aio.ui.olvidarArchivo(ruta) }
         }
     }
 
