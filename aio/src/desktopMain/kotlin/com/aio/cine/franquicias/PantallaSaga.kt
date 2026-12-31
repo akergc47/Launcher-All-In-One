@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -62,6 +63,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import com.aio.cine.ContextoCine
 import com.aio.cine.EpisodioCine
+import com.aio.cine.PantallaCine
 import com.aio.cine.PedidoReproduccion
 import com.aio.cine.PistasCine
 import com.aio.cine.TituloCine
@@ -87,6 +89,9 @@ internal fun tituloDe(n: FranchiseNode) = TituloCine(
     id = n.contentId, tipo = n.contentType, nombre = n.title, poster = artOf(n, "poster"), fondo = artOf(n, "background"), anio = n.year.toString(),
 )
 
+/** Dónde estaba el mapa (la saga que se veía y lo enfocado) mientras hay algo abierto encima. */
+internal class RecuerdoSaga(var mostrada: String, var foco: String? = null)
+
 /**
  * El mapa de una saga, una ruta a la vez; las demás sagas son una fila de pestañas sobre él. [aqui]: abierto desde la ficha de
  * una película, sus ids; esa parada lleva «Esta película» y el mapa empieza enfocado en ella.
@@ -94,8 +99,13 @@ internal fun tituloDe(n: FranchiseNode) = TituloCine(
 @Composable
 internal fun PantallaSaga(c: ContextoCine, packId: String, aqui: Set<String> = emptySet()) {
     val estado = rememberEstadoSagas(c.motor)
-    var mostrada by remember { mutableStateOf(packId) }
-    var foco by remember { mutableStateOf<String?>(null) }
+    // la saga y lo enfocado se guardan con esta pantalla de la pila: al abrir una película y regresar con B, sigue ahí
+    val recuerdo = remember {
+        (c.estado.arriba as? PantallaCine.Franquicia)?.let { k -> c.estado.enfocados.getOrPut(k) { RecuerdoSaga(packId) } as? RecuerdoSaga } ?: RecuerdoSaga(packId)
+    }
+    var mostrada by remember { mutableStateOf(recuerdo.mostrada) }
+    var foco by remember { mutableStateOf(recuerdo.foco) }
+    SideEffect { recuerdo.mostrada = mostrada; recuerdo.foco = foco }
     Box(Modifier.fillMaxSize().background(RoadColors.Ink)) {
         val s = estado
         val pack = s?.pack(mostrada)
