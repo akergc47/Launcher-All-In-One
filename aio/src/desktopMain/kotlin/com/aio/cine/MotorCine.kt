@@ -93,6 +93,9 @@ interface MotorCine {
     /** Las películas de la colección [id] de TMDB; null si no se pudo leer. */
     suspend fun partesDeSaga(id: Int): List<TituloCine>? = null
 
+    /** El id de TMDB de un título («tt0083944» → 1368); null si no hay clave o no se encontró. */
+    suspend fun idTmdb(tipo: String, id: String): Int? = id.removePrefix("tmdb:").toIntOrNull()
+
     // ───────────── Configuración › Cine ─────────────
 
     /** Los grupos de filas de [pagina], leídos de los ajustes de Nuvio. */
@@ -396,7 +399,8 @@ sealed interface PantallaCine {
     /** Complementos y plugins (se llega desde Configuración › Cine › Complementos y, sin ninguno instalado, desde el Inicio). */
     data object Complementos : PantallaCine
     /** El mapa de una saga (Inicio › Mapas de sagas): sus títulos por capítulos, en el orden elegido. */
-    data class Franquicia(val id: String) : PantallaCine
+    /** [aqui]: los ids del título desde cuya ficha se abrió (se marca en el camino como «Esta película»). */
+    data class Franquicia(val id: String, val aqui: Set<String> = emptySet()) : PantallaCine
     data class Fuentes(val clave: Long) : PantallaCine
     data class Reproductor(val clave: Long) : PantallaCine
 }

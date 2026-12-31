@@ -87,9 +87,12 @@ internal fun tituloDe(n: FranchiseNode) = TituloCine(
     id = n.contentId, tipo = n.contentType, nombre = n.title, poster = artOf(n, "poster"), fondo = artOf(n, "background"), anio = n.year.toString(),
 )
 
-/** El mapa de una saga, una ruta a la vez; las demás sagas son una fila de pestañas sobre él. */
+/**
+ * El mapa de una saga, una ruta a la vez; las demás sagas son una fila de pestañas sobre él. [aqui]: abierto desde la ficha de
+ * una película, sus ids; esa parada lleva «Esta película» y el mapa empieza enfocado en ella.
+ */
 @Composable
-internal fun PantallaSaga(c: ContextoCine, packId: String) {
+internal fun PantallaSaga(c: ContextoCine, packId: String, aqui: Set<String> = emptySet()) {
     val estado = rememberEstadoSagas(c.motor)
     var mostrada by remember { mutableStateOf(packId) }
     var foco by remember { mutableStateOf<String?>(null) }
@@ -102,9 +105,12 @@ internal fun PantallaSaga(c: ContextoCine, packId: String) {
             val ruta = s.ruta(pack)
             val paradas = remember(s, pack, ruta) { s.paradas(pack, ruta) }
             val pestanas = remember(s.packs, s.elecciones, s.visto) { s.portadas().map { it.pack } }
+            // hasta que te muevas: en la parada de la película desde la que se abrió (en la ruta que se vea)
+            val enLaPelicula = remember(paradas, aqui) { paradas.indexOfFirst { it.node.esDe(aqui) }.takeIf { it >= 0 }?.let { RoadFocus.Stop(it).encode() } }
+            val enfocada = foco ?: enLaPelicula
             RoadStage {
                 MapaSaga(
-                    c, pack, ruta, paradas, pestanas, foco, alEnfocar = { foco = it }, alCambiarSaga = { mostrada = it; foco = null },
+                    c, pack, ruta, paradas, pestanas, enfocada, aqui, alEnfocar = { foco = it }, alCambiarSaga = { mostrada = it; foco = null },
                     alAbrir = { st -> c.estado.abrirFicha(tituloDe(st.node), st.season, st.episode) },
                     alSeguir = { st ->
                         val t = tituloDe(st.node)
@@ -120,7 +126,7 @@ internal fun PantallaSaga(c: ContextoCine, packId: String) {
 
 @Composable
 private fun MapaSaga(
-    c: ContextoCine, pack: FranchisePack, route: FranchiseRoute, stops: List<FranchiseStop>, tabs: List<FranchisePack>, focusCode: String?,
+    c: ContextoCine, pack: FranchisePack, route: FranchiseRoute, stops: List<FranchiseStop>, tabs: List<FranchisePack>, focusCode: String?, aqui: Set<String>,
     alEnfocar: (String) -> Unit, alCambiarSaga: (String) -> Unit, alAbrir: (FranchiseStop) -> Unit, alSeguir: (FranchiseStop) -> Unit,
 ) {
     val accent = Color(pack.accent)
@@ -222,7 +228,7 @@ private fun MapaSaga(
                         val y = top + Road.y(i)
                         if (visible(y - 160f, 320f)) key(pack.id, route.id, at) {
                             StopLabel(stop, x, y, isNext = stop === next, accent = accent)
-                            StopTile(stop, x, y, at, isNext = stop === next, focused = focus == RoadFocus.Stop(at), accent = accent) { tocar(RoadFocus.Stop(at)) }
+                            StopTile(stop, x, y, at, isNext = stop === next, focused = focus == RoadFocus.Stop(at), accent = accent, esta = stop.node.esDe(aqui)) { tocar(RoadFocus.Stop(at)) }
                         }
                     }
                 }
@@ -540,7 +546,7 @@ private fun StopLabel(stop: FranchiseStop, x: Float, y: Float, isNext: Boolean, 
 }
 
 @Composable
-private fun StopTile(stop: FranchiseStop, x: Float, y: Float, index: Int, isNext: Boolean, focused: Boolean, accent: Color, alTocar: () -> Unit) {
+private fun StopTile(stop: FranchiseStop, x: Float, y: Float, index: Int, isNext: Boolean, focused: Boolean, accent: Color, esta: Boolean = false, alTocar: () -> Unit) {
     val n = stop.node
     val locked = stop.isLocked(isNext)
     val shape = RoundedCornerShape(6.u)
@@ -568,6 +574,7 @@ private fun StopTile(stop: FranchiseStop, x: Float, y: Float, index: Int, isNext
         }
         Box(Modifier.fillMaxSize().drawBehind {
             val (color, w) = when {
+                esta -> Color.White to 4.5f
                 stop.isWatched -> Color.White to 3.5f
                 isNext || stop.status == StopStatus.IN_PROGRESS -> accent to 4f
                 else -> Color.White.copy(alpha = .4f) to 1.7f
@@ -581,6 +588,15 @@ private fun StopTile(stop: FranchiseStop, x: Float, y: Float, index: Int, isNext
         ) { Tick(17f, Color.Black, 3.4f) }
         if (isNext) Box(Modifier.align(Alignment.TopStart).offset(0.u, (-25).u).size(Road.TILE_W.u, 25.u).background(accent), contentAlignment = Alignment.Center) {
             DisplayText(if (stop.status == StopStatus.IN_PROGRESS) "Continúa" else "A continuación", 17, color = RoadColors.on(accent), spacing = .16f)
+        }
+        // la película desde cuya ficha se abrió el mapa: una cinta blanca debajo, con una flecha que apunta a la portada
+        if (esta) Column(Modifier.align(Alignment.BottomCenter).offset(0.u, 40.u), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(16.u, 8.u).drawBehind {
+                drawPath(Path().apply { moveTo(size.width / 2, 0f); lineTo(size.width, size.height); lineTo(0f, size.height); close() }, Color.White)
+            })
+            Box(Modifier.size(Road.TILE_W.u, 30.u).background(Color.White, RoundedCornerShape(4.u)), contentAlignment = Alignment.Center) {
+                DisplayText("Esta película", 18, color = RoadColors.Ink, spacing = .12f)
+            }
         }
     }
 }

@@ -154,6 +154,8 @@ private fun CuerpoFicha(c: ContextoCine, p: PantallaCine.Ficha, f: FichaCine, fo
     var menu by remember { mutableStateOf<OpcionesMenu?>(null) }
     // las dos calidades y el idioma de Configuración › Cine
     val objetivos = c.motor.eleccion.objetivos
+    // «Saga - Rambo»: una portada que abre el mapa de la saga con esta película marcada
+    val saga = com.aio.cine.franquicias.rememberSagaDeFicha(c.motor, f)
     fun reproducir(ep: EpisodioCine?, desdeMs: Long? = null, elegir: Boolean = false, deCero: Boolean = false, objetivo: ObjetivoFuente? = null) =
         c.reproducir(PedidoReproduccion(t, ep, desdeMs, desdeElPrincipio = deCero, elegirFuente = elegir, objetivo = objetivo))
     fun verEpisodio(ep: EpisodioCine, objetivo: ObjetivoFuente? = null) = reproducir(ep, f.reanudar?.takeIf { it.videoId == ep.videoId }?.posicionMs?.takeIf { it > 0 }, objetivo = objetivo)
@@ -180,7 +182,7 @@ private fun CuerpoFicha(c: ContextoCine, p: PantallaCine.Ficha, f: FichaCine, fo
         FilaFoco(FilasFicha.Reparto, if (enTrailers) 0 else f.reparto.size),
         FilaFoco(FilasFicha.Trailers, if (enTrailers) f.trailers.size else 0),
         FilaFoco(FilasFicha.Mas, f.masComoEsto.size),
-        FilaFoco(FilasFicha.Saga, f.deLaSaga.size),
+        FilaFoco(FilasFicha.Saga, if (saga != null) 1 else 0),
         FilaFoco(FilasFicha.Cadenas, f.cadenas.size),
         FilaFoco(FilasFicha.Productoras, f.productoras.size),
         FilaFoco(FilasFicha.Comentarios, comentarios.size),
@@ -209,7 +211,7 @@ private fun CuerpoFicha(c: ContextoCine, p: PantallaCine.Ficha, f: FichaCine, fo
             FilasFicha.Reparto -> f.reparto.getOrNull(i)?.let { c.estado.abrir(PantallaCine.Persona(it)) }
             FilasFicha.Trailers -> f.trailers.getOrNull(i)?.let(c.motor::reproducirTrailer)
             FilasFicha.Mas -> f.masComoEsto.getOrNull(i)?.let { c.estado.abrirFicha(it) }
-            FilasFicha.Saga -> f.deLaSaga.getOrNull(i)?.let { c.estado.abrirFicha(it) }
+            FilasFicha.Saga -> saga?.let { c.estado.abrir(PantallaCine.Franquicia(it.abrir(), it.aqui)) }
             FilasFicha.Cadenas -> f.cadenas.getOrNull(i)?.takeIf { it.id != null }?.let { c.estado.abrir(PantallaCine.Compania(it)) }
             FilasFicha.Productoras -> f.productoras.getOrNull(i)?.takeIf { it.id != null }?.let { c.estado.abrir(PantallaCine.Compania(it)) }
         }
@@ -226,7 +228,6 @@ private fun CuerpoFicha(c: ContextoCine, p: PantallaCine.Ficha, f: FichaCine, fo
             )
             FilasFicha.Episodios, FilasFicha.RapidosEpisodio -> episodios.getOrNull(foco.indice(FilasFicha.Episodios))?.let { ep -> menuDeEpisodio(c, t, ep, f, episodios, objetivos, { verEpisodio(ep, it) }) { e, ms, elegir, cero -> reproducir(e, ms, elegir, cero) } }
             FilasFicha.Mas -> f.masComoEsto.getOrNull(i)?.let { menuDeTitulo(c, it) }
-            FilasFicha.Saga -> f.deLaSaga.getOrNull(i)?.let { menuDeTitulo(c, it) }
             else -> null
         }
     }
@@ -259,7 +260,7 @@ private fun CuerpoFicha(c: ContextoCine, p: PantallaCine.Ficha, f: FichaCine, fo
                 SeccionReparto(f, foco, conTrailers, enTrailers) { fila, i -> elegir(fila, i) }
             })
             if (f.masComoEsto.isNotEmpty()) add(SeccionPagina("mas", 40.tv) { SeccionTitulos("Más como esto", FilasFicha.Mas, f.masComoEsto, foco) { elegir(FilasFicha.Mas, it) } })
-            if (f.deLaSaga.isNotEmpty()) add(SeccionPagina("saga", 40.tv) { SeccionTitulos(f.saga ?: "De la misma saga", FilasFicha.Saga, f.deLaSaga, foco) { elegir(FilasFicha.Saga, it) } })
+            saga?.let { s -> add(SeccionPagina("saga", 40.tv) { SeccionSaga(s, foco) { elegir(FilasFicha.Saga, 0) } }) }
             if (f.cadenas.isNotEmpty()) add(SeccionPagina("cadenas", 40.tv) { SeccionCompanias("Red", FilasFicha.Cadenas, f.cadenas, foco) { elegir(FilasFicha.Cadenas, it) } })
             if (f.productoras.isNotEmpty()) add(SeccionPagina("productoras", 40.tv) { SeccionCompanias("Producción", FilasFicha.Productoras, f.productoras, foco) { elegir(FilasFicha.Productoras, it) } })
             if (comentarios.isNotEmpty()) add(SeccionPagina("comentarios", 40.tv) { SeccionComentarios(comentarios, foco) })
@@ -269,7 +270,7 @@ private fun CuerpoFicha(c: ContextoCine, p: PantallaCine.Ficha, f: FichaCine, fo
             listOfNotNull(
                 Pista("A", when (foco.fila) { FilasFicha.Episodios -> "Reproducir"; FilasFicha.Rapidos, FilasFicha.RapidosEpisodio -> "Reproducir ${objetivos.getOrNull(foco.indice(foco.fila!!))?.nombre.orEmpty()}"; FilasFicha.Temporadas -> "Ver esta temporada"; FilasFicha.Reparto, FilasFicha.Cadenas, FilasFicha.Productoras, FilasFicha.Mas, FilasFicha.Saga -> "Abrir"; else -> "Elegir" })
                     .takeIf { foco.fila != FilasFicha.Guia && foco.fila != FilasFicha.Comentarios },
-                Pista("X", "Más opciones").takeIf { foco.fila in setOf(FilasFicha.Acciones, FilasFicha.Rapidos, FilasFicha.Episodios, FilasFicha.RapidosEpisodio, FilasFicha.Mas, FilasFicha.Saga) },
+                Pista("X", "Más opciones").takeIf { foco.fila in setOf(FilasFicha.Acciones, FilasFicha.Rapidos, FilasFicha.Episodios, FilasFicha.RapidosEpisodio, FilasFicha.Mas) },
                 Pista("Y", "Tráiler").takeIf { f.trailers.isNotEmpty() },
                 Pista("LB", "/ RB Temporada").takeIf { f.temporadas.size > 1 && foco.fila in setOf(FilasFicha.Episodios, FilasFicha.RapidosEpisodio, FilasFicha.Temporadas) },
                 Pista("B", "Atrás"),
@@ -554,6 +555,24 @@ private fun SeccionTitulos(t: String, fila: String, titulos: List<TituloCine>, f
         TituloSeccion(t)
         TiraFicha(fila, titulos.size, MedidasCine.AnchoPoster, MedidasCine.AltoPoster, foco, alElegir) { k ->
             TarjetaTitulo(titulos[k].copy(apaisado = false), foco.fila == fila && k == i, escala = 1.05f)
+        }
+    }
+}
+
+/** La saga de la película: una sola portada, «Saga - Rambo», que abre su mapa. */
+@Composable
+private fun SeccionSaga(s: com.aio.cine.franquicias.SagaDeFicha, foco: EnfoqueFilas, alElegir: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.tv)) {
+        TituloSeccion("La saga completa")
+        TiraFicha(FilasFicha.Saga, 1, MedidasCine.AnchoFondo, MedidasCine.AltoPoster, foco, { alElegir() }) {
+            Box(Modifier.fillMaxSize().marcoCine(foco.fila == FilasFicha.Saga, escala = 1.05f).background(Color(0xFF1A1A1D))) {
+                s.fondo?.let { ImagenPortadaEscalada(it, MedidasCine.AnchoFondo, MedidasCine.AltoPoster, Modifier.fillMaxSize()) }
+                Box(Modifier.fillMaxSize().velo(0.25f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.88f), vertical = true))
+                Column(Modifier.align(Alignment.BottomStart).padding(24.tv), verticalArrangement = Arrangement.spacedBy(6.tv)) {
+                    Texto("Saga - ${s.nombre}", letra(34, FontWeight.Bold), lineas = 2)
+                    Texto(listOfNotNull(s.cuenta, s.anios).joinToString(" · "), letra(20, color = Color.White.copy(alpha = 0.75f)), lineas = 1)
+                }
+            }
         }
     }
 }

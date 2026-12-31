@@ -266,9 +266,10 @@ object CatalogoFranquicias {
     private val acentos = listOf(0xFFE5A100, 0xFF3FA7D6, 0xFFE4572E, 0xFF8E6CEF, 0xFF29BF8A, 0xFFE23E8A, 0xFF5B8DEF, 0xFFD9822B)
     private val emblemas = listOf("popcorn", "clapperboard", "drama-masks", "crystal-ball", "treasure-map", "hourglass")
 
-    private fun packDeTmdb(e: JSONObject, orden: Int): FranchisePack? {
-        val id = e.optInt("id").takeIf { it > 0 } ?: return null
-        val nombre = e.optString("nombre").ifBlank { return null }.removeSuffix(" - Colección").removeSuffix(" (Colección)").removeSuffix(" Collection").removeSuffix(" - Collection")
+    /** [idPack]: para una colección de la que no se sabe su id (la de una ficha); si no, «tmdb-» y su id. */
+    internal fun packDeTmdb(e: JSONObject, orden: Int, idPack: String? = null): FranchisePack? {
+        val id = e.optInt("id").takeIf { it > 0 } ?: idPack?.hashCode()?.let { it and 0x7FFFFFFF } ?: return null
+        val nombre = nombreDeColeccion(e.optString("nombre")) ?: return null
         val a = e.optJSONArray("partes") ?: return null
         val nodos = (0 until a.length()).mapNotNull { k ->
             val t = a.getJSONObject(k)
@@ -282,12 +283,19 @@ object CatalogoFranquicias {
         }.filter { it.title.isNotBlank() && (it.tmdb != null || it.imdb != null) }.distinctBy { it.key }
         if (nodos.size < 2) return null
         return FranchisePack(
-            id = "tmdb-$id", name = nombre, shortName = nombre, category = "other", popularity = 40 - orden / 4,
+            id = idPack ?: "tmdb-$id", name = nombre, shortName = nombre, category = "other", popularity = 40 - orden / 4,
             accent = acentos[id % acentos.size].toInt(), emblem = emblemas[id % emblemas.size], nodes = nodos,
             routes = listOf(FranchiseRoute("release", "Release order", nodos.map { it.key })), finale = null,
             origen = OrigenSaga.Tmdb, poster = e.optString("poster").ifBlank { null }, fondo = e.optString("fondo").ifBlank { null },
         )
     }
+
+    /** «Rambo - Colección», «Colección Rambo», «Rambo Collection» → «Rambo». */
+    internal fun nombreDeColeccion(t: String?): String? = t?.trim()?.removeSuffix(" - Colección")?.removeSuffix(" (Colección)")
+        ?.removeSuffix(" Collection")?.removeSuffix(" - Collection")?.removeSuffix(" - Coleccion")?.removePrefix("Colección ")?.trim()?.ifBlank { null }
+
+    /** Una saga armada fuera de aquí (la colección de una ficha): queda entre las buscadas de esta sesión. */
+    internal fun agregarBuscada(p: FranchisePack) { buscadas = (buscadas + p).distinctBy { it.id } }
 
     /** Todas, en el orden de la fila. */
     fun todas(): List<FranchisePack>? = propias?.let { p -> (p + deTmdb + buscadas).distinctBy { it.id } }

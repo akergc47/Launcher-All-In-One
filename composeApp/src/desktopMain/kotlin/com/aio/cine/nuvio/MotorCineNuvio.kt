@@ -569,6 +569,13 @@ class MotorCineNuvio : MotorCine {
         return pagina.items.sortedBy { it.rawReleaseDate ?: it.releaseInfo ?: "9999" }.map { it.aTitulo() }
     }
 
+    override suspend fun idTmdb(tipo: String, id: String): Int? {
+        id.removePrefix("tmdb:").toIntOrNull()?.let { return it }
+        if (!tieneTmdb()) return null
+        val clase = if (tipo == "movie") "movie" else "tv"
+        return runCatching { com.nuvio.app.features.tmdb.TmdbService.ensureTmdbId(id, clase) }.getOrNull()?.toIntOrNull()
+    }
+
     // ───────────── El tráiler de la tarjeta que se abre ─────────────
 
     private val extractor by lazy { com.nuvio.app.features.trailer.InAppYouTubeExtractor() }
