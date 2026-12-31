@@ -626,17 +626,19 @@ private fun ArtistaTarjetas(motor: MotorMusica, estado: EstadoMusica, a: Pantall
         }
         if (v.populares.isNotEmpty()) Column(Modifier.padding(horizontal = MargenT).padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             TituloSeccion("Canciones principales")
-            // en columnas de cinco, como en una tabla de éxitos
-            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                v.populares.chunked(5).forEachIndexed { col, grupo ->
-                    Column(Modifier.weight(1f)) {
-                        grupo.forEachIndexed { k, c ->
-                            val i = col * 5 + k
-                            FilaCancionT(c, "pop:$i", null, motor, estado, c.id == sonando, conPortada = true) { motor.reproducir(v.populares, i, false, ref) }
+            // en tres columnas, la más escuchada primero: de izquierda a derecha y de arriba abajo
+            Column {
+                v.populares.chunked(3).forEachIndexed { f, fila ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                        fila.forEachIndexed { k, c ->
+                            val i = f * 3 + k
+                            Box(Modifier.weight(1f)) {
+                                FilaCancionT(c, "pop:$i", i + 1, motor, estado, c.id == sonando, conPortada = true) { motor.reproducir(v.populares, i, false, ref) }
+                            }
                         }
+                        repeat(3 - fila.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
-                repeat((3 - (v.populares.size + 4) / 5).coerceAtLeast(0)) { Spacer(Modifier.weight(1f)) }
             }
         }
         EstanteT("Álbumes", v.albumes, "artalb", estado, ancho = 180.dp)

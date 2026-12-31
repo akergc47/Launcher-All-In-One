@@ -285,10 +285,12 @@ object YouTubeMusica {
             val url = if (e.lista != null) enlaceLista(e.lista) else "https://music.youtube.com/browse/${e.browseId}"
             return ItemListaYt(lista, e.titulo, detalle, e.portada, url = url, anio = e.anio, tipo = e.tipo ?: tipo)
         }
-        val populares = p.populares.take(10).ifEmpty {
-            runCatching { buscarCanciones(nombre) }.getOrDefault(emptyList())
-                .filter { c -> c.artistas.any { it.id == id } || c.artistas.firstOrNull()?.nombre.equals(nombre, true) }.take(10)
-        }
+        // las más escuchadas primero: la lista de todas sus canciones (la página solo trae 5)
+        val todasId = p.todasLasCanciones
+        val deLista = if (todasId == null) emptyList() else runCatching { YtMusicaInterno.cancionesDeLista(todasId, Populares) }.getOrNull()
+            ?.takeIf { it.isNotEmpty() } ?: runCatching { lista(todasId.removePrefix("VL"), Populares).canciones }.getOrDefault(emptyList())
+        val populares = (deLista + p.populares).distinctBy { it.id }.take(Populares).takeIf { it.size >= 10 } ?: (p.populares + runCatching { buscarCanciones(nombre) }.getOrDefault(emptyList())
+            .filter { c -> c.artistas.any { it.id == id } || c.artistas.firstOrNull()?.nombre.equals(nombre, true) }).distinctBy { it.id }.take(Populares)
         return ArtistaYt(
             id, nombre, p.portada, populares,
             albumes = enOrden(p.albumes.mapNotNull { disco(it, "Álbum") }),
@@ -301,6 +303,9 @@ object YouTubeMusica {
             relacionados = p.relacionados.mapNotNull { e -> e.browseId?.takeIf { it.startsWith("UC") }?.let { ItemListaYt(it, e.titulo, "Artista", e.portada, url = enlaceArtista(it)) } },
         )
     }
+
+    /** Cuántas «Canciones principales» se muestran. */
+    const val Populares = 25
 
     /** De la más vieja a la más nueva (YouTube Music las da al revés); las que no dicen año, al final. */
     internal fun enOrden(l: List<ItemListaYt>): List<ItemListaYt> =

@@ -192,6 +192,8 @@ internal object YtMusicaInterno {
         val apareceEn: List<Elemento>,
         val playlists: List<Elemento>,
         val relacionados: List<Elemento>,
+        /** La lista con todas sus canciones, de la más escuchada a la menos («VL…»); la página solo trae 5. */
+        val todasLasCanciones: String? = null,
     )
 
     fun artista(id: String): PaginaArtista {
@@ -201,8 +203,10 @@ internal object YtMusicaInterno {
         val nombre = texto(cabecera?.optJSONObject("title")).trim()
         val portada = imagen(cabecera?.optJSONObject("thumbnail") ?: cabecera?.optJSONObject("foregroundThumbnail"), 1600)
         val contenido = r.optJSONObject("contents") ?: r
-        val populares = recolectar(contenido, "musicShelfRenderer").firstOrNull()
-            ?.let { s -> recolectar(s, "musicResponsiveListItemRenderer").mapNotNull { cancionDeFila(it) } }.orEmpty()
+        val estante = recolectar(contenido, "musicShelfRenderer").firstOrNull()
+        val populares = estante?.let { s -> recolectar(s, "musicResponsiveListItemRenderer").mapNotNull { cancionDeFila(it) } }.orEmpty()
+        val todas = (corridas(estante?.optJSONObject("title")).firstNotNullOfOrNull { browse(it) } ?: estante?.optJSONObject("bottomEndpoint")?.optJSONObject("browseEndpoint"))
+            ?.optString("browseId")?.takeIf { it.isNotBlank() }
         val albumes = mutableListOf<Elemento>(); val sencillos = mutableListOf<Elemento>(); val apareceEn = mutableListOf<Elemento>()
         val playlists = mutableListOf<Elemento>(); val relacionados = mutableListOf<Elemento>()
         for (c in recolectar(contenido, "musicCarouselShelfRenderer")) {
@@ -228,7 +232,7 @@ internal object YtMusicaInterno {
             }
         }
         return PaginaArtista(nombre, portada, populares, albumes.distinctBy { it.browseId ?: it.titulo }, sencillos.distinctBy { it.browseId ?: it.titulo },
-            apareceEn.distinctBy { it.browseId ?: it.titulo }, playlists.distinctBy { it.browseId ?: it.titulo }, relacionados.distinctBy { it.browseId ?: it.titulo })
+            apareceEn.distinctBy { it.browseId ?: it.titulo }, playlists.distinctBy { it.browseId ?: it.titulo }, relacionados.distinctBy { it.browseId ?: it.titulo }, todas)
     }
 
     /** Todo lo de «Mostrar todo» de una sección (la discografía entera), con sus páginas siguientes. */
@@ -245,6 +249,23 @@ internal object YtMusicaInterno {
             n++
         }
         return todos
+    }
+
+    /** Las primeras [maximo] canciones de una lista de YouTube Music por su página («VL…»), en su orden. */
+    fun cancionesDeLista(browseId: String, maximo: Int): List<CancionMusica> {
+        val id = if (browseId.startsWith("VL")) browseId else "VL$browseId"
+        var r = explorar(id)
+        val todas = recolectar(r.optJSONObject("contents") ?: r, "musicResponsiveListItemRenderer").mapNotNull { cancionDeFila(it) }.toMutableList()
+        var n = 1
+        while (todas.size < maximo && n < 3) {
+            val t = token(r.optJSONObject("contents") ?: r.optJSONObject("continuationContents") ?: r.optJSONArray("onResponseReceivedActions")) ?: break
+            r = runCatching { continuar("browse", t) }.getOrNull() ?: break
+            val mas = recolectar(r, "musicResponsiveListItemRenderer").mapNotNull { cancionDeFila(it) }
+            if (mas.isEmpty()) break
+            todas += mas
+            n++
+        }
+        return todas.distinctBy { it.id }.take(maximo)
     }
 
     /** Canciones de buscar [texto] en YouTube Music (solo «Canciones»), con hasta [paginas] páginas. */
