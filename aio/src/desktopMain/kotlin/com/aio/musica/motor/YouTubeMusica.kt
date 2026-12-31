@@ -4,6 +4,7 @@ import com.aio.musica.ArtistaRef
 import com.aio.musica.CalidadMusica
 import com.aio.musica.CancionMusica
 import com.aio.musica.OrigenCancion
+import com.aio.musica.normalizar
 import org.schabi.newpipe.extractor.Image
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.NewPipe
@@ -96,13 +97,33 @@ data class ResultadosYt(
 )
 
 /** Un álbum, una playlist o un artista de YouTube Music. */
-data class ItemListaYt(val id: String, val titulo: String, val detalle: String, val portada: String?, val canciones: Long = -1, val url: String)
+data class ItemListaYt(
+    val id: String, val titulo: String, val detalle: String, val portada: String?, val canciones: Long = -1, val url: String,
+    /** «2019», si se sabe (la discografía de un artista). */
+    val anio: String? = null,
+    /** «Álbum», «Sencillo», «EP». */
+    val tipo: String? = null,
+)
 
 /** Una lista de YouTube Music ya cargada. */
 data class ListaYt(val id: String, val titulo: String, val autor: String, val autorId: String?, val portada: String?, val canciones: List<CancionMusica>, val url: String)
 
 /** Un artista de YouTube Music. */
-data class ArtistaYt(val id: String, val nombre: String, val portada: String?, val populares: List<CancionMusica>, val albumes: List<ItemListaYt>, val sencillos: List<ItemListaYt>)
+data class ArtistaYt(
+    val id: String, val nombre: String, val portada: String?, val populares: List<CancionMusica>,
+    /** Toda su discografía, de la más vieja a la más nueva. */
+    val albumes: List<ItemListaYt>, val sencillos: List<ItemListaYt>,
+    /** Discos de otros donde sale. */
+    val apareceEn: List<ItemListaYt> = emptyList(),
+    /** Canciones de otros donde participa. */
+    val colaboraciones: List<CancionMusica> = emptyList(),
+    /** Playlists donde sale («Featured on»). */
+    val playlists: List<ItemListaYt> = emptyList(),
+    /** «Los fans también escuchan». */
+    val relacionados: List<ItemListaYt> = emptyList(),
+    /** Ya se buscaron sus colaboraciones (van aparte: tardan más). */
+    val completo: Boolean = false,
+)
 
 /**
  * YouTube Music con NewPipeExtractor: buscar (canciones, álbumes, artistas, playlists), cargar listas y artistas,
@@ -215,6 +236,8 @@ object YouTubeMusica {
 
     /** Una lista (álbum, playlist o mix) con hasta [maximo] canciones. */
     fun lista(id: String, maximo: Int = 500): ListaYt {
+        // un álbum de YouTube Music por su página («MPREb_…»): se abre con su lista
+        if (id.startsWith("MPREb_")) return lista(YtMusicaInterno.listaDeAlbum(id) ?: throw java.io.IOException("YouTube Music no dio la lista de este álbum."), maximo)
         preparar()
         val url = "https://www.youtube.com/playlist?list=$id"
         val info = PlaylistInfo.getInfo(servicio, url)
@@ -247,8 +270,60 @@ object YouTubeMusica {
         return info.relatedItems.filterIsInstance<StreamInfoItem>().mapNotNull { cancionDe(it) }
     }
 
-    /** Un artista: populares (buscadas con su nombre y de su canal), álbumes y sencillos. */
+    /**
+     * Un artista como lo muestra YouTube Music: canciones populares, toda su discografía en orden de lanzamiento, playlists
+     * donde sale y artistas relacionados. Si esa página no contesta, lo que da su canal de YouTube con NewPipe (menos cosas).
+     * Las colaboraciones van aparte ([colaboraciones]).
+     */
     fun artista(id: String): ArtistaYt {
+        val p = runCatching { YtMusicaInterno.artista(id) }.getOrNull()
+            ?.takeIf { it.albumes.isNotEmpty() || it.sencillos.isNotEmpty() || it.populares.isNotEmpty() }
+            ?: return artistaDelCanal(id)
+        val nombre = p.nombre.ifBlank { runCatching { artistaDelCanal(id).nombre }.getOrDefault("") }
+        fun disco(e: YtMusicaInterno.Elemento, tipo: String, detalle: String = nombre): ItemListaYt? {
+            val lista = e.lista ?: e.browseId ?: return null
+            val url = if (e.lista != null) enlaceLista(e.lista) else "https://music.youtube.com/browse/${e.browseId}"
+            return ItemListaYt(lista, e.titulo, detalle, e.portada, url = url, anio = e.anio, tipo = e.tipo ?: tipo)
+        }
+        val populares = p.populares.take(10).ifEmpty {
+            runCatching { buscarCanciones(nombre) }.getOrDefault(emptyList())
+                .filter { c -> c.artistas.any { it.id == id } || c.artistas.firstOrNull()?.nombre.equals(nombre, true) }.take(10)
+        }
+        return ArtistaYt(
+            id, nombre, p.portada, populares,
+            albumes = enOrden(p.albumes.mapNotNull { disco(it, "Álbum") }),
+            sencillos = enOrden(p.sencillos.mapNotNull { disco(it, "Sencillo") }),
+            apareceEn = p.apareceEn.mapNotNull { e -> disco(e, "Álbum", e.subtitulo.map { it.trim() }.firstOrNull { it.isNotEmpty() && it != "•" && it != e.anio && it != e.tipo && it.lowercase() !in setOf("album", "single", "ep") }.orEmpty()) },
+            playlists = p.playlists.mapNotNull { e ->
+                val l = e.browseId?.removePrefix("VL")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                ItemListaYt(l, e.titulo, "Playlist", e.portada, url = enlaceLista(l))
+            },
+            relacionados = p.relacionados.mapNotNull { e -> e.browseId?.takeIf { it.startsWith("UC") }?.let { ItemListaYt(it, e.titulo, "Artista", e.portada, url = enlaceArtista(it)) } },
+        )
+    }
+
+    /** De la más vieja a la más nueva (YouTube Music las da al revés); las que no dicen año, al final. */
+    internal fun enOrden(l: List<ItemListaYt>): List<ItemListaYt> =
+        l.reversed().sortedBy { it.anio?.toIntOrNull() ?: Int.MAX_VALUE }
+
+    /**
+     * Las canciones de otros donde participa el artista [a] y los discos donde salen (lo de «Aparece en» más esos discos,
+     * sin los suyos).
+     */
+    fun colaboraciones(a: ArtistaYt): ArtistaYt {
+        val cs = runCatching { YtMusicaInterno.colaboraciones(a.id, a.nombre) }.getOrDefault(emptyList())
+        val suyos = (a.albumes + a.sencillos).map { normalizar(it.titulo) }.toSet()
+        val discos = cs.mapNotNull { c ->
+            val id = c.albumId ?: return@mapNotNull null
+            if (normalizar(c.album.orEmpty()) in suyos) return@mapNotNull null
+            ItemListaYt(id, c.album ?: c.titulo, c.artistas.firstOrNull()?.nombre.orEmpty(), c.portada, url = "https://music.youtube.com/browse/$id", tipo = "Álbum")
+        }
+        val apareceEn = (a.apareceEn + discos).distinctBy { normalizar(it.titulo) + "|" + normalizar(it.detalle) }
+        return a.copy(colaboraciones = cs, apareceEn = apareceEn, completo = true)
+    }
+
+    /** Un artista con lo que da su canal de YouTube (NewPipe): populares (buscadas con su nombre y de su canal), álbumes y sencillos. */
+    private fun artistaDelCanal(id: String): ArtistaYt {
         preparar()
         val info = ChannelInfo.getInfo(servicio, "https://www.youtube.com/channel/$id")
         val nombre = limpiarAutor(info.name)

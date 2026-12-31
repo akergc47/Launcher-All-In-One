@@ -701,6 +701,11 @@ private fun ArtistaBarra(motor: MotorMusica, estado: EstadoMusica, a: PantallaMu
         }
         EstanteB("Álbumes", v.albumes, "artalb", estado)
         EstanteB("Sencillos y EP", v.sencillos, "artsen", estado)
+        if (v.colaboraciones.isNotEmpty()) RecomendacionesB(motor, estado, EstanteMusica("artcol", "Canciones en las que participa", "", v.colaboraciones))
+        EstanteB("Aparece en", v.apareceEn, "artapa", estado)
+        EstanteB("Playlists donde sale", v.playlists, "artpl", estado)
+        EstanteB("A sus fans también les gusta", v.relacionados, "artrel", estado)
+        if (v.carga == CargaMusica.Lista && v.buscandoMas) AvisoVacio("Buscando canciones y discos donde participa…")
         if (v.carga == CargaMusica.Cargando) AvisoVacio("Cargando a ${v.nombre.ifBlank { "este artista" }}…")
         if (v.carga == CargaMusica.Error) AvisoVacio(v.mensaje ?: "No se pudo cargar el artista.")
     }

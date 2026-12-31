@@ -804,9 +804,13 @@ class MotorMusicaReal(
     private suspend fun cargarArtista(id: String) = withContext(Dispatchers.IO) {
         if (!enLinea) { errores[id] = "Sin conexión."; return@withContext }
         errores.remove(id)
-        runCatching { YouTubeMusica.artista(id) }
+        val a = runCatching { YouTubeMusica.artista(id) }
             .onSuccess { artistasYt[id] = it }
             .onFailure { errores[id] = "No se pudo cargar el artista (${it.message ?: "sin conexión"})." }
+            .getOrNull() ?: return@withContext
+        // las canciones de otros donde participa: van después, para no hacer esperar la página
+        runCatching { YouTubeMusica.colaboraciones(a) }.onSuccess { c -> if (artistasYt[id] === a) artistasYt[id] = c }
+            .onFailure { if (artistasYt[id] === a) artistasYt[id] = a.copy(completo = true) }
     }
 
     /** Pone [ref] en «Escuchado recientemente». */
@@ -833,13 +837,22 @@ class MotorMusicaReal(
             if (a == null) VistaArtistaMusica(id, nombre, carga = if (error != null) CargaMusica.Error else CargaMusica.Cargando, mensaje = error)
             else VistaArtistaMusica(
                 id, a.nombre, a.portada, a.populares.map(::conEstado),
-                a.albumes.map { TarjetaMusica(RefColeccion(TipoColeccion.Album, it.id, it.titulo), it.titulo, "Álbum", it.portada) },
-                a.sencillos.map { TarjetaMusica(RefColeccion(TipoColeccion.Album, it.id, it.titulo), it.titulo, "Sencillo", it.portada) },
+                a.albumes.map { disco(it, "Álbum") },
+                a.sencillos.map { disco(it, "Sencillo") },
                 guardado = d.guardadas.any { it.ref.tipo == TipoColeccion.Artista && it.ref.id == id },
                 enlace = YouTubeMusica.enlaceArtista(id),
+                apareceEn = a.apareceEn.map { TarjetaMusica(RefColeccion(TipoColeccion.Album, it.id, it.titulo), it.titulo, it.detalle.ifBlank { it.tipo ?: "Álbum" }, it.portada) },
+                colaboraciones = a.colaboraciones.map(::conEstado),
+                playlists = a.playlists.map { TarjetaMusica(RefColeccion(TipoColeccion.PlaylistInternet, it.id, it.titulo), it.titulo, "Playlist", it.portada) },
+                relacionados = a.relacionados.map { TarjetaMusica(RefColeccion(TipoColeccion.Artista, it.id, it.titulo), it.titulo, "Artista", it.portada, redonda = true) },
+                buscandoMas = !a.completo,
             )
         }
     }
+
+    /** Un disco de la discografía: «2019 · Álbum». */
+    private fun disco(i: ItemListaYt, tipo: String) =
+        TarjetaMusica(RefColeccion(TipoColeccion.Album, i.id, i.titulo), i.titulo, listOfNotNull(i.anio, i.tipo ?: tipo).joinToString(" · "), i.portada)
 
     // ───────────── Buscar ─────────────
 

@@ -641,6 +641,11 @@ private fun ArtistaTarjetas(motor: MotorMusica, estado: EstadoMusica, a: Pantall
         }
         EstanteT("Álbumes", v.albumes, "artalb", estado, ancho = 180.dp)
         EstanteT("Sencillos y EP", v.sencillos, "artsen", estado, ancho = 160.dp)
+        if (v.colaboraciones.isNotEmpty()) RecomendacionesT(motor, estado, EstanteMusica("artcol", "Canciones en las que participa", "", v.colaboraciones))
+        EstanteT("Aparece en", v.apareceEn, "artapa", estado, ancho = 160.dp)
+        EstanteT("Playlists donde sale", v.playlists, "artpl", estado, ancho = 160.dp)
+        EstanteT("A sus fans también les gusta", v.relacionados, "artrel", estado, ancho = 140.dp, redondas = true)
+        if (v.carga == CargaMusica.Lista && v.buscandoMas) AvisoVacio("Buscando canciones y discos donde participa…")
         if (v.carga == CargaMusica.Cargando) AvisoVacio("Cargando a ${v.nombre.ifBlank { "este artista" }}…")
         if (v.carga == CargaMusica.Error) AvisoVacio(v.mensaje ?: "No se pudo cargar el artista.")
     }

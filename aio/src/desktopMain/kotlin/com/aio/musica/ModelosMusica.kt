@@ -179,6 +179,16 @@ data class VistaArtistaMusica(
     val enlace: String? = null,
     val carga: CargaMusica = CargaMusica.Lista,
     val mensaje: String? = null,
+    /** Discos de otros donde sale. */
+    val apareceEn: List<TarjetaMusica> = emptyList(),
+    /** Canciones de otros donde participa. */
+    val colaboraciones: List<CancionMusica> = emptyList(),
+    /** Playlists donde sale. */
+    val playlists: List<TarjetaMusica> = emptyList(),
+    /** Artistas que escuchan sus fans. */
+    val relacionados: List<TarjetaMusica> = emptyList(),
+    /** Todavía se buscan sus colaboraciones. */
+    val buscandoMas: Boolean = false,
 )
 
 /** Los chips de Buscar. */
