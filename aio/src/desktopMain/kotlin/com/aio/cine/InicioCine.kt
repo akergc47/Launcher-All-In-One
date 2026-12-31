@@ -320,10 +320,15 @@ private fun FilaInicio(
 ) {
     if (f.clave == FilaSagas) {
         val anchos = remember(sagas.size) { List(sagas.size) { MedidasCine.AnchoPoster } }
+        // un clic izquierdo abre el mapa al momento, como A (enfoca y elige); con el dedo, como en las demás filas
+        val tocarSaga: (Int) -> Unit = { i ->
+            if (!com.aio.entrada.Toque.reciente() && (!enfocada || i != indice)) alTocar(i)
+            alTocar(i)
+        }
         Column(Modifier.fillMaxWidth()) {
             TituloFila(f.titulo, Modifier.padding(start = MargenCine).offset(y = 8.tv))
             TiraCine(
-                anchos, indice, MedidasCine.AltoPoster, Modifier.padding(top = 10.tv), alTocar = alTocar, alPasar = alPasar, alArrastrar = alArrastrar,
+                anchos, indice, MedidasCine.AltoPoster, Modifier.padding(top = 10.tv), alTocar = tocarSaga, alPasar = alPasar, alArrastrar = alArrastrar,
                 clave = { i -> sagas[i].pack.id },
             ) { i, _ -> com.aio.cine.franquicias.TarjetaSaga(sagas[i], enfocada && i == indice) }
         }

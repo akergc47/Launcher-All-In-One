@@ -767,7 +767,8 @@ private fun FilaSagasEncontradas(lista: List<com.aio.cine.franquicias.PortadaSag
         }
         TiraCine(
             anchos, i, MedidasBuscar.AltoPoster, separacion = MedidasBuscar.Separacion, margen = MedidasBuscar.Aire, aire = 8.dp,
-            alTocar = { k -> if (foco.esta(fila, k)) elegir(k) else { foco.enfocar(fila, k); SonidosNavegacion.mover() } },
+            // un clic izquierdo abre el mapa al momento, como A; con el dedo, como en las demás filas
+            alTocar = { k -> if (foco.esta(fila, k) || !com.aio.entrada.Toque.reciente()) { foco.enfocar(fila, k); elegir(k) } else { foco.enfocar(fila, k); SonidosNavegacion.mover() } },
             alPasar = { d -> foco.enfocar(fila, (i + d).coerceIn(0, lista.lastIndex)); SonidosNavegacion.mover() },
             alArrastrar = { k -> foco.llevar(fila, k) }, clave = { lista[it].pack.id }, anchoVisto = LocalAnchoCine.current - MedidasBuscar.Aire * 2,
         ) { k, _ -> com.aio.cine.franquicias.TarjetaSaga(lista[k], enfocada && k == i) }
