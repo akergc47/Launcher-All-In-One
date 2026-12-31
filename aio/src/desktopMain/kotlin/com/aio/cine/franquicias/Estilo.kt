@@ -140,13 +140,18 @@ private data class Place(val x: Float, val y: Float, val z: Float) : ParentDataM
 /** Dónde va un hijo de [RoadPlane], en unidades. */
 internal fun Modifier.at(x: Float, y: Float, z: Float = 0f): Modifier = this.then(Place(x, y, z))
 
-/** Pone a sus hijos en lugares fijos de una página de cualquier alto; quien la usa la corre como una sola capa. */
+/**
+ * Pone a sus hijos en lugares fijos de una página de cualquier alto, corrida [desplazamiento] unidades hacia arriba. La corrida
+ * se hace al colocarlos y no con una capa: en escritorio una capa solo guarda lo que cabe en su tamaño, y lo de abajo de la
+ * página (el resto del camino) se perdía al bajar.
+ */
 @Composable
-internal fun RoadPlane(modifier: Modifier, content: @Composable () -> Unit) {
+internal fun RoadPlane(modifier: Modifier, desplazamiento: () -> Float = { 0f }, content: @Composable () -> Unit) {
     Layout(content, modifier) { measurables, constraints ->
         val placed = measurables.map { (it.parentData as? Place ?: Place(0f, 0f, 0f)) to it.measure(Constraints()) }
         layout(constraints.maxWidth, constraints.maxHeight) {
-            placed.forEach { (at, p) -> p.place(at.x.u.roundToPx(), at.y.u.roundToPx(), at.z) }
+            val dy = desplazamiento().u.roundToPx()
+            placed.forEach { (at, p) -> p.place(at.x.u.roundToPx(), at.y.u.roundToPx() - dy, at.z) }
         }
     }
 }

@@ -80,6 +80,8 @@ internal object FilasBuscar {
     const val Personas = "personas"
     const val Peliculas = "peliculas"
     const val Series = "series"
+    /** Las sagas que coinciden: abren su mapa. */
+    const val Sagas = "sagas"
     /** Lo encontrado en rejilla: solo películas o solo series. */
     const val Resultados = "resultados"
     const val Descubrir = "descubrir"
@@ -92,7 +94,7 @@ internal object FilasBuscar {
 /** Las dos columnas. */
 private const val ZonaTeclado = 1
 private const val ZonaResultados = 2
-private val FilasDeResultados = with(FilasBuscar) { listOf(Tipos, Mejor, Personas, Peliculas, Series, Resultados) }
+private val FilasDeResultados = with(FilasBuscar) { listOf(Tipos, Mejor, Personas, Sagas, Peliculas, Series, Resultados) }
 
 /** Las teclas, renglón por renglón. */
 internal const val TeclaEspacio = "espacio"
@@ -162,6 +164,12 @@ internal fun BuscarCine(c: ContextoCine, foco: EnfoqueFilas) {
     val todos = remember(v.filas) { v.filas.flatMap { it.titulos }.distinctBy { it.clave } }
     val datos = c.motor.conDatos(todos, leer || (buscando && f.piden))
     val e = remember(datos, v.personas, consulta, f.tipo, f.anio, f.genero, f.minimo) { encontrar(consulta, datos, v.personas, f) }
+    // las sagas de lo buscado (las de AIO y, con clave de TMDB, su colección de películas)
+    val estadoSagas = com.aio.cine.franquicias.rememberEstadoSagas(c.motor)
+    LaunchedEffect(consulta) { if (buscando) { kotlinx.coroutines.delay(400); com.aio.cine.franquicias.CatalogoFranquicias.buscarEnTmdb(c.motor, consulta) } }
+    val sagas = remember(estadoSagas, consulta, f.tipo) {
+        if (!buscando || f.tipo != FiltroBuscar.Todo || estadoSagas == null) emptyList() else com.aio.cine.franquicias.CatalogoFranquicias.coinciden(estadoSagas, consulta)
+    }
     var vistaAntes by remember { mutableStateOf(consulta) }
     LaunchedEffect(consulta) { if (vistaAntes != consulta) { vistaAntes = consulta; foco.olvidarZona(ZonaResultados, FilasDeResultados) } }
 
@@ -206,6 +214,7 @@ internal fun BuscarCine(c: ContextoCine, foco: EnfoqueFilas) {
                     FiltroBuscar.Todo -> {
                         add(FilaFoco(FilasBuscar.Mejor, if (e.mejor == null) 0 else 2, zona = ZonaResultados, par = "mejor"))
                         add(FilaFoco(FilasBuscar.Personas, e.personas.size, columnas = 1, zona = ZonaResultados, par = "mejor"))
+                        add(FilaFoco(FilasBuscar.Sagas, sagas.size, zona = ZonaResultados))
                         add(FilaFoco(FilasBuscar.Peliculas, e.peliculas.size, zona = ZonaResultados))
                         add(FilaFoco(FilasBuscar.Series, e.series.size, zona = ZonaResultados))
                     }
@@ -262,6 +271,7 @@ internal fun BuscarCine(c: ContextoCine, foco: EnfoqueFilas) {
             FilasBuscar.Filtros -> renglonesFiltros.getOrNull(n)?.let { r -> chips.getOrNull(r.desde + i)?.let { x -> if (x.usar != null) x.usar.invoke() else menuFiltro = r.desde + i } }
             FilasBuscar.Tipos -> FiltroBuscar.entries.getOrNull(i)?.let { f.tipo = it }
             FilasBuscar.Personas -> e.personas.getOrNull(i)?.let { c.motor.guardarBusqueda(consulta); estado.abrir(PantallaCine.Persona(it)) }
+            FilasBuscar.Sagas -> sagas.getOrNull(i)?.let { c.motor.guardarBusqueda(consulta); estado.abrir(PantallaCine.Franquicia(it.pack.id)) }
             FilasBuscar.Mejor -> e.mejor?.let { if (i == 0) abrir(it) else { c.motor.alternarBiblioteca(it); guardados++ } }
             else -> titulo(fila, i)?.let(::abrir)
         }
@@ -301,7 +311,7 @@ internal fun BuscarCine(c: ContextoCine, foco: EnfoqueFilas) {
             CompositionLocalProvider(LocalAnchoCine provides maxWidth) {
                 Column(Modifier.fillMaxSize()) {
                     if (!buscando) ParteDescubrir(c.motor, d, foco, rejilla) { elegir(FilasBuscar.Descubrir, it) }
-                    else ParteResultados(c.motor, v, e, f, consulta, foco, alto, rejilla, rejillaPersonas, guardados, ::elegir)
+                    else ParteResultados(c.motor, v, e, f, consulta, foco, alto, rejilla, rejillaPersonas, guardados, ::elegir, sagas)
                 }
             }
         }
@@ -569,6 +579,7 @@ private fun RejillaBuscar(lista: List<TituloCine>, foco: EnfoqueFilas, fila: Str
 private fun ColumnScope.ParteResultados(
     motor: MotorCine, v: VistaBuscarCine, e: Encontrado, f: FiltrosBuscar, consulta: String, foco: EnfoqueFilas, alto: Dp, rejilla: MedidaRejilla, rejillaPersonas: MedidaRejilla, guardados: Int,
     elegir: (String, Int) -> Unit,
+    sagas: List<com.aio.cine.franquicias.PortadaSaga> = emptyList(),
 ) {
     if (!e.hay) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -592,7 +603,7 @@ private fun ColumnScope.ParteResultados(
             f.tipo == FiltroBuscar.Personas -> if (e.personas.isEmpty()) AvisoVacio("Ninguna persona se llama así", "Las personas se buscan en TMDB: necesita su clave en Configuración › Cuentas › Claves de servicios.") else RejillaPersonas(e.personas, foco, rejillaPersonas) { elegir(FilasBuscar.Personas, it) }
             f.tipo != FiltroBuscar.Todo -> if (e.rejilla.isEmpty()) SinCoincidencias(f, e) else RejillaBuscar(e.rejilla, foco, FilasBuscar.Resultados, rejilla, Modifier.fillMaxSize()) { elegir(FilasBuscar.Resultados, it) }
             e.titulos.isEmpty() && f.hayFiltros && e.personas.isEmpty() -> SinCoincidencias(f, e)
-            else -> TodoLoEncontrado(motor, e, f, foco, alto - 46.dp, guardados, elegir)
+            else -> TodoLoEncontrado(motor, e, f, foco, alto - 46.dp, guardados, elegir, sagas)
         }
     }
 }
@@ -608,7 +619,10 @@ private fun BoxScope.SinCoincidencias(f: FiltrosBuscar, e: Encontrado) {
 
 /** Todo: el mejor resultado con las personas al lado y, debajo, una fila de películas y otra de series. */
 @Composable
-private fun TodoLoEncontrado(motor: MotorCine, e: Encontrado, f: FiltrosBuscar, foco: EnfoqueFilas, alto: Dp, guardados: Int, elegir: (String, Int) -> Unit) {
+private fun TodoLoEncontrado(
+    motor: MotorCine, e: Encontrado, f: FiltrosBuscar, foco: EnfoqueFilas, alto: Dp, guardados: Int, elegir: (String, Int) -> Unit,
+    sagas: List<com.aio.cine.franquicias.PortadaSaga> = emptyList(),
+) {
     val secciones = buildList {
         add(SeccionPagina(FilasBuscar.Mejor, 8.dp) {
             Row(Modifier.padding(horizontal = MedidasBuscar.Aire).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -618,12 +632,13 @@ private fun TodoLoEncontrado(motor: MotorCine, e: Encontrado, f: FiltrosBuscar, 
                 if (e.personas.isNotEmpty()) PanelPersonas(e.personas, foco, Modifier.width(280.dp).height(altoPanel)) { elegir(FilasBuscar.Personas, it) }
             }
         })
+        if (sagas.isNotEmpty()) add(SeccionPagina(FilasBuscar.Sagas, 14.dp) { FilaSagasEncontradas(sagas, foco) { elegir(FilasBuscar.Sagas, it) } })
         if (e.peliculas.isNotEmpty()) add(SeccionPagina(FilasBuscar.Peliculas, 14.dp) { FilaEncontrada("Películas", e.peliculas, foco, FilasBuscar.Peliculas) { elegir(FilasBuscar.Peliculas, it) } })
         if (e.series.isNotEmpty()) add(SeccionPagina(FilasBuscar.Series, 14.dp) { FilaEncontrada("Series", e.series, foco, FilasBuscar.Series) { elegir(FilasBuscar.Series, it) } })
     }
     // baja solo lo necesario para que la fila enfocada se vea entera arriba de las pistas
     val margen = (alto - MedidasBuscar.AltoFila - 64.dp).coerceAtLeast(0.dp)
-    PaginaSecciones(secciones, foco.fila.takeIf { it == FilasBuscar.Peliculas || it == FilasBuscar.Series }, margen = margen, abajo = 64.dp, seguir = !foco.porRaton && foco.zonaDeAhora == ZonaResultados, alArrastrar = foco::soltarVista)
+    PaginaSecciones(secciones, foco.fila.takeIf { it == FilasBuscar.Sagas || it == FilasBuscar.Peliculas || it == FilasBuscar.Series }, margen = margen, abajo = 64.dp, seguir = !foco.porRaton && foco.zonaDeAhora == ZonaResultados, alArrastrar = foco::soltarVista)
 }
 
 private fun Modifier.panelBuscar(fondo: Brush): Modifier = clip(RoundedCornerShape(18.dp)).background(fondo).border(1.dp, BordePanel, RoundedCornerShape(18.dp))
@@ -735,6 +750,30 @@ private fun FilaEncontrada(nombre: String, lista: List<TituloCine>, foco: Enfoqu
     }
 }
 
+/** Las sagas de lo buscado: la saga completa en una portada con su nombre; al elegirla se abre su mapa. */
+@Composable
+private fun FilaSagasEncontradas(lista: List<com.aio.cine.franquicias.PortadaSaga>, foco: EnfoqueFilas, elegir: (Int) -> Unit) {
+    val fila = FilasBuscar.Sagas
+    val i = foco.indice(fila).coerceIn(0, lista.lastIndex)
+    val enfocada = foco.fila == fila
+    val anchos = remember(lista.size) { List(lista.size) { MedidasBuscar.AnchoPoster } }
+    Column {
+        Row(Modifier.padding(horizontal = MedidasBuscar.Aire).fillMaxWidth().height(26.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Texto("Sagas", letra(27, FontWeight.ExtraBold), sinCorte = true)
+            Box(Modifier.weight(1f)) {
+                if (enfocada) lista[i].let { s -> Texto(listOf(s.pack.name, com.aio.cine.franquicias.lineaProgreso(s)).joinToString(" · "), letra(20, FontWeight.Medium, Color(0xFFCCCCCC)), lineas = 1) }
+            }
+            Texto(if (enfocada) "${i + 1} de ${lista.size}" else if (lista.size == 1) "1 saga" else "${lista.size} sagas", letra(19, FontWeight.Medium, Color(0xFF8A8A8A)), sinCorte = true)
+        }
+        TiraCine(
+            anchos, i, MedidasBuscar.AltoPoster, separacion = MedidasBuscar.Separacion, margen = MedidasBuscar.Aire, aire = 8.dp,
+            alTocar = { k -> if (foco.esta(fila, k)) elegir(k) else { foco.enfocar(fila, k); SonidosNavegacion.mover() } },
+            alPasar = { d -> foco.enfocar(fila, (i + d).coerceIn(0, lista.lastIndex)); SonidosNavegacion.mover() },
+            alArrastrar = { k -> foco.llevar(fila, k) }, clave = { lista[it].pack.id }, anchoVisto = LocalAnchoCine.current - MedidasBuscar.Aire * 2,
+        ) { k, _ -> com.aio.cine.franquicias.TarjetaSaga(lista[k], enfocada && k == i) }
+    }
+}
+
 /** Las pistas: aparte, para que moverse por las teclas no vuelva a componer la pantalla. */
 @Composable
 private fun BoxScope.PistasBuscar(estado: EstadoCine, foco: EnfoqueFilas) {
@@ -745,6 +784,7 @@ private fun BoxScope.PistasBuscar(estado: EstadoCine, foco: EnfoqueFilas) {
         FilasBuscar.Letras -> "Escribir"
         FilasBuscar.Caja -> "Usar tu teclado"
         FilasBuscar.Personas, FilasBuscar.Mejor, FilasBuscar.Peliculas, FilasBuscar.Series, FilasBuscar.Resultados, FilasBuscar.Descubrir -> "Abrir"
+        FilasBuscar.Sagas -> "Ver el mapa"
         else -> "Elegir"
     }
     val conOpciones = fila in listOf(FilasBuscar.Mejor, FilasBuscar.Peliculas, FilasBuscar.Series, FilasBuscar.Resultados, FilasBuscar.Descubrir)

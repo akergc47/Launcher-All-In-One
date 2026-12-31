@@ -290,7 +290,50 @@ object CatalogoFranquicias {
     }
 
     /** Todas, en el orden de la fila. */
-    fun todas(): List<FranchisePack>? = propias?.let { it + deTmdb }
+    fun todas(): List<FranchisePack>? = propias?.let { p -> (p + deTmdb + buscadas).distinctBy { it.id } }
+
+    // ───────────── Buscar ─────────────
+
+    /** Las colecciones de TMDB que salieron al buscar (en esta sesión): se pueden abrir como cualquier saga. */
+    var buscadas by mutableStateOf<List<FranchisePack>>(emptyList())
+        private set
+
+    private fun normal(t: String): String = java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}+"), "").lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
+
+    /** Las sagas que coinciden con lo buscado: por su nombre primero y luego por el de alguno de sus títulos. */
+    fun coinciden(estado: EstadoSagas, texto: String): List<PortadaSaga> {
+        val q = normal(texto)
+        if (q.length < 2) return emptyList()
+        val porNombre = ArrayList<FranchisePack>()
+        val porTitulo = ArrayList<FranchisePack>()
+        for (p in estado.packs) {
+            val nombres = listOf(normal(p.name), normal(p.shortName))
+            when {
+                nombres.any { it.contains(q) || (it.length >= 4 && q.contains(it)) } -> porNombre += p
+                q.length >= 3 && p.nodes.any { normal(it.title).contains(q) } -> porTitulo += p
+            }
+        }
+        return (porNombre + porTitulo).map(estado::portada)
+    }
+
+    private val buscando = HashSet<String>()
+
+    /** Con clave de TMDB: la colección de películas que se llame como lo buscado, armada como saga. */
+    suspend fun buscarEnTmdb(motor: MotorCine, texto: String) {
+        val q = texto.trim()
+        if (q.length < 3 || !motor.tieneTmdb() || !synchronized(buscando) { buscando.add(q.lowercase()) }) return
+        val s = motor.buscarSaga(q) ?: return
+        if (todas().orEmpty().any { it.id == "tmdb-${s.id}" }) return
+        val partes = motor.partesDeSaga(s.id) ?: run { synchronized(buscando) { buscando.remove(q.lowercase()) }; return }
+        val e = JSONObject().put("id", s.id).put("nombre", s.nombre).put("poster", s.poster ?: "").put("fondo", s.fondo ?: "")
+            .put("partes", JSONArray(partes.map { t -> JSONObject().put("id", t.id).put("nombre", t.nombre).put("anio", t.anio ?: "").put("poster", t.poster ?: "").put("fondo", t.fondo ?: "") }))
+        val pack = packDeTmdb(e, 0) ?: return
+        // si es la misma de una saga de la app (Matrix, Rocky…), basta con esa
+        val conocidos = propias.orEmpty().flatMap { p -> p.nodes.filter { !it.tv }.mapNotNull { it.tmdb } }.toHashSet()
+        if (pack.nodes.count { it.tmdb in conocidos } * 2 >= pack.nodes.size) return
+        buscadas = (buscadas + pack).distinctBy { it.id }
+    }
 }
 
 /** El estado de las sagas que siguen a Cine: lo visto, los conteos y lo elegido. null mientras no se lean. */

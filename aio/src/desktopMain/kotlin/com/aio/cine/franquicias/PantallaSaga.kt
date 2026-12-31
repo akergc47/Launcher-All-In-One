@@ -183,14 +183,16 @@ private fun MapaSaga(
     }
 
     // se vuelve a dibujar a saltos y no en cada cuadro de la corrida
-    val band by remember { derivedStateOf { (scroll.value / 200f).toInt() * 200f } }
+    // atado a la corrida de esta saga: al cambiar de saga hay otra (con la de antes, lo de abajo no se dibujaba)
+    val band by remember(scroll) { derivedStateOf { (scroll.value / 200f).toInt() * 200f } }
     fun visible(y: Float, h: Float) = y < band + PAGE_H + 500f && y + h > band - 300f
     val unidad = LocalDensity.current.density
-    val arrastre = remember(pack.id) {
+    val tope by androidx.compose.runtime.rememberUpdatedState(page.maxScroll)
+    val arrastre = remember(scroll, unidad) {
         Arrastre(Orientation.Vertical).apply {
             alEmpezar = { scope.launch { scroll.stop() } }
-            alMover = { px -> scope.launch { scroll.snapTo((scroll.value - px / unidad).coerceIn(0f, page.maxScroll)) } }
-            alSoltar = { v -> scope.launch { scroll.animateTo((scroll.value - v / unidad * 0.3f).coerceIn(0f, page.maxScroll), tween(600, easing = roadEase)) } }
+            alMover = { px -> scope.launch { scroll.snapTo((scroll.value - px / unidad).coerceIn(0f, tope)) } }
+            alSoltar = { v -> scope.launch { scroll.animateTo((scroll.value - v / unidad * 0.3f).coerceIn(0f, tope), tween(600, easing = roadEase)) } }
         }
     }
 
@@ -199,7 +201,7 @@ private fun MapaSaga(
             .ruedaCine { b -> when (b) { Boton.Arriba -> flecha(0, -1); Boton.Abajo -> flecha(0, 1); Boton.Izquierda -> flecha(-1, 0); Boton.Derecha -> flecha(1, 0); else -> Unit } }
             .arrastrable(arrastre),
     ) {
-        RoadPlane(Modifier.fillMaxSize().graphicsLayer { translationY = -scroll.value.u.toPx() }) {
+        RoadPlane(Modifier.fillMaxSize(), desplazamiento = { scroll.value }) {
             if (visible(0f, RoadPage.HERO_H)) Hero(pack, route, stops, next, focus, accent, ::tocar)
             if (visible(page.packsY, 200f)) {
                 PackTabs(tabs, pack, focus, ::tocar)
