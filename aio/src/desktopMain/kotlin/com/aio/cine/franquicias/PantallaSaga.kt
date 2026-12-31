@@ -72,6 +72,7 @@ import com.aio.entrada.Arrastre
 import com.aio.entrada.Boton
 import com.aio.entrada.ManejarEntrada
 import com.aio.entrada.TipoEvento
+import com.aio.entrada.Toque
 import com.aio.entrada.arrastrable
 import com.aio.shell.Pista
 import com.aio.ui.SonidosNavegacion
@@ -105,6 +106,7 @@ internal fun PantallaSaga(c: ContextoCine, packId: String, aqui: Set<String> = e
     }
     var mostrada by remember { mutableStateOf(recuerdo.mostrada) }
     var foco by remember { mutableStateOf(recuerdo.foco) }
+    // (también se anota al momento al enfocar: con un clic se enfoca y se abre la película en el mismo cuadro)
     SideEffect { recuerdo.mostrada = mostrada; recuerdo.foco = foco }
     Box(Modifier.fillMaxSize().background(RoadColors.Ink)) {
         val s = estado
@@ -120,7 +122,7 @@ internal fun PantallaSaga(c: ContextoCine, packId: String, aqui: Set<String> = e
             val enfocada = foco ?: enLaPelicula
             RoadStage {
                 MapaSaga(
-                    c, pack, ruta, paradas, pestanas, enfocada, aqui, alEnfocar = { foco = it }, alCambiarSaga = { mostrada = it; foco = null },
+                    c, pack, ruta, paradas, pestanas, enfocada, aqui, alEnfocar = { foco = it; recuerdo.foco = it }, alCambiarSaga = { mostrada = it; foco = null; recuerdo.mostrada = it; recuerdo.foco = null },
                     alAbrir = { st -> c.estado.abrirFicha(tituloDe(st.node), st.season, st.episode) },
                     alSeguir = { st ->
                         val t = tituloDe(st.node)
@@ -169,9 +171,17 @@ private fun MapaSaga(
         }
         return true
     }
-    /** Toque o clic: lo que no estaba enfocado se enfoca; lo enfocado se elige. */
+    /**
+     * Clic izquierdo: elige al momento, como A (y deja el enfoque ahí, para volver a esa parada con B). Con el dedo, como en
+     * las demás filas de Cine: lo que no estaba enfocado se enfoca y lo enfocado se elige.
+     */
     fun tocar(f: RoadFocus) {
-        if (f == focus) { SonidosNavegacion.elegir(); ok(f) } else { alEnfocar(f.encode()); SonidosNavegacion.mover() }
+        val dedo = Toque.reciente()
+        when {
+            !dedo -> { if (f != focus) alEnfocar(f.encode()); SonidosNavegacion.elegir(); ok(f) }
+            f == focus -> { SonidosNavegacion.elegir(); ok(f) }
+            else -> { alEnfocar(f.encode()); SonidosNavegacion.mover() }
+        }
     }
 
     ManejarEntrada { e ->
@@ -237,7 +247,7 @@ private fun MapaSaga(
                         val x = Road.LEFT + Road.x(at)
                         val y = top + Road.y(i)
                         if (visible(y - 160f, 320f)) key(pack.id, route.id, at) {
-                            StopLabel(stop, x, y, isNext = stop === next, accent = accent)
+                            StopLabel(stop, x, y, isNext = stop === next, accent = accent) { tocar(RoadFocus.Stop(at)) }
                             StopTile(stop, x, y, at, isNext = stop === next, focused = focus == RoadFocus.Stop(at), accent = accent, esta = stop.node.esDe(aqui)) { tocar(RoadFocus.Stop(at)) }
                         }
                     }
@@ -533,7 +543,7 @@ private fun RoadPiece(ch: RoadChapter, y: Float, more: Boolean, accent: Color, f
 }
 
 @Composable
-private fun StopLabel(stop: FranchiseStop, x: Float, y: Float, isNext: Boolean, accent: Color) {
+private fun StopLabel(stop: FranchiseStop, x: Float, y: Float, isNext: Boolean, accent: Color, alTocar: () -> Unit = {}) {
     // el nombre va del lado con más lugar, hacia el centro de la página
     val left = x > PAGE_W / 2
     val edge = Road.TILE_W / 2 + 38f
@@ -545,7 +555,7 @@ private fun StopLabel(stop: FranchiseStop, x: Float, y: Float, isNext: Boolean, 
         contentAlignment = if (left) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
         val align = if (left) TextAlign.End else TextAlign.Start
-        Column(horizontalAlignment = if (left) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(3.u)) {
+        Column(Modifier.alTocar(alTocar), horizontalAlignment = if (left) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(3.u)) {
             DisplayText(stop.node.title, 29, color = if (locked) Color(0xFF8A8A86) else RoadColors.Text, spacing = .01f, line = 1.04f, align = align, maxLines = 3)
             DisplayText(
                 listOfNotNull(stop.node.year.toString(), partText(stop.node), progressText(stop)).joinToString(" · "),
