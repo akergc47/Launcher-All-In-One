@@ -24,6 +24,8 @@ data class JuegoCarrusel(
     val instalado: Boolean = true,
     /** Está oculto del Inicio: solo se ve con el filtro «Ocultos», con su etiqueta. */
     val oculto: Boolean = false,
+    /** Su logo con fondo transparente, si hay (el Inicio Galería lo pone sobre el fondo). */
+    val logo: String? = null,
 )
 
 /** Cómo se ve lo elegido en un grupo de filtros: con el color principal, con ✓ o solo resaltado. */

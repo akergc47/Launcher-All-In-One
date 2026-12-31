@@ -499,10 +499,10 @@ private fun FichaCarrusel(j: JuegoCarrusel?, estado: EstadoCarrusel, acciones: A
 }
 
 /** Las indicaciones de abajo según dónde está el enfoque. [arriba]: los botones del juego están encima de la fila (Brasa). */
-internal fun pistasDe(estado: EstadoCarrusel, arriba: Boolean, conAviso: Boolean): List<com.aio.shell.Pista> = when {
+internal fun pistasDe(estado: EstadoCarrusel, arriba: Boolean, conAviso: Boolean, /** Las series por estrenarse quedan a la derecha de los botones. */ seriesDerecha: Boolean = arriba): List<com.aio.shell.Pista> = when {
     estado.panelAbierto -> com.aio.shell.PistasFiltros
-    estado.zona == ZonaCarrusel.Acciones -> com.aio.shell.pistasInicioAcciones(arriba, conAviso)
-    estado.zona == ZonaCarrusel.Aviso -> if (estado.aviso == VerMasAvisos) com.aio.shell.pistasInicioVerMas(arriba) else com.aio.shell.pistasInicioAviso(arriba)
+    estado.zona == ZonaCarrusel.Acciones -> com.aio.shell.pistasInicioAcciones(arriba, conAviso, seriesDerecha)
+    estado.zona == ZonaCarrusel.Aviso -> if (estado.aviso == VerMasAvisos) com.aio.shell.pistasInicioVerMas(seriesDerecha) else com.aio.shell.pistasInicioAviso(seriesDerecha)
     else -> com.aio.shell.pistasInicio(arriba)
 }
 

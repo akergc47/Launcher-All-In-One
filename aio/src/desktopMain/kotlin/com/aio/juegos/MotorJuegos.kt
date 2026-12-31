@@ -739,6 +739,7 @@ internal fun Game.aBiblioteca(horas: HorasJugadas = HorasJugadas.Combinar, amigo
     oculto = ocultoDelInicio,
     saga = tags.firstOrNull { it.startsWith("saga:") }?.removePrefix("saga:")?.trim()?.takeIf { it.isNotEmpty() },
     fondo = artwork.hero?.location,
+    logo = artwork.logo?.location,
     tamanoBytes = sizeBytes?.takeIf { it > 0 },
 )
 

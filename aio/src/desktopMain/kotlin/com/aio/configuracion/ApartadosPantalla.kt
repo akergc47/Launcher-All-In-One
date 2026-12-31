@@ -65,7 +65,7 @@ fun apartadoAspecto(acento: Color, negroPuro: Boolean, textoGrande: Boolean, for
         listOf(
             grupo(
                 "Inicio",
-                uno("temaInicio", "Tema de inicio", "Cómo se ve el Inicio: Órbita es el carrusel 3D; Brasa, el arte del juego a pantalla completa con la fila «Volver a jugar». Cambia al momento.", TemaInicio.entries, tema, { it.titulo }, detalle = { it.detalle }, elegir = a.alElegirTema),
+                uno("temaInicio", "Tema de inicio", "Cómo se ve el Inicio: Órbita es el carrusel 3D; Brasa, el arte del juego a pantalla completa con la fila «Volver a jugar»; Galería, las portadas en fila arriba con el arte y el logo del juego de fondo. Cambia al momento.", TemaInicio.entries, tema, { it.titulo }, detalle = { it.detalle }, elegir = a.alElegirTema),
             ),
             grupo(
                 "Color, fondo y hora",
@@ -103,6 +103,14 @@ private fun VistaTemaInicio(t: TemaInicio) {
             caja(0.41f, 0.12f, 0.18f, 0.56f, acento)
             caja(0.4f, 0.76f, 0.2f, 0.05f, Color.White.copy(alpha = 0.85f), 0.01f)
             caja(0.44f, 0.86f, 0.12f, 0.07f, acento, 0.01f)
+        } else if (t == TemaInicio.Galeria) {
+            drawRect(androidx.compose.ui.graphics.Brush.radialGradient(0f to Color(0xFF8A3B22), 1f to Color(0xFF120E12), center = androidx.compose.ui.geometry.Offset(size.width * 0.62f, size.height * 0.5f), radius = size.width * 0.6f))
+            caja(-0.04f, 0.12f, 0.1f, 0.15f, gris.copy(alpha = 0.6f), 0.012f); caja(0.075f, 0.12f, 0.1f, 0.15f, gris, 0.012f)
+            caja(0.182f, 0.105f, 0.176f, 0.28f, Color.White, 0.02f); caja(0.19f, 0.12f, 0.16f, 0.25f, Color(0xFFB8602F), 0.016f)
+            for (n in 0..5) caja(0.375f + n * 0.112f, 0.12f, 0.1f, 0.15f, gris.copy(alpha = 1f - n * 0.13f), 0.012f)
+            caja(0.375f, 0.31f, 0.22f, 0.04f, Color.White.copy(alpha = 0.85f), 0.008f)
+            caja(0.19f, 0.56f, 0.26f, 0.13f, Color.White.copy(alpha = 0.9f), 0.01f)
+            caja(0.19f, 0.76f, 0.2f, 0.08f, Color.White.copy(alpha = 0.45f), 0.04f); caja(0.405f, 0.76f, 0.045f, 0.08f, Color.White.copy(alpha = 0.3f), 0.04f)
         } else {
             val brasa = Color(0xFFF2A477)
             drawRect(androidx.compose.ui.graphics.Brush.radialGradient(0f to Color(0xFFB8602F), 1f to Color(0xFF17111A), center = androidx.compose.ui.geometry.Offset(size.width * 0.7f, size.height * 0.35f), radius = size.width * 0.6f))

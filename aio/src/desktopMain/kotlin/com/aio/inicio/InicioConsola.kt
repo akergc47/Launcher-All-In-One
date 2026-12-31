@@ -196,7 +196,7 @@ private class FondoListo(val clave: Any, val color: Color, val imagen: ImageBitm
  * quieto. Sin arte a lo ancho, los colores de su portada; sin portada, un degradado de su color.
  */
 @Composable
-private fun FondoDelJuego(j: JuegoCarrusel, animar: Boolean) = BoxWithConstraints(Modifier.fillMaxSize()) {
+internal fun FondoDelJuego(j: JuegoCarrusel, animar: Boolean) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val densidad = LocalDensity.current
     // más de 2560 de ancho no se nota detrás de los velos
     val (w, h) = with(densidad) { val k = min(1f, 2560f / maxWidth.toPx()); (maxWidth.toPx() * k).roundToInt() to (maxHeight.toPx() * k).roundToInt() }

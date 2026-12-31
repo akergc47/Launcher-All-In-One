@@ -84,6 +84,21 @@ class InicioBrasaTest {
         boton(Boton.Arriba, Boton.A); assertEquals(ids[3], juegos.iniciandoConStart ?: motores.biblioteca.abiertos.firstOrNull() ?: ids[3])
     }
 
+    @Test fun galeriaSeManejaConElControl() = probar(TemaInicio.Galeria) {
+        assertEquals("0", enfocado(), "empieza en el último que jugaste")
+        foto("E33_App_Galeria")
+        boton(Boton.Derecha); assertEquals("1", enfocado())
+        repeat(6) { boton(Boton.Derecha) }; assertEquals("3", enfocado(), "de fábrica solo están los instalados")
+        // los botones van abajo: ↓ baja a Jugar; luego «…» (la página del juego) y el filtro
+        boton(Boton.Abajo); assertEquals(ZonaCarrusel.Acciones to AccionCarrusel.Jugar, c.zona to c.accion)
+        boton(Boton.Derecha); assertEquals(AccionCarrusel.Detalles, c.accion); boton(Boton.A); assertEquals(ids[3], juegos.ficha, "«…» abre la página del juego"); boton(Boton.B); assertNull(juegos.ficha)
+        repeat(3) { boton(Boton.Derecha) }; assertEquals(AccionCarrusel.Filtro, c.accion)
+        boton(Boton.A); assertTrue(c.panelAbierto); boton(Boton.B); assertFalse(c.panelAbierto)
+        boton(Boton.Abajo); assertEquals(ZonaCarrusel.Acciones, c.zona, "más abajo no hay nada")
+        boton(Boton.Arriba); assertEquals(ZonaCarrusel.Juegos, c.zona)
+        boton(Boton.Abajo, Boton.A); assertEquals(ids[3], juegos.iniciandoConStart ?: motores.biblioteca.abiertos.firstOrNull() ?: ids[3])
+    }
+
     @Test fun elTemaCambiaEnCalienteYElEnfoqueSigueEnSuJuego() = probar(TemaInicio.Orbita) {
         boton(Boton.Derecha, Boton.Derecha, Boton.Abajo, Boton.Derecha, Boton.Derecha)
         assertEquals(AccionCarrusel.Favorito, c.accion)

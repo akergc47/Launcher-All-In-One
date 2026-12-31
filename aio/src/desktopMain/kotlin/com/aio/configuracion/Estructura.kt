@@ -68,7 +68,7 @@ private fun p(pagina: PaginaAjustes, clave: String) = ClaveAjuste(pagina, clave)
 val PalabrasAjustes: Map<ClaveAjuste, String> = buildMap {
     put(p(PaginaAjustes.Aspecto, "color"), "acento tema colores morado azul verde rojo rosa")
     put(p(PaginaAjustes.Aspecto, "fondo"), "negro oled")
-    put(p(PaginaAjustes.Aspecto, "temaInicio"), "órbita brasa carrusel 3d consola estilo diseño apariencia pantalla de inicio")
+    put(p(PaginaAjustes.Aspecto, "temaInicio"), "órbita brasa galería carrusel 3d consola estilo diseño apariencia pantalla de inicio portadas fila logo")
     put(p(PaginaAjustes.Aspecto, "textoGrande"), "letra tamaño leer")
     put(p(PaginaAjustes.Aspecto, "tamanoInterfaz"), "escala zoom botones grandes chicos compacto monitor tv resolución dpi")
     put(p(PaginaAjustes.Aspecto, "formatoHora"), "reloj 12 24 horas")

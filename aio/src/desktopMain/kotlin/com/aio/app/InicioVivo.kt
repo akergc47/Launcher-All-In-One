@@ -44,9 +44,9 @@ internal var relojCarruselMs: () -> Long = { System.nanoTime() / 1_000_000L }
 /**
  * El Inicio con lo de verdad, en el tema elegido ([TemaInicio]): los dos comparten los juegos, los filtros, el enfoque y los botones, y solo cambia
  * cómo se dibujan. Con el control o el teclado: ←→ mueven el enfoque entre los juegos (con su sonido); en Órbita ↓ baja a los botones del
- * juego enfocado (filtro, Jugar, Detalles, favorito) y ↑ regresa, y en Brasa, que los tiene arriba, al revés; LB/RB pasan a las otras
+ * juego enfocado (filtro, Jugar, Detalles, favorito) y ↑ regresa (igual en Galería), y en Brasa, que los tiene arriba, al revés; LB/RB pasan a las otras
  * pestañas de Juegos; A ve el juego o usa el botón; X abre su página con sus opciones; Y abre el panel de filtros; B en los botones regresa al carrusel y en el carrusel abre el menú lateral (lo
- * hace la app). Si una serie de tu calendario estrena en dos días o menos, desde la orilla de los botones se va a ella (← en Órbita, → en Brasa): A abre su ficha en Cine; ↑ ↓ pasan de una a otra y, con más de dos, a «Ver más» (el Calendario). Con el panel abierto, la cruceta y A recorren sus chips, y B, Y o «Aplicar» lo cierran.
+ * hace la app). Si una serie de tu calendario estrena en dos días o menos, desde la orilla de los botones se va a ella (← en Órbita, → en Brasa y Galería): A abre su ficha en Cine; ↑ ↓ pasan de una a otra y, con más de dos, a «Ver más» (el Calendario). Con el panel abierto, la cruceta y A recorren sus chips, y B, Y o «Aplicar» lo cierran.
  */
 @Composable
 internal fun InicioVivo(
@@ -56,7 +56,6 @@ internal fun InicioVivo(
     val motor = motores.biblioteca
     val c = estado.carrusel
     val tema = estado.generales.temaInicio
-    val brasa = tema == TemaInicio.Brasa
     // como en la Biblioteca: sin juegos de tiendas apagadas, con las horas de Configuración › Juegos. Los ocultos los quita el filtro
     val p = motor.preferencias
     val todos = remember(motor.juegos, p?.tiendasApagadas, p?.appsComoJuegos, p?.horas) {
@@ -131,8 +130,8 @@ internal fun InicioVivo(
         val pulsar = e.tipo == TipoEvento.Pulsar
         val acciones = tema.acciones
         // hacia dónde quedan los botones desde los juegos, y las series por estrenarse desde los botones
-        val aBotones = if (brasa) Boton.Arriba else Boton.Abajo
-        val aSeries = if (brasa) 1 else -1
+        val aBotones = if (tema.botonesArriba) Boton.Arriba else Boton.Abajo
+        val aSeries = if (tema.seriesDerecha) 1 else -1
         // sin juegos a la vista solo queda el filtro
         fun aLosBotones() { c.zona = ZonaCarrusel.Acciones; c.accion = if (total > 0) AccionCarrusel.Jugar else AccionCarrusel.Filtro; SonidosNavegacion.mover() }
         fun aJuegos() { c.zona = ZonaCarrusel.Juegos; SonidosNavegacion.mover() }
@@ -155,13 +154,13 @@ internal fun InicioVivo(
                 val siguiente = if (c.zona != ZonaCarrusel.Aviso || aviso == null || c.aviso == VerMasAvisos) null else if (c.aviso < aviso.avisos.lastIndex) c.aviso + 1 else VerMasAvisos.takeIf { aviso.hayMas }
                 if (siguiente != null) { c.aviso = siguiente; SonidosNavegacion.mover() }
                 else if (c.zona == ZonaCarrusel.Juegos) { if (aBotones == Boton.Abajo) aLosBotones() }
-                else if (brasa) aJuegos()
+                else if (tema.botonesArriba) aJuegos()
                 true
             }
             Boton.Arriba -> {
                 if (c.zona == ZonaCarrusel.Aviso && c.aviso > 0) { c.aviso = if (c.aviso == VerMasAvisos) aviso?.avisos?.lastIndex ?: 0 else c.aviso - 1; SonidosNavegacion.mover() }
                 else if (c.zona == ZonaCarrusel.Juegos) { if (aBotones == Boton.Arriba) aLosBotones() }
-                else if (!brasa) aJuegos()
+                else if (!tema.botonesArriba) aJuegos()
                 true
             }
             Boton.A -> {
@@ -209,6 +208,7 @@ internal fun InicioVivo(
         when (tema) {
             TemaInicio.Orbita -> InicioCarrusel(carrusel, f, grupos, estado = c, acciones = acciones, animar = true, aviso = aviso, barra = barra)
             TemaInicio.Brasa -> InicioConsola(carrusel, f, grupos, estado = c, acciones = acciones, animar = true, aviso = aviso, barra = barra)
+            TemaInicio.Galeria -> com.aio.inicio.InicioGaleria(carrusel, f, grupos, estado = c, acciones = acciones, animar = true, aviso = aviso, barra = barra)
         }
     }
     com.aio.guias.PedirGuia(remember { com.aio.guias.Guias.inicioJuegos() }, lista = !juegos.conPagina && !estado.menuPrincipal && !estado.novedades.ventana && !c.panelAbierto)

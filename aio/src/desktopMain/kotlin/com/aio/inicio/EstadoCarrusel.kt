@@ -29,10 +29,18 @@ enum class TemaInicio(val titulo: String, val detalle: String) {
     /** Las portadas en un carrusel 3D (InicioCarrusel). */
     Orbita("Órbita", "Carrusel 3D"),
     /** El arte del juego a pantalla completa y la fila «Volver a jugar» (InicioConsola). */
-    Brasa("Brasa", "Estilo consola");
+    Brasa("Brasa", "Estilo consola"),
+    /** Las portadas cuadradas en fila arriba, el arte del juego de fondo y su logo con los botones abajo (InicioGaleria). */
+    Galeria("Galería", "Portadas en fila");
 
     /** Los botones del juego enfocado, en su orden (← →). */
     val acciones: List<AccionCarrusel> get() = if (this == Orbita) AccionCarrusel.entries else listOf(AccionCarrusel.Jugar, AccionCarrusel.Detalles, AccionCarrusel.Filtro)
+
+    /** Los botones quedan arriba de los juegos (↑ llega a ellos); si no, abajo (↓). */
+    val botonesArriba: Boolean get() = this == Brasa
+
+    /** Las series por estrenarse quedan a la derecha de los botones (→ llega a ellas); en Órbita, a la izquierda. */
+    val seriesDerecha: Boolean get() = this != Orbita
 }
 
 /** «Mostrar» del panel de filtros (aparte, «Ocultos» se suma a cualquiera de ellos). */

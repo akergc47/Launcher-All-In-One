@@ -74,6 +74,8 @@ data class JuegoBiblioteca(
     val fondo: String? = null,
     /** Lo que ocupa instalado, si se sabe. */
     val tamanoBytes: Long? = null,
+    /** Su logo, si hay. */
+    val logo: String? = null,
 ) {
     /** «2.6 h», «315 h», «Sin jugar» o «App». */
     val detalle: String get() = when {

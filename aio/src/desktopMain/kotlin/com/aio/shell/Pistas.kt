@@ -77,8 +77,8 @@ val PistaPestanas = Pista("LB · RB", "Pestañas")
  * encima de los juegos (el tema Brasa), no debajo (Órbita). [conAviso]: hay series por estrenarse al lado de los botones.
  */
 fun pistasInicio(arriba: Boolean) = listOf(Pista("A", "Ver juego"), Pista("X", "Más acciones"), Pista(if (arriba) "↑" else "↓", "Jugar y más"), Pista("Y", "Filtros"), PistaPestanas)
-fun pistasInicioAcciones(arriba: Boolean, conAviso: Boolean) = listOfNotNull(
-    Pista("A", "Elegir"), Pista(if (arriba) "→" else "←", "Próximos estrenos").takeIf { conAviso }, Pista(if (arriba) "↓" else "↑", "Volver a los juegos"), Pista("Y", "Filtros"), PistaPestanas,
+fun pistasInicioAcciones(arriba: Boolean, conAviso: Boolean, seriesDerecha: Boolean = arriba) = listOfNotNull(
+    Pista("A", "Elegir"), Pista(if (seriesDerecha) "→" else "←", "Próximos estrenos").takeIf { conAviso }, Pista(if (arriba) "↓" else "↑", "Volver a los juegos"), Pista("Y", "Filtros"), PistaPestanas,
 )
 fun pistasInicioAviso(arriba: Boolean) = listOf(Pista("A", "Ver la serie en Cine"), Pista("↑ ↓", "Próximos estrenos"), Pista(if (arriba) "←" else "→", "Jugar y más"), Pista("Y", "Filtros"), PistaPestanas)
 fun pistasInicioVerMas(arriba: Boolean) = listOf(Pista("A", "Abrir el calendario"), Pista("↑", "Las series"), Pista(if (arriba) "←" else "→", "Jugar y más"), Pista("Y", "Filtros"), PistaPestanas)
