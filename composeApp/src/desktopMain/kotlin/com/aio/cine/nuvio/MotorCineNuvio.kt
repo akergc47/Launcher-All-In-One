@@ -527,6 +527,48 @@ class MotorCineNuvio : MotorCine {
         return lista
     }
 
+    // ───────────── Sagas ─────────────
+
+    @Composable
+    override fun historialVisto(): com.aio.cine.HistorialCine {
+        val listo by ArranqueCine.listo.collectAsState()
+        val progreso by WatchProgressRepository.uiState.collectAsState()
+        val vistos by WatchedRepository.uiState.collectAsState()
+        return remember(listo, progreso.entries, vistos.items) {
+            val marcas = ArrayList<com.aio.cine.MarcaVistaCine>(progreso.entries.size + vistos.items.size)
+            progreso.entries.forEach { e ->
+                marcas += com.aio.cine.MarcaVistaCine(
+                    e.parentMetaId.lowercase(), e.seasonNumber, e.episodeNumber, e.lastUpdatedEpochMs, e.isCompleted,
+                    if (e.isCompleted) 1f else e.progressFraction.coerceIn(0f, 1f),
+                )
+            }
+            vistos.items.forEach { w -> marcas += com.aio.cine.MarcaVistaCine(w.id.lowercase(), w.season, w.episode, w.markedAtEpochMs, true) }
+            com.aio.cine.HistorialCine(marcas, listo)
+        }
+    }
+
+    override suspend fun datosParaSaga(tipo: String, id: String): com.aio.cine.DatosTituloSaga? = withContext(Dispatchers.IO) {
+        val meta = runCatching { MetaDetailsRepository.fetch(tipo, id, cacheResult = false) }.getOrNull() ?: return@withContext null
+        val episodios = meta.videos.mapNotNull { v -> v.season?.takeIf { v.episode != null } }.groupingBy { it }.eachCount()
+        com.aio.cine.DatosTituloSaga(episodios, meta.cast.map { it.name to it.photo })
+    }
+
+    override fun tieneTmdb(): Boolean = runCatching { com.nuvio.app.features.tmdb.TmdbSettingsRepository.effectiveApiKey().isNotBlank() }.getOrDefault(false)
+
+    override suspend fun buscarSaga(nombre: String): com.aio.cine.SagaTmdb? {
+        if (!tieneTmdb()) return null
+        val r = runCatching { com.nuvio.app.features.collection.TmdbCollectionSourceResolver.searchCollections(nombre) }.getOrNull()?.firstOrNull() ?: return null
+        fun img(p: String?, t: String) = p?.takeIf { it.isNotBlank() }?.let { "https://image.tmdb.org/t/p/$t/${it.removePrefix("/")}" }
+        return com.aio.cine.SagaTmdb(r.id, r.name?.takeIf { it.isNotBlank() } ?: nombre, img(r.posterPath, "w500"), img(r.backdropPath, "w1280"))
+    }
+
+    override suspend fun partesDeSaga(id: Int): List<TituloCine>? {
+        if (!tieneTmdb()) return null
+        val fuente = com.nuvio.app.features.collection.CollectionSource(provider = "tmdb", tmdbSourceType = "collection", tmdbId = id, mediaType = "movie")
+        val pagina = runCatching { com.nuvio.app.features.collection.TmdbCollectionSourceResolver.resolve(fuente) }.getOrNull() ?: return null
+        return pagina.items.sortedBy { it.rawReleaseDate ?: it.releaseInfo ?: "9999" }.map { it.aTitulo() }
+    }
+
     // ───────────── El tráiler de la tarjeta que se abre ─────────────
 
     private val extractor by lazy { com.nuvio.app.features.trailer.InAppYouTubeExtractor() }

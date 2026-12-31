@@ -76,6 +76,23 @@ interface MotorCine {
     /** Comentarios de Trakt del título; null si Trakt no está conectado. */
     @Composable fun comentarios(tipo: String, id: String): List<ComentarioCine>?
 
+    // ───────────── Sagas (Inicio › Mapas de sagas) ─────────────
+
+    /** Lo visto y lo empezado, con cuándo: las sagas cuentan solo lo que se vio después de empezar a seguirlas. */
+    @Composable fun historialVisto(): HistorialCine = HistorialCine(listo = true)
+
+    /** Para una saga: los episodios por temporada de una serie y su reparto con fotos (de tus complementos). null si no se pudo. */
+    suspend fun datosParaSaga(tipo: String, id: String): DatosTituloSaga? = null
+
+    /** Hay clave de TMDB (la de Nuvio o la tuya): se pueden buscar sagas de películas en sus colecciones. */
+    fun tieneTmdb(): Boolean = false
+
+    /** La colección de TMDB que mejor coincide con [nombre] («Toy Story»); null si no hay o no se pudo. */
+    suspend fun buscarSaga(nombre: String): SagaTmdb? = null
+
+    /** Las películas de la colección [id] de TMDB; null si no se pudo leer. */
+    suspend fun partesDeSaga(id: Int): List<TituloCine>? = null
+
     // ───────────── Configuración › Cine ─────────────
 
     /** Los grupos de filas de [pagina], leídos de los ajustes de Nuvio. */
@@ -378,6 +395,29 @@ sealed interface PantallaCine {
     data object Descargas : PantallaCine
     /** Complementos y plugins (se llega desde Configuración › Cine › Complementos y, sin ninguno instalado, desde el Inicio). */
     data object Complementos : PantallaCine
+    /** El mapa de una saga (Inicio › Mapas de sagas): sus títulos por capítulos, en el orden elegido. */
+    data class Franquicia(val id: String) : PantallaCine
     data class Fuentes(val clave: Long) : PantallaCine
     data class Reproductor(val clave: Long) : PantallaCine
 }
+
+/** Una marca de lo visto: un título ([id] en minúsculas, el del padre en una serie) o un episodio, y cuándo. */
+data class MarcaVistaCine(
+    val id: String,
+    val temporada: Int? = null,
+    val episodio: Int? = null,
+    val enMs: Long,
+    val terminado: Boolean,
+    /** 0 a 1, si quedó a medias. */
+    val fraccion: Float = if (terminado) 1f else 0f,
+)
+
+/** Todo lo visto y empezado; [listo] cuando ya se leyó (antes no se sabe si está vacío). */
+data class HistorialCine(val marcas: List<MarcaVistaCine> = emptyList(), val listo: Boolean = false)
+
+/** Lo que una saga necesita de un título: episodios por temporada y su reparto (actor y su foto). */
+data class DatosTituloSaga(val episodios: Map<Int, Int> = emptyMap(), val reparto: List<Pair<String, String?>> = emptyList())
+
+/** Una colección de TMDB (una saga de películas). */
+data class SagaTmdb(val id: Int, val nombre: String, val poster: String? = null, val fondo: String? = null)
+

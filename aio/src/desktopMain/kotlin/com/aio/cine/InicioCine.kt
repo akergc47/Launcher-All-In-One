@@ -44,6 +44,8 @@ import kotlin.math.roundToInt
 
 /** Clave de la fila «Continuar viendo». */
 internal const val FilaSeguir = "seguir"
+/** La fila de los mapas de sagas (franquicias). */
+internal const val FilaSagas = "sagas"
 /** Los botones de la primera vez, sin complementos. */
 private const val FilaPrimeraVez = "primera"
 
@@ -52,11 +54,13 @@ private const val FilaPrimeraVez = "primera"
 internal sealed interface Heroe {
     data class Titulo(val titulo: TituloCine, val seguir: SeguirViendoCine? = null) : Heroe
     data class Carpeta(val carpeta: CarpetaCine) : Heroe
+    data class Saga(val saga: com.aio.cine.franquicias.HeroeSagaDatos) : Heroe
 }
 
 private val Heroe.arte: ArteFondo get() = when (this) {
     is Heroe.Titulo -> titulo.arteFondo()
     is Heroe.Carpeta -> ArteFondo((carpeta.fondo ?: carpeta.portada)?.takeIf { it.isNotBlank() }, colorDe(carpeta.id, carpeta.color))
+    is Heroe.Saga -> ArteFondo(saga.fondo, Color(saga.pack.accent).copy(alpha = 0.35f))
 }
 
 /**
@@ -68,15 +72,20 @@ private val Heroe.arte: ArteFondo get() = when (this) {
 @Composable
 internal fun InicioCine(c: ContextoCine, foco: EnfoqueFilas) {
     val v = c.motor.vistaInicio()
-    val filas = remember(v.seguirViendo, v.filas) {
+    // los mapas de sagas: el acomodo es de AIO; las fuentes, de tus complementos
+    val estadoSagas = com.aio.cine.franquicias.rememberEstadoSagas(c.motor)
+    val sagas = remember(estadoSagas) { estadoSagas?.portadas().orEmpty() }
+    val hayFilas = v.seguirViendo.isNotEmpty() || v.filas.any { it.titulos.isNotEmpty() || it.carpetas.isNotEmpty() }
+    val filas = remember(v.seguirViendo, v.filas, sagas.isNotEmpty() && hayFilas) {
         buildList {
             if (v.seguirViendo.isNotEmpty()) add(FilaCine(FilaSeguir, "Continuar viendo", titulos = v.seguirViendo.map { it.titulo }))
+            if (sagas.isNotEmpty() && hayFilas) add(FilaCine(FilaSagas, "Mapas de sagas"))
             v.filas.filter { it.titulos.isNotEmpty() || it.carpetas.isNotEmpty() }.forEach { add(it) }
         }
     }
     val primeraVez = filas.isEmpty() && v.ofrecerCinemeta
     PonerFilas(
-        foco, remember(filas, c.estado.pestana, primeraVez) { listOf(filaPestanas(c.estado), FilaFoco(FilaPrimeraVez, if (primeraVez) 2 else 0)) + filas.map { FilaFoco(it.clave, it.carpetas.size + it.titulos.size) } },
+        foco, remember(filas, c.estado.pestana, primeraVez, sagas.size) { listOf(filaPestanas(c.estado), FilaFoco(FilaPrimeraVez, if (primeraVez) 2 else 0)) + filas.map { FilaFoco(it.clave, if (it.clave == FilaSagas) sagas.size else it.carpetas.size + it.titulos.size) } },
         inicial = if (primeraVez) FilaPrimeraVez else filas.firstOrNull()?.clave,
     )
     var menu by remember { mutableStateOf<OpcionesMenu?>(null) }
@@ -85,6 +94,7 @@ internal fun InicioCine(c: ContextoCine, foco: EnfoqueFilas) {
         if (fila == FilaPestanas) { elegirPestana(c, foco, i); return }
         if (fila == FilaPrimeraVez) { if (i == 0) c.motor.instalarCinemeta() else c.estado.abrir(PantallaCine.Complementos); return }
         if (fila == FilaSeguir) { v.seguirViendo.getOrNull(i)?.let(c::reanudar); return }
+        if (fila == FilaSagas) { sagas.getOrNull(i)?.let { c.estado.abrir(PantallaCine.Franquicia(it.pack.id)) }; return }
         when (val x = elemento(fila, i)) {
             is TituloCine -> c.estado.abrirFicha(x)
             is CarpetaCine -> c.estado.abrir(PantallaCine.Carpeta(x.coleccion, x.id))
@@ -112,7 +122,7 @@ internal fun InicioCine(c: ContextoCine, foco: EnfoqueFilas) {
             else -> false
         }
     }
-    val heroe = heroeAsentado(v, filas, foco)
+    val heroe = heroeAsentado(v, filas, foco, sagas)
     val (abiertaFila, abiertaEn) = posterAbierto(v, filas, foco, menu == null && LocalVistaPreviaCine.current)
     val enfocado = foco.fila?.takeIf { menu == null && LocalVistaPreviaCine.current }?.let { f -> elemento(f, foco.indice(f)) as? TituloCine }?.takeIf { !it.apaisado }
     val abierta = abiertaFila != null && abiertaFila == foco.fila && abiertaEn == foco.indice(abiertaFila)
@@ -136,12 +146,12 @@ internal fun InicioCine(c: ContextoCine, foco: EnfoqueFilas) {
         Box(Modifier.fillMaxSize().veloIzquierdo().veloAbajo())
         if (v.conEncabezado) heroe?.let { Encabezado(c, it, Modifier.height(altoHeroe)) }
         if (filas.isEmpty()) EstadoDelInicio(v, foco, ::abrir)
-        else FilasInicio(c, v, filas, foco, abiertaFila, abiertaEn, altoHeroe, vertical, ::abrir)
+        else FilasInicio(c, v, filas, foco, abiertaFila, abiertaEn, altoHeroe, vertical, ::abrir, sagas)
         PistasCine(
             if (foco.fila == FilaPrimeraVez) listOf(Pista("A", "Elegir"), Pista("LT", "/ RT Pestañas"), Pista("B", "Menú"))
             else if (foco.fila == FilaPestanas) listOf(Pista("A", "Entrar"), Pista("LT", "/ RT Pestañas"), Pista("B", "Menú"))
             else listOfNotNull(
-                Pista("A", if (foco.fila == FilaSeguir) "Seguir viendo" else "Abrir"), Pista("X", "Más opciones"), Pista("Vista", "Tráiler en pantalla completa").takeIf { conTrailer },
+                Pista("A", if (foco.fila == FilaSeguir) "Seguir viendo" else if (foco.fila == FilaSagas) "Ver el mapa" else "Abrir"), Pista("X", "Más opciones").takeIf { foco.fila != FilaSagas }, Pista("Vista", "Tráiler en pantalla completa").takeIf { conTrailer },
                 Pista("L3", if (trailer.suena) "Quitar sonido" else "Activar sonido").takeIf { conBotonSonido }, Pista("Y", "Buscar"), Pista("LT", "/ RT Pestañas"), Pista("B", "Atrás"),
             ),
         )
@@ -151,15 +161,16 @@ internal fun InicioCine(c: ContextoCine, foco: EnfoqueFilas) {
 
 /** El título (o la carpeta) del encabezado: cambia cuando el enfoque se queda 0.3 s; al pasar rápido, se queda el de antes. */
 @Composable
-private fun heroeAsentado(v: VistaInicioCine, filas: List<FilaCine>, foco: EnfoqueFilas): Heroe? {
+private fun heroeAsentado(v: VistaInicioCine, filas: List<FilaCine>, foco: EnfoqueFilas, sagas: List<com.aio.cine.franquicias.PortadaSaga>): Heroe? {
     var h by remember { mutableStateOf<Heroe?>(null) }
     val fila = foco.fila.takeIf { it != FilaPestanas } ?: h?.let { return it } ?: filas.firstOrNull()?.clave
     val i = fila?.let { foco.indice(it) } ?: 0
-    val nuevo: Heroe? = remember(filas, v.seguirViendo, fila, i) {
+    val nuevo: Heroe? = remember(filas, v.seguirViendo, fila, i, sagas) {
         val f = filas.firstOrNull { it.clave == fila } ?: filas.firstOrNull()
         when {
             f == null -> null
             f.clave == FilaSeguir -> v.seguirViendo.getOrNull(i)?.let { Heroe.Titulo(it.titulo, it) }
+            f.clave == FilaSagas -> sagas.getOrNull(i)?.let { Heroe.Saga(com.aio.cine.franquicias.heroeDe(it)) }
             f.carpetas.isNotEmpty() -> f.carpetas.getOrNull(i)?.let { Heroe.Carpeta(it) }
             else -> f.titulos.getOrNull(i)?.let { Heroe.Titulo(it) }
         }
@@ -198,6 +209,7 @@ private fun Encabezado(c: ContextoCine, h: Heroe, modifier: Modifier) {
     Box(modifier.padding(start = MargenCine, bottom = 20.tv), contentAlignment = Alignment.BottomStart) {
         when (h) {
             is Heroe.Titulo -> EncabezadoTitulo(c.motor.detalle(h.titulo), h.seguir)
+            is Heroe.Saga -> EncabezadoSaga(h.saga)
             is Heroe.Carpeta -> {
                 val k = h.carpeta
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.tv)) {
@@ -206,6 +218,16 @@ private fun Encabezado(c: ContextoCine, h: Heroe, modifier: Modifier) {
                 }
             }
         }
+    }
+}
+
+/** Con una saga enfocada: su logo, cuántos títulos y rutas, y con qué empieza (o sigue). */
+@Composable
+private fun EncabezadoSaga(s: com.aio.cine.franquicias.HeroeSagaDatos) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.tv)) {
+        LogoTitulo(com.aio.cine.franquicias.logoDe(s.pack), s.nombre, 520.tv, 136.tv, 54)
+        Texto(s.meta, letra(22, FontWeight.SemiBold, Color.White.copy(alpha = 0.72f)), Modifier.widthIn(max = 900.tv), lineas = 1)
+        Texto(s.linea, letra(24, color = Color.White.copy(alpha = 0.9f)), Modifier.widthIn(max = 900.tv), lineas = 1)
     }
 }
 
@@ -243,6 +265,7 @@ internal fun lineaDeDatos(t: TituloCine, seguir: SeguirViendoCine?): String {
 @Composable
 private fun FilasInicio(
     c: ContextoCine, v: VistaInicioCine, filas: List<FilaCine>, foco: EnfoqueFilas, abiertaFila: String?, abiertaEn: Int, altoHeroe: Dp, vertical: Arrastre, abrir: (String, Int) -> Unit,
+    sagas: List<com.aio.cine.franquicias.PortadaSaga> = emptyList(),
 ) {
     val alto = 36.tv + 10.tv + MedidasCine.AltoPoster + MedidasCine.AireFila * 2
     val paso = alto + 28.tv
@@ -262,7 +285,7 @@ private fun FilasInicio(
             for (k in desde..hasta) key(filas[k].clave) {
                 val f = filas[k]
                 FilaInicio(
-                    f, v, foco.indice(f.clave), enfocada = foco.fila == f.clave, abierta = if (abiertaFila == f.clave) abiertaEn else -1,
+                    f, v, foco.indice(f.clave), enfocada = foco.fila == f.clave, abierta = if (abiertaFila == f.clave) abiertaEn else -1, sagas = sagas,
                     alTocar = remember(f.clave) { { i -> if (foco.esta(f.clave, i)) abrirAhora(f.clave, i) else { foco.enfocar(f.clave, i); SonidosNavegacion.mover() } } },
                     alArrastrar = remember(f.clave) { { i -> foco.llevar(f.clave, i) } },
                     alPasar = remember(f.clave) { { d ->
@@ -291,7 +314,21 @@ private fun FilasInicio(
 }
 
 @Composable
-private fun FilaInicio(f: FilaCine, v: VistaInicioCine, indice: Int, enfocada: Boolean, abierta: Int, alTocar: (Int) -> Unit, alPasar: (Int) -> Unit, alArrastrar: (Int) -> Unit) {
+private fun FilaInicio(
+    f: FilaCine, v: VistaInicioCine, indice: Int, enfocada: Boolean, abierta: Int, alTocar: (Int) -> Unit, alPasar: (Int) -> Unit, alArrastrar: (Int) -> Unit,
+    sagas: List<com.aio.cine.franquicias.PortadaSaga> = emptyList(),
+) {
+    if (f.clave == FilaSagas) {
+        val anchos = remember(sagas.size) { List(sagas.size) { MedidasCine.AnchoPoster } }
+        Column(Modifier.fillMaxWidth()) {
+            TituloFila(f.titulo, Modifier.padding(start = MargenCine).offset(y = 8.tv))
+            TiraCine(
+                anchos, indice, MedidasCine.AltoPoster, Modifier.padding(top = 10.tv), alTocar = alTocar, alPasar = alPasar, alArrastrar = alArrastrar,
+                clave = { i -> sagas[i].pack.id },
+            ) { i, _ -> com.aio.cine.franquicias.TarjetaSaga(sagas[i], enfocada && i == indice) }
+        }
+        return
+    }
     val deCarpetas = f.carpetas.isNotEmpty()
     val anchos = remember(f) {
         if (deCarpetas) f.carpetas.map { it.anchoTarjeta } else f.titulos.map { if (it.apaisado) MedidasCine.AnchoFondo else MedidasCine.AnchoPoster }

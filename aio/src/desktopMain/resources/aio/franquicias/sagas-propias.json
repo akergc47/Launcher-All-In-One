@@ -1,0 +1,539 @@
+{
+ "packs": [
+  {
+   "id": "dexter",
+   "name": "Dexter",
+   "shortName": "Dexter",
+   "version": 1,
+   "category": "other",
+   "popularity": 70,
+   "theme": {
+    "accent": "#c8102e",
+    "emblem": "handcuffs"
+   },
+   "nodes": [
+    {
+     "key": "dexter-s1",
+     "tmdb": 1405,
+     "imdb": "tt0773262",
+     "type": "tv",
+     "seasons": [
+      1
+     ],
+     "title": "Dexter",
+     "year": 2006,
+     "group": "Miami",
+     "introduces": [
+      {
+       "name": "Dexter Morgan",
+       "actor": "Michael C. Hall"
+      },
+      {
+       "name": "Debra Morgan",
+       "actor": "Jennifer Carpenter"
+      },
+      {
+       "name": "Harry Morgan",
+       "actor": "James Remar"
+      },
+      {
+       "name": "Rita Bennett",
+       "actor": "Julie Benz"
+      },
+      {
+       "name": "Angel Batista",
+       "actor": "David Zayas"
+      },
+      {
+       "name": "James Doakes",
+       "actor": "Erik King"
+      },
+      {
+       "name": "María LaGuerta",
+       "actor": "Lauren Vélez"
+      },
+      {
+       "name": "Vince Masuka",
+       "actor": "C.S. Lee"
+      }
+     ]
+    },
+    {
+     "key": "dexter-s2",
+     "tmdb": 1405,
+     "imdb": "tt0773262",
+     "type": "tv",
+     "seasons": [
+      2
+     ],
+     "title": "Dexter",
+     "year": 2007,
+     "group": "Miami",
+     "introduces": [
+      {
+       "name": "Lila West",
+       "actor": "Jaime Murray"
+      }
+     ]
+    },
+    {
+     "key": "dexter-s3",
+     "tmdb": 1405,
+     "imdb": "tt0773262",
+     "type": "tv",
+     "seasons": [
+      3
+     ],
+     "title": "Dexter",
+     "year": 2008,
+     "group": "Miami",
+     "introduces": [
+      {
+       "name": "Miguel Prado",
+       "actor": "Jimmy Smits"
+      }
+     ]
+    },
+    {
+     "key": "dexter-s4",
+     "tmdb": 1405,
+     "imdb": "tt0773262",
+     "type": "tv",
+     "seasons": [
+      4
+     ],
+     "title": "Dexter",
+     "year": 2009,
+     "group": "Miami",
+     "introduces": [
+      {
+       "name": "Arthur Mitchell",
+       "actor": "John Lithgow"
+      }
+     ]
+    },
+    {
+     "key": "dexter-s5",
+     "tmdb": 1405,
+     "imdb": "tt0773262",
+     "type": "tv",
+     "seasons": [
+      5
+     ],
+     "title": "Dexter",
+     "year": 2010,
+     "group": "Miami",
+     "introduces": [
+      {
+       "name": "Lumen Pierce",
+       "actor": "Julia Stiles"
+      }
+     ]
+    },
+    {
+     "key": "dexter-s6",
+     "tmdb": 1405,
+     "imdb": "tt0773262",
+     "type": "tv",
+     "seasons": [
+      6
+     ],
+     "title": "Dexter",
+     "year": 2011,
+     "group": "Miami",
+     "introduces": [
+      {
+       "name": "Travis Marshall",
+       "actor": "Colin Hanks"
+      }
+     ]
+    },
+    {
+     "key": "dexter-s7",
+     "tmdb": 1405,
+     "imdb": "tt0773262",
+     "type": "tv",
+     "seasons": [
+      7
+     ],
+     "title": "Dexter",
+     "year": 2012,
+     "group": "Miami",
+     "introduces": [
+      {
+       "name": "Hannah McKay",
+       "actor": "Yvonne Strahovski"
+      },
+      {
+       "name": "Isaak Sirko",
+       "actor": "Ray Stevenson"
+      }
+     ]
+    },
+    {
+     "key": "dexter-s8",
+     "tmdb": 1405,
+     "imdb": "tt0773262",
+     "type": "tv",
+     "seasons": [
+      8
+     ],
+     "title": "Dexter",
+     "year": 2013,
+     "group": "Miami",
+     "introduces": [
+      {
+       "name": "Evelyn Vogel",
+       "actor": "Charlotte Rampling"
+      }
+     ]
+    },
+    {
+     "key": "dexter-new-blood",
+     "tmdb": 131927,
+     "imdb": "tt14164730",
+     "type": "tv",
+     "title": "Dexter: New Blood",
+     "year": 2021,
+     "group": "Iron Lake",
+     "introduces": [
+      {
+       "name": "Harrison Morgan",
+       "actor": "Jack Alcott"
+      },
+      {
+       "name": "Angela Bishop",
+       "actor": "Julia Jones"
+      },
+      {
+       "name": "Kurt Caldwell",
+       "actor": "Clancy Brown"
+      }
+     ]
+    },
+    {
+     "key": "dexter-original-sin",
+     "tmdb": 219937,
+     "imdb": "tt32252772",
+     "type": "tv",
+     "title": "Dexter: Original Sin",
+     "year": 2024,
+     "group": "Original Sin",
+     "introduces": [
+      {
+       "name": "Dexter Morgan (joven)",
+       "actor": "Patrick Gibson"
+      },
+      {
+       "name": "Debra Morgan (joven)",
+       "actor": "Molly Brown"
+      },
+      {
+       "name": "Harry Morgan",
+       "actor": "Christian Slater"
+      }
+     ]
+    },
+    {
+     "key": "dexter-resurrection",
+     "tmdb": 259909,
+     "imdb": "tt33043892",
+     "type": "tv",
+     "title": "Dexter: Resurrection",
+     "year": 2025,
+     "group": "Resurrection",
+     "introduces": [
+      {
+       "name": "Leon Prater",
+       "actor": "Peter Dinklage"
+      },
+      {
+       "name": "Charley",
+       "actor": "Uma Thurman"
+      }
+     ]
+    }
+   ],
+   "routes": {
+    "release": {
+     "name": "Release order",
+     "keys": [
+      "dexter-s1",
+      "dexter-s2",
+      "dexter-s3",
+      "dexter-s4",
+      "dexter-s5",
+      "dexter-s6",
+      "dexter-s7",
+      "dexter-s8",
+      "dexter-new-blood",
+      "dexter-original-sin",
+      "dexter-resurrection"
+     ]
+    },
+    "story": {
+     "name": "Story order",
+     "keys": [
+      "dexter-original-sin",
+      "dexter-s1",
+      "dexter-s2",
+      "dexter-s3",
+      "dexter-s4",
+      "dexter-s5",
+      "dexter-s6",
+      "dexter-s7",
+      "dexter-s8",
+      "dexter-new-blood",
+      "dexter-resurrection"
+     ]
+    }
+   }
+  },
+  {
+   "id": "game-of-thrones",
+   "name": "Game of Thrones",
+   "shortName": "Westeros",
+   "version": 1,
+   "category": "fantasy",
+   "popularity": 75,
+   "theme": {
+    "accent": "#b8a16b",
+    "emblem": "dragon-head"
+   },
+   "nodes": [
+    {
+     "key": "got",
+     "tmdb": 1399,
+     "imdb": "tt0944947",
+     "type": "tv",
+     "title": "Game of Thrones",
+     "year": 2011,
+     "group": "Game of Thrones",
+     "introduces": [
+      {
+       "name": "Daenerys Targaryen",
+       "actor": "Emilia Clarke"
+      },
+      {
+       "name": "Jon Snow",
+       "actor": "Kit Harington"
+      },
+      {
+       "name": "Tyrion Lannister",
+       "actor": "Peter Dinklage"
+      },
+      {
+       "name": "Cersei Lannister",
+       "actor": "Lena Headey"
+      },
+      {
+       "name": "Arya Stark",
+       "actor": "Maisie Williams"
+      },
+      {
+       "name": "Sansa Stark",
+       "actor": "Sophie Turner"
+      },
+      {
+       "name": "Ned Stark",
+       "actor": "Sean Bean"
+      },
+      {
+       "name": "Jaime Lannister",
+       "actor": "Nikolaj Coster-Waldau"
+      }
+     ]
+    },
+    {
+     "key": "hotd",
+     "tmdb": 94997,
+     "imdb": "tt11198330",
+     "type": "tv",
+     "title": "House of the Dragon",
+     "year": 2022,
+     "group": "House of the Dragon",
+     "introduces": [
+      {
+       "name": "Rhaenyra Targaryen",
+       "actor": "Emma D'Arcy"
+      },
+      {
+       "name": "Daemon Targaryen",
+       "actor": "Matt Smith"
+      },
+      {
+       "name": "Alicent Hightower",
+       "actor": "Olivia Cooke"
+      },
+      {
+       "name": "Viserys I Targaryen",
+       "actor": "Paddy Considine"
+      },
+      {
+       "name": "Otto Hightower",
+       "actor": "Rhys Ifans"
+      }
+     ]
+    },
+    {
+     "key": "knight",
+     "tmdb": 224372,
+     "imdb": "tt27497448",
+     "type": "tv",
+     "title": "A Knight of the Seven Kingdoms",
+     "year": 2026,
+     "group": "Dunk & Egg",
+     "introduces": [
+      {
+       "name": "Ser Duncan el Alto",
+       "actor": "Peter Claffey"
+      },
+      {
+       "name": "Egg",
+       "actor": "Dexter Sol Ansell"
+      }
+     ]
+    }
+   ],
+   "routes": {
+    "release": {
+     "name": "Release order",
+     "keys": [
+      "got",
+      "hotd",
+      "knight"
+     ]
+    },
+    "story": {
+     "name": "Story order",
+     "keys": [
+      "hotd",
+      "knight",
+      "got"
+     ]
+    }
+   }
+  },
+  {
+   "id": "the-walking-dead",
+   "name": "The Walking Dead",
+   "shortName": "The Walking Dead",
+   "version": 1,
+   "category": "horror",
+   "popularity": 66,
+   "theme": {
+    "accent": "#a83a2a",
+    "emblem": "skull-crack"
+   },
+   "nodes": [
+    {
+     "key": "twd",
+     "tmdb": 1402,
+     "imdb": "tt1520211",
+     "type": "tv",
+     "title": "The Walking Dead",
+     "year": 2010,
+     "group": "The Walking Dead",
+     "introduces": [
+      {
+       "name": "Rick Grimes",
+       "actor": "Andrew Lincoln"
+      },
+      {
+       "name": "Daryl Dixon",
+       "actor": "Norman Reedus"
+      },
+      {
+       "name": "Michonne",
+       "actor": "Danai Gurira"
+      },
+      {
+       "name": "Glenn Rhee",
+       "actor": "Steven Yeun"
+      },
+      {
+       "name": "Carol Peletier",
+       "actor": "Melissa McBride"
+      },
+      {
+       "name": "Maggie Greene",
+       "actor": "Lauren Cohan"
+      },
+      {
+       "name": "Negan",
+       "actor": "Jeffrey Dean Morgan"
+      }
+     ]
+    },
+    {
+     "key": "fear",
+     "tmdb": 62286,
+     "imdb": "tt3743822",
+     "type": "tv",
+     "title": "Fear the Walking Dead",
+     "year": 2015,
+     "group": "Fear the Walking Dead",
+     "introduces": [
+      {
+       "name": "Madison Clark",
+       "actor": "Kim Dickens"
+      },
+      {
+       "name": "Morgan Jones",
+       "actor": "Lennie James"
+      },
+      {
+       "name": "Victor Strand",
+       "actor": "Colman Domingo"
+      }
+     ]
+    },
+    {
+     "key": "world-beyond",
+     "imdb": "tt10148174",
+     "type": "tv",
+     "title": "The Walking Dead: World Beyond",
+     "year": 2020,
+     "group": "World Beyond"
+    },
+    {
+     "key": "dead-city",
+     "imdb": "tt18546730",
+     "type": "tv",
+     "title": "The Walking Dead: Dead City",
+     "year": 2023,
+     "group": "Spin-offs"
+    },
+    {
+     "key": "daryl-dixon",
+     "imdb": "tt13062500",
+     "type": "tv",
+     "title": "The Walking Dead: Daryl Dixon",
+     "year": 2023,
+     "group": "Spin-offs"
+    },
+    {
+     "key": "ones-who-live",
+     "imdb": "tt9859436",
+     "type": "tv",
+     "title": "The Walking Dead: The Ones Who Live",
+     "year": 2024,
+     "group": "Spin-offs"
+    }
+   ],
+   "routes": {
+    "release": {
+     "name": "Release order",
+     "keys": [
+      "twd",
+      "fear",
+      "world-beyond",
+      "dead-city",
+      "daryl-dixon",
+      "ones-who-live"
+     ]
+    }
+   }
+  }
+ ]
+}
