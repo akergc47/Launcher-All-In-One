@@ -45,6 +45,12 @@ object ClienteLrclib {
         if (r.status != 200) emptyList() else JSONArray(r.body).let { a -> List(a.length()) { a.getJSONObject(it) } }
     }.getOrDefault(emptyList())
 
+    /** La letra [id] de LRCLIB (la que elegiste a mano); null si ya no está o no hay red. */
+    fun porId(id: Long): LetraLeida? = runCatching {
+        val r = Http.request("$Base/get/$id", headers = cabeceras, timeoutMs = 15_000)
+        if (r.status == 200) letraDe(JSONObject(r.body)) else null
+    }.getOrNull()
+
     /** La de LRCLIB que mejor se parece (mismo título y artista, duración a menos de 4 s). */
     internal fun mejor(lista: JSONArray, titulo: String, artista: String, duracionSeg: Int?): JSONObject? {
         val t = normalizar(titulo)

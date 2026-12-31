@@ -29,6 +29,8 @@ data class CancionGuardada(
     val descargadaEl: Long = 0,
     /** Lugar donde se quedó (para seguir al volver a abrir AIO). */
     val posicionMs: Long = 0,
+    /** La letra de LRCLIB que elegiste a mano para esta canción (su id); siempre se usa esa. */
+    val letraManual: Long? = null,
 )
 
 /** Una playlist tuya. [enlace]/[servicio]: de dónde se importó (null si la creaste aquí). */
@@ -157,6 +159,7 @@ class AlmacenMusica(val carpeta: File) {
                     if (g.ultimaEscucha > 0) put("ultima", g.ultimaEscucha)
                     if (g.descargadaEl > 0) put("descargada", g.descargadaEl)
                     if (g.posicionMs > 0) put("posicion", g.posicionMs)
+                    g.letraManual?.let { put("letraManual", it) }
                 }
             }))
             put("meGusta", JSONArray(d.meGusta))
@@ -180,6 +183,7 @@ class AlmacenMusica(val carpeta: File) {
                     cancionDe(g.getJSONObject("c")), g.optString("archivo").ifEmpty { null }, g.optLong("bytes"),
                     g.optString("portadaArchivo").ifEmpty { null }, g.optString("letraArchivo").ifEmpty { null },
                     g.optLong("desfase"), g.optInt("veces"), g.optLong("ultima"), g.optLong("descargada"), g.optLong("posicion"),
+                    letraManual = g.optLong("letraManual", 0L).takeIf { it > 0 },
                 )
             }.associateBy { it.cancion.id }
             return DatosMusica(

@@ -94,7 +94,7 @@ fun SeccionMusica(
     val focoRaiz = com.aio.app.LocalFocoRaiz.current
     val despachador = LocalDespachador.current
     val menu = estado.menu?.takeIf { !it.enMini }
-    val hayVentana = menu != null || estado.elegirPlaylist != null || estado.importar != null || estado.nombrar != null ||
+    val hayVentana = menu != null || estado.elegirPlaylist != null || estado.importar != null || estado.nombrar != null || estado.buscarLetra != null ||
         estado.menuCrear || estado.filtrar != null || estado.reproduciendo
 
     AnotarMapa(estado, mapa)
@@ -212,6 +212,7 @@ fun SeccionMusica(
             menu?.let { MenuOpcionesMusica(motor, estado, it) }
             estado.elegirPlaylist?.let { ElegirPlaylistVentana(motor, estado, it) }
             estado.nombrar?.let { NombrarPlaylistVentana(motor, estado, it, focoRaiz) }
+            estado.buscarLetra?.let { BuscarLetraVentana(motor, estado, it, focoRaiz) }
             estado.importar?.let { ImportarMusica(motor, estado, it, focoRaiz) }
             estado.aviso?.let { com.aio.cine.AvisoCine(it) { estado.aviso = null } }
         }

@@ -24,6 +24,7 @@ import com.aio.musica.FiltroBiblioteca
 import com.aio.musica.FiltroBuscarMusica
 import com.aio.musica.FuenteLetra
 import com.aio.musica.ImportacionMusica
+import com.aio.musica.LetraEncontrada
 import com.aio.musica.LetraMusica
 import com.aio.musica.LineaLetra
 import com.aio.musica.MotorMusica
@@ -538,7 +539,13 @@ class MotorMusicaReal(
         val desfase = g?.desfaseMs ?: 0
         g?.letraArchivo?.let { File(it) }?.takeIf { it.isFile }?.let { f ->
             val l = leerLetra(f.readText())
-            if (l.lineas.isNotEmpty()) return LetraMusica(c.id, l.lineas, l.sincronizada, l.porPalabra, FuenteLetra.Guardada, desfase)
+            val fuente = if (g.letraManual != null) FuenteLetra.Elegida else FuenteLetra.Guardada
+            if (l.lineas.isNotEmpty()) return LetraMusica(c.id, l.lineas, l.sincronizada, l.porPalabra, fuente, desfase)
+        }
+        // la que elegiste a mano (sin descargar): se pide por su número cada vez que suena, sin guardarla
+        val manual = g?.letraManual
+        if (manual != null && buscarEnRed && enLinea) {
+            ClienteLrclib.porId(manual)?.let { l -> return LetraMusica(c.id, l.lineas, l.sincronizada, l.porPalabra, FuenteLetra.Elegida, desfase) }
         }
         if (c.origen == OrigenCancion.MiPc) {
             archivosPc.firstOrNull { it.cancion.id == c.id }?.letra?.let { t ->
@@ -593,10 +600,70 @@ class MotorMusicaReal(
         val c = vista.actual ?: return
         alcance.launch {
             datos.canciones[c.id]?.letraArchivo?.let { File(it).delete() }
-            recordar(c) { it.copy(letraArchivo = null) }
+            // vuelve a la búsqueda automática: se olvida la que se eligió a mano
+            recordar(c) { it.copy(letraArchivo = null, letraManual = null) }
             letras.remove(c.id)
             sinLetra.remove(c.id)
             cargarLetra(c, otraVez = true)
+        }
+    }
+
+    /** Las letras de la última búsqueda a mano (solo esas: se cambian con cada búsqueda). */
+    @Volatile private var letrasBuscadas: Map<Long, String> = emptyMap()
+
+    override suspend fun buscarLetras(texto: String): List<LetraEncontrada> = withContext(Dispatchers.IO) {
+        val q = texto.trim()
+        if (q.length < 2 || !enLinea) return@withContext emptyList()
+        val artista = vista.actual?.let { normalizar(it.artistas.firstOrNull()?.nombre ?: it.artista) }.orEmpty()
+        val duracion = vista.actual?.duracionSeg ?: 0
+        val textos = HashMap<Long, String>()
+        val halladas = ClienteLrclib.buscarTexto(q).mapNotNull { o ->
+            if (o.optBoolean("instrumental")) return@mapNotNull null
+            val id = o.optLong("id", 0L).takeIf { it > 0 } ?: return@mapNotNull null
+            val sinc = o.optString("syncedLyrics").takeIf { it.isNotBlank() && o.opt("syncedLyrics") != org.json.JSONObject.NULL }
+            val simple = o.optString("plainLyrics").takeIf { it.isNotBlank() && o.opt("plainLyrics") != org.json.JSONObject.NULL }
+            val letra = sinc ?: simple ?: return@mapNotNull null
+            textos[id] = letra
+            val muestra = (simple ?: sinc!!).lineSequence().map { it.replace(Regex("""\[[^\]]*\]|<[^>]*>"""), "").trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
+            LetraEncontrada(
+                id, o.optString("trackName"), o.optString("artistName"), o.optString("albumName").takeIf { it.isNotBlank() && it != "null" },
+                o.optDouble("duration", 0.0).toInt(), sinc != null, muestra,
+            )
+        }
+            // primero las del artista que suena, luego las de duración parecida y las sincronizadas
+            .sortedByDescending { l ->
+                var p = 0
+                if (artista.isNotEmpty()) { val a = normalizar(l.artista); if (a == artista) p += 4 else if (a.contains(artista) || artista.contains(a)) p += 2 }
+                if (duracion > 0 && kotlin.math.abs(l.duracionSeg - duracion) <= 3) p += 2
+                if (l.sincronizada) p += 1
+                p
+            }
+            .distinctBy { Triple(normalizar(it.titulo), normalizar(it.artista), it.sincronizada) }
+            .take(30)
+        letrasBuscadas = textos.filterKeys { k -> halladas.any { it.id == k } }
+        halladas
+    }
+
+    override fun elegirLetra(letra: LetraEncontrada) {
+        val c = vista.actual ?: return
+        alcance.launch {
+            val leida = letrasBuscadas[letra.id]?.let { leerLetra(it) }?.takeIf { it.lineas.isNotEmpty() } ?: ClienteLrclib.porId(letra.id)
+            if (leida == null) { servicios.aviso("No se pudo traer esa letra. Prueba otra vez."); return@launch }
+            letrasBuscadas = emptyMap()
+            val g = datos.canciones[c.id]
+            // la letra guardada antes (de la búsqueda automática) ya no es la buena
+            g?.letraArchivo?.let { File(it).delete() }
+            val audio = g?.archivo?.let(::File)?.takeIf { it.isFile }
+            val archivo = audio?.let { a ->
+                // descargada: la letra elegida se guarda junto a la canción
+                val f = ArchivosMusica.letraJunto(a)
+                runCatching { f.writeText(escribirLrc(leida.lineas, c.titulo, c.artista)); f.absolutePath }.getOrNull()
+            }
+            recordar(c) { it.copy(letraArchivo = archivo, letraManual = letra.id) }
+            sinLetra.remove(c.id)
+            val desfase = datos.canciones[c.id]?.desfaseMs ?: 0
+            letras[c.id] = traducida(LetraMusica(c.id, leida.lineas, leida.sincronizada, leida.porPalabra, FuenteLetra.Elegida, desfase))
+            servicios.aviso(if (archivo != null) "Letra guardada con la canción." else "Esta canción usará la letra que elegiste.")
         }
     }
 

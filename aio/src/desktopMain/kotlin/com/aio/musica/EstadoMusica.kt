@@ -184,6 +184,8 @@ class EstadoMusica {
     var menuCrear by mutableStateOf(false)
     /** La ventana para nombrar o renombrar una playlist. */
     var nombrar by mutableStateOf<NombrarPlaylist?>(null)
+    /** La ventana para buscar a mano la letra de la canción que suena. */
+    var buscarLetra by mutableStateOf<BuscarLetraMusica?>(null)
     /** En la ventana Importar: se está revisando lo que no se halló con seguridad. */
     var revisando by mutableStateOf(false)
     /** La ventana «Importar playlist»: null cerrada; si no, el enlace escrito. */
@@ -391,6 +393,7 @@ class EstadoMusica {
             menu != null -> menu = null
             menuCrear -> menuCrear = false
             nombrar != null -> nombrar = null
+            buscarLetra != null -> buscarLetra = null
             elegirPlaylist != null -> elegirPlaylist = null
             importar != null -> importar = null
             filtrar != null -> filtrar = null

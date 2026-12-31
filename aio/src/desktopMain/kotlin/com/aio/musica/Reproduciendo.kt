@@ -87,7 +87,8 @@ internal fun Reproduciendo(motor: MotorMusica, estado: EstadoMusica) {
     val objetivos = remember { HashMap<Any, ObjetivoMenu>() }
     val despachador = LocalDespachador.current
     AnotarMapa(estado, mapa)
-    val hayVentana = estado.menu != null || estado.elegirPlaylist != null || estado.nombrar != null || estado.importar != null
+    val hayVentana = estado.menu != null || estado.elegirPlaylist != null || estado.nombrar != null || estado.importar != null ||
+        estado.buscarLetra != null
     LaunchedEffect(Unit) {
         withFrameNanos { }
         if (mapa.enfocado == null && despachador?.aparato == Aparato.Control) mapa.enfocado = "rp:pausa"
@@ -452,6 +453,7 @@ internal fun irALinea(motor: MotorMusica, l: LetraMusica, i: Int) {
 internal fun AjustesLetras(motor: MotorMusica, estado: EstadoMusica, v: VistaLetrasMusica, claro: Boolean = true) {
     val a = motor.ajustes
     val l = v.letra
+    val despachador = com.aio.entrada.LocalDespachador.current
     val fondo = if (claro) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.25f)
     @Composable
     fun Chip(texto: String, clave: String, activo: Boolean = false, alElegir: () -> Unit) {
@@ -460,7 +462,8 @@ internal fun AjustesLetras(motor: MotorMusica, estado: EstadoMusica, v: VistaLet
                 .padding(horizontal = 12.dp, vertical = 6.dp),
         ) { Texto(texto, tm(12, FontWeight.SemiBold, if (activo) Color.Black else Color.White), sinCorte = true) }
     }
-    Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    // si no caben, los chips pasan al renglón de abajo
+    com.aio.ui.FilaCss(Modifier.fillMaxWidth().padding(top = 10.dp), separacion = 8.dp, envolver = true) {
         if (l != null) {
             Texto(l.fuente.titulo + if (l.sincronizada) " · sincronizada" else "", tm(12, color = Color.White.copy(alpha = 0.6f)), Modifier.padding(end = 6.dp), sinCorte = true)
             if (l.sincronizada) {
@@ -475,7 +478,13 @@ internal fun AjustesLetras(motor: MotorMusica, estado: EstadoMusica, v: VistaLet
                 motor.cambiarAjustes { it.copy(traduccion = !it.traduccion) }
             }
         }
-        if (v.cancion != null) Chip("Buscar otra vez", "letra:otra") { motor.buscarLetraOtraVez() }
+        if (v.cancion != null) {
+            Chip("Buscar otra vez", "letra:otra") { motor.buscarLetraOtraVez() }
+            // por si la búsqueda automática no la halla (p. ej. el nombre está mal escrito): con el control, el teclado de AIO
+            Chip("Buscar por nombre", "letra:nombre") {
+                estado.buscarLetra = BuscarLetraMusica(conMando = despachador?.aparato == com.aio.entrada.Aparato.Control)
+            }
+        }
     }
 }
 

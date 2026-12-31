@@ -149,6 +149,15 @@ interface MotorMusica {
     /** Busca otra vez la letra en internet (cambia la guardada si halla una). */
     fun buscarLetraOtraVez()
 
+    /** Busca letras por el nombre de la canción (escrito a mano, por si la búsqueda automática no la halla). */
+    suspend fun buscarLetras(texto: String): List<LetraEncontrada> = emptyList()
+
+    /**
+     * Liga a la canción que suena la [letra] elegida de [buscarLetras]: si está descargada la guarda junto a ella; si no, solo
+     * la muestra y recuerda cuál es para usarla cada vez que suene.
+     */
+    fun elegirLetra(letra: LetraEncontrada) = Unit
+
     // ───────────── Ajustes y espacio ─────────────
 
     fun cambiarAjustes(cambio: (AjustesMusica) -> AjustesMusica)

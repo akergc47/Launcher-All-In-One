@@ -239,7 +239,19 @@ data class PalabraLetra(val inicioMs: Long, val texto: String)
 data class LineaLetra(val inicioMs: Long?, val texto: String, val palabras: List<PalabraLetra> = emptyList(), val traduccion: String? = null)
 
 /** De dónde salió la letra. */
-enum class FuenteLetra(val titulo: String) { Guardada("Guardada sin conexión"), Internet("De LRCLIB"), Archivo("Del archivo") }
+enum class FuenteLetra(val titulo: String) { Guardada("Guardada sin conexión"), Internet("De LRCLIB"), Archivo("Del archivo"), Elegida("Elegida por ti") }
+
+/** Una letra encontrada al buscarla a mano por el nombre de la canción (de LRCLIB). */
+data class LetraEncontrada(
+    val id: Long,
+    val titulo: String,
+    val artista: String,
+    val album: String?,
+    val duracionSeg: Int,
+    val sincronizada: Boolean,
+    /** El primer renglón con texto (para reconocerla). */
+    val muestra: String,
+)
 
 /** La letra de una canción. */
 data class LetraMusica(
