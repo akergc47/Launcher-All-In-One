@@ -64,6 +64,8 @@ class AjustesControles {
     var estiloBotones by mutableStateOf(EstiloBotones.Automatico)
     var vibracion by mutableStateOf(NivelVibracion.Suave)
     var zonaMuertaNav by mutableStateOf(ZonaMuertaNav.Media)
+    /** En el menú lateral y sus submenús, al pasar del último se vuelve al primero (y al revés). */
+    var vueltaEnMenus by mutableStateOf(true)
     /** Botón físico (en lenguaje de Xbox) → botón que AIO entiende, solo para A, B, X e Y. Vacío: los de siempre. */
     var remapeo by mutableStateOf<Map<Boton, Boton>>(emptyMap())
 
@@ -82,6 +84,7 @@ class AjustesControles {
         estiloBotones = EstiloBotones.entries.find { it.name == p.getProperty("controles.estilo") } ?: EstiloBotones.Automatico
         vibracion = NivelVibracion.entries.find { it.name == p.getProperty("controles.vibracion") } ?: NivelVibracion.Suave
         zonaMuertaNav = ZonaMuertaNav.entries.find { it.name == p.getProperty("controles.zona") } ?: ZonaMuertaNav.Media
+        vueltaEnMenus = p.getProperty("controles.vuelta")?.toBooleanStrictOrNull() ?: true
         remapeo = leerRemapeo(p.getProperty("controles.remapeo").orEmpty())
         tecladoAbrirSolo = p.getProperty("teclado.abrirSolo")?.toBooleanStrictOrNull() ?: true
         tecladoPosicion = PosicionTeclado.entries.find { it.name == p.getProperty("teclado.posicion") } ?: PosicionTeclado.Automatica
@@ -96,6 +99,7 @@ class AjustesControles {
         p.setProperty("controles.estilo", estiloBotones.name)
         p.setProperty("controles.vibracion", vibracion.name)
         p.setProperty("controles.zona", zonaMuertaNav.name)
+        p.setProperty("controles.vuelta", vueltaEnMenus.toString())
         p.setProperty("controles.remapeo", escribirRemapeo(remapeo))
         p.setProperty("teclado.abrirSolo", tecladoAbrirSolo.toString())
         p.setProperty("teclado.posicion", tecladoPosicion.name)

@@ -83,6 +83,7 @@ internal fun controlVivo(estado: EstadoAio, conImagenEnImagen: Boolean = false):
             esperando = esperando,
             elegido = aj.controlElegido != null,
             conImagenEnImagen = conImagenEnImagen,
+            vueltaEnMenus = aj.vueltaEnMenus,
         ),
         AccionesControles(
             alElegirControl = { aj.controlElegido = it; estado.guardar() },
@@ -93,6 +94,7 @@ internal fun controlVivo(estado: EstadoAio, conImagenEnImagen: Boolean = false):
                 controles?.pulsoDeNavegar()
             },
             alCambiarZona = { aj.zonaMuertaNav = it; estado.guardar() },
+            alCambiarVuelta = { aj.vueltaEnMenus = it; estado.guardar() },
             alProbarBotones = { probando = !probando },
             alCambiarBoton = { esperando = if (esperando == it) null else it },
             alRestablecerBotones = { aj.remapeo = emptyMap(); estado.guardar() },

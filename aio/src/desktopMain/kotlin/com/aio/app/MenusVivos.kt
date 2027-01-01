@@ -135,7 +135,7 @@ internal fun MenuPrincipalVivo(
     // y las novedades, al cerrar su desplegable (mientras se leen, la insignia sigue)
     val viendoNovedades = menu.abierto?.let { entradas.getOrNull(it)?.clave } == "novedades"
     if (viendoNovedades) androidx.compose.runtime.DisposableEffect(Unit) { onDispose { estado.novedades.marcarLeidas() } }
-    ManejarMenuPrincipal(entradas, menu, ::cerrar)
+    ManejarMenuPrincipal(entradas, menu, ::cerrar) { estado.controles.vueltaEnMenus }
     MenuPrincipal(perfil, entradas, menu, sistema = estadoSistema, actual = actual, animar = estado.persistir, alCerrar = ::cerrar)
 }
 

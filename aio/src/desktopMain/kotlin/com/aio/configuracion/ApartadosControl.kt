@@ -49,6 +49,8 @@ class DatosControles(
     val elegido: Boolean = false,
     /** Cine puede pasar la película a imagen en imagen (R3 mantenido); si no, la fila ni se muestra. */
     val conImagenEnImagen: Boolean = false,
+    /** En el menú lateral, al pasar del último se vuelve al primero (y al revés). */
+    val vueltaEnMenus: Boolean = true,
 )
 
 class AccionesControles(
@@ -56,6 +58,7 @@ class AccionesControles(
     val alCambiarEstilo: (EstiloBotones) -> Unit = {},
     val alCambiarVibracion: (NivelVibracion) -> Unit = {},
     val alCambiarZona: (ZonaMuertaNav) -> Unit = {},
+    val alCambiarVuelta: (Boolean) -> Unit = {},
     val alProbarBotones: () -> Unit = {},
     val alCambiarBoton: (Boton) -> Unit = {},
     val alRestablecerBotones: () -> Unit = {},
@@ -110,6 +113,11 @@ fun apartadoControl(d: DatosControles, a: AccionesControles = AccionesControles(
                 ),
                 uno("vibracion", "Vibración al navegar", "Un golpecito al moverte y elegir con Xbox y DualSense; al cambiarla se siente. Los Joy-Con no vibran con AIO.", NivelVibracion.entries, d.vibracion, { it.titulo }, elegir = a.alCambiarVibracion),
                 uno("zonaMuerta", "Zona muerta de la palanca izquierda", "Cuánto hay que inclinarla para que cuente como una flecha de la cruceta.", ZonaMuertaNav.entries, d.zonaMuerta, { it.titulo }, elegir = a.alCambiarZona),
+                si(
+                    "vueltaMenus", "Dar la vuelta en el menú lateral",
+                    "En el menú de inicio y sus submenús (Buscar, Configuración, Novedades, Energía…), al bajar del último pasas al primero y al subir del primero, al último. Con la palanca o la flecha mantenida se detiene en la orilla: suéltala y vuelve a moverla para dar la vuelta.",
+                    d.vueltaEnMenus, cambiar = a.alCambiarVuelta,
+                ),
                 if (d.activo != null) boton(
                     "probarBotones", "Probar los botones del control",
                     when {

@@ -330,7 +330,11 @@ private fun Modifier.bordeDerecho(): Modifier =
  * Menú cierran el menú. Todo botón se queda aquí (LB/RB, LT/RT y los demás no hacen nada mientras está abierto).
  */
 @Composable
-fun ManejarMenuPrincipal(entradas: List<EntradaPrincipal>, estado: EstadoMenuPrincipal, alCerrar: () -> Unit) {
+fun ManejarMenuPrincipal(
+    entradas: List<EntradaPrincipal>, estado: EstadoMenuPrincipal, alCerrar: () -> Unit,
+    /** Configuración › Control › Dar la vuelta en el menú lateral. */
+    darVuelta: () -> Boolean = { true },
+) {
     ManejarEntrada { e ->
         if (!e.baja) return@ManejarEntrada true
         val pulsar = e.tipo == TipoEvento.Pulsar
@@ -340,8 +344,9 @@ fun ManejarMenuPrincipal(entradas: List<EntradaPrincipal>, estado: EstadoMenuPri
             Boton.Arriba, Boton.Abajo -> {
                 val d = if (e.boton == Boton.Arriba) -1 else 1
                 estado.confirmando = null
-                if (sub != null) estado.subFoco = if (sub.isEmpty()) 0 else (estado.subFoco + d).coerceIn(0, sub.lastIndex)
-                else estado.foco = (estado.foco + d).coerceIn(0, entradas.lastIndex)
+                val vuelta = darVuelta()
+                if (sub != null) estado.subFoco = if (sub.isEmpty()) 0 else moverEnMenu(estado.subFoco, d, sub.size, vuelta, pulsar)
+                else estado.foco = moverEnMenu(estado.foco, d, entradas.size, vuelta, pulsar)
                 com.aio.ui.SonidosNavegacion.mover()
             }
             Boton.Derecha -> if (sub == null && entradas.getOrNull(estado.foco)?.sub != null) {
@@ -368,5 +373,21 @@ fun ManejarMenuPrincipal(entradas: List<EntradaPrincipal>, estado: EstadoMenuPri
             else -> {}
         }
         true
+    }
+}
+
+/**
+ * A dónde pasa el enfoque de una lista de [total] renglones al moverse [d] (−1 arriba, +1 abajo) desde [actual].
+ * Con [vuelta], del último se pasa al primero y del primero al último, pero solo con un toque nuevo ([pulsar]):
+ * mantener la palanca o la flecha (repetición) se detiene en la orilla, para no dar vueltas sin querer.
+ */
+internal fun moverEnMenu(actual: Int, d: Int, total: Int, vuelta: Boolean, pulsar: Boolean): Int {
+    if (total <= 0) return 0
+    val ultimo = total - 1
+    val siguiente = actual.coerceIn(0, ultimo) + d
+    return when {
+        siguiente in 0..ultimo -> siguiente
+        vuelta && pulsar && total > 1 -> if (siguiente < 0) ultimo else 0
+        else -> siguiente.coerceIn(0, ultimo)
     }
 }
